@@ -5,6 +5,7 @@ import { getBundledTemplates, fetchTemplates } from "../templateApi";
 import { scoreTemplate } from "../templateSearch";
 import type { DeviceTemplate } from "../types";
 import { useT } from "../i18n";
+import { deviceTypeDisplay } from "../typeRegistry";
 
 export default function DeviceCreatorPicker({
   position: positionProp,
@@ -181,7 +182,7 @@ export default function DeviceCreatorPicker({
                     </div>
                     <div className="text-[10px] text-[var(--color-text-muted)] truncate">
                       {tpl.manufacturer ? `${tpl.manufacturer} \u00b7 ` : ""}
-                      {tpl.deviceType} \u00b7{" "}
+                      {deviceTypeDisplay(tpl.deviceType)} \u00b7{" "}
                       {tpl.ports.length === 1
                         ? t("1 port")
                         : t("{n} ports", { n: tpl.ports.length })}

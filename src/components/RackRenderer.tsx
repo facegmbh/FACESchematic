@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type WheelEvent, type MouseEvent } from "react";
 import { useSchematicStore } from "../store";
+import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
 import type { RackData, RackDevicePlacement, RackAccessory, RackDepthConflict, DeviceData, RackElevationPage } from "../types";
 import { resolveDeviceLabel, type SchematicDisplayDefaults } from "../displayName";
 import { contrastingTextColor, CONTRAST_BLACK } from "../colorContrast";
@@ -22,13 +23,14 @@ import {
 } from "../rackUtils";
 import type { ShelfSnapGuides } from "../rackUtils";
 import { computeRackStats, formatStatsLine } from "../rackStats";
-import { SIGNAL_COLORS } from "../types";
 import { ConnectorIcon, getConnectorSpec } from "./connectorIcons";
 import { draggedDeviceHeightU, draggedDeviceNodeId } from "./RackSidebar";
 import FacePlateEditor from "./FacePlateEditor";
 import type { FacePlateLayout } from "../types";
 import { getDevicesInRoom, proposeRackPlacements } from "../rackLink";
 import { useT } from "../i18n";
+import { signalCssColor } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 
 // ── Constants ──────────────────────────────────────────────────────
 
@@ -241,6 +243,7 @@ interface DeviceBlockProps {
 }
 
 function DeviceBlock({ placement, rack, deviceData, isSelected, isDragging, zoom, showFacePlateDetail, schematicDefaults, onSelect, onDragStart, onContextMenu }: DeviceBlockProps) {
+  useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const resolved = resolveDeviceLabel(deviceData, schematicDefaults);
   const label = resolved.text;
   const heightU = inferRackHeightU(deviceData);
@@ -344,7 +347,7 @@ function DeviceBlock({ placement, rack, deviceData, isSelected, isDragging, zoom
       {showConnectors && layoutPorts.map((lp) => {
         const cx = x + (lp.x / 100) * w;
         const cy = y + (lp.y / 100) * h;
-        const sigColor = SIGNAL_COLORS[lp.signalType as keyof typeof SIGNAL_COLORS] ?? "#fff";
+        const sigColor = signalCssColor(lp.signalType);
         return (
           <g key={lp.id} style={{ pointerEvents: "none" }}>
             <ConnectorIcon
@@ -985,6 +988,7 @@ function AccessoryMenu({
   const [depthMm, setDepthMm] = useState<number | undefined>(menu.accessory.shelfDepthMm);
   return (
     <div
+      data-context-menu=""
       className="fixed z-50 bg-white rounded-lg shadow-xl border border-neutral-200 py-1 text-xs min-w-[200px]"
       style={{ left: menu.screenX, top: menu.screenY }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -1204,6 +1208,7 @@ function SlotMenu({
 
   return (
     <div
+      data-context-menu=""
       className="fixed z-50 text-xs"
       style={{ left: menu.screenX, top: menu.screenY }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -1338,6 +1343,19 @@ export default function RackRenderer({ page }: { page: RackElevationPage }) {
   const [shelfOccupantMenu, setShelfOccupantMenu] = useState<{
     screenX: number; screenY: number; placement: RackDevicePlacement; deviceData: DeviceData;
   } | null>(null);
+  // The four rack-view menus share the app-wide one-menu-at-a-time owner: opening any
+  // of them closes the rest (and any canvas or page-tab menu), and a press outside or
+  // Escape closes it (#411).
+  const closeRackMenus = useCallback(() => {
+    setRackContextMenu(null);
+    setSlotContextMenu(null);
+    setAccessoryContextMenu(null);
+    setShelfOccupantMenu(null);
+  }, []);
+  useContextMenuDismiss(
+    !!(rackContextMenu || slotContextMenu || accessoryContextMenu || shelfOccupantMenu),
+    closeRackMenus,
+  );
   // Face-plate editor
   const [facePlateTarget, setFacePlateTarget] = useState<{
     nodeId: string; deviceData: DeviceData;
@@ -2178,6 +2196,7 @@ export default function RackRenderer({ page }: { page: RackElevationPage }) {
       {/* Device context menu */}
       {rackContextMenu && (
         <div
+          data-context-menu=""
           className="fixed z-50 bg-white rounded-lg shadow-xl border border-neutral-200 py-1 text-xs min-w-[160px]"
           style={{ left: rackContextMenu.screenX, top: rackContextMenu.screenY }}
           onMouseDown={(e) => e.stopPropagation()}
@@ -2308,6 +2327,7 @@ export default function RackRenderer({ page }: { page: RackElevationPage }) {
       {/* Shelf-occupant context menu — rotate / remove from shelf / edit device */}
       {shelfOccupantMenu && (
         <div
+          data-context-menu=""
           className="fixed z-50 bg-white rounded-lg shadow-xl border border-neutral-200 py-1 text-xs min-w-[180px]"
           style={{ left: shelfOccupantMenu.screenX, top: shelfOccupantMenu.screenY }}
           onMouseDown={(e) => e.stopPropagation()}

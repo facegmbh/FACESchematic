@@ -47,6 +47,9 @@ export default function ApiPage() {
         <li><code>connectorType</code> — physical connector (e.g. <code>bnc</code>, <code>hdmi</code>, <code>xlr-3</code>,
           {" "}<code>rj45</code>, <code>usb-c</code>) (optional)</li>
         <li><code>section</code> — port group label (optional)</li>
+        <li><code>exclusiveGroup</code> — ports on one device sharing this value are alternative jacks on one signal
+          path, only one of which should be connected (optional) — see{" "}
+          <a href="/device-template-schema">Device Template Schema</a></li>
       </ul>
 
       <h3>GET /templates/:id</h3>
@@ -62,6 +65,35 @@ export default function ApiPage() {
       <p>Returns a sorted array of all distinct <code>deviceType</code> values currently in the database.</p>
       <pre><code>GET https://api.easyschematic.live/templates/device-types</code></pre>
       <pre><code>["adapter", "audio-embedder", "audio-interface", "av-over-ip", "camera", ...]</code></pre>
+
+      <h3>GET /types</h3>
+      <p>
+        Returns the community types that moderators have added on the devices site, on top of the built-in lists:
+        device types, signals and connectors. Each entry has <code>kind</code> (<code>device</code>,
+        {" "}<code>signal</code> or <code>connector</code>), <code>id</code> (the value templates use in
+        {" "}<code>deviceType</code>, a port's <code>signalType</code>, or a port's <code>connectorType</code>),
+        {" "}<code>label</code>, a kind-specific <code>data</code> object, and <code>status</code>
+        {" "}(<code>active</code>, or <code>retired</code> for types no longer offered for new devices but still used by
+        existing ones). Optional <code>?kind=</code> filter. Supports <code>ETag</code> /
+        {" "}<code>If-None-Match</code>.
+      </p>
+      <ul>
+        <li><strong>device</strong>: <code>data.category</code>, optional <code>data.description</code>.</li>
+        <li><strong>signal</strong>: <code>data.color</code> (hex), <code>data.group</code> (one of the signal groups
+          below), <code>data.defaultConnector</code>, <code>data.cable</code> (cable name),
+          {" "}<code>data.cablePrefix</code> (cable-ID prefix, 2–4 capitals), optional <code>data.description</code>.</li>
+        <li><strong>connector</strong>: <code>data.group</code>, <code>data.cable</code>, <code>data.gender</code>
+          {" "}(<code>male</code>, <code>female</code> or <code>none</code>, device side), <code>data.matesWith</code>
+          {" "}(connectors it mates with directly) and <code>data.adaptsTo</code> (connectors it reaches through an
+          adapter cable), optional <code>data.description</code>.</li>
+      </ul>
+      <p>
+        Community signals and connectors are plain types: a community signal connects only to the same signal, and a
+        community connector mates with itself plus whatever its two lists name. Approving a submission whose ports use
+        a signal or connector id that is neither built in nor a community type still succeeds; the response then
+        carries a <code>warnings</code> array naming the unknown ids.
+      </p>
+      <pre><code>GET https://api.easyschematic.live/types?kind=signal</code></pre>
 
       <h3>GET /templates/search-terms</h3>
       <p>Returns a sorted array of all search terms across all templates (lowercase, deduplicated).</p>

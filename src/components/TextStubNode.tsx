@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState, useCallback } from "react";
 import { type NodeProps } from "@xyflow/react";
 import type { TextStubNode as TextStubNodeType, TextStubData, SchematicNode } from "../types";
-import { SIGNAL_COLORS } from "../types";
 import { useSchematicStore, GRID_SIZE } from "../store";
 import { getPortAbsolutePositions } from "../snapUtils";
 import {
@@ -13,6 +12,8 @@ import {
 } from "../textStub";
 import { STUB_H_EST } from "../stubPlacement";
 import { useT } from "../i18n";
+import { signalCssColor } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 
 /** Walk parent chain to compute absolute position. */
 function absolutePos(node: SchematicNode | undefined, nodeMap: Map<string, SchematicNode>): { x: number; y: number } {
@@ -50,6 +51,7 @@ function resolvePortAbs(
 
 function TextStubNodeComponent({ id, data, selected }: NodeProps<TextStubNodeType>) {
   const t = useT();
+  useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const updateTextStubText = useSchematicStore((s) => s.updateTextStubText);
   const pushSnapshot = useSchematicStore((s) => s.pushSnapshot);
   const editingGlobal = useSchematicStore((s) => s.editingNodeId === id);
@@ -119,7 +121,7 @@ function TextStubNodeComponent({ id, data, selected }: NodeProps<TextStubNodeTyp
     };
   }, [id, placed, anchorNodeId, anchorPortId, side]);
 
-  const color = SIGNAL_COLORS[data.signalType] ?? "#999";
+  const color = signalCssColor(data.signalType);
 
   // ---- Inline text editing (double-click or the "Edit Text" context-menu action) ----
   const [draft, setDraft] = useState(data.text);

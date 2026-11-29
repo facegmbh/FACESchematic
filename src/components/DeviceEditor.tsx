@@ -7,10 +7,6 @@ import { buildBulkPorts, type BulkPortSpec } from "../portBulk";
 import { MAX_PORTS } from "../import/validate";
 import { autoNamePorts, duplicatePortLabel } from "../portNaming";
 import {
-  SIGNAL_LABELS,
-  SIGNAL_COLORS,
-  CONNECTOR_LABELS,
-  CONNECTOR_GROUPS,
   type SignalType,
   type ConnectorType,
   type Gender,
@@ -25,7 +21,7 @@ import {
   type DhcpServerConfig,
   type SlotDefinition,
 } from "../types";
-import { CONNECTORS_WITH_GENDER_VARIATION, DEFAULT_CONNECTOR, NETWORK_SIGNAL_TYPES, VIDEO_SIGNAL_TYPES, resolvePortGender, shouldDefaultMultiConnect } from "../connectorTypes";
+import { CONNECTORS_WITH_GENDER_VARIATION, NETWORK_SIGNAL_TYPES, VIDEO_SIGNAL_TYPES, resolvePortGender, shouldDefaultMultiConnect } from "../connectorTypes";
 import { rackUnitLabel } from "../rackUtils";
 import { getBundledTemplates, getTemplateById, getCardsByFamily, fetchTemplates, checkSession, createDraft, createHandoff } from "../templateApi";
 import { getTemplateDrift } from "../templateSync";
@@ -49,44 +45,63 @@ import { symbolLibraryName, symbolLibraryUrl } from "../symbolLibrary";
 import SymbolLibraryPicker from "./SymbolLibraryPicker";
 import { HEADER_COLOR_SWATCH_FALLBACK, headerColorAfterRevert, normalizeHeaderColor, resolveDeviceHeaderColor, type HeaderColorCapture } from "../deviceHeaderColor";
 import { buildDeviceTemplate, buildTemplatePreset, type PortDraft } from "../deviceTemplateBuild";
+import { installedSlotsToDefinitions, slotOwnedPortIds } from "../slotDefinitions";
 import { carriesPowerCapacity } from "../deviceTypeCategories";
-import { visibleSaveActions, SAVE_ACTION_LABELS, SAVE_ACTION_TITLES, type SaveActionId } from "../deviceEditorActions";
+import { editorPortsMatch, visibleSaveActions, SAVE_ACTION_LABELS, SAVE_ACTION_TITLES, type SaveActionId } from "../deviceEditorActions";
 import { visiblePortRowControls, PORT_ROW_CONTROL_TITLES, type PortRowControlId } from "../portRowControls";
 import TemplateProductField from "./TemplateProductField";
+import { normalizeExclusiveGroup } from "../exclusivePorts";
+import { connectorGroups, connectorLabel, connectorsByLabel, defaultConnector, perRegistryVersion, signalCssColor, signalLabel, signalsByLabel } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
+import { NEW_TYPE_OPTION_LABEL, NEW_TYPE_VALUE, requestNewType, useTypeDialogRequest } from "../newTypeRequest";
+import DeviceTypeField from "./DeviceTypeField";
+import {
+  edgesTouching,
+  editorShortcut,
+  emptyHistory,
+  isTextEditingTarget,
+  movePortInList,
+  ownsEditorKey,
+  EDITOR_LAYER_SELECTOR,
+  recordEntry,
+  redoStep,
+  restorePortStructure,
+  restoreSlotStructure,
+  samePortStructure,
+  undoStep,
+  type DeviceSlotSnapshot,
+  type EditorHistory,
+  type EditorHistoryEntry,
+  type EditorShortcut,
+} from "../deviceEditorHistory";
+import { deviceEditorFields, isDeviceEditorDirty, type DeviceEditorFields, type DeviceEditorPorts } from "../deviceEditorDirty";
 
-const ALL_SIGNAL_TYPES = (Object.keys(SIGNAL_LABELS) as SignalType[]).sort(
-  (a, b) => SIGNAL_LABELS[a].localeCompare(SIGNAL_LABELS[b]),
-);
-const ALL_CONNECTOR_TYPES = (Object.keys(CONNECTOR_LABELS) as ConnectorType[]).sort(
-  (a, b) => CONNECTOR_LABELS[a].localeCompare(CONNECTOR_LABELS[b]),
-);
-
-/** Grouped connector dropdown order — preserves CONNECTOR_GROUPS ordering, alphabetizes within each
- *  group, and sweeps any connector missing from CONNECTOR_GROUPS into "Other" so a new ConnectorType
+/** Grouped connector dropdown order — preserves `connectorGroups()` ordering, alphabetizes within each
+ *  group, and sweeps any connector missing from its groups into "Other" so a new ConnectorType
  *  never silently disappears from the dropdown. */
-const CONNECTOR_GROUP_ENTRIES: Array<[string, ConnectorType[]]> = (() => {
-  const groups = Object.entries(CONNECTOR_GROUPS).map(
-    ([name, list]) => [name, [...list].sort((a, b) => CONNECTOR_LABELS[a].localeCompare(CONNECTOR_LABELS[b]))] as [string, ConnectorType[]],
+const connectorGroupEntries: () => Array<[string, ConnectorType[]]> = perRegistryVersion(() => {
+  const groups = Object.entries(connectorGroups()).map(
+    ([name, list]) => [name, [...list].sort((a, b) => connectorLabel(a).localeCompare(connectorLabel(b)))] as [string, ConnectorType[]],
   );
   const grouped = new Set<ConnectorType>(groups.flatMap(([, list]) => list));
-  const orphans = ALL_CONNECTOR_TYPES.filter((c) => !grouped.has(c));
+  const orphans = connectorsByLabel().filter((c) => !grouped.has(c));
   if (orphans.length > 0) {
     const otherIdx = groups.findIndex(([name]) => name === "Other");
     if (otherIdx >= 0) {
       groups[otherIdx] = [
         "Other",
-        [...groups[otherIdx][1], ...orphans].sort((a, b) => CONNECTOR_LABELS[a].localeCompare(CONNECTOR_LABELS[b])),
+        [...groups[otherIdx][1], ...orphans].sort((a, b) => connectorLabel(a).localeCompare(connectorLabel(b))),
       ];
     } else {
-      groups.push(["Other", orphans.sort((a, b) => CONNECTOR_LABELS[a].localeCompare(CONNECTOR_LABELS[b]))]);
+      groups.push(["Other", orphans.sort((a, b) => connectorLabel(a).localeCompare(connectorLabel(b)))]);
     }
   }
   return groups;
-})();
+});
 
 function newPortDraft(direction: PortDirection): PortDraft {
   const signalType: SignalType = "sdi";
-  const connectorType = DEFAULT_CONNECTOR[signalType];
+  const connectorType = defaultConnector(signalType);
   if (direction === "passthrough") {
     return {
       id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -110,6 +125,8 @@ const MIME = "application/easyschematic-port";
 
 export default function DeviceEditor() {
   const t = useT();
+  useTypeRegistryVersion(); // the signal / connector pickers list community types
+  const typeDialogRequest = useTypeDialogRequest(); // "+ New … type" dialog open over the editor
   const editingNodeId = useSchematicStore((s) => s.editingNodeId);
   const wrapDeviceLabels = useSchematicStore((s) => s.wrapDeviceLabels);
   const nodes = useSchematicStore((s) => s.nodes);
@@ -118,7 +135,7 @@ export default function DeviceEditor() {
   const edges = useSchematicStore((s) => s.edges);
   const setEditingNodeId = useSchematicStore((s) => s.setEditingNodeId);
   const setCreatingNodeId = useSchematicStore((s) => s.setCreatingNodeId);
-  const undo = useSchematicStore((s) => s.undo);
+  const discardProvisionalDevice = useSchematicStore((s) => s.discardProvisionalDevice);
   const addCustomTemplate = useSchematicStore((s) => s.addCustomTemplate);
   const updateCustomTemplate = useSchematicStore((s) => s.updateCustomTemplate);
   const propagateTemplateToInstances = useSchematicStore((s) => s.propagateTemplateToInstances);
@@ -132,8 +149,12 @@ export default function DeviceEditor() {
   const templatePresets = useSchematicStore((s) => s.templatePresets);
   const setTemplatePreset = useSchematicStore((s) => s.setTemplatePreset);
   const patchDeviceData = useSchematicStore((s) => s.patchDeviceData);
+  const restoreDeviceSlotState = useSchematicStore((s) => s.restoreDeviceSlotState);
 
   const node = nodes.find((n) => n.id === editingNodeId && n.type === "device") as DeviceNode | undefined;
+  // Set only while THIS editor is showing a device. `editingNodeId` alone is shared with
+  // the Room / Annotation editors and text-stub inline edit.
+  const deviceSessionId = node ? editingNodeId : null;
 
   // Bumped after an in-editor template sync so the metadata effect below re-reads the
   // freshly-synced node.data. The effect is keyed on editingNodeId (which doesn't change
@@ -294,6 +315,16 @@ export default function DeviceEditor() {
   // In-app stand-in for window.confirm() on the "update N other instances?" prompts (#328) —
   // native confirm() clashed with the app's design language and blocked agentic testing.
   const [pendingInstanceUpdate, setPendingInstanceUpdate] = useState<{ message: string; run: () => void } | null>(null);
+  // "Discard changes?" — shown instead of closing when the form has unsaved edits (#413).
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // What the form loaded, for the unsaved-changes check (#413). Re-taken whenever the form
+  // re-syncs from the store (open, in-editor template sync, a card install changing ports).
+  const baselineFieldsRef = useRef<DeviceEditorFields | null>(null);
+  const baselinePortsRef = useRef<DeviceEditorPorts | null>(null);
+  // Form-local structural undo/redo (#412). A ref, not state: nothing renders from it.
+  const historyRef = useRef<EditorHistory<EditorHistoryEntry>>(emptyHistory());
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // Face-plate editor
   const [showFacePlateEditor, setShowFacePlateEditor] = useState(false);
@@ -313,62 +344,67 @@ export default function DeviceEditor() {
     const tpl = node.data.templateId
       ? getTemplateById(node.data.templateId, customTemplates)
       : undefined;
-    setLabel(node.data.label);
-    setShortName(node.data.shortName ?? "");
-    setUseShortName(node.data.useShortName);
-    setWrapLabelState(node.data.wrapLabel);
-    setHostname(node.data.hostname ?? "");
-    setDeviceType(node.data.deviceType);
-    setManufacturer(node.data.manufacturer ?? "");
-    setModelNumber(node.data.modelNumber ?? "");
-    setReferenceUrl(node.data.referenceUrl ?? tpl?.referenceUrl ?? "");
-    setInstallCable(node.data.installCable ?? tpl?.installCable ?? "");
-    setInstallNotes(node.data.installNotes ?? tpl?.installNotes ?? "");
-    setSpeakerLoad(node.data.speakerLoad ?? tpl?.speakerLoad);
-    setAmpLoad(node.data.ampLoad ?? tpl?.ampLoad);
-    const ps = node.data.planSymbol ?? tpl?.planSymbol;
-    setPlanShape(ps?.shape ?? "");
-    setPlanColor(ps?.color ?? "");
-    setPlanGlyph(ps?.glyph ?? "");
-    setPlanImage(ps?.imageSrc ?? "");
-    setPlanLibraryId(ps?.libraryId ?? "");
-    setPlanOutline(ps?.outlineColor ?? "");
-    setPlanOutlineWidth(ps?.outlineWidthMm === undefined ? "" : String(ps.outlineWidthMm));
-    setCategory(node.data.category ?? tpl?.category ?? "");
-    setColor(node.data.color);
-    setHeaderColor(node.data.headerColor);
+    const init = deviceEditorFields(node.data, tpl);
+    baselineFieldsRef.current = init;
+    // A different device, or the form just re-read this one from the store: earlier undo
+    // steps no longer describe what's on screen (#412).
+    historyRef.current = emptyHistory();
+    setConfirmDiscard(false);
+    setLabel(init.label);
+    setShortName(init.shortName);
+    setUseShortName(init.useShortName);
+    setWrapLabelState(init.wrapLabel);
+    setHostname(init.hostname);
+    setDeviceType(init.deviceType);
+    setManufacturer(init.manufacturer);
+    setModelNumber(init.modelNumber);
+    setReferenceUrl(init.referenceUrl);
+    setInstallCable(init.installCable);
+    setInstallNotes(init.installNotes);
+    setSpeakerLoad(init.speakerLoad);
+    setAmpLoad(init.ampLoad);
+    setPlanShape(init.planShape);
+    setPlanColor(init.planColor);
+    setPlanGlyph(init.planGlyph);
+    setPlanImage(init.planImage);
+    setPlanLibraryId(init.planLibraryId);
+    setPlanOutline(init.planOutline);
+    setPlanOutlineWidth(init.planOutlineWidth);
+    setCategory(init.category);
+    setColor(init.color);
+    setHeaderColor(init.headerColor);
     setHeaderColorEdited(false);
-    setKnxAddress(node.data.knxAddress ?? "");
-    setDaliAddress(node.data.daliAddress ?? "");
-    setBusAddress(node.data.busAddress ?? "");
-    setOdooLink(node.data.odoo);
-    setAssetCode(node.data.odoo?.assetCode ?? "");
-    setShowAllPorts(node.data.showAllPorts ?? false);
+    setKnxAddress(init.knxAddress);
+    setDaliAddress(init.daliAddress);
+    setBusAddress(init.busAddress);
+    setOdooLink(init.odooLink);
+    setAssetCode(init.assetCode);
+    setShowAllPorts(init.showAllPorts);
     setPortVisOpen(false);
-    setDhcpServer(node.data.dhcpServer ? { ...node.data.dhcpServer } : undefined);
-    setPowerDrawW(node.data.powerDrawW);
-    setPowerCapacityW(node.data.powerCapacityW);
-    setVoltage(node.data.voltage);
-    setProtectionClass(node.data.protectionClass);
-    setThermalBtuh(node.data.thermalBtuh);
-    setPoeBudgetW(node.data.poeBudgetW);
-    setPoeDrawW(node.data.poeDrawW);
-    setUnitCost(node.data.unitCost);
-    setSerialNumber(node.data.serialNumber ?? "");
-    setNote(node.data.note ?? "");
-    setIsSpare(node.data.isSpare ?? false);
-    setProcurementSource(node.data.procurementSource);
-    setHeightMm(node.data.heightMm);
-    setWidthMm(node.data.widthMm);
-    setDepthMm(node.data.depthMm);
-    setWeightKg(node.data.weightKg);
-    setRackForm(node.data.rackForm);
-    setIsCableAccessory(node.data.isCableAccessory ?? false);
-    setIntegratedWithCable(node.data.integratedWithCable ?? false);
-    setIsVenueProvided(node.data.isVenueProvided ?? false);
-    setAdapterVisibility(node.data.adapterVisibility ?? "default");
-    setAuxiliaryData(normalizeAuxRows(node.data.auxiliaryData));
-    setSearchTermsRaw((node.data.searchTerms ?? []).join(", "));
+    setDhcpServer(init.dhcpServer);
+    setPowerDrawW(init.powerDrawW);
+    setPowerCapacityW(init.powerCapacityW);
+    setVoltage(init.voltage);
+    setProtectionClass(init.protectionClass);
+    setThermalBtuh(init.thermalBtuh);
+    setPoeBudgetW(init.poeBudgetW);
+    setPoeDrawW(init.poeDrawW);
+    setUnitCost(init.unitCost);
+    setSerialNumber(init.serialNumber);
+    setNote(init.note);
+    setIsSpare(init.isSpare);
+    setProcurementSource(init.procurementSource);
+    setHeightMm(init.heightMm);
+    setWidthMm(init.widthMm);
+    setDepthMm(init.depthMm);
+    setWeightKg(init.weightKg);
+    setRackForm(init.rackForm);
+    setIsCableAccessory(init.isCableAccessory);
+    setIntegratedWithCable(init.integratedWithCable);
+    setIsVenueProvided(init.isVenueProvided);
+    setAdapterVisibility(init.adapterVisibility);
+    setAuxiliaryData(init.auxiliaryData);
+    setSearchTermsRaw(init.searchTermsRaw);
   }, [editingNodeId, syncNonce]);
   /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
@@ -405,6 +441,7 @@ export default function DeviceEditor() {
       usbcPowerDrawW: p.usbcPowerDrawW,
       linkSpeed: p.linkSpeed,
       flipped: p.flipped,
+      exclusiveGroup: p.exclusiveGroup,
       addressable: p.addressable,
       rearConnectorType: p.rearConnectorType,
       rearGender: p.rearGender,
@@ -418,6 +455,8 @@ export default function DeviceEditor() {
       sameNode ? [...synced, ...prev.filter((p) => p.id.startsWith("draft-"))] : synced,
     );
     setHiddenPorts(node.data.hiddenPorts ?? []);
+    // The store's ports are what Apply would leave untouched; carried-over drafts are not.
+    baselinePortsRef.current = { ports: synced, hiddenPorts: node.data.hiddenPorts ?? [] };
   }, [editingNodeId, portSignature]);
   /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
@@ -440,8 +479,10 @@ export default function DeviceEditor() {
     // provisional-undo branch and revert the user's just-saved data.
     const { editingNodeId: eId, creatingNodeId: cId } = useSchematicStore.getState();
     if (eId && eId === cId) {
-      // Provisional node — user cancelled without saving, undo the addDevice
-      undo();
+      // Provisional node — user cancelled without saving: take the device back off the
+      // schematic. Not a single undo(): slot edits (and editor undo of them) push canvas
+      // steps of their own, so the placement isn't necessarily on top (#413).
+      discardProvisionalDevice(eId);
       setCreatingNodeId(null);
     }
     // Reset the port-sync session marker so REOPENING this device does a clean
@@ -451,8 +492,14 @@ export default function DeviceEditor() {
     // were already either committed (under new IDs) or discarded, so re-merging
     // them duplicates ports on every Apply→reopen cycle.
     syncedPortsNodeRef.current = null;
+    // Apply and Cancel both end the editor's undo history (#412), and the dirty baseline
+    // goes with the session so nothing can read a stale one (#413).
+    historyRef.current = emptyHistory();
+    baselineFieldsRef.current = null;
+    baselinePortsRef.current = null;
+    setConfirmDiscard(false);
     setEditingNodeId(null);
-  }, [undo, setCreatingNodeId, setEditingNodeId]);
+  }, [discardProvisionalDevice, setCreatingNodeId, setEditingNodeId]);
 
   // Build the DeviceData for the node under edit from the current form state. `overrides`
   // let the template-update flows re-point templateId / bump templateVersion on the edited
@@ -537,6 +584,8 @@ export default function DeviceEditor() {
       ...(adapterVisibility !== "default" ? { adapterVisibility } : {}),
       ...(existing?.baseLabel ? { baseLabel: existing.baseLabel } : {}),
       ...(existing?.slots ? { slots: existing.slots } : {}),
+      // Width mode isn't on the form; keep whatever the device has (#418).
+      ...(existing?.fitWidth ? { fitWidth: true } : {}),
       ...((() => {
         const trimmed = trimTrailingEmpty(auxiliaryData);
         return trimmed.some((r) => r.text.trim()) ? { auxiliaryData: trimmed } : {};
@@ -561,13 +610,13 @@ export default function DeviceEditor() {
   // and the stashed instance update is dropped without ever running. (window.confirm()
   // got this for free by blocking the page — #328.)
   const onCtrlEnter = useCallback((e: React.KeyboardEvent) => {
-    if (pendingInstanceUpdate) return;
+    if (pendingInstanceUpdate || confirmDiscard) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
       handleSave();
     }
-  }, [handleSave, pendingInstanceUpdate]);
+  }, [handleSave, pendingInstanceUpdate, confirmDiscard]);
 
   // What a template-family save should record as the header color. `savedHeaderColor` is
   // whatever the object being written already carried, so updating a template that owns a
@@ -743,17 +792,27 @@ export default function DeviceEditor() {
   }, [node, editingNodeId, label, nodes, buildTemplateFromForm, addCustomTemplate, buildDeviceData, updateDevice, setCreatingNodeId, propagateTemplateToInstances, addToast, close]);
 
   const handleSubmitToCommunity = useCallback(async () => {
+    // A card installed in one of this device's slots is not part of the hardware being
+    // submitted: its ports stay out of the chassis' port list (the library card carries them).
+    const cardPortIds = slotOwnedPortIds(node?.data.slots);
     const finalPorts: Port[] = ports
-      .filter((p) => p.label.trim())
+      .filter((p) => p.label.trim() && !cardPortIds.has(p.id))
       .map((p, i) => ({
         ...p,
         id: `tpl-${i}`,
         label: p.label.trim(),
       }));
 
-    if (finalPorts.length === 0) return;
-
     const existing = node?.data;
+    const slotDefs = installedSlotsToDefinitions(existing?.slots, { keepCard: () => false });
+    // A modular frame whose only ports come from its cards is still a valid submission — its
+    // slots are the point. A device with neither has nothing to submit; say so (it used to
+    // just do nothing).
+    if (finalPorts.length === 0 && slotDefs.length === 0) {
+      addToast(t("Add at least one port or expansion slot before submitting this device"), "info");
+      return;
+    }
+
     let dt = deviceType.trim() || "custom";
     if (dt.startsWith("custom-")) dt = "";
 
@@ -775,7 +834,11 @@ export default function DeviceEditor() {
       ...(ampLoad ? { ampLoad } : {}),
       ...(planSymbolSpec ? { planSymbol: planSymbolSpec } : {}),
       ...(category.trim() ? { category: category.trim() } : {}),
-      ...(existing?.slots ? { slots: existing.slots } : {}),
+      // The API takes slot definitions ({ id, label, slotFamily }), not this device's installed
+      // slots ({ slotId, portIds, … }) — sending those failed with "slots[0].id must be a
+      // string" (#427). Only the chassis' own slots, and no default cards: the card you fitted
+      // is your configuration, not what the hardware ships with.
+      ...(slotDefs.length > 0 ? { slots: slotDefs } : {}),
       ...(existing?.slotFamily ? { slotFamily: existing.slotFamily } : {}),
       ...(hostname.trim() ? { hostname: hostname.trim() } : {}),
       ...(powerDrawW != null ? { powerDrawW } : {}),
@@ -820,7 +883,7 @@ export default function DeviceEditor() {
     } catch (e) {
       console.error("Failed to create draft:", e);
     }
-  }, [ports, label, shortName, deviceType, color, headerColor, node, hostname, poeBudgetW, poeDrawW, unitCost, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, planSymbolSpec, category, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, auxiliaryData, searchTermsRaw]);
+  }, [ports, label, shortName, deviceType, color, headerColor, node, hostname, poeBudgetW, poeDrawW, unitCost, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, planSymbolSpec, category, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, auxiliaryData, searchTermsRaw, addToast]);
 
   const handleSaveAsPreset = useCallback(() => {
     if (!editingNodeId || !node?.data.templateId) return;
@@ -858,6 +921,9 @@ export default function DeviceEditor() {
       const byLabel = existingPorts.find((dp) => !dp.templatePortId && dp.label === tp.label && !usedDeviceIds.has(dp.id));
       return byLabel?.id;
     };
+    // A revert replaces the whole form, not just ports; earlier steps would restore a
+    // half-reverted mix, so it starts a fresh history (#412).
+    historyRef.current = emptyHistory();
     setPorts(tpl.ports.map((p) => {
       const deviceId = matchDeviceId(p);
       if (deviceId) usedDeviceIds.add(deviceId);
@@ -880,6 +946,7 @@ export default function DeviceEditor() {
         usbcPowerDrawW: p.usbcPowerDrawW,
         linkSpeed: p.linkSpeed,
         flipped: p.flipped,
+        exclusiveGroup: p.exclusiveGroup,
         addressable: p.addressable,
       };
     }));
@@ -938,6 +1005,7 @@ export default function DeviceEditor() {
     const preset = templatePresets[node.data.templateId];
     if (!preset) return;
 
+    historyRef.current = emptyHistory(); // see handleRevertToTemplate (#412)
     setPorts(preset.ports.map((p) => ({
       id: p.id,
       label: p.label,
@@ -955,6 +1023,7 @@ export default function DeviceEditor() {
       usbcPowerDrawW: p.usbcPowerDrawW,
       linkSpeed: p.linkSpeed,
       flipped: p.flipped,
+      exclusiveGroup: p.exclusiveGroup,
       addressable: p.addressable,
     })));
     setHiddenPorts(preset.hiddenPorts ?? []);
@@ -968,11 +1037,20 @@ export default function DeviceEditor() {
     setHeaderColorEdited(false);
   }, [node, templatePresets, customTemplates, projectHeaderColor, appHeaderColor]);
 
+  // Structural port edits record the list from before the change on the editor's own
+  // undo stack (#412); per-field edits (updatePort) deliberately don't.
+  const recordPortsChange = () => {
+    historyRef.current = recordEntry(historyRef.current, { kind: "ports", ports });
+  };
+
   const addPort = (direction: PortDirection) => {
+    recordPortsChange();
     setPorts([...ports, newPortDraft(direction)]);
   };
 
   const removePort = (id: string) => {
+    if (!ports.some((p) => p.id === id)) return;
+    recordPortsChange();
     setPorts(ports.filter((p) => p.id !== id));
   };
 
@@ -980,6 +1058,8 @@ export default function DeviceEditor() {
   // after the original. The clone gets a fresh draft id (so it saves as a new
   // port) and a uniquified name derived from the source (e.g. "Input 1" → "Input 2").
   const duplicatePort = (id: string) => {
+    if (!ports.some((p) => p.id === id)) return;
+    recordPortsChange();
     setPorts((prev) => {
       const idx = prev.findIndex((p) => p.id === id);
       if (idx === -1) return prev;
@@ -998,8 +1078,9 @@ export default function DeviceEditor() {
     });
   };
 
+  // Functional: a "+ New … type" pick lands after the create dialog closes.
   const updatePort = (id: string, updates: Partial<PortDraft>) => {
-    setPorts(ports.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+    setPorts((ps) => ps.map((p) => (p.id === id ? { ...p, ...updates } : p)));
   };
 
   const bulkAddPorts = (spec: BulkPortSpec) => {
@@ -1008,46 +1089,141 @@ export default function DeviceEditor() {
     if (count < 1) return;
     const stamp = Date.now();
     const newPorts = buildBulkPorts({ ...spec, start: Math.floor(spec.start), count }, (i) => `draft-${stamp}-${Math.random().toString(36).slice(2, 6)}-${i}`);
+    recordPortsChange();
     setPorts([...ports, ...newPorts]);
   };
 
-  // Drag-and-drop: move a port to a new position/section
-  const movePortTo = useCallback(
-    (portId: string, targetDirection: PortDirection, targetIndex: number) => {
-      setPorts((prev) => {
-        const port = prev.find((p) => p.id === portId);
-        if (!port) return prev;
-
-        const without = prev.filter((p) => p.id !== portId);
-        const updated = { ...port, direction: targetDirection };
-
-        const sectionPorts = without.filter((p) => p.direction === targetDirection);
-        const insertAfterId = targetIndex > 0 ? sectionPorts[targetIndex - 1]?.id : null;
-
-        if (sectionPorts.length === 0 || targetIndex === 0) {
-          const firstOfSection = without.findIndex((p) => p.direction === targetDirection);
-          if (firstOfSection === -1) {
-            return [...without, updated];
-          }
-          without.splice(firstOfSection, 0, updated);
-          return [...without];
-        }
-
-        const insertAfterIdx = without.findIndex((p) => p.id === insertAfterId);
-        without.splice(insertAfterIdx + 1, 0, updated);
-        return [...without];
-      });
-    },
-    [],
-  );
-
+  // Drag-and-drop: move a port to a new position/section. A drop back where it started
+  // isn't a change and doesn't take an undo step.
   const handleDragEnd = useCallback(() => {
     if (draggedPortId && dropTarget) {
-      movePortTo(draggedPortId, dropTarget.direction, dropTarget.index);
+      const next = movePortInList(ports, draggedPortId, dropTarget.direction, dropTarget.index);
+      if (!samePortStructure(ports, next)) {
+        historyRef.current = recordEntry(historyRef.current, { kind: "ports", ports });
+        setPorts(next);
+      }
     }
     setDraggedPortId(null);
     setDropTarget(null);
-  }, [draggedPortId, dropTarget, movePortTo]);
+  }, [draggedPortId, dropTarget, ports]);
+
+  // Snapshot of the store-side state an expansion-slot edit touches. Slot edits write to
+  // the store straight away (they always have), so their undo step restores it there.
+  const captureSlotState = useCallback((): DeviceSlotSnapshot | null => {
+    if (!editingNodeId) return null;
+    const s = useSchematicStore.getState();
+    const n = s.nodes.find((x) => x.id === editingNodeId && x.type === "device") as DeviceNode | undefined;
+    if (!n) return null;
+    return { slots: n.data.slots, ports: n.data.ports, edges: edgesTouching(s.edges, editingNodeId) };
+  }, [editingNodeId]);
+
+  const recordSlotChange = useCallback(() => {
+    const snap = captureSlotState();
+    if (snap) historyRef.current = recordEntry(historyRef.current, { kind: "slots", ...snap });
+  }, [captureSlotState]);
+
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y inside the editor (#412).
+  const applyHistoryStep = (direction: "undo" | "redo") => {
+    const capture = (entry: EditorHistoryEntry): EditorHistoryEntry => {
+      if (entry.kind === "ports") return { kind: "ports", ports };
+      const snap = captureSlotState();
+      return snap ? { kind: "slots", ...snap } : entry;
+    };
+    const step = direction === "undo"
+      ? undoStep(historyRef.current, capture)
+      : redoStep(historyRef.current, capture);
+    if (!step) return;
+    historyRef.current = step.history;
+    const r = step.restore;
+    if (r.kind === "ports") {
+      setPorts(restorePortStructure(r.ports, ports));
+    } else if (editingNodeId) {
+      restoreDeviceSlotState(editingNodeId, {
+        slots: restoreSlotStructure(r.slots, captureSlotState()?.slots),
+        ports: r.ports,
+        edges: r.edges,
+      });
+    }
+  };
+
+  // Current form values, in the same shape `deviceEditorFields` loads them in (#413).
+  const currentFields = (): DeviceEditorFields => ({
+    label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber,
+    referenceUrl, category, color, headerColor, showAllPorts, dhcpServer, powerDrawW,
+    powerCapacityW, voltage, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note,
+    isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm,
+    isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData,
+    searchTermsRaw,
+    installCable, installNotes, speakerLoad, ampLoad, planShape, planColor, planGlyph, planImage,
+    planLibraryId, planOutline, planOutlineWidth, knxAddress, daliAddress, busAddress, odooLink,
+    assetCode, protectionClass,
+  });
+
+  // Cancel, ×, Esc and a click outside all come through here: they close straight away
+  // when nothing has changed, and ask first when closing would throw edits away (#413).
+  const requestClose = () => {
+    const fields = baselineFieldsRef.current;
+    const portsBase = baselinePortsRef.current;
+    const dirty = !!fields && !!portsBase && isDeviceEditorDirty(
+      { fields, ports: portsBase },
+      { fields: currentFields(), ports: { ports, hiddenPorts } },
+    );
+    if (dirty) setConfirmDiscard(true);
+    else close();
+  };
+
+  // Editor keys: Esc, and Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y. Listened for on the
+  // window in the capture phase — with nothing focused the key's target is <body>, which
+  // no handler inside the dialog would ever see but the canvas undo shortcut would.
+  const handleShortcut = (shortcut: EditorShortcut, e: KeyboardEvent) => {
+    const el = e.target instanceof Element ? e.target : null;
+    const editor = wrapperRef.current;
+    // The key belongs to the editor only when its nearest marked layer is the editor
+    // itself — a dialog stacked on top (discard / instance prompts, card creator, template
+    // sync, face-plate editor, the custom-type dialog, …) handles its own keys. A target in
+    // no layer (body, or the canvas device just double-clicked) is the editor's unless one
+    // of those dialogs is open. No editor rendered → nothing is ours.
+    const nestedOpen = !!typeDialogRequest || !!editor?.querySelector(EDITOR_LAYER_SELECTOR);
+    if (!ownsEditorKey({ editor, targetLayer: el?.closest(EDITOR_LAYER_SELECTOR) ?? null, nestedOpen })) return;
+    if (shortcut === "close") {
+      if (saveMenuOpen) return; // the split-button menu closes itself on Esc
+      e.preventDefault();
+      e.stopPropagation();
+      if (auxFieldMenuIdx !== null) setAuxFieldMenuIdx(null);
+      else requestClose();
+      return;
+    }
+    // Typing undo stays with the field (the canvas shortcut skips text fields too).
+    if (isTextEditingTarget(el)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    applyHistoryStep(shortcut);
+  };
+  const shortcutRef = useRef(handleShortcut);
+  useEffect(() => {
+    shortcutRef.current = handleShortcut;
+  });
+  useEffect(() => {
+    if (!deviceSessionId) return;
+    const onKey = (e: KeyboardEvent) => {
+      const shortcut = editorShortcut(e);
+      if (shortcut) shortcutRef.current(shortcut, e);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [deviceSessionId]);
+
+  // Opening by double-click leaves focus on the device on the canvas, behind the dialog.
+  // Pull it into the editor so the first Esc / Ctrl+Z lands here — but only from outside
+  // the editor, never out of a field or a dialog already open over it.
+  useEffect(() => {
+    if (!deviceSessionId) return;
+    const editor = wrapperRef.current;
+    const active = document.activeElement;
+    if (!editor || (active && editor.contains(active))) return;
+    if (active instanceof Element && active.closest(EDITOR_LAYER_SELECTOR)) return;
+    panelRef.current?.focus({ preventScroll: true });
+  }, [deviceSessionId]);
 
   // Dirty detection: compare current editor state against the effective default
   // (preset if one exists, otherwise raw template)
@@ -1062,17 +1238,7 @@ export default function DeviceEditor() {
     const tpl = getTemplateById(templateId, customTemplates);
     const preset = templatePresets[templateId];
 
-    const portsMatch = (a: PortDraft[], b: Port[]) => {
-      if (a.length !== b.length) return false;
-      return a.every((ap, i) => {
-        const bp = b[i];
-        return ap.label === bp.label &&
-          ap.signalType === bp.signalType &&
-          ap.direction === bp.direction &&
-          (ap.connectorType ?? undefined) === (bp.connectorType ?? undefined) &&
-          (ap.section ?? undefined) === (bp.section ?? undefined);
-      });
-    };
+    const portsMatch = editorPortsMatch;
 
     const isUserTemplate = customTemplates.some((t) => t.id === templateId);
 
@@ -1154,15 +1320,17 @@ export default function DeviceEditor() {
   const passthroughPorts = ports.filter((p) => p.direction === "passthrough");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onMouseDown={(e) => { if (e.target === e.currentTarget && !saveMenuOpen) close(); }} onKeyDownCapture={onCtrlEnter}>
+    <div data-editor-layer className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" ref={wrapperRef} onMouseDown={(e) => { if (e.target === e.currentTarget && !saveMenuOpen) requestClose(); }} onKeyDownCapture={onCtrlEnter}>
       <div
-        className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg shadow-2xl w-[760px] max-w-[92vw] max-h-[85vh] flex flex-col"
+        ref={panelRef}
+        tabIndex={-1}
+        className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded-lg shadow-2xl w-[760px] max-w-[92vw] max-h-[85vh] flex flex-col outline-none"
       >
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
           <h2 className="text-sm font-semibold text-[var(--color-text-heading)]">{t("Device Properties")}</h2>
           <button
-            onClick={close}
+            onClick={requestClose}
             className="text-[var(--color-text-muted)] hover:text-[var(--color-text-heading)] text-lg leading-none cursor-pointer"
           >
             &times;
@@ -1252,11 +1420,12 @@ export default function DeviceEditor() {
               </label>
             </div>
             <Field label={t("Device Type")}>
-              <input
-                className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-2 py-1.5 text-xs text-[var(--color-text-heading)] outline-none focus:border-blue-500"
+              <DeviceTypeField
                 value={deviceType}
-                onChange={(e) => setDeviceType(e.target.value)}
-                placeholder={t("e.g. camera")}
+                onChange={(type, cat) => {
+                  setDeviceType(type);
+                  if (cat && cat !== "Other") setCategory((c) => c || cat);
+                }}
               />
             </Field>
             <Field label={t("Manufacturer")}>
@@ -1594,45 +1763,54 @@ export default function DeviceEditor() {
             setOpen={setPortVisOpen}
           />
 
-          <PortSection
-            title={deviceType === "patch-panel" ? t("Rear") : t("Inputs")}
-            direction="input"
-            deviceType={deviceType}
-            ports={inputs}
-            onAdd={() => addPort("input")}
-            onBulkAdd={bulkAddPorts}
-            bulkRoom={Math.max(0, MAX_PORTS - ports.length)}
-            onRemove={removePort}
-            onDuplicate={duplicatePort}
-            onUpdate={updatePort}
-            draggedPortId={draggedPortId}
-            setDraggedPortId={setDraggedPortId}
-            dropTarget={dropTarget}
-            setDropTarget={setDropTarget}
-            onDragEnd={handleDragEnd}
-            hiddenPorts={hiddenPorts}
-            setHiddenPorts={setHiddenPorts}
-          />
+          {/* A patch panel's circuits are passthrough ports (one rear + front jack pair each).
+              The separate Rear/Front lists are the legacy paired-port model the Patch Bay
+              can't patch through, so on a panel they only show here when it already has such
+              ports — otherwise they're the obvious-looking wrong place to start (#424). An
+              empty one collapses to the "Other ports" row under Passthrough Circuits. */}
+          {(deviceType !== "patch-panel" || inputs.length > 0) && (
+            <PortSection
+              title={deviceType === "patch-panel" ? t("Rear") : t("Inputs")}
+              direction="input"
+              deviceType={deviceType}
+              ports={inputs}
+              onAdd={() => addPort("input")}
+              onBulkAdd={bulkAddPorts}
+              bulkRoom={Math.max(0, MAX_PORTS - ports.length)}
+              onRemove={removePort}
+              onDuplicate={duplicatePort}
+              onUpdate={updatePort}
+              draggedPortId={draggedPortId}
+              setDraggedPortId={setDraggedPortId}
+              dropTarget={dropTarget}
+              setDropTarget={setDropTarget}
+              onDragEnd={handleDragEnd}
+              hiddenPorts={hiddenPorts}
+              setHiddenPorts={setHiddenPorts}
+            />
+          )}
 
-          <PortSection
-            title={deviceType === "patch-panel" ? t("Front") : t("Outputs")}
-            direction="output"
-            deviceType={deviceType}
-            ports={outputs}
-            onAdd={() => addPort("output")}
-            onBulkAdd={bulkAddPorts}
-            bulkRoom={Math.max(0, MAX_PORTS - ports.length)}
-            onRemove={removePort}
-            onDuplicate={duplicatePort}
-            onUpdate={updatePort}
-            draggedPortId={draggedPortId}
-            setDraggedPortId={setDraggedPortId}
-            dropTarget={dropTarget}
-            setDropTarget={setDropTarget}
-            onDragEnd={handleDragEnd}
-            hiddenPorts={hiddenPorts}
-            setHiddenPorts={setHiddenPorts}
-          />
+          {(deviceType !== "patch-panel" || outputs.length > 0) && (
+            <PortSection
+              title={deviceType === "patch-panel" ? t("Front") : t("Outputs")}
+              direction="output"
+              deviceType={deviceType}
+              ports={outputs}
+              onAdd={() => addPort("output")}
+              onBulkAdd={bulkAddPorts}
+              bulkRoom={Math.max(0, MAX_PORTS - ports.length)}
+              onRemove={removePort}
+              onDuplicate={duplicatePort}
+              onUpdate={updatePort}
+              draggedPortId={draggedPortId}
+              setDraggedPortId={setDraggedPortId}
+              dropTarget={dropTarget}
+              setDropTarget={setDropTarget}
+              onDragEnd={handleDragEnd}
+              hiddenPorts={hiddenPorts}
+              setHiddenPorts={setHiddenPorts}
+            />
+          )}
 
           {(deviceType !== "patch-panel" || bidir.length > 0) && (
             <PortSection
@@ -1662,6 +1840,9 @@ export default function DeviceEditor() {
               direction="passthrough"
               deviceType={deviceType}
               ports={passthroughPorts}
+              hint={deviceType === "patch-panel"
+                ? t("Each circuit is one jack pair: a rear (field) connector and a front (patch) connector. Use + Bulk Add to build the whole panel, then Save as User Template to offer it in the Patch Bay's + Add panel list.")
+                : undefined}
               onAdd={() => addPort("passthrough")}
               onBulkAdd={bulkAddPorts}
               bulkRoom={Math.max(0, MAX_PORTS - ports.length)}
@@ -1676,6 +1857,38 @@ export default function DeviceEditor() {
               hiddenPorts={hiddenPorts}
               setHiddenPorts={setHiddenPorts}
             />
+          )}
+
+          {/* Patch panel with an empty Rear and/or Front list: keep those reachable for the
+              ports that aren't circuits (IEC inlet, control / network port) and for extending a
+              legacy paired panel — collapsed, and below the circuits so those stay the first
+              step (#424). Adding one opens the regular section above. */}
+          {deviceType === "patch-panel" && (inputs.length === 0 || outputs.length === 0) && (
+            <div className="flex items-center justify-between" data-testid="patch-panel-other-ports">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-muted)]">
+                {t("Other ports (power, control, network)")}
+              </span>
+              <div className="flex items-center gap-2">
+                {inputs.length === 0 && (
+                  <button
+                    onClick={() => addPort("input")}
+                    className="text-[10px] text-blue-600 hover:text-blue-500 cursor-pointer"
+                    title={t("Add an input port (listed under Rear)")}
+                  >
+                    {t("+ Input")}
+                  </button>
+                )}
+                {outputs.length === 0 && (
+                  <button
+                    onClick={() => addPort("output")}
+                    className="text-[10px] text-blue-600 hover:text-blue-500 cursor-pointer"
+                    title={t("Add an output port (listed under Front)")}
+                  >
+                    {t("+ Output")}
+                  </button>
+                )}
+              </div>
+            </div>
           )}
 
           {/* Hostname */}
@@ -1852,6 +2065,7 @@ export default function DeviceEditor() {
                 nodeId={node.id}
                 installedSlots={node.data.slots ?? []}
                 slotDefs={slotDefs}
+                onBeforeChange={recordSlotChange}
               />
             );
           })()}
@@ -2276,7 +2490,7 @@ export default function DeviceEditor() {
           </div>
           <div className="flex-1" />
           <button
-            onClick={close}
+            onClick={requestClose}
             className="px-3 py-1.5 text-xs rounded bg-[var(--color-surface)] text-[var(--color-text)] hover:text-[var(--color-text-heading)] border border-[var(--color-border)] transition-colors cursor-pointer"
           >
             {t("Cancel")}
@@ -2329,6 +2543,17 @@ export default function DeviceEditor() {
           onCancel={() => setPendingInstanceUpdate(null)}
         />
       )}
+      {confirmDiscard && (
+        <ConfirmDialog
+          title={t("Discard changes?")}
+          message={t("This device has changes that haven't been applied. Close the editor and discard them?")}
+          confirmLabel={t("Discard")}
+          cancelLabel={t("Keep editing")}
+          initialFocus="cancel"
+          onConfirm={close}
+          onCancel={() => setConfirmDiscard(false)}
+        />
+      )}
     </div>
   );
 }
@@ -2346,30 +2571,80 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function BulkAddForm({
   direction,
+  deviceType,
   onBulkAdd,
   bulkRoom,
   onClose,
 }: {
   direction: PortDirection;
+  /** Picks the passthrough defaults: wall plates terminate on solder cups at the rear. */
+  deviceType: string;
   onBulkAdd: (spec: BulkPortSpec) => void;
   bulkRoom: number;
   onClose: () => void;
 }) {
   const t = useT();
-  const [prefix, setPrefix] = useState("Input");
+  useTypeRegistryVersion(); // the signal / connector pickers list community types
+  // Passthrough circuits (patch panels, wall plates) get the library panels' per-face
+  // shape — a rear and a front connector — with the signal inheriting from the connection
+  // unless one is picked (#424). Wall plates default the rear to solder cups, as the
+  // library's wall plates (wallPlatePorts) do.
+  const passthrough = direction === "passthrough";
+  const [prefix, setPrefix] = useState(passthrough ? "Port" : "Input");
   const [start, setStart] = useState(1);
   const [end, setEnd] = useState(8);
   const [signalType, setSignalType] = useState<SignalType>("sdi");
-  const [connectorType, setConnectorType] = useState<ConnectorType>(DEFAULT_CONNECTOR["sdi"]);
+  const [inheritsSignal, setInheritsSignal] = useState(passthrough);
+  const [connectorType, setConnectorType] = useState<ConnectorType>(
+    passthrough ? (deviceType === "wall-plate" ? "solder-cup" : "rj45") : defaultConnector("sdi"),
+  );
+  const [frontConnectorType, setFrontConnectorType] = useState<ConnectorType>(passthrough ? "rj45" : defaultConnector("sdi"));
   const [spaceBeforeNumber, setSpaceBeforeNumber] = useState(true);
   const [section, setSection] = useState("");
 
   const handleSubmit = () => {
     const count = end - start + 1;
     if (count < 1 || !prefix.trim() || bulkRoom < 1) return;
-    onBulkAdd({ direction, prefix: prefix.trim(), start, count, signalType, connectorType, section: section.trim() || undefined, spaceBeforeNumber });
+    onBulkAdd({
+      direction, prefix: prefix.trim(), start, count, signalType, connectorType, section: section.trim() || undefined, spaceBeforeNumber,
+      ...(passthrough ? { inheritsSignal, rearConnectorType: connectorType, frontConnectorType } : {}),
+    });
     onClose();
   };
+
+  // `connectorType` doubles as the rear face for passthrough; the front follows it until
+  // the user picks a different front connector.
+  const pickRear = (next: ConnectorType) => {
+    if (frontConnectorType === connectorType) setFrontConnectorType(next);
+    setConnectorType(next);
+  };
+
+  const connectorSelect = (
+    value: ConnectorType,
+    onPick: (c: ConnectorType) => void,
+    title: string,
+  ) => (
+    <select
+      className="bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] rounded px-1 py-1 text-xs outline-none focus:border-blue-500 cursor-pointer max-w-[140px]"
+      value={value}
+      title={title}
+      onChange={(e) => {
+        if (e.target.value === NEW_TYPE_VALUE) requestNewType("connector", onPick);
+        else onPick(e.target.value as ConnectorType);
+      }}
+    >
+      {connectorGroupEntries().map(([groupName, types]) => (
+        <optgroup key={groupName} label={t(groupName)}>
+          {types.map((c) => (
+            <option key={c} value={c}>
+              {connectorLabel(c)}{!(passthrough && inheritsSignal) && c === defaultConnector(signalType) ? ` ${t("(default)")}` : ""}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+      <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.connector)}</option>
+    </select>
+  );
 
   return (
     <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded p-2 space-y-2 mb-2">
@@ -2406,35 +2681,40 @@ function BulkAddForm({
         </div>
         <select
           className="bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] rounded px-1 py-1 text-xs outline-none focus:border-blue-500 cursor-pointer"
-          value={signalType}
+          value={passthrough && inheritsSignal ? "" : signalType}
           title={t("Signal type")}
           onChange={(e) => {
-            const next = e.target.value as SignalType;
-            setSignalType(next);
-            setConnectorType(DEFAULT_CONNECTOR[next]);
+            if (passthrough && e.target.value === "") {
+              setInheritsSignal(true);
+              return;
+            }
+            const pick = (next: SignalType) => {
+              setSignalType(next);
+              setInheritsSignal(false);
+              // A wall plate's rear stays on its field termination; only the jack follows.
+              if (!(passthrough && deviceType === "wall-plate")) setConnectorType(defaultConnector(next));
+              if (passthrough) setFrontConnectorType(defaultConnector(next));
+            };
+            if (e.target.value === NEW_TYPE_VALUE) requestNewType("signal", pick);
+            else pick(e.target.value as SignalType);
           }}
         >
-          {ALL_SIGNAL_TYPES.map((t) => (
-            <option key={t} value={t}>{SIGNAL_LABELS[t]}</option>
+          {passthrough && <option value="">{t("(inherits from connection)")}</option>}
+          {signalsByLabel().map((t) => (
+            <option key={t} value={t}>{signalLabel(t)}</option>
           ))}
+          <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.signal)}</option>
         </select>
-        <select
-          className="bg-[var(--color-surface)] text-[var(--color-text)] border border-[var(--color-border)] rounded px-1 py-1 text-xs outline-none focus:border-blue-500 cursor-pointer max-w-[140px]"
-          value={connectorType}
-          title={t("Connector type")}
-          onChange={(e) => setConnectorType(e.target.value as ConnectorType)}
-        >
-          {CONNECTOR_GROUP_ENTRIES.map(([groupName, types]) => (
-            <optgroup key={groupName} label={t(groupName)}>
-              {types.map((c) => (
-                <option key={c} value={c}>
-                  {CONNECTOR_LABELS[c]}{c === DEFAULT_CONNECTOR[signalType] ? ` ${t("(default)")}` : ""}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        {!passthrough && connectorSelect(connectorType, setConnectorType, t("Connector type"))}
       </div>
+      {passthrough && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] text-[var(--color-text-muted)]">{t("Rear")}</span>
+          {connectorSelect(connectorType, pickRear, t("Rear connector type"))}
+          <span className="text-[10px] text-[var(--color-text-muted)]">{t("Front")}</span>
+          {connectorSelect(frontConnectorType, setFrontConnectorType, t("Front connector type"))}
+        </div>
+      )}
       <label className="flex items-center gap-1.5 text-[10px] text-[var(--color-text-muted)] cursor-pointer">
         <input
           type="checkbox"
@@ -2685,9 +2965,9 @@ function PortVisibilitySection({
                     />
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
-                      style={{ background: SIGNAL_COLORS[st] }}
+                      style={{ background: signalCssColor(st) }}
                     />
-                    <span className="text-[10px] text-[var(--color-text)]">{SIGNAL_LABELS[st]}</span>
+                    <span className="text-[10px] text-[var(--color-text)]">{signalLabel(st)}</span>
                   </label>
                 ))}
               </div>
@@ -2717,11 +2997,14 @@ function PortSection({
   onDragEnd,
   hiddenPorts,
   setHiddenPorts,
+  hint,
 }: {
   title: string;
   direction: PortDirection;
   deviceType: string;
   ports: PortDraft[];
+  /** One-line guidance under the section header. */
+  hint?: string;
   onAdd: () => void;
   onBulkAdd: (spec: BulkPortSpec) => void;
   bulkRoom: number;
@@ -2804,9 +3087,14 @@ function PortSection({
         </div>
       </div>
 
+      {hint && (
+        <div className="text-[10px] text-[var(--color-text-muted)] px-1 pb-1.5">{hint}</div>
+      )}
+
       {showBulkAdd && (
         <BulkAddForm
           direction={direction}
+          deviceType={deviceType}
           onBulkAdd={onBulkAdd}
           bulkRoom={bulkRoom}
           onClose={() => setShowBulkAdd(false)}
@@ -2911,9 +3199,11 @@ function PortRow({
   onToggleVisibility: () => void;
 }) {
   const t = useT();
+  useTypeRegistryVersion(); // the signal / connector pickers list community types
   const rowRef = useRef<HTMLDivElement>(null);
   const [showSection, setShowSection] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [showExclusiveGroup, setShowExclusiveGroup] = useState(false);
 
   const handleDragStart = (e: DragEvent) => {
     e.dataTransfer.setData(MIME, port.id);
@@ -3031,6 +3321,17 @@ function PortRow({
             {port.section || "§"}
           </button>
         );
+      case "exclusive-group":
+        return (
+          <button
+            key={id}
+            onClick={() => setShowExclusiveGroup(!showExclusiveGroup)}
+            className={badgeClass(!!port.exclusiveGroup, "bg-neutral-200 text-neutral-900 hover:bg-neutral-100")}
+            title={port.exclusiveGroup ? t("Exclusive group: {group}", { group: port.exclusiveGroup }) : title}
+          >
+            {port.exclusiveGroup ? `Ex: ${port.exclusiveGroup}` : "Ex"}
+          </button>
+        );
       case "notes":
         return (
           <button
@@ -3115,7 +3416,7 @@ function PortRow({
 
           <div
             className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ background: SIGNAL_COLORS[port.signalType] }}
+            style={{ background: signalCssColor(port.signalType) }}
           />
 
           {/* min-w floor, not min-w-0: flex-1 with no minimum let every other
@@ -3137,58 +3438,69 @@ function PortRow({
                 const v = e.target.value;
                 if (v === "") {
                   onUpdate({ signalType: "custom", inheritsSignal: true });
+                } else if (v === NEW_TYPE_VALUE) {
+                  requestNewType("signal", (id) => onUpdate({ signalType: id, inheritsSignal: undefined }));
                 } else {
                   onUpdate({ signalType: v as SignalType, inheritsSignal: undefined });
                 }
               }}
             >
               <option value="">{t("(inherits from connection)")}</option>
-              {ALL_SIGNAL_TYPES.map((t) => (
-                <option key={t} value={t}>{SIGNAL_LABELS[t]}</option>
+              {signalsByLabel().map((t) => (
+                <option key={t} value={t}>{signalLabel(t)}</option>
               ))}
+              <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.signal)}</option>
             </select>
           ) : (
             <select
               className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1.5 py-1 text-xs text-[var(--color-text-heading)] outline-none focus:border-blue-500 cursor-pointer max-w-[120px]"
               value={port.signalType}
               onChange={(e) => {
-                const newSignal = e.target.value as SignalType;
-                onUpdate({
+                const pick = (newSignal: SignalType) => onUpdate({
                   signalType: newSignal,
-                  connectorType: DEFAULT_CONNECTOR[newSignal],
+                  connectorType: defaultConnector(newSignal),
                 });
+                if (e.target.value === NEW_TYPE_VALUE) requestNewType("signal", pick);
+                else pick(e.target.value as SignalType);
               }}
+              data-testid="port-signal-select"
             >
-              {ALL_SIGNAL_TYPES.map((t) => (
+              {signalsByLabel().map((t) => (
                 <option key={t} value={t}>
-                  {SIGNAL_LABELS[t]}
+                  {signalLabel(t)}
                 </option>
               ))}
+              <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.signal)}</option>
             </select>
           )}
 
           {direction !== "passthrough" && (
             <select
               className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1 py-1 text-[10px] text-[var(--color-text-heading)] outline-none focus:border-blue-500 cursor-pointer max-w-[80px]"
-              value={port.connectorType ?? DEFAULT_CONNECTOR[port.signalType]}
-              onChange={(e) => onUpdate({ connectorType: e.target.value as ConnectorType })}
+              value={port.connectorType ?? defaultConnector(port.signalType)}
+              onChange={(e) => {
+                if (e.target.value === NEW_TYPE_VALUE) requestNewType("connector", (id) => onUpdate({ connectorType: id }));
+                else onUpdate({ connectorType: e.target.value as ConnectorType });
+              }}
               title={t("Connector type")}
+              data-testid="port-connector-select"
             >
-              {CONNECTOR_GROUP_ENTRIES.map(([groupName, types]) => (
+              {connectorGroupEntries().map(([groupName, types]) => (
                 <optgroup key={groupName} label={t(groupName)}>
                   {types.map((c) => (
                     <option key={c} value={c}>
-                      {CONNECTOR_LABELS[c]}
+                      {connectorLabel(c)}
                     </option>
                   ))}
                 </optgroup>
               ))}
+              <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.connector)}</option>
             </select>
           )}
 
           {/* Connector gender — only shown for connectors where M/F genuinely varies */}
           {direction !== "passthrough" && (() => {
-            const ct = port.connectorType ?? DEFAULT_CONNECTOR[port.signalType];
+            const ct = port.connectorType ?? defaultConnector(port.signalType);
             if (!CONNECTORS_WITH_GENDER_VARIATION.has(ct)) return null;
             const resolved = resolvePortGender({
               id: port.id,
@@ -3275,6 +3587,31 @@ function PortRow({
         </div>
       )}
 
+      {showExclusiveGroup && (
+        <div className="flex items-center gap-1.5 pl-6 pb-1">
+          <span className="text-[9px] text-[var(--color-text-muted)]">{t("Exclusive group:")}</span>
+          <input
+            className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1.5 py-0.5 text-[10px] outline-none focus:border-blue-500"
+            value={port.exclusiveGroup || ""}
+            onChange={(e) => onUpdate({ exclusiveGroup: e.target.value.trim() ? e.target.value : undefined })}
+            onBlur={(e) => onUpdate({ exclusiveGroup: normalizeExclusiveGroup(e.target.value) })}
+            placeholder={t("e.g. in1 — same name on the front and rear jack")}
+            maxLength={100}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") setShowExclusiveGroup(false);
+            }}
+            autoFocus
+          />
+          <button
+            onClick={() => setShowExclusiveGroup(false)}
+            className="text-[10px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+          >
+            {t("Done")}
+          </button>
+        </div>
+      )}
+
       {showNotes && (
         <div className="flex items-center gap-1.5 pl-6 pb-1">
           <span className="text-[9px] text-[var(--color-text-muted)]">{t("Note:")}</span>
@@ -3307,17 +3644,22 @@ function PortRow({
               <select
                 className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1 py-1 text-[10px] text-[var(--color-text-heading)] outline-none focus:border-blue-500 cursor-pointer"
                 value={port.rearConnectorType ?? ""}
-                onChange={(e) => onUpdate({ rearConnectorType: e.target.value ? (e.target.value as ConnectorType) : undefined })}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === NEW_TYPE_VALUE) requestNewType("connector", (id) => onUpdate({ rearConnectorType: id }));
+                  else onUpdate({ rearConnectorType: v ? (v as ConnectorType) : undefined });
+                }}
                 title={t("Rear connector type")}
               >
                 <option value="">{t("(unset)")}</option>
-                {CONNECTOR_GROUP_ENTRIES.map(([groupName, types]) => (
+                {connectorGroupEntries().map(([groupName, types]) => (
                   <optgroup key={groupName} label={t(groupName)}>
                     {types.map((c) => (
-                      <option key={c} value={c}>{CONNECTOR_LABELS[c]}</option>
+                      <option key={c} value={c}>{connectorLabel(c)}</option>
                     ))}
                   </optgroup>
                 ))}
+                <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.connector)}</option>
               </select>
               {port.rearConnectorType && CONNECTORS_WITH_GENDER_VARIATION.has(port.rearConnectorType) && (
                 <select
@@ -3342,17 +3684,22 @@ function PortRow({
               <select
                 className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1 py-1 text-[10px] text-[var(--color-text-heading)] outline-none focus:border-blue-500 cursor-pointer"
                 value={port.frontConnectorType ?? ""}
-                onChange={(e) => onUpdate({ frontConnectorType: e.target.value ? (e.target.value as ConnectorType) : undefined })}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === NEW_TYPE_VALUE) requestNewType("connector", (id) => onUpdate({ frontConnectorType: id }));
+                  else onUpdate({ frontConnectorType: v ? (v as ConnectorType) : undefined });
+                }}
                 title={t("Front connector type")}
               >
                 <option value="">{t("(unset)")}</option>
-                {CONNECTOR_GROUP_ENTRIES.map(([groupName, types]) => (
+                {connectorGroupEntries().map(([groupName, types]) => (
                   <optgroup key={groupName} label={t(groupName)}>
                     {types.map((c) => (
-                      <option key={c} value={c}>{CONNECTOR_LABELS[c]}</option>
+                      <option key={c} value={c}>{connectorLabel(c)}</option>
                     ))}
                   </optgroup>
                 ))}
+                <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.connector)}</option>
               </select>
               {port.frontConnectorType && CONNECTORS_WITH_GENDER_VARIATION.has(port.frontConnectorType) && (
                 <select
@@ -3668,10 +4015,14 @@ function SlotEditSection({
   nodeId,
   installedSlots,
   slotDefs,
+  onBeforeChange,
 }: {
   nodeId: string;
   installedSlots: NonNullable<DeviceData["slots"]>;
   slotDefs: SlotDefinition[];
+  /** Called just before a structural slot edit (add, bulk add, remove, card swap) so the
+   *  editor can put an undo step on its own stack (#412). Not for label/family typing. */
+  onBeforeChange: () => void;
 }) {
   const t = useT();
   const swapCard = useSchematicStore((s) => s.swapCard);
@@ -3709,7 +4060,10 @@ function SlotEditSection({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => addSlot(nodeId, { label: `Slot ${topLevelCount + 1}`, slotFamily: "" })}
+            onClick={() => {
+              onBeforeChange();
+              addSlot(nodeId, { label: `Slot ${topLevelCount + 1}`, slotFamily: "" });
+            }}
             className="text-[10px] text-blue-600 hover:text-blue-700 cursor-pointer"
           >
             + {t("Add Slot")}
@@ -3727,9 +4081,12 @@ function SlotEditSection({
         <BulkAddSlotsForm
           nodeId={nodeId}
           defaultStart={topLevelCount + 1}
-          onBulkAdd={(prefix, start, count, slotFamily) =>
-            addSlots(nodeId, buildBulkSlots(prefix, start, count, slotFamily))
-          }
+          onBulkAdd={(prefix, start, count, slotFamily) => {
+            const slots = buildBulkSlots(prefix, start, count, slotFamily);
+            if (slots.length === 0) return;
+            onBeforeChange();
+            addSlots(nodeId, slots);
+          }}
           onClose={() => setShowBulkAdd(false)}
         />
       )}
@@ -3816,6 +4173,7 @@ function SlotEditSection({
                     const warnConn = connCount > 0 ? t("This slot has {n} connection(s) that will be disconnected.", { n: connCount }) + " " : "";
                     const warnCard = slot.cardTemplateId ? t("The installed card and its ports will be removed.") + " " : "";
                     if ((warnConn || warnCard) && !confirm(`${warnConn}${warnCard}${t('Remove slot "{name}"?', { name: slot.label })}`)) return;
+                    onBeforeChange();
                     removeSlot(nodeId, slot.slotId);
                   }}
                   className="text-red-400 hover:text-red-500 text-xs cursor-pointer px-1 leading-none"
@@ -3833,6 +4191,7 @@ function SlotEditSection({
                 if (connCount > 0) {
                   if (!confirm(t("Swapping this card will disconnect {n} connection(s). Continue?", { n: connCount }))) return;
                 }
+                onBeforeChange();
                 swapCard(nodeId, slot.slotId, newCardId);
               }}
               disabled={!isNested && !slot.slotFamily}
@@ -3869,6 +4228,7 @@ function SlotEditSection({
           familySuggestions={knownFamilies}
           onClose={() => setCreatingCardForSlot(null)}
           onCreated={(cardId, finalFamily) => {
+            onBeforeChange();
             // If the slot's family was empty or differs, update it so swapCard resolves the card correctly.
             if ((creatingSlot.slotFamily ?? "") !== finalFamily) {
               updateSlot(nodeId, creatingSlot.slotId, { slotFamily: finalFamily });

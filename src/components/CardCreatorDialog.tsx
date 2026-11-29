@@ -1,24 +1,18 @@
 import { useState } from "react";
 import { useSchematicStore } from "../store";
 import {
-  SIGNAL_LABELS,
-  CONNECTOR_LABELS,
   type SignalType,
   type ConnectorType,
   type Port,
   type PortDirection,
   type DeviceTemplate,
 } from "../types";
-import { DEFAULT_CONNECTOR } from "../connectorTypes";
 import { duplicatePortLabel } from "../portNaming";
 import { useT } from "../i18n";
+import { connectorLabel, connectorsByLabel, defaultConnector, signalLabel, signalsByLabel } from "../typeRegistry";
+import { NEW_TYPE_OPTION_LABEL, NEW_TYPE_VALUE, requestNewType } from "../newTypeRequest";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 
-const ALL_SIGNALS = (Object.keys(SIGNAL_LABELS) as SignalType[]).sort(
-  (a, b) => SIGNAL_LABELS[a].localeCompare(SIGNAL_LABELS[b]),
-);
-const ALL_CONNECTORS = (Object.keys(CONNECTOR_LABELS) as ConnectorType[]).sort(
-  (a, b) => CONNECTOR_LABELS[a].localeCompare(CONNECTOR_LABELS[b]),
-);
 
 interface PortRow {
   id: string;
@@ -34,7 +28,7 @@ function newPortRow(direction: PortDirection): PortRow {
     label: "",
     signalType: "sdi",
     direction,
-    connectorType: DEFAULT_CONNECTOR["sdi"],
+    connectorType: defaultConnector("sdi"),
   };
 }
 
@@ -54,6 +48,7 @@ export default function CardCreatorDialog({
   onCreated,
 }: Props) {
   const t = useT();
+  useTypeRegistryVersion(); // the signal / connector pickers list community types
   const addCustomTemplate = useSchematicStore((s) => s.addCustomTemplate);
 
   const [label, setLabel] = useState("");
@@ -81,8 +76,9 @@ export default function CardCreatorDialog({
 
   const addPort = (direction: PortDirection) => setPorts([...ports, newPortRow(direction)]);
   const removePort = (id: string) => setPorts(ports.filter((p) => p.id !== id));
+  // Functional: a "+ New … type" pick lands after the create dialog closes.
   const updatePort = (id: string, patch: Partial<PortRow>) =>
-    setPorts(ports.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+    setPorts((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   // Duplicate a port row, inserting the clone right after the original with a
   // uniquified name (e.g. "SDI 1" → "SDI 2", "HDMI" → "HDMI (copy)").
   const duplicatePort = (id: string) =>
@@ -150,26 +146,32 @@ export default function CardCreatorDialog({
       <select
         value={p.signalType}
         onChange={(e) => {
-          const sig = e.target.value as SignalType;
-          updatePort(p.id, { signalType: sig, connectorType: DEFAULT_CONNECTOR[sig] });
+          const pick = (sig: SignalType) => updatePort(p.id, { signalType: sig, connectorType: defaultConnector(sig) });
+          if (e.target.value === NEW_TYPE_VALUE) requestNewType("signal", pick);
+          else pick(e.target.value as SignalType);
         }}
         className="px-1 py-0.5 text-[10px] rounded border outline-none focus:border-blue-500"
         style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}
       >
-        {ALL_SIGNALS.map((s) => (
-          <option key={s} value={s}>{SIGNAL_LABELS[s]}</option>
+        {signalsByLabel().map((s) => (
+          <option key={s} value={s}>{signalLabel(s)}</option>
         ))}
+        <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.signal)}</option>
       </select>
       <select
         value={p.connectorType ?? ""}
-        onChange={(e) => updatePort(p.id, { connectorType: (e.target.value || undefined) as ConnectorType | undefined })}
+        onChange={(e) => {
+          if (e.target.value === NEW_TYPE_VALUE) requestNewType("connector", (id) => updatePort(p.id, { connectorType: id }));
+          else updatePort(p.id, { connectorType: (e.target.value || undefined) as ConnectorType | undefined });
+        }}
         className="px-1 py-0.5 text-[10px] rounded border outline-none focus:border-blue-500"
         style={{ backgroundColor: "var(--color-bg)", borderColor: "var(--color-border)" }}
       >
         <option value="">—</option>
-        {ALL_CONNECTORS.map((c) => (
-          <option key={c} value={c}>{CONNECTOR_LABELS[c]}</option>
+        {connectorsByLabel().map((c) => (
+          <option key={c} value={c}>{connectorLabel(c)}</option>
         ))}
+        <option value={NEW_TYPE_VALUE}>{t(NEW_TYPE_OPTION_LABEL.connector)}</option>
       </select>
       <button
         type="button"
@@ -213,6 +215,7 @@ export default function CardCreatorDialog({
 
   return (
     <div
+      data-editor-layer
       className="fixed inset-0 z-[9999] flex items-center justify-center"
       style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
       onClick={close}

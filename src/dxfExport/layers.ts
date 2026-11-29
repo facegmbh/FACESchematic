@@ -1,8 +1,8 @@
 import type { LineStyle, SignalType } from "../types";
-import { SIGNAL_LABELS } from "../types";
-import { DEFAULT_SIGNAL_COLORS } from "../signalColors";
 import type { LayerDef, LtypeDef } from "./writer";
 import { ACI_NEAR_BLACK, hexToRgb, rgbToAci, rgbToTrueColor, sanitizeName } from "./units";
+import { signalColor, signalLabel } from "../typeRegistry";
+import { isUserTypeId } from "../customTypes/model";
 
 export const CANONICAL_LAYERS = {
   DEFAULT: "0",
@@ -38,9 +38,10 @@ export const LTYPE_DEFS: LtypeDef[] = [
   { name: "ES_MISMATCH", description: "Connector mismatch", pattern: [0.375, -0.1875] },
 ];
 
-/** Layer name for a specific signal-type connection. */
+/** Layer name for a specific signal-type connection. A user type is named by its label
+ *  (`…-SHOW-COMMS`), since its `x-…-k3f9` id is never shown. */
 export function signalLayerName(sig: SignalType): string {
-  const sanitized = sanitizeName(sig);
+  const sanitized = sanitizeName(isUserTypeId(sig) ? signalLabel(sig) : sig);
   return `FACESchematic-Connections-${sanitized}`;
 }
 
@@ -69,11 +70,16 @@ export function buildLayerDefs(
     { name: CANONICAL_LAYERS.LEGEND, color: ACI_NEAR_BLACK },
   ];
 
+  const named = new Set<string>();
   for (const sig of usedSignalTypes) {
-    const hex = signalColors?.[sig] ?? DEFAULT_SIGNAL_COLORS[sig];
+    const hex = signalColors?.[sig] ?? signalColor(sig);
     const [r, g, b] = hexToRgb(hex);
+    const name = signalLayerName(sig);
+    // Two user types with one label share a layer; the table must not list it twice.
+    if (named.has(name)) continue;
+    named.add(name);
     layers.push({
-      name: signalLayerName(sig),
+      name,
       color: rgbToAci(r, g, b),
     });
   }
@@ -86,12 +92,7 @@ export function resolveSignalColor(
   sig: SignalType,
   overrides: Partial<Record<SignalType, string>> | undefined,
 ): string {
-  return overrides?.[sig] ?? DEFAULT_SIGNAL_COLORS[sig];
-}
-
-/** Human-readable name for a signal type, matching app conventions. */
-export function signalLabel(sig: SignalType): string {
-  return SIGNAL_LABELS[sig] ?? sig;
+  return overrides?.[sig] ?? signalColor(sig);
 }
 
 /** Convert a hex color to a DXF true-color integer (group 420). */

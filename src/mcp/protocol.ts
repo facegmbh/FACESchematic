@@ -138,7 +138,7 @@ export const SIGNAL_TYPES_WIRE = [
   "stageconnect", "wordclock", "aes67", "ydif", "rf", "st2110", "artnet", "sacn", "ir", "timecode",
   "gigaace", "dx5", "slink", "soundgrid", "fibreace", "dsnake", "dxlink", "gps", "dars", "rtmp",
   "rtsp", "mpeg-ts", "ebus", "control-voltage", "extron-exp", "pots", "blu-link", "cresnet",
-  "dali", "knx", "fibra", "jeweller", "bus-2", "com2bus", "bus-1", "dss2", "nlight", "sensor",
+  "dali", "knx", "fibra", "jeweller", "bus-2", "com2bus", "bus-1", "dss2", "nlight", "dcp", "sensor",
   "custom",
 ] as const;
 
@@ -154,7 +154,9 @@ export const CONNECTOR_TYPES_WIRE = [
   "mini-displayport", "mini-xlr", "opticalcon", "l5-20", "l6-20", "l6-30", "l21-30", "cam-lok",
   "powercon-true1", "qsfp", "qsfp28", "mpo", "wireless", "usb-micro", "reverse-tnc", "sma", "db37",
   "digilink", "pcie-6pin", "lemo-2pin", "lemo-4pin", "lemo-5pin", "kycon-4pin", "solder-cup",
-  "punch-down-110", "punch-down-66", "krone-idc", "d-hole-insert", "none", "other",
+  "punch-down-110", "punch-down-66", "krone-idc", "d-hole-insert", "hd-bnc", "qsfp-dd", "sc32",
+  "pa-com-8", "cee17-16a-1p-230v", "cee17-32a-1p-230v", "cee17-63a-1p-230v", "cee17-125a-1p-230v",
+  "cee17-16a-3p-400v", "cee17-32a-3p-400v", "cee17-63a-3p-400v", "cee17-125a-3p-400v", "none", "other",
 ] as const;
 
 /** Every `PortDirection` in `src/types.ts`. */
@@ -201,7 +203,7 @@ export const DEVICE_TYPES_WIRE = [
   "dali-power-supply-and-line-break", "ups", "hard-drive", "rf-to-ethernet-integrator",
   "subwoofer", "hdmi-extender", "audio-over-cat-extender", "audio-matrix", "streaming-decoder",
   "streaming-transceiver", "video-transceiver", "avoip-encoder", "avoip-decoder",
-  "conferencing-bridge", "digital-signage-player", "power-supply", "fog-machine", "camera-tracker",
+  "conferencing-bridge", "digital-signage-player", "power-supply", "fog-machine", "camera-tracker", "wireless-dmx",
 ] as const;
 
 /** `SpeakerLoadProfile` in src/types.ts. */

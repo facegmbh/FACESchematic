@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
 import { useSchematicStore, type PortEditConflict } from "../store";
 import { findAdaptersForSignalBridge, findAdaptersForConnectorBridge } from "../connectorTypes";
-import { SIGNAL_LABELS, CONNECTOR_LABELS } from "../types";
 import type { DeviceData, DeviceTemplate } from "../types";
 import { DEVICE_TEMPLATES } from "../deviceLibrary";
 import { useT } from "../i18n";
+import { connectorLabel, signalLabel } from "../typeRegistry";
 
 /** After a port edit invalidates live connections (#306): one dialog listing every
  *  affected cable, each resolvable as disconnect, insert adapter, or keep-with-flag. */
@@ -51,10 +51,10 @@ export default function PortEditConflictDialog() {
   };
 
   const portSummary = (c: PortEditConflict) => {
-    const srcConn = c.sourceConnector ? t(CONNECTOR_LABELS[c.sourceConnector]) : "";
-    const tgtConn = c.targetConnector ? t(CONNECTOR_LABELS[c.targetConnector]) : "";
-    const srcSig = t(SIGNAL_LABELS[c.sourceSignal]);
-    const tgtSig = t(SIGNAL_LABELS[c.targetSignal]);
+    const srcConn = c.sourceConnector ? t(connectorLabel(c.sourceConnector)) : "";
+    const tgtConn = c.targetConnector ? t(connectorLabel(c.targetConnector)) : "";
+    const srcSig = t(signalLabel(c.sourceSignal));
+    const tgtSig = t(signalLabel(c.targetSignal));
     if (c.reason === "incompatible") {
       return t("{signal} — the edited port's direction or connection rules no longer allow this cable", { signal: srcSig });
     }

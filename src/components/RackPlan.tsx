@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { SIGNAL_LABELS } from "../types";
+import { signalLabel } from "../typeRegistry";
 import { ConnectorIcon, getConnectorSpec } from "./connectorIcons";
 import type { RackPlanDevice, RackPlanRack } from "../rackPlan";
 import { collectRackPlanSignals } from "../rackPlan";
@@ -209,7 +209,7 @@ function RackPlanComponent({ racks }: { racks: RackPlanRack[] }) {
           {signals.map((s) => (
             <div key={s.signalType} className="flex items-center gap-1 text-[10px] text-[var(--color-text-muted)]">
               <span className="inline-block w-3 h-3 rounded-sm" style={{ background: s.color }} />
-              {SIGNAL_LABELS[s.signalType] ?? s.signalType}
+              {signalLabel(s.signalType)}
             </div>
           ))}
         </div>

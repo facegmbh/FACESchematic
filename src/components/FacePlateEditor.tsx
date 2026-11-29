@@ -3,8 +3,8 @@ import type { DeviceData, FacePlateLayout, FacePlateLabel } from "../types";
 import { autoLayoutPorts, inferRackHeightU, PX_PER_U, DEVICE_WIDTH_PX, PX_PER_MM } from "../rackUtils";
 import { normalizeShortcutKey } from "../keyUtils";
 import { ConnectorIcon, getConnectorSpec } from "./connectorIcons";
-import { SIGNAL_COLORS } from "../types";
 import { useT } from "../i18n";
+import { signalCssColor } from "../typeRegistry";
 import { contrastingTextColor, CONTRAST_BLACK } from "../colorContrast";
 
 interface FacePlateEditorProps {
@@ -526,7 +526,7 @@ export default function FacePlateEditor({ deviceData, onSave, onClose }: FacePla
   const selStroke = 0.4;
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose} onWheel={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
+    <div data-editor-layer className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose} onWheel={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}>
       <div
         className="bg-white rounded-lg shadow-xl flex flex-col text-xs"
         style={{ width: "90vw", height: "90vh", maxWidth: 1400 }}
@@ -705,7 +705,7 @@ export default function FacePlateEditor({ deviceData, onSave, onClose }: FacePla
               if (!port) return null;
               const cx = PAD + (lp.x / 100) * canonW;
               const cy = PAD + (lp.y / 100) * canonH;
-              const sigColor = (SIGNAL_COLORS as Record<string, string>)[lp.signalType] ?? "#fff";
+              const sigColor = signalCssColor(lp.signalType);
               const isSel = selectedIds.has(lp.id);
 
               return (

@@ -3,8 +3,8 @@ import { templates as security } from "../devices/security";
 import { templates as securityFace } from "../devices/security-face";
 import { DEVICE_TEMPLATES, DEVICE_TYPE_TO_CATEGORY } from "../deviceLibrary";
 import { CONNECTOR_LABELS, SIGNAL_LABELS, SIGNAL_COLORS, SIGNAL_GROUPS, type SignalType } from "../types";
-import { DEFAULT_CONNECTOR, shouldDefaultMultiConnect } from "../connectorTypes";
-import { SIGNAL_TO_CABLE } from "../cableTypes";
+import { shouldDefaultMultiConnect } from "../connectorTypes";
+import { DEFAULT_CONNECTOR, SIGNAL_TO_CABLE } from "../builtinTypeTables";
 import { DEVICE_TYPE_LABELS } from "../deviceTypeCategories";
 
 const ALARM_BUSES: SignalType[] = ["fibra", "jeweller", "bus-2", "com2bus", "bus-1", "dss2"];

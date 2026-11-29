@@ -60,9 +60,12 @@ import type { ReactFlowInstance } from "@xyflow/react";
 import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus } from "./types";
 import { defaultStubPlacement, healStubPortAlignment, nearestStubHandleSide, reconcileStubPairs, stubTagEndOf, STUB_H_EST, STUB_W_EST } from "./stubPlacement";
 import { estimateDeviceHeight, getPortAbsolutePositions, parentOffsetFromMap, settleTagsAfterMove, tagHostId } from "./snapUtils";
+import { stampNewDevice } from "./deviceWidth";
+import { reanchorWidthChanges } from "./deviceWidthRefit";
+import { transformLabel } from "./labelCaseUtils";
 import { findFreeAdapterSlot, ADAPTER_GAP, DEVICE_W_EST } from "./adapterPlacement";
-import { resolveHiddenAdapterIds } from "./adapterVisibility";
-import { findPortByHandle } from "./portHandles";
+import { adapterLegs, resolveHiddenAdapterIds, syncHiddenAdapterStyles } from "./adapterVisibility";
+import { findPortByHandle, strippedHandleId } from "./portHandles";
 import { textStubSideForPort, textStubBoxPosition } from "./textStub";
 import { DEFAULT_SCROLL_CONFIG, DEFAULT_LABEL_CASE, DEFAULT_DISTANCE_SETTINGS, DEFAULT_PAN_MODE, DEFAULT_STUB_LABEL_SHOW_ARROW, DEFAULT_STUB_LABEL_SHOW_PORT, DEFAULT_STUB_LABEL_SHOW_ROOM, DEFAULT_STUB_LABEL_PAGE_MODE, DEFAULT_STUB_LABEL_MODE, DEFAULT_CONNECTION_TYPE, DEFAULT_HEADER_COLOR, portSide } from "./types";
 import {
@@ -121,6 +124,11 @@ import { computeHandleInsertion } from "./edgeHandles";
 import { orthogonalize, extractSegments, segmentsCross, type RoutedEdge, type CrossingPoint } from "./edgeRouter";
 import { simplifyWaypoints, waypointsToSvgPath, waypointsToSvgPathWithHops } from "./pathfinding";
 import { areConnectorsCompatible, needsAdapter, findAdaptersForConnectorBridge, findAdaptersForSignalBridge, resolveSignalBridgePorts, resolveConnectorBridgePorts, NETWORK_SIGNAL_TYPES, BARE_WIRE_CONNECTORS, areSignalsCompatibleViaConnector, areSignalPairsCompatible, effectiveSignalType, migrateLegacyConnectorTypes } from "./connectorTypes";
+import { connectorLabel, registerTypes, signalCssColor, signalLabel } from "./typeRegistry";
+import { normalizeTypeDefs, type CustomTypeDefs, type CustomTypeKind } from "./customTypes/model";
+import { embeddedTypesFor, libraryTypesFor } from "./documentTypes";
+import { importUserTypes } from "./userTypes";
+import type { DeviceSlotSnapshot } from "./deviceEditorHistory";
 import { inferRackHeightU, inferRackForm, shelfFootprintMm, shelfInnerWidthMm } from "./rackUtils";
 import { mergeCustomTemplates } from "./templateExport";
 import { mergeCentralLibrary, type CentralEntry, type LibraryMeta } from "./centralLibraryMerge";
@@ -129,12 +137,14 @@ import { createDefaultLayout } from "./titleBlockLayout";
 import { sanitizeNoteHtml } from "./sanitizeHtml";
 import { getTemplateById } from "./templateApi";
 import { compareLineNo, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
+import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
 import { syncDeviceWithTemplate, type SyncResult } from "./templateSync";
 import { chooseNewHandleSuffix, type SwapPlan, type NewPortRef } from "./deviceSwap";
 import { getSignalColorOverrides, applySignalColors, loadSignalColors, saveSignalColors } from "./signalColors";
 import { computeCableSchedule } from "./cableSchedule";
 import { getPanelOccupancy, isPortAvailable } from "./patchCircuits";
+import { exclusiveConflictMessage, newExclusiveConflicts } from "./exclusivePorts";
 import { autoFillSheetForRack } from "./printSheetAutoFill";
 import { allocateEdgeId, maxEdgeCounterFromIds, newLinkedConnectionId, uniquifyEdgeIds } from "./idUtils";
 
@@ -158,12 +168,12 @@ function repairMojibake(obj: unknown): unknown {
 }
 
 /** Resolve the rendered stroke color for a connection. Direct-attach always wins as gray;
- *  otherwise per-connection `color` override beats the signal-type CSS variable. */
+ *  otherwise per-connection `color` override beats the signal color (`signalCssColor`). */
 function resolveEdgeStroke(data: ConnectionData | undefined): string {
-  if (!data) return "var(--color-custom)";
+  if (!data) return signalCssColor("custom");
   if (data.directAttach) return "#9ca3af";
   if (data.color) return data.color;
-  return `var(--color-${data.signalType ?? "custom"})`;
+  return signalCssColor(data.signalType ?? "custom");
 }
 
 const STORAGE_KEY = "easyschematic-autosave";
@@ -488,6 +498,9 @@ export interface Toast {
 interface Clipboard {
   nodes: SchematicNode[];
   edges: ConnectionEdge[];
+  /** Meta of every bundle a copied connection belongs to, keyed by the ORIGINAL bundle id.
+   *  Its trunk override advances with each paste, like the connections' waypoints. */
+  bundles: Record<string, BundleMeta>;
   /** Height of the copied selection's bounding box, used for paste offset */
   boundsHeight: number;
 }
@@ -563,9 +576,11 @@ interface SchematicState {
   // Actions
   addDevice: (template: DeviceTemplate, position: { x: number; y: number }) => void;
   /** removedStubLinks counts whole stubbed connections (both halves + both labels)
-   *  cascaded away because only one half was selected — callers that need to report
-   *  the cascade (the MCP bridge) can use it; UI callers ignore it. */
-  removeSelected: () => { removedStubLinks: number };
+   *  cascaded away because only one half was selected; removedHiddenAdapters (present
+   *  only when non-zero) counts hidden inline adapters deleted with their run (#426) —
+   *  callers that need to report a cascade (the MCP bridge) can use them; UI callers
+   *  ignore them. */
+  removeSelected: () => { removedStubLinks: number; removedHiddenAdapters?: number };
   deleteNode: (nodeId: string) => void;
   deleteNodeAndChildren: (nodeId: string) => void;
   /** Reposition a single node within its current parent (one undo step). Does not
@@ -574,7 +589,7 @@ interface SchematicState {
   /** Remove a single connection by id via the standard removeSelected path (so bundle
    *  GC, junction + waypoint reconciliation all run). Used by the bridge's
    *  delete_connection tool. */
-  deleteConnection: (connectionId: string) => { removedStubLinks: number };
+  deleteConnection: (connectionId: string) => { removedStubLinks: number; removedHiddenAdapters?: number };
   /** Re-route one end of a connection onto a port the user dropped it on. Keeps the
    *  connection id — cable IDs, path handles and patch hops are all keyed by it. One
    *  undo step; a refused drop pushes none. */
@@ -587,6 +602,13 @@ interface SchematicState {
   pasteClipboard: () => void;
   alignSelectedNodes: (op: AlignOperation) => void;
   isValidConnection: (connection: Connection) => boolean;
+  /** Why isValidConnection refuses this connection, or null when it doesn't (#439). */
+  explainConnectionRefusal: (connection: Connection) => ConnectionRefusal | null;
+  /** onConnect for a release the user aimed at a port. When the store refuses it
+   *  outright (no connection, no adapter, no dialog), a toast says why (#439).
+   *  `rerouting` words it for a re-route drag, which goes on to act on the original
+   *  connection itself, so the toast must not read as "nothing changed". */
+  connectOrExplain: (connection: Connection, opts?: { rerouting?: boolean }) => void;
   updateDeviceLabel: (nodeId: string, label: string) => void;
   batchUpdateDeviceLabels: (changes: { nodeId: string; label: string }[]) => void;
   updateDeviceShortName: (nodeId: string, shortName: string) => void;
@@ -598,6 +620,8 @@ interface SchematicState {
    *  Keys set to `undefined` are deleted. Runs auto-numbering, so patches may set
    *  `baseLabel` to number a group. Never touches `ports`. */
   batchPatchDeviceData: (changes: { nodeId: string; patch: Partial<DeviceData> }[]) => void;
+  /** Turn fit-width-to-labels mode on/off for several devices in one undo step (#418). */
+  setDevicesFitWidth: (nodeIds: string[], fit: boolean) => void;
   /** Merge two paired ports into a single passthrough port and re-anchor their edges atomically. */
   convertPortsToPassthrough: (nodeId: string, inputPortId: string, outputPortId: string, newPort: import("./types").Port) => void;
   /** Merge every input/output port pair on a device into passthrough ports in one atomic undo step. */
@@ -633,9 +657,16 @@ interface SchematicState {
   updateSlot: (nodeId: string, slotId: string, patch: { label?: string; slotFamily?: string; hidden?: boolean }) => void;
   /** Remove a slot, its ports, descendant slots, and any edges connected to their ports. */
   removeSlot: (nodeId: string, slotId: string) => void;
+  /** Device editor undo/redo of a slot edit (#412): put a device's slots, ports and the
+   *  connections touching it back to a captured snapshot, as one undo step. */
+  restoreDeviceSlotState: (nodeId: string, snapshot: DeviceSlotSnapshot) => void;
   setEditingNodeId: (id: string | null) => void;
   setCreatingNodeId: (id: string | null) => void;
   createAndEditDevice: (template: DeviceTemplate, position: { x: number; y: number }) => void;
+  /** Cancel/Discard on a device placed by `createAndEditDevice` that was never applied:
+   *  take it back off the schematic along with every canvas step pushed while its editor
+   *  was open (slot edits, editor undo of them), not just the last one (#413). */
+  discardProvisionalDevice: (nodeId: string) => void;
   addRoom: (label: string, position: { x: number; y: number }, size?: { width: number; height: number }) => void;
   /** Create a device from a library template for a plan that has no such device yet, and
    *  file it in a room of its own on the schematic so it is findable there. Returns the new
@@ -905,9 +936,16 @@ interface SchematicState {
    *  project file, because a calibration belongs to the company, not the machine. */
   wallMaterials: Partial<Record<WallMaterial, WallMaterialSpec>> | undefined;
   setWallMaterial: (material: WallMaterial, spec: WallMaterialSpec | undefined) => void;
-  setSignalColors: (colors: Record<SignalType, string>) => void;
+  setSignalColors: (colors: Partial<Record<SignalType, string>>) => void;
   signalLineStyles: Partial<Record<SignalType, LineStyle>> | undefined;
   setSignalLineStyles: (styles: Partial<Record<SignalType, LineStyle>>) => void;
+
+  /** The open file's own custom types (`SchematicFile.customTypes` as loaded): the type
+   *  registry's `document` layer. Saves write what the drawing uses, not this verbatim. */
+  documentTypes: CustomTypeDefs;
+  /** Replace the open document's copy of a type (Preferences ▸ Custom types edits the
+   *  library and, when the file carries the same id, this copy too). No-op when absent. */
+  updateDocumentType: (kind: CustomTypeKind, def: { id: string }) => void;
 
   // Report layouts (pack list PDF settings, etc.)
   reportLayouts: Record<string, unknown>;
@@ -1111,8 +1149,9 @@ interface SchematicState {
   // Template import/export (#12/#26)
   exportCustomTemplates: () => DeviceTemplate[];
   /** Merges templates into the library: same key (id) overwrites, unknown key is appended.
-   *  Returns what actually happened so callers can report honest counts. */
-  importCustomTemplates: (templates: DeviceTemplate[]) => { added: number; updated: number; skipped: number };
+   *  Returns what actually happened so callers can report honest counts.
+   *  `customTypes`: the archive's user types (a device archive carries the library). */
+  importCustomTemplates: (templates: DeviceTemplate[], customTypes?: CustomTypeDefs) => { added: number; updated: number; skipped: number };
 
   // Cloud storage
   cloudSchematicId: string | null;
@@ -1530,6 +1569,10 @@ const redoStack: Snapshot[] = [];
 /** If set, the next pushUndo call uses this instead of the passed snapshot. */
 let pendingUndoSnapshot: Snapshot | null = null;
 
+/** The undo entry `createAndEditDevice` pushed for its provisional device — the state to
+ *  return to if the device is discarded unapplied (see discardProvisionalDevice). */
+let provisionalUndoMark: { nodeId: string; entry: Snapshot } | null = null;
+
 /**
  * While set, pushUndo only counts the call instead of recording it — runAsSingleUndoStep
  * pushes one entry for the whole batch itself. Counting rather than dropping silently is
@@ -1618,6 +1661,61 @@ function applyDefaultConnectionType(edgeId: string): boolean {
   undoFailedPush();
   useSchematicStore.setState({ undoSize: undoStack.length });
   return true;
+}
+
+/**
+ * Toast a heads-up for every exclusive port group (#414) that the connections added since
+ * `edgesBefore` pushed to two or more connected ports. Advisory only — the connection stays.
+ */
+function warnNewExclusiveConflicts(edgesBefore: readonly ConnectionEdge[]): void {
+  const store = useSchematicStore.getState();
+  for (const c of newExclusiveConflicts(store.nodes, edgesBefore, store.edges)) {
+    store.addToast(exclusiveConflictMessage(c.deviceLabel, c.conflict), "info", 8000);
+  }
+}
+
+/** One stable label-case transform per mode, so "did the display change?" is a cheap
+ *  identity check inside reanchorWidthChanges. */
+const labelDisplayByMode = new Map<LabelCaseMode, (s: string) => string>();
+function labelDisplay(mode: LabelCaseMode): (s: string) => string {
+  let fn = labelDisplayByMode.get(mode);
+  if (!fn) {
+    fn = (s: string) => transformLabel(s, mode);
+    labelDisplayByMode.set(mode, fn);
+  }
+  return fn;
+}
+
+/**
+ * Keep right-side stub tags and manual waypoints attached when an action changed a
+ * fit-width device's width (#418). Every store action that can change a device's label
+ * set (ports, hidden ports, port labels, label case) calls this once, after its own
+ * updates and before saving, with the nodes it started from — so the re-anchor lands in
+ * the same undo step as the change. Unflagged devices are always 144 px and never move;
+ * when nothing moved this is a no-op.
+ *
+ * `labelCaseBefore` is only for setLabelCase, whose change is the transform itself.
+ */
+function settleFitWidthChanges(prevNodes: readonly SchematicNode[], labelCaseBefore?: LabelCaseMode): void {
+  const store = useSchematicStore.getState();
+  const r = reanchorWidthChanges(prevNodes, store.nodes, store.edges, {
+    displayBefore: labelDisplay(labelCaseBefore ?? store.labelCase),
+    displayAfter: labelDisplay(store.labelCase),
+  });
+  if (r.nodes === store.nodes && r.edges === store.edges) return;
+  useSchematicStore.setState({
+    edges: r.edges,
+    nodes: r.edges === store.edges ? r.nodes : reconcileWaypointNodes(r.nodes, r.edges),
+  });
+  const cleared = r.clearedRouteEdgeIds.length;
+  if (cleared > 0) {
+    store.addToast(
+      cleared === 1
+        ? t("Reset the manual route on 1 connection that the new device width would have folded back")
+        : t("Reset the manual route on {n} connections that the new device width would have folded back", { n: cleared }),
+      "info",
+    );
+  }
 }
 
 /**
@@ -1718,6 +1816,103 @@ interface RouteApplyCtx {
 }
 let pendingRouteCtx: RouteApplyCtx | null = null;
 
+/**
+ * Resolve which adapters are hidden and splice each one's two legs into a single
+ * virtual connection drawn straight through it. Shared by BOTH route builders: the A*
+ * path (recomputeRoutes) and the auto-route-off path (computeSimpleRoutes). The hidden
+ * set used to be published only by the A* result, so with auto-route off — or after a
+ * large schematic tripped the routing budget — no adapter ever hid, while both context
+ * menus already labelled it as hidden: "Show Adapter" on a drawn adapter, and "Hide
+ * Adapter" doing nothing (#425).
+ *
+ * `allEdges` decides which adapters can hide at all (a leg on each side, counted on
+ * the complete edge list); `routeEdges` is what the builder draws (the A* path filters
+ * hidden signal types out of it) and is what gets spliced.
+ *
+ * `carryPrimaryLegData` copies the inbound leg's bundle membership and hand-placed
+ * waypoints onto the spliced connection. The merged line IS the inbound leg as far as
+ * the UI is concerned — bundling, path handles and segment drags all write that leg —
+ * so the auto-route-off builder, which draws exactly what it is handed, must see them:
+ * without the bundleId a 2-member bundle loses its other member's route, and without
+ * the waypoints a hidden run frozen by "keep routes" ignores its own handles. The A*
+ * path does not opt in: what it receives is unchanged.
+ */
+function spliceHiddenAdapters(
+  nodes: SchematicNode[],
+  allEdges: ConnectionEdge[],
+  routeEdges: ConnectionEdge[],
+  hideAdapters: boolean,
+  carryPrimaryLegData = false,
+): Omit<RouteApplyCtx, "seq"> & { edges: ConnectionEdge[] } {
+  const hiddenAdapterNodeIds = resolveHiddenAdapterIds(nodes, hideAdapters, allEdges);
+  const hiddenVirtualEdgeIds = new Set<string>();
+  const virtualEdgeGradients: Record<string, { sourceColor: string; targetColor: string }> = {};
+  // Map from virtual edge ID back to the hidden partner edge ID
+  const virtualEdgeSources = new Map<string, { primaryEdgeId: string; secondaryEdgeId: string; adapterNodeId: string }>();
+  if (hiddenAdapterNodeIds.size === 0) {
+    return { hiddenAdapterNodeIds, hiddenVirtualEdgeIds, virtualEdgeGradients, virtualEdgeSources, edges: routeEdges };
+  }
+
+  // For each hidden adapter, find its edge pair and create virtual edges
+  const virtualEdges: ConnectionEdge[] = [];
+  const replacedEdgeIds = new Set<string>();
+
+  for (const adapterId of hiddenAdapterNodeIds) {
+    // Find edges connected to this adapter
+    const { inbound: inboundEdge, outbound: outboundEdge } = adapterLegs(adapterId, routeEdges);
+
+    if (inboundEdge && outboundEdge) {
+      // Create virtual edge: source of inbound → target of outbound
+      const virtualId = `virtual-${inboundEdge.id}-${outboundEdge.id}`;
+      const srcSignalType = inboundEdge.data?.signalType ?? "custom";
+      const tgtSignalType = outboundEdge.data?.signalType ?? "custom";
+
+      virtualEdges.push({
+        id: virtualId,
+        source: inboundEdge.source,
+        target: outboundEdge.target,
+        sourceHandle: inboundEdge.sourceHandle,
+        targetHandle: outboundEdge.targetHandle,
+        data: {
+          signalType: srcSignalType as SignalType,
+          ...(carryPrimaryLegData && inboundEdge.data?.bundleId ? { bundleId: inboundEdge.data.bundleId } : {}),
+          ...(carryPrimaryLegData && inboundEdge.data?.manualWaypoints?.length
+            ? { manualWaypoints: inboundEdge.data.manualWaypoints }
+            : {}),
+        },
+        style: inboundEdge.style,
+      });
+
+      replacedEdgeIds.add(inboundEdge.id);
+      replacedEdgeIds.add(outboundEdge.id);
+      hiddenVirtualEdgeIds.add(outboundEdge.id);
+
+      virtualEdgeSources.set(virtualId, {
+        primaryEdgeId: inboundEdge.id,
+        secondaryEdgeId: outboundEdge.id,
+        adapterNodeId: adapterId,
+      });
+
+      // If signal types differ, store gradient info for the primary edge
+      if (srcSignalType !== tgtSignalType) {
+        virtualEdgeGradients[inboundEdge.id] = {
+          sourceColor: signalCssColor(srcSignalType),
+          targetColor: signalCssColor(tgtSignalType),
+        };
+      }
+    }
+  }
+
+  // Replace real edge pairs with virtual edges for routing
+  return {
+    hiddenAdapterNodeIds,
+    hiddenVirtualEdgeIds,
+    virtualEdgeGradients,
+    virtualEdgeSources,
+    edges: [...routeEdges.filter((e) => !replacedEdgeIds.has(e.id)), ...virtualEdges],
+  };
+}
+
 function applyRoutingResult(r: RoutingResult): void {
   // Discard stale/superseded results — only the latest posted seq's context is live.
   if (!pendingRouteCtx || r.seq !== pendingRouteCtx.seq) return;
@@ -1758,10 +1953,12 @@ function applyRoutingResult(r: RoutingResult): void {
     hopEdgeIds.has(e.id) ? { ...e, zIndex: 1 } : { ...e, zIndex: 0 },
   );
 
+  const syncedNodes = syncHiddenAdapterStyles(state.nodes, ctx.hiddenAdapterNodeIds);
   useSchematicStore.setState({
     routedEdges: results,
     routingDebugData: r.routingDebug ?? null,
     edges: updatedEdges,
+    ...(syncedNodes !== state.nodes ? { nodes: syncedNodes } : {}),
     hiddenAdapterNodeIds: ctx.hiddenAdapterNodeIds,
     hiddenVirtualEdgeIds: ctx.hiddenVirtualEdgeIds,
     virtualEdgeGradients: ctx.virtualEdgeGradients,
@@ -1805,19 +2002,44 @@ function cloneCardPorts(ports: Port[], slotId: string, slotLabel: string): Port[
  * Recursively process template slots, including sub-slots on expansion cards.
  * Returns a flat list of InstalledSlots (with parentSlotId for nesting) and
  * all ports from installed cards.
+ *
+ * Default cards resolve through the library AND `customTemplates`, so a user's own card
+ * named as a slot's default is installed just like a library one (#421).
+ *
+ * At the top level, `templateSlots` may carry nested-slot overrides (`parent/child` ids,
+ * written by Save as Template) — they are split off and applied when the walk reaches that
+ * path, instead of being placed as extra top-level slots that collide with the sub-slots the
+ * parent card re-creates (#422). Nested calls pass the overrides down explicitly.
+ *
+ * `missingCards` lists default cards that didn't resolve (their slot is left empty);
+ * `fromTemplate` is true when the template being placed named that card itself (a chassis
+ * slot or a saved override), false when it came from a card's own built-in sub-slot default.
  */
+interface MissingSlotCard { slotLabel: string; cardId: string; fromTemplate: boolean }
 function processTemplateSlots(
   templateSlots: SlotDefinition[],
+  customTemplates: DeviceTemplate[],
   parentSlotId?: string,
   parentLabel?: string,
-): { installedSlots: InstalledSlot[]; ports: Port[] } {
+  inheritedOverrides?: ReadonlyMap<string, SlotDefinition>,
+): { installedSlots: InstalledSlot[]; ports: Port[]; missingCards: MissingSlotCard[] } {
   const installedSlots: InstalledSlot[] = [];
   const ports: Port[] = [];
+  const missingCards: MissingSlotCard[] = [];
 
-  for (const slotDef of templateSlots) {
-    const fullSlotId = parentSlotId ? `${parentSlotId}/${slotDef.id}` : slotDef.id;
+  let slotDefs = templateSlots;
+  let overrides = inheritedOverrides;
+  if (!parentSlotId) {
+    const split = splitSlotOverrides(templateSlots);
+    slotDefs = split.topLevel;
+    overrides = split.overrides;
+  }
+
+  for (const rawDef of slotDefs) {
+    const fullSlotId = parentSlotId ? `${parentSlotId}/${rawDef.id}` : rawDef.id;
+    const slotDef = parentSlotId ? applySlotOverride(rawDef, fullSlotId, overrides) : rawDef;
     const displayLabel = parentLabel ? `${parentLabel} > ${slotDef.label}` : slotDef.label;
-    const cardTpl = slotDef.defaultCardId ? getTemplateById(slotDef.defaultCardId) : undefined;
+    const cardTpl = slotDef.defaultCardId ? getTemplateById(slotDef.defaultCardId, customTemplates) : undefined;
 
     if (cardTpl) {
       const cardPorts = cloneCardPorts(cardTpl.ports, fullSlotId, displayLabel);
@@ -1840,11 +2062,19 @@ function processTemplateSlots(
 
       // Recurse into card's sub-slots (e.g. SFP cages on a network module)
       if (cardTpl.slots && cardTpl.slots.length > 0) {
-        const nested = processTemplateSlots(cardTpl.slots, fullSlotId, displayLabel);
+        const nested = processTemplateSlots(cardTpl.slots, customTemplates, fullSlotId, displayLabel, overrides);
         installedSlots.push(...nested.installedSlots);
         ports.push(...nested.ports);
+        missingCards.push(...nested.missingCards);
       }
     } else {
+      if (slotDef.defaultCardId) {
+        missingCards.push({
+          slotLabel: displayLabel,
+          cardId: slotDef.defaultCardId,
+          fromTemplate: !parentSlotId || slotDef !== rawDef,
+        });
+      }
       installedSlots.push({
         slotId: fullSlotId,
         label: slotDef.label,
@@ -1856,7 +2086,7 @@ function processTemplateSlots(
     }
   }
 
-  return { installedSlots, ports };
+  return { installedSlots, ports, missingCards };
 }
 
 /** Auto-number devices that share a baseLabel. Returns a new array if anything changed. */
@@ -2046,33 +2276,34 @@ function getPortFromHandle(
  * direction. Both legs drop out of the edge list first — they ARE this cable, so they
  * must not count against the handle-occupancy guards.
  */
-function validateStubLegConnection(
+function stubLegRefusal(
   nodes: SchematicNode[],
   edges: ConnectionEdge[],
   connection: Connection,
   tagId: string,
   excludeEdgeId: string | null,
-): boolean {
+): ConnectionRefusal | null {
+  const broken = refuse("stub-link-broken", t("This stubbed connection's link is broken, so it can't be re-routed."));
   const tag = nodes.find((n) => n.id === tagId);
-  if (!tag || tag.type !== "stub-label") return false;
+  if (!tag || tag.type !== "stub-label") return broken;
   const linkId = (tag.data as import("./types").StubLabelData).linkedConnectionId;
-  if (!linkId) return false;
+  if (!linkId) return broken;
 
   // The partner leg carries the far device. Without it the link is already half-dead
   // (reconcileStubPairs is about to drop it) and there is nothing to re-route onto.
   const partner = edges.find(
     (e) => e.data?.linkedConnectionId === linkId && e.source !== tagId && e.target !== tagId,
   );
-  if (!partner) return false;
+  if (!partner) return broken;
   const partnerTagId = stubTagEndOf(partner, nodes);
-  if (!partnerTagId) return false;
+  if (!partnerTagId) return broken;
 
   // A leg runs device → tag on the source side and tag → device on the target side, so
   // each leg's orientation names which half of the logical cable it is. The two must
   // disagree; if they don't, the pair is malformed.
   const draggedIsSourceSide = connection.target === tagId;
   const partnerIsSourceSide = partner.target === partnerTagId;
-  if (draggedIsSourceSide === partnerIsSourceSide) return false;
+  if (draggedIsSourceSide === partnerIsSourceSide) return broken;
 
   const dropped = draggedIsSourceSide
     ? { node: connection.source, handle: connection.sourceHandle ?? null }
@@ -2087,22 +2318,76 @@ function validateStubLegConnection(
 
   const ownLegIds = new Set(edges.filter((e) => e.data?.linkedConnectionId === linkId).map((e) => e.id));
   if (excludeEdgeId) ownLegIds.add(excludeEdgeId);
-  return validateConnection(nodes, edges.filter((e) => !ownLegIds.has(e.id)), straightThrough, null);
+  return connectionRefusal(nodes, edges.filter((e) => !ownLegIds.has(e.id)), straightThrough, null);
 }
 
-/** Connect-time validity rules, shared by the store's isValidConnection and port-edit
- *  revalidation (#306). `excludeEdgeId` is left out of the duplicate-handle checks. */
-function validateConnection(
+/** Which connect-time rule refused a connection (#439). */
+export type ConnectionRefusalCode =
+  | "not-a-port"
+  | "stub-link-broken"
+  | "same-device"
+  | "connector"
+  | "signal"
+  | "direction"
+  | "multicable"
+  | "occupied";
+
+/** A refused connection: the rule that fired, and a short sentence in AV terms saying
+ *  why. It is what the ghost preview and the drop toast show the user (#439). */
+export interface ConnectionRefusal {
+  code: ConnectionRefusalCode;
+  message: string;
+}
+
+function refuse(code: ConnectionRefusalCode, message: string): ConnectionRefusal {
+  return { code, message };
+}
+
+/** `"In 1" on Mixer` — how a refusal names a port. */
+function portOnDevice(nodes: SchematicNode[], nodeId: string, port: Port): string {
+  const node = nodes.find((n) => n.id === nodeId);
+  const device = (node?.data as DeviceData | undefined)?.label;
+  return device ? t("\"{port}\" on {device}", { port: port.label, device }) : `"${port.label}"`;
+}
+
+function signalMismatch(a: SignalType, b: SignalType): ConnectionRefusal {
+  return refuse("signal", t("Signal mismatch: {a} can't connect to {b}.", { a: signalLabel(a), b: signalLabel(b) }));
+}
+
+function directionRefusal(source: Port, target: Port): ConnectionRefusal {
+  // Each end of the gesture keeps the role it started with, so a drag from an output
+  // onto another output arrives here as output → output.
+  const both = (d: Port["direction"]) => source.direction === d && target.direction === d;
+  if (both("output")) return refuse("direction", t("Both ports are outputs. Connect an output to an input."));
+  if (both("input")) return refuse("direction", t("Both ports are inputs. Connect an output to an input."));
+  return refuse("direction", t("Wrong direction. Connect an output to an input."));
+}
+
+function occupiedRefusal(nodes: SchematicNode[], nodeId: string, port: Port): ConnectionRefusal {
+  return refuse(
+    "occupied",
+    t("{port} already has a connection. To allow more, turn on Multi-connect (\"M\") for that port in the device editor.", { port: portOnDevice(nodes, nodeId, port) }),
+  );
+}
+
+/** Connect-time rules, shared by the store's isValidConnection, its refusal explanation
+ *  (#439), and port-edit revalidation (#306): null when the connection is allowed,
+ *  otherwise the first rule that refused it. `excludeEdgeId` is left out of the
+ *  duplicate-handle checks.
+ *
+ *  A connector mismatch between two ordinary ports is NOT a refusal — onConnect takes
+ *  those into the adapter flow. Only a pass-through port's face is refused here. */
+export function connectionRefusal(
   nodes: SchematicNode[],
   edges: ConnectionEdge[],
   connection: Connection,
   excludeEdgeId: string | null,
-): boolean {
+): ConnectionRefusal | null {
   // Exactly one end on a stub tag means a stub leg is being re-routed — judged against
   // the far device instead, since a tag is not a port. (Tag handles are not connectable,
   // so this is only ever reached from a reconnect drag, never a fresh one.)
   const tagId = stubTagEndOf(connection, nodes);
-  if (tagId) return validateStubLegConnection(nodes, edges, connection, tagId, excludeEdgeId);
+  if (tagId) return stubLegRefusal(nodes, edges, connection, tagId, excludeEdgeId);
 
   const sourcePort = getPortFromHandle(
     nodes,
@@ -2115,7 +2400,7 @@ function validateConnection(
     connection.targetHandle,
   );
 
-  if (!sourcePort || !targetPort) return false;
+  if (!sourcePort || !targetPort) return refuse("not-a-port", t("Connections run between two ports."));
 
   // ── Passthrough port handling ────────────────────────────────────────
   const srcIsPassthrough = sourcePort.direction === "passthrough";
@@ -2136,7 +2421,9 @@ function validateConnection(
       const srcNode = nodes.find((n) => n.id === connection.source);
       const isFrontToFront = srcSide === "front" && tgtSide === "front";
       const isPatchPanel = (srcNode as DeviceNode | undefined)?.data?.deviceType === "patch-panel";
-      if (!isFrontToFront || !isPatchPanel) return false;
+      if (!isFrontToFront || !isPatchPanel) {
+        return refuse("same-device", t("A device can't connect to itself. Only a patch panel's front jacks patch to each other."));
+      }
     }
 
     // Resolve the effective connector type for each side
@@ -2148,7 +2435,16 @@ function validateConnection(
       : targetPort.connectorType;
 
     // Connector compatibility (bare-wire always passes)
-    if (!areConnectorsCompatible(srcConnector ?? sourcePort.connectorType, tgtConnector ?? targetPort.connectorType)) return false;
+    const srcFace = srcConnector ?? sourcePort.connectorType;
+    const tgtFace = tgtConnector ?? targetPort.connectorType;
+    if (!areConnectorsCompatible(srcFace, tgtFace)) {
+      // areConnectorsCompatible passes when either is missing, so both are set here.
+      // Pass-through ports are judged here and never reach onConnect's adapter flow.
+      return refuse(
+        "connector",
+        t("Connector mismatch: {a} won't mate with {b}, and a pass-through port can't take an adapter.", { a: connectorLabel(srcFace!), b: connectorLabel(tgtFace!) }),
+      );
+    }
 
     // Signal-type check: if either port inherits its signal from edges we can't know it
     // at connection time, so we accept anything. Otherwise use effectiveSignalType.
@@ -2161,7 +2457,7 @@ function validateConnection(
       const bareBypass = BARE_WIRE_CONNECTORS.has(srcConnector ?? "none" as never) ||
         BARE_WIRE_CONNECTORS.has(tgtConnector ?? "none" as never);
       const pairBypass = areSignalPairsCompatible(srcSignal, tgtSignal);
-      if (!netBypass && !bareBypass && !pairBypass) return false;
+      if (!netBypass && !bareBypass && !pairBypass) return signalMismatch(srcSignal, tgtSignal);
     }
 
     // Duplicate-handle guard (same as non-passthrough below)
@@ -2169,16 +2465,16 @@ function validateConnection(
       const dup = edges.some(
         (e) => e.id !== excludeEdgeId && e.source === connection.source && e.sourceHandle === connection.sourceHandle,
       );
-      if (dup) return false;
+      if (dup) return occupiedRefusal(nodes, connection.source, sourcePort);
     }
     if (!targetPort.multiConnect) {
       const dup = edges.some(
         (e) => e.id !== excludeEdgeId && e.target === connection.target && e.targetHandle === connection.targetHandle,
       );
-      if (dup) return false;
+      if (dup) return occupiedRefusal(nodes, connection.target, targetPort);
     }
 
-    return true;
+    return null;
   }
   // ── End passthrough handling ─────────────────────────────────────────
 
@@ -2195,14 +2491,37 @@ function validateConnection(
   if (!networkBypass && !bareWireBypass) {
     const canSource = sourcePort.direction === "output" || sourcePort.direction === "bidirectional";
     const canTarget = targetPort.direction === "input" || targetPort.direction === "bidirectional";
-    if (!canSource || !canTarget) return false;
+    if (!canSource || !canTarget) {
+      // onConnect takes a signal mismatch between any two ordinary ports but a pair of
+      // inputs into the adapter dialog, which talks about the signals — so the reason
+      // has to name the signals too, or the ghost and the drop disagree.
+      const bothInputs = sourcePort.direction === "input" && targetPort.direction === "input";
+      if (
+        !bothInputs &&
+        sourcePort.signalType !== targetPort.signalType &&
+        !areSignalPairsCompatible(sourcePort.signalType, targetPort.signalType)
+      ) {
+        return signalMismatch(sourcePort.signalType, targetPort.signalType);
+      }
+      return directionRefusal(sourcePort, targetPort);
+    }
   }
-  if (sourcePort.signalType !== targetPort.signalType && !networkBypass && !bareWireBypass && !signalBypass) return false;
+  if (sourcePort.signalType !== targetPort.signalType && !networkBypass && !bareWireBypass && !signalBypass) {
+    return signalMismatch(sourcePort.signalType, targetPort.signalType);
+  }
 
   // Multicable ports can only connect to other multicable ports
   const srcIsMulticable = sourcePort.isMulticable ?? false;
   const tgtIsMulticable = targetPort.isMulticable ?? false;
-  if (srcIsMulticable !== tgtIsMulticable) return false;
+  if (srcIsMulticable !== tgtIsMulticable) {
+    const trunk = srcIsMulticable
+      ? portOnDevice(nodes, connection.source, sourcePort)
+      : portOnDevice(nodes, connection.target, targetPort);
+    const single = srcIsMulticable
+      ? portOnDevice(nodes, connection.target, targetPort)
+      : portOnDevice(nodes, connection.source, sourcePort);
+    return refuse("multicable", t("{trunk} is a multicable trunk and {single} isn't. Trunks only connect to other trunks.", { trunk, single }));
+  }
 
   // Don't allow multiple connections to the same handle, unless the port is multi-connect
   if (!targetPort.multiConnect) {
@@ -2212,7 +2531,7 @@ function validateConnection(
         e.target === connection.target &&
         e.targetHandle === connection.targetHandle,
     );
-    if (duplicateTarget) return false;
+    if (duplicateTarget) return occupiedRefusal(nodes, connection.target, targetPort);
   }
 
   if (!sourcePort.multiConnect) {
@@ -2222,7 +2541,7 @@ function validateConnection(
         e.source === connection.source &&
         e.sourceHandle === connection.sourceHandle,
     );
-    if (duplicateSource) return false;
+    if (duplicateSource) return occupiedRefusal(nodes, connection.source, sourcePort);
   }
 
   // For bidirectional ports, block the opposite side if one side is already connected
@@ -2236,7 +2555,9 @@ function validateConnection(
         (e.source === connection.source && e.sourceHandle === otherHandle) ||
         (e.target === connection.source && e.targetHandle === otherHandle),
     );
-    if (otherConnected) return false;
+    if (otherConnected) {
+      return refuse("occupied", t("{port} is already connected on its other side.", { port: portOnDevice(nodes, connection.source, sourcePort) }));
+    }
   }
   if (targetPort.direction === "bidirectional" && connection.targetHandle) {
     const baseId = connection.targetHandle.replace(/-(in|out|rear|front)$/, "");
@@ -2248,10 +2569,22 @@ function validateConnection(
         (e.source === connection.target && e.sourceHandle === otherHandle) ||
         (e.target === connection.target && e.targetHandle === otherHandle),
     );
-    if (otherConnected) return false;
+    if (otherConnected) {
+      return refuse("occupied", t("{port} is already connected on its other side.", { port: portOnDevice(nodes, connection.target, targetPort) }));
+    }
   }
 
-  return true;
+  return null;
+}
+
+/** Connect-time validity: true when connectionRefusal finds nothing to refuse. */
+function validateConnection(
+  nodes: SchematicNode[],
+  edges: ConnectionEdge[],
+  connection: Connection,
+  excludeEdgeId: string | null,
+): boolean {
+  return connectionRefusal(nodes, edges, connection, excludeEdgeId) === null;
 }
 
 /** Which face of a passthrough port a handle addresses ("p1-front" → "front"). */
@@ -2636,6 +2969,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   signalColors: undefined,
   wallMaterials: undefined,
   signalLineStyles: undefined,
+  documentTypes: {},
   reportLayouts: {},
   reportHiddenColumns: {},
   globalReportHeaderLayout: null,
@@ -2701,18 +3035,13 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   setHideAdapters: (hide) => {
     const state = get();
-    // Update node styles so React Flow re-measures hidden/shown adapters
-    const updatedNodes = state.nodes.map((n) => {
-      if (n.type !== "device") return n;
-      const data = n.data as DeviceData;
-      if (data.deviceType !== "adapter") return n;
-      const visibility = data.adapterVisibility ?? "default";
-      if (visibility === "force-show" || visibility === "force-hide") return n;
-      // This adapter follows the global toggle — update its style to force RF re-measure
-      return hide
-        ? { ...n, style: { ...n.style, width: 1, height: 1, opacity: 0, pointerEvents: "none" as const } }
-        : { ...n, style: { ...n.style, width: undefined, height: undefined, opacity: undefined, pointerEvents: undefined } };
-    });
+    // Update adapter wrapper styles now so React Flow re-measures hidden/shown adapters
+    // without waiting for the next route; the route builders re-sync against the same
+    // resolved set when they publish it.
+    const updatedNodes = syncHiddenAdapterStyles(
+      state.nodes,
+      resolveHiddenAdapterIds(state.nodes, hide, state.edges),
+    );
     set({ hideAdapters: hide, nodes: updatedNodes });
     get().saveToLocalStorage();
   },
@@ -2896,6 +3225,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // conversion the right-click action uses, so drawing a connection and stubbing it
     // by hand land on byte-identical state (#353).
     if (!applyDefaultConnectionType(newEdge.id)) get().saveToLocalStorage();
+    warnNewExclusiveConflicts(state.edges);
   },
 
   addDevice: (template, position) => {
@@ -2941,17 +3271,28 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
     // Initialize expansion slots from template (recursively handles sub-slots)
     let installedSlots: InstalledSlot[] | undefined;
+    let missingCards: MissingSlotCard[] = [];
     if (template.slots && template.slots.length > 0) {
-      const result = processTemplateSlots(template.slots);
+      const result = processTemplateSlots(template.slots, state.customTemplates);
       installedSlots = result.installedSlots;
-      ports = [...ports, ...result.ports];
+      missingCards = result.missingCards;
+      // A template saved by an older build (or a preset saved from a fitted chassis) also lists
+      // the installed cards' ports as its own; the cards just brought them again. Drop those
+      // copies, keeping any whose card didn't resolve (#422).
+      const { kept, replacedBy } = dropBakedCardPorts(ports, result.ports);
+      if (replacedBy.size > 0 && hiddenPorts) {
+        hiddenPorts = hiddenPorts.map((id) => replacedBy.get(id)?.id ?? id);
+      }
+      ports = [...kept, ...result.ports];
     }
 
     const newNode: DeviceNode = {
       id: nextNodeId(),
       type: "device",
       position,
-      data: {
+      // stampNewDevice: new placements size themselves to their labels (#418); files
+      // saved before the flag existed load without it and keep the standard width.
+      data: stampNewDevice({
         label: template.label,
         deviceType: template.deviceType,
         ports,
@@ -2998,10 +3339,26 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         ...(template.auxiliaryData?.length
           ? { auxiliaryData: template.auxiliaryData.map((r) => ({ ...r })) }
           : { auxiliaryData: [{ text: "{{deviceType}}", position: "header" as const }] }),
-      },
+      }),
     };
     set({ nodes: renumberNodes([...get().nodes, newNode]) });
     get().saveToLocalStorage();
+
+    // A card the template itself names (a slot's default, or one saved into a sub-slot) that
+    // isn't in the library or your templates any more — a deleted custom card, or a template
+    // from a newer library. Say so rather than leave an unexplained empty slot. Library
+    // templates are skipped: their dangling defaults are a library data problem, not yours.
+    const named = missingCards.filter((m) => m.fromTemplate);
+    if (named.length > 0 && !(template.id && getTemplateById(template.id))) {
+      const list = named.slice(0, 3).map((m) => t("\"{card}\" for {slot}", { card: m.cardId, slot: m.slotLabel })).join(", ");
+      const more = named.length > 3 ? " " + t("and {n} more", { n: named.length - 3 }) : "";
+      get().addToast(
+        named.length === 1
+          ? t("{device}: couldn't find card {list}{more} — slot left empty", { device: template.label, list, more })
+          : t("{device}: couldn't find card {list}{more} — slots left empty", { device: template.label, list, more }),
+        "info",
+      );
+    }
   },
 
   removeSelected: () => {
@@ -3013,6 +3370,23 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const selectedEdgeIds = new Set(
       state.edges.filter((e) => e.selected).map((e) => e.id),
     );
+
+    // A connection through a hidden adapter is drawn as ONE connection — the adapter and
+    // its far leg render as nothing. Deleting any part of that run (either leg, either
+    // stub half of a stubbed leg, or the device at either end) must take the whole run:
+    // adapter + both legs, or the far leg stays behind on an invisible adapter, still
+    // holding its port so nothing can be plugged back in (#426). Only an adapter wired
+    // exactly inline (two legs) cascades — a custom adapter with a third connection
+    // keeps it, loses just the deleted leg, and is drawn again by the both-sides rule.
+    // Cascaded adapters join the selected set below, so every reconciler (stub pairs,
+    // waypoints, bundles, hops, rack placements) treats them as deleted devices.
+    const cascadeCandidates = new Map<string, string[]>();
+    for (const id of resolveHiddenAdapterIds(state.nodes, state.hideAdapters, state.edges)) {
+      if (selectedNodeIds.has(id)) continue;
+      const legIds = state.edges.filter((e) => e.source === id || e.target === id).map((e) => e.id);
+      if (legIds.length === 2) cascadeCandidates.set(id, legIds);
+    }
+    const cascadedAdapterIds = new Set<string>();
 
     // Un-parent children of deleted rooms
     const deletedRoomIds = new Set(
@@ -3037,46 +3411,65 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       return { x: n.position.x + p.x, y: n.position.y + p.y };
     }
 
-    // Also remove edges connected to deleted nodes (excluding waypoint nodes —
-    // a waypoint's source/target relationship doesn't exist; they're floating).
-    const deletedConnectingNodes = new Set(
-      [...selectedNodeIds].filter((id) => {
-        const n = nodeMap.get(id);
-        return n && n.type !== "waypoint";
-      }),
-    );
-    const survivingEdges = state.edges.filter(
-      (e) =>
-        !selectedEdgeIds.has(e.id) &&
-        !deletedConnectingNodes.has(e.source) &&
-        !deletedConnectingNodes.has(e.target),
-    );
+    // One deletion pass: drop selected edges and every edge on a deleted device, then
+    // heal stub pairs. Repeated until no hidden inline adapter has lost a leg — each
+    // cascaded adapter can strand a stub pair or the next hidden adapter in a chain.
+    const deletionPass = () => {
+      // Also remove edges connected to deleted nodes (excluding waypoint nodes —
+      // a waypoint's source/target relationship doesn't exist; they're floating).
+      const deletedConnectingNodes = new Set(
+        [...selectedNodeIds].filter((id) => {
+          const n = nodeMap.get(id);
+          return n && n.type !== "waypoint";
+        }),
+      );
+      const survivingEdges = state.edges.filter(
+        (e) =>
+          !selectedEdgeIds.has(e.id) &&
+          !deletedConnectingNodes.has(e.source) &&
+          !deletedConnectingNodes.has(e.target),
+      );
 
-    // Splice manualWaypoints entries for each selected waypoint node so their
-    // indices vanish from the canonical store. Waypoints belonging to deleted
-    // edges are dropped wholesale by reconcileWaypointNodes below.
-    const edgesAfterSplice = spliceWaypointsForRemovedNodes(survivingEdges, selectedWaypoints);
+      // Splice manualWaypoints entries for each selected waypoint node so their
+      // indices vanish from the canonical store. Waypoints belonging to deleted
+      // edges are dropped wholesale by reconcileWaypointNodes below.
+      const edgesAfterSplice = spliceWaypointsForRemovedNodes(survivingEdges, selectedWaypoints);
 
-    const remainingNodes = state.nodes
-      .filter((n) => !n.selected)
-      .map((n) => {
-        if (n.parentId && deletedRoomIds.has(n.parentId)) {
-          // Convert to absolute position — walk the full parent chain
-          return {
-            ...n,
-            parentId: undefined,
-            extent: undefined,
-            position: computeAbsolutePos(n.id),
-          };
-        }
-        return n;
-      });
+      const remainingNodes = state.nodes
+        .filter((n) => !n.selected && !cascadedAdapterIds.has(n.id))
+        .map((n) => {
+          if (n.parentId && deletedRoomIds.has(n.parentId)) {
+            // Convert to absolute position — walk the full parent chain
+            return {
+              ...n,
+              parentId: undefined,
+              extent: undefined,
+              position: computeAbsolutePos(n.id),
+            };
+          }
+          return n;
+        });
 
-    // Deleting ONE leg of a stubbed connection (or one of its two tags) leaves the other
-    // half behind rendering "?" — drop the whole link instead (#318). This runs before
-    // every other reconciler below so they all see the final node/edge lists; run last it
-    // would leave path handles, bundle membership and hops behind for the cascaded leg.
-    const stubHealed = reconcileStubPairs(remainingNodes, edgesAfterSplice);
+      // Deleting ONE leg of a stubbed connection (or one of its two tags) leaves the other
+      // half behind rendering "?" — drop the whole link instead (#318). This runs before
+      // every other reconciler below so they all see the final node/edge lists; run last it
+      // would leave path handles, bundle membership and hops behind for the cascaded leg.
+      return reconcileStubPairs(remainingNodes, edgesAfterSplice);
+    };
+
+    let stubHealed = deletionPass();
+    for (;;) {
+      const kept = new Set(stubHealed.edges.map((e) => e.id));
+      let grew = false;
+      for (const [id, legIds] of cascadeCandidates) {
+        if (cascadedAdapterIds.has(id) || legIds.every((l) => kept.has(l))) continue;
+        cascadedAdapterIds.add(id);
+        selectedNodeIds.add(id);
+        grew = true;
+      }
+      if (!grew) break;
+      stubHealed = deletionPass();
+    }
 
     // Cascade-remove text stubs (#196) whose anchor device was deleted — they carry no
     // edge, so the edge-based orphan pruning above never touches them.
@@ -3167,7 +3560,10 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       ...(nextDistances !== state.roomDistances ? { roomDistances: nextDistances } : {}),
     });
     get().saveToLocalStorage();
-    return { removedStubLinks: stubHealed.removedLinks };
+    return {
+      removedStubLinks: stubHealed.removedLinks,
+      ...(cascadedAdapterIds.size > 0 ? { removedHiddenAdapters: cascadedAdapterIds.size } : {}),
+    };
   },
 
   deleteNode: (nodeId: string) => {
@@ -3236,6 +3632,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     }
     set({ edges: updated as ConnectionEdge[], ...(nodes === state.nodes ? {} : { nodes }) });
     get().saveToLocalStorage();
+    warnNewExclusiveConflicts(state.edges);
     return "reconnected";
   },
 
@@ -3285,28 +3682,113 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // anchors are healed from bundle membership. Excluding both here keeps the clipboard
     // small and lets paste re-spawn them fresh (with re-keyed ids / the remapped bundle)
     // via reconcileWaypointNodes / reconcileBundleJunctions.
-    const selectedNodes = state.nodes.filter(
-      (n) => n.selected && n.type !== "waypoint" && n.type !== "bundle-junction",
-    );
-    if (selectedNodes.length === 0) return;
+    const isDerived = (n: SchematicNode) => n.type === "waypoint" || n.type === "bundle-junction";
+    const ids = new Set(state.nodes.filter((n) => n.selected && !isDerived(n)).map((n) => n.id));
+    // A text stub copied without its device would paste anchored to the ORIGINAL device,
+    // its leader line spanning the whole offset — leave it out, like a connection with one
+    // end outside the selection.
+    for (const n of state.nodes) {
+      if (n.type === "text-stub" && ids.has(n.id) && !ids.has((n.data as import("./types").TextStubData).anchorNodeId)) {
+        ids.delete(n.id);
+      }
+    }
+    if (ids.size === 0) return;
 
-    const selectedNodeIds = new Set(selectedNodes.map((n) => n.id));
+    // A room whose contents are all being copied comes along with them (#395). Select All
+    // never selects rooms, so without this a full-schematic paste had no rooms and its
+    // devices had nowhere to belong. Nested rooms bubble up: once a sub-room is in, its
+    // parent may now have every child in too. The selection itself is untouched, so
+    // Delete after Ctrl+A still leaves the rooms.
+    //
+    // Only when the selection spans more than one room, though. A selection confined to one
+    // room — all of its devices, or the single device it holds — is the ordinary "make more
+    // of these" gesture: those copies paste as devices and land back in that room (or
+    // wherever they fall) by the enclosing-room rule, instead of spawning a duplicate room.
+    // Confinement is by top-level room, so a sub-room's devices inside one building stay
+    // a within-room duplicate too. An explicitly selected room is always copied.
+    const byId = new Map(state.nodes.map((n) => [n.id, n]));
+    const topRoomOf = (n: SchematicNode): string | null => {
+      let top: string | null = n.type === "room" ? n.id : null;
+      const seen = new Set<string>([n.id]);
+      let pid = n.parentId;
+      while (pid && !seen.has(pid)) {
+        seen.add(pid);
+        const p = byId.get(pid);
+        if (!p) break;
+        if (p.type === "room") top = p.id;
+        pid = p.parentId;
+      }
+      return top;
+    };
+    const topRooms = new Set<string | null>();
+    for (const id of ids) topRooms.add(topRoomOf(byId.get(id)!));
+    const confinedToOneRoom = topRooms.size === 1 && !topRooms.has(null);
+    const childrenOf = new Map<string, SchematicNode[]>();
+    for (const n of state.nodes) {
+      if (!n.parentId || isDerived(n)) continue;
+      const list = childrenOf.get(n.parentId) ?? [];
+      list.push(n);
+      childrenOf.set(n.parentId, list);
+    }
+    for (let changed = !confinedToOneRoom; changed; ) {
+      changed = false;
+      for (const n of state.nodes) {
+        if (n.type !== "room" || ids.has(n.id)) continue;
+        const kids = childrenOf.get(n.id);
+        if (kids?.length && kids.every((k) => ids.has(k.id))) {
+          ids.add(n.id);
+          changed = true;
+        }
+      }
+    }
+    // Store order: React Flow needs parents before children, and paste preserves it.
+    const selectedNodes = state.nodes.filter((n) => ids.has(n.id));
+
     const connectedEdges = state.edges.filter(
-      (e) => selectedNodeIds.has(e.source) && selectedNodeIds.has(e.target),
+      (e) => ids.has(e.source) && ids.has(e.target),
     );
 
-    // Compute bounding box height of selection
+    // Compute bounding box height of selection, in ABSOLUTE canvas coordinates — a device
+    // inside a room stores a room-relative position, so mixing the two (Select All spans
+    // devices in several rooms plus loose ones) under-measured the selection and the paste
+    // landed on top of the originals, its wiring tangled into theirs (#395).
+    const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
     let minY = Infinity;
     let maxY = -Infinity;
     for (const n of selectedNodes) {
-      const h = n.measured?.height ?? 48;
-      minY = Math.min(minY, n.position.y);
-      maxY = Math.max(maxY, n.position.y + h);
+      const h = n.measured?.height ?? (n.style?.height as number | undefined) ?? (n.type === "device" ? estimateDeviceHeight(n) : 48);
+      const y = getAbsolutePosition(n.id, nodeMap).y;
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y + h);
+    }
+
+    // A node whose parent is copied too keeps its room-relative position and parentId.
+    // Every other node is stored at its ABSOLUTE position with no parent: the paste must
+    // never land under a room that isn't itself pasted (it would sit outside that room's
+    // box yet still move with it), and paste re-picks membership from where it lands.
+    const clipNodes = selectedNodes.map((n) => {
+      const c = structuredClone(n);
+      if (c.parentId && !ids.has(c.parentId)) {
+        c.position = { ...getAbsolutePosition(n.id, nodeMap) };
+        delete c.parentId;
+        delete c.extent;
+      }
+      return c;
+    });
+
+    // Bundle meta rides in the clipboard, so a later paste still has the label and trunk
+    // even if the original bundle was ungrouped meanwhile, and each paste's trunk can be
+    // advanced like the waypoints are.
+    const clipBundles: Record<string, BundleMeta> = {};
+    for (const e of connectedEdges) {
+      const b = e.data?.bundleId;
+      if (b && state.bundles[b] && !clipBundles[b]) clipBundles[b] = structuredClone(state.bundles[b]);
     }
 
     clipboard = {
-      nodes: selectedNodes.map((n) => structuredClone(n)),
+      nodes: clipNodes,
       edges: connectedEdges.map((e) => structuredClone(e)),
+      bundles: clipBundles,
       boundsHeight: maxY - minY,
     };
   },
@@ -3314,11 +3796,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   pasteClipboard: () => {
     if (!clipboard || clipboard.nodes.length === 0) return;
     const state = get();
-    pushUndo({ nodes: state.nodes, edges: state.edges });
 
     // Build old ID → new ID mapping for nodes and ports
     const nodeIdMap = new Map<string, string>();
-    const portIdMap = new Map<string, string>();
     // Stubbed connections are identified by a shared linkedConnectionId across
     // their stub-leg edges and stub-label nodes. Re-key it per pasted connection
     // so the copy is independent of the original — otherwise collapsing one stub
@@ -3344,30 +3824,80 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     };
 
     const yOffset = clipboard.boundsHeight + PASTE_GAP;
+    const shiftPoint = (p: { x: number; y: number }) => ({ x: p.x, y: p.y + yOffset });
+    // A node whose parent (room) is in the clipboard too rides along inside the pasted
+    // parent: it is reparented and keeps its relative position, because the parent already
+    // carries the offset. Everything else was stored at its absolute position with no
+    // parent (copySelected), moves by the offset, and gets its room picked from where it
+    // lands below.
+    const clipIds = new Set(clipboard.nodes.map((n) => n.id));
+    const ridesParent = (n: SchematicNode) => !!n.parentId && clipIds.has(n.parentId);
 
-    const newNodes: SchematicNode[] = clipboard.nodes.map((n) => {
-      const newId = n.type === "room" ? nextRoomId() : nextNodeId();
-      nodeIdMap.set(n.id, newId);
+    // Pass 1: new ids for every node, and fresh port ids per device. Port ids are only
+    // unique WITHIN a device, so each device gets its own old → new map, and a connection's
+    // handle is resolved against the map of the device it actually ends on.
+    const portMaps = new Map<string, Map<string, string>>();
+    const clonedPorts = new Map<string, Port[]>();
+    for (const n of clipboard.nodes) {
+      nodeIdMap.set(n.id, n.type === "room" ? nextRoomId() : nextNodeId());
+      if (n.type === "device") {
+        const oldPorts = (n.data as DeviceData).ports;
+        const newPorts = clonePorts(oldPorts);
+        portMaps.set(n.id, new Map(oldPorts.map((p, i) => [p.id, newPorts[i].id])));
+        clonedPorts.set(n.id, newPorts);
+      }
+    }
+    const remapPortId = (oldNodeId: string, portId: string): string =>
+      portMaps.get(oldNodeId)?.get(portId) ?? portId;
+    // A handle is the bare port id, or — on bidirectional and passthrough ports — the port
+    // id plus a face suffix ("-in"/"-out"/"-rear"/"-front"). Match exactly first (plenty of
+    // real port ids end in those tokens, #355), then remap the stripped port id and put the
+    // face suffix back. Without the second step every pasted connection on a switch port or
+    // a patch panel kept the ORIGINAL device's handle id — one the pasted device doesn't
+    // have — so the copy's wiring never resolved onto the copy (#395).
+    const remapHandle = (oldNodeId: string, handle: string | null | undefined) => {
+      if (!handle) return handle;
+      const map = portMaps.get(oldNodeId);
+      if (!map) return handle;
+      const exact = map.get(handle);
+      if (exact) return exact;
+      const base = strippedHandleId(handle);
+      const mapped = base === undefined ? undefined : map.get(base);
+      return mapped ? mapped + handle.slice(base!.length) : handle;
+    };
+
+    // Pass 2: build the pasted nodes.
+    const pastedNodes: SchematicNode[] = clipboard.nodes.map((n) => {
+      const newId = nodeIdMap.get(n.id)!;
+      const placement = ridesParent(n)
+        ? { position: { ...n.position }, parentId: nodeIdMap.get(n.parentId!)! }
+        : { position: shiftPoint(n.position) };
       if (n.type === "device") {
         const deviceData = n.data as DeviceData;
-        const newPorts = clonePorts(deviceData.ports);
-        deviceData.ports.forEach((oldPort: Port, i: number) => {
-          portIdMap.set(oldPort.id, newPorts[i].id);
-        });
+        const portMap = portMaps.get(n.id)!;
+        const newPorts = clonedPorts.get(n.id)!;
+        for (const p of newPorts) {
+          if (p.normalledTo) p.normalledTo = portMap.get(p.normalledTo) ?? p.normalledTo;
+        }
         const remappedHidden = deviceData.hiddenPorts?.length
           ? deviceData.hiddenPorts
-              .map((id) => portIdMap.get(id) ?? id)
+              .map((id) => portMap.get(id) ?? id)
               .filter((id) => newPorts.some((p) => p.id === id))
           : undefined;
         return {
           ...n,
           id: newId,
-          position: { x: n.position.x, y: n.position.y + yOffset },
+          ...placement,
           selected: true,
           data: {
             ...deviceData,
             ports: newPorts,
             hiddenPorts: remappedHidden && remappedHidden.length > 0 ? remappedHidden : undefined,
+            // Expansion-card bookkeeping lists the ports each card owns; on the copy they
+            // must be the copy's own ports, or a card swap/remove on it misses them.
+            ...(deviceData.slots
+              ? { slots: deviceData.slots.map((s) => ({ ...s, portIds: s.portIds.map((id) => portMap.get(id) ?? id) })) }
+              : {}),
           },
         } as DeviceNode;
       }
@@ -3376,25 +3906,42 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         return {
           ...n,
           id: newId,
-          position: { x: n.position.x, y: n.position.y + yOffset },
+          ...placement,
           selected: true,
           data: { ...sd, linkedConnectionId: remapLink(sd.linkedConnectionId) },
         };
       }
+      if (n.type === "room") {
+        // The copy is a new room: it keeps the source's look and lock state, but not its
+        // link to an equipment rack — that rack belongs to the original room.
+        const { linkedRackPageId: _omitPage, linkedRackId: _omitRack, ...rd } = n.data as import("./types").RoomData;
+        return { ...n, id: newId, ...placement, selected: !rd.locked, data: rd } as SchematicNode;
+      }
+      if (n.type === "text-stub") {
+        const td = n.data as import("./types").TextStubData;
+        // A text stub copied together with its device annotates the pasted device's port.
+        const data = nodeIdMap.has(td.anchorNodeId)
+          ? { ...td, anchorNodeId: nodeIdMap.get(td.anchorNodeId)!, anchorPortId: remapPortId(td.anchorNodeId, td.anchorPortId) }
+          : td;
+        return { ...n, id: newId, ...placement, selected: true, data } as SchematicNode;
+      }
       return {
         ...n,
         id: newId,
-        position: { x: n.position.x, y: n.position.y + yOffset },
+        ...placement,
         selected: true,
-      };
+      } as SchematicNode;
     });
 
     const existingEdges = ensureUniqueEdgeIds(state.edges);
-    const newEdges: ConnectionEdge[] = [];
+    const pastedEdges: ConnectionEdge[] = [];
     for (const e of clipboard.edges) {
       let data = e.data;
       if (data?.linkedConnectionId) data = { ...data, linkedConnectionId: remapLink(data.linkedConnectionId) };
       if (data?.bundleId) data = { ...data, bundleId: remapBundle(data.bundleId) };
+      // Manual waypoints are absolute canvas points: they move with the pasted devices, or
+      // the copy's wiring is routed back up through the original's bends.
+      if (data?.manualWaypoints?.length) data = { ...data, manualWaypoints: data.manualWaypoints.map(shiftPoint) };
       // A pasted connection is a NEW physical cable — it must get its own cable ID,
       // not inherit the original's (IDs are permanent and label-printable).
       if (data?.cableId) {
@@ -3407,35 +3954,74 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         const { patchHops: _omitHops, patchSegments: _omitSegs, ...rest } = data;
         data = rest;
       }
-      newEdges.push({
+      pastedEdges.push({
         ...e,
-        id: nextEdgeId([...existingEdges, ...newEdges]),
+        id: nextEdgeId([...existingEdges, ...pastedEdges]),
         source: nodeIdMap.get(e.source) ?? e.source,
         target: nodeIdMap.get(e.target) ?? e.target,
-        sourceHandle: e.sourceHandle ? (portIdMap.get(e.sourceHandle) ?? e.sourceHandle) : e.sourceHandle,
-        targetHandle: e.targetHandle ? (portIdMap.get(e.targetHandle) ?? e.targetHandle) : e.targetHandle,
+        sourceHandle: remapHandle(e.source, e.sourceHandle),
+        targetHandle: remapHandle(e.target, e.targetHandle),
         data,
       });
     }
 
+    // A stubbed connection copied with only one of its devices arrives as one leg plus its
+    // tags — a half-link that renders "?". Drop it, the same way a plain connection with one
+    // end outside the selection isn't copied. Only the pasted set is checked: its links are
+    // re-keyed, so nothing pasted can complete (or break) an original's.
+    const { nodes: newNodes, edges: newEdges } = reconcileStubPairs(pastedNodes, pastedEdges);
+    // Nothing survived (e.g. only the tags of a stubbed connection were copied): no paste,
+    // and no empty undo step.
+    if (newNodes.length === 0) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+
     // Deselect existing nodes/edges, add pasted ones as selected
-    const mergedNodes = [
+    let mergedNodes = [
       ...state.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)),
       ...newNodes,
     ];
+    // Room membership for every pasted node that didn't ride a pasted parent: the same
+    // geometric rule as a drag-stop reparent (smallest room containing its centre), so it
+    // lands in whatever room it is actually inside — a pasted one, an existing one — or none.
+    {
+      const mergedMap = new Map(mergedNodes.map((n) => [n.id, n]));
+      const updates = new Map<string, { parentId: string; position: { x: number; y: number } }>();
+      for (const n of newNodes) {
+        if (n.parentId) continue;
+        const c = nodeCenterFromAbsolute(n, n.position);
+        const room = findBestEnclosingRoom(n.id, n.type === "room", c.x, c.y, mergedNodes, mergedMap);
+        if (!room) continue;
+        const roomAbs = getAbsolutePosition(room.id, mergedMap);
+        updates.set(n.id, { parentId: room.id, position: { x: n.position.x - roomAbs.x, y: n.position.y - roomAbs.y } });
+      }
+      if (updates.size > 0) {
+        mergedNodes = sortNodesParentFirst(mergedNodes.map((n) => {
+          const u = updates.get(n.id);
+          return u ? ({ ...n, ...u } as SchematicNode) : n;
+        }));
+      }
+    }
     const mergedEdges = [
       ...existingEdges.map((e) => (e.selected ? { ...e, selected: false } : e)),
       ...newEdges,
     ];
     // Clone BundleMeta for each remapped bundle, then GC any pasted bundle that ended up
     // with <2 members (e.g. only some members were copied) — dropping both the empty
-    // bundle and the now-dangling bundleId on its lone pasted edge.
+    // bundle and the now-dangling bundleId on its lone pasted edge. A dragged trunk
+    // override is absolute too, so it moves with the copy like the waypoints do.
     let finalEdges = mergedEdges;
     let finalBundles = state.bundles;
     if (bundleIdMap.size > 0) {
       const cloned: Record<string, BundleMeta> = { ...state.bundles };
+      // Cloned from the clipboard's snapshot, not the live bundle: the label survives the
+      // original being ungrouped, and the trunk is the one advanced for THIS paste.
       for (const [oldId, newId] of bundleIdMap) {
-        cloned[newId] = { ...(state.bundles[oldId] ?? {}), id: newId };
+        const meta = clipboard.bundles[oldId];
+        cloned[newId] = {
+          ...(meta ?? {}),
+          id: newId,
+          ...(meta?.trunkWaypoints ? { trunkWaypoints: meta.trunkWaypoints.map(shiftPoint) } : {}),
+        };
       }
       const gc = gcBundles(mergedEdges, cloned);
       finalEdges = gc.edges;
@@ -3449,13 +4035,21 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       ...(finalBundles !== state.bundles ? { bundles: finalBundles } : {}),
     });
 
-    // Update clipboard positions so repeated paste keeps offsetting
+    // Update clipboard positions so repeated paste keeps offsetting — by the same rule as
+    // above: a node riding a copied parent stays put relative to it.
     clipboard = {
-      nodes: clipboard.nodes.map((n) => ({
-        ...n,
-        position: { x: n.position.x, y: n.position.y + yOffset },
-      })),
-      edges: clipboard.edges,
+      nodes: clipboard.nodes.map((n) => (ridesParent(n) ? n : { ...n, position: shiftPoint(n.position) })),
+      edges: clipboard.edges.map((e) =>
+        e.data?.manualWaypoints?.length
+          ? { ...e, data: { ...e.data, manualWaypoints: e.data.manualWaypoints.map(shiftPoint) } }
+          : e,
+      ),
+      bundles: Object.fromEntries(
+        Object.entries(clipboard.bundles).map(([id, b]) => [
+          id,
+          b.trunkWaypoints ? { ...b, trunkWaypoints: b.trunkWaypoints.map(shiftPoint) } : b,
+        ]),
+      ),
       boundsHeight: clipboard.boundsHeight,
     };
 
@@ -3511,6 +4105,25 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   isValidConnection: (connection) => {
     const state = get();
     return validateConnection(state.nodes, state.edges, connection, _reconnectingEdgeId);
+  },
+
+  explainConnectionRefusal: (connection) => {
+    const state = get();
+    return connectionRefusal(state.nodes, state.edges, connection, _reconnectingEdgeId);
+  },
+
+  connectOrExplain: (connection, opts) => {
+    const before = get();
+    const refusal = before.explainConnectionRefusal(connection);
+    before.onConnect(connection);
+    if (!refusal) return;
+    // onConnect still acts on some refusals: a signal mismatch auto-inserts an adapter
+    // or opens the adapter dialog. Only a drop that changed nothing needs explaining.
+    const after = get();
+    const dialogOpened = !!after.pendingIncompatibleConnection &&
+      after.pendingIncompatibleConnection !== before.pendingIncompatibleConnection;
+    if (dialogOpened || after.edges !== before.edges) return;
+    after.addToast(opts?.rerouting ? `${t("Can't re-route to that port.")} ${refusal.message}` : refusal.message, "error");
   },
 
   updateDeviceLabel: (nodeId, label) => {
@@ -3667,6 +4280,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       }
     }
 
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -3679,6 +4293,28 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         return { ...n, data: { ...n.data, ...patch } } as DeviceNode;
       }),
     });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
+    get().saveToLocalStorage();
+  },
+
+  setDevicesFitWidth: (nodeIds, fit) => {
+    const state = get();
+    const ids = new Set(nodeIds);
+    const targets = state.nodes.some((n) =>
+      ids.has(n.id) && n.type === "device" && !!(n.data as DeviceData).fitWidth !== fit);
+    if (!targets) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      nodes: state.nodes.map((n) => {
+        if (!ids.has(n.id) || n.type !== "device") return n;
+        const rest = { ...(n.data as DeviceData) };
+        delete rest.fitWidth;
+        return { ...n, data: fit ? { ...rest, fitWidth: true } : rest } as DeviceNode;
+      }),
+    });
+    // The width change moves each device's right edge; right-side stub tags and the
+    // manual waypoints nearest right-side handles move with it, in this undo step.
+    settleFitWidthChanges(state.nodes);
     get().saveToLocalStorage();
   },
 
@@ -3738,6 +4374,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     });
 
     set({ nodes: newNodes, edges: newEdges });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -3791,6 +4428,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     });
 
     set({ nodes: newNodes, edges: newEdges });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -3825,6 +4463,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       if (fresh.length > 0) set({ pendingPortEditConflicts: [...existing, ...fresh] });
     }
 
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
     return result;
   },
@@ -3888,6 +4527,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       if (fresh.length > 0) set({ pendingPortEditConflicts: [...existing, ...fresh] });
     }
 
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
     return { updated: targetIds.size };
   },
@@ -3918,9 +4558,13 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const cardPorts: Port[] = [];
     const cardByRef = new Map<string, Map<string, Port>>(); // slotId → (cardTemplatePortId → clonedPort)
 
+    // A user template's nested-slot overrides (`parent/child` ids) are applied where the walk
+    // reaches that path, not walked as extra top-level slots (#422).
+    const { topLevel: newTopSlots, overrides: newSlotOverrides } = splitSlotOverrides(newTemplate.slots);
     const walkSlotDefs = (slotDefs: SlotDefinition[], parentPath: string | undefined, parentLabel: string | undefined) => {
-      for (const sd of slotDefs) {
-        const fullId = parentPath ? `${parentPath}/${sd.id}` : sd.id;
+      for (const rawSd of slotDefs) {
+        const fullId = parentPath ? `${parentPath}/${rawSd.id}` : rawSd.id;
+        const sd = parentPath ? applySlotOverride(rawSd, fullId, newSlotOverrides) : rawSd;
         const fullLabel = parentLabel ? `${parentLabel} > ${sd.label}` : sd.label;
         const planned = plan.installedCards.find((c) => c.slotId === fullId && c.enabled);
         const cardTplId = planned ? planned.cardTemplateId : sd.defaultCardId;
@@ -3962,15 +4606,22 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         }
       }
     };
-    if (newTemplate.slots && newTemplate.slots.length > 0) {
-      walkSlotDefs(newTemplate.slots, undefined, undefined);
+    if (newTopSlots.length > 0) {
+      walkSlotDefs(newTopSlots, undefined, undefined);
     }
 
-    const newPorts: Port[] = [...basePorts, ...cardPorts];
+    // Drop the new template's copies of ports its installed cards just brought (templates
+    // saved by older builds kept them as chassis ports — #422); a ref to a dropped copy
+    // follows to the card port that replaced it.
+    const { kept: keptBasePorts, replacedBy: bakedReplacedBy } = dropBakedCardPorts(basePorts, cardPorts);
+    const newPorts: Port[] = [...keptBasePorts, ...cardPorts];
 
     // 3. Resolve NewPortRef → final Port.
     const resolveRef = (ref: NewPortRef): Port | undefined => {
-      if (ref.kind === "base") return baseByTemplateId.get(ref.templatePortId);
+      if (ref.kind === "base") {
+        const base = baseByTemplateId.get(ref.templatePortId);
+        return base ? bakedReplacedBy.get(base.id) ?? base : undefined;
+      }
       return cardByRef.get(ref.slotId)?.get(ref.cardTemplatePortId);
     };
 
@@ -4050,6 +4701,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       ...(oldData.hostname ? { hostname: oldData.hostname } : (newTemplate.hostname ? { hostname: newTemplate.hostname } : {})),
       ...(oldData.useShortName !== undefined ? { useShortName: oldData.useShortName } : {}),
       ...(oldData.wrapLabel !== undefined ? { wrapLabel: oldData.wrapLabel } : {}),
+      // Width mode belongs to the instance, not the model: a swap neither opts in nor out (#418).
+      ...(oldData.fitWidth ? { fitWidth: true } : {}),
       ...(swappedHeaderColor ? { headerColor: swappedHeaderColor } : {}),
     };
 
@@ -4138,6 +4791,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         : t("; {n} cards installed", { n: installedCount });
     }
     get().addToast(toast, "success");
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -4219,7 +4873,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
       // Process new card's sub-slots recursively
       if (cardTpl.slots && cardTpl.slots.length > 0) {
-        const nested = processTemplateSlots(cardTpl.slots, slotId, displayLabel);
+        const nested = processTemplateSlots(cardTpl.slots, state.customTemplates, slotId, displayLabel);
         childSlots = nested.installedSlots;
         newPorts = [...newPorts, ...nested.ports];
       }
@@ -4248,6 +4902,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
     const newNodes = state.nodes.map((n, i) => (i === nodeIdx ? newNode : n));
     set({ nodes: newNodes, edges: newEdges });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -4377,6 +5032,34 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     } as DeviceNode;
 
     set({ nodes: state.nodes.map((n, i) => (i === nodeIdx ? newNode : n)), edges: newEdges });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
+    get().saveToLocalStorage();
+  },
+
+  restoreDeviceSlotState: (nodeId, snapshot) => {
+    const state = get();
+    const nodeIdx = state.nodes.findIndex((n) => n.id === nodeId && n.type === "device");
+    if (nodeIdx === -1) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const node = state.nodes[nodeIdx] as DeviceNode;
+
+    // Only this device's connections are swapped. Ones that survive keep their place in
+    // the list; ones the snapshot brings back (e.g. undoing a slot removal) are appended.
+    const snapIds = new Set(snapshot.edges.map((e) => e.id));
+    const currentIds = new Set(state.edges.map((e) => e.id));
+    const touches = (e: ConnectionEdge) => e.source === nodeId || e.target === nodeId;
+    const newEdges = [
+      ...state.edges.filter((e) => !touches(e) || snapIds.has(e.id)),
+      ...snapshot.edges.filter((e) => !currentIds.has(e.id)),
+    ];
+
+    const { slots: _drop, ...rest } = node.data;
+    const newNode = {
+      ...node,
+      data: { ...rest, ports: snapshot.ports, ...(snapshot.slots ? { slots: snapshot.slots } : {}) },
+    } as DeviceNode;
+    set({ nodes: state.nodes.map((n, i) => (i === nodeIdx ? newNode : n)), edges: newEdges });
+    settleFitWidthChanges(state.nodes); // #418: right-side tags/waypoints follow a width change
     get().saveToLocalStorage();
   },
 
@@ -4385,14 +5068,48 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   },
 
   setCreatingNodeId: (id) => {
+    if (!id) provisionalUndoMark = null; // committed (or discarded) — no longer provisional
     set({ creatingNodeId: id });
   },
 
   createAndEditDevice: (template, position) => {
+    const topBefore = undoStack[undoStack.length - 1];
     get().addDevice(template, position);
     const nodes = get().nodes;
     const newNodeId = nodes[nodes.length - 1].id;
+    const topAfter = undoStack[undoStack.length - 1];
+    provisionalUndoMark = topAfter && topAfter !== topBefore ? { nodeId: newNodeId, entry: topAfter } : null;
     set({ editingNodeId: newNodeId, creatingNodeId: newNodeId });
+  },
+
+  discardProvisionalDevice: (nodeId) => {
+    // Only the device still awaiting its first Apply — never one already committed.
+    if (get().creatingNodeId !== nodeId) return;
+    const mark = provisionalUndoMark?.nodeId === nodeId ? provisionalUndoMark.entry : null;
+    provisionalUndoMark = null;
+    const idx = mark ? undoStack.lastIndexOf(mark) : -1;
+    if (idx >= 0) {
+      // Drop every step pushed since the device was placed, then undo the placement
+      // itself — the schematic is back exactly as it was (labels renumbered by the
+      // placement included) and none of those steps linger in canvas history.
+      undoStack.length = idx + 1;
+      get().undo();
+      redoStack.length = 0;
+      set({ creatingNodeId: null, undoSize: undoStack.length, redoSize: 0 });
+      return;
+    }
+    // The placement step has aged out of the history cap: remove the device directly.
+    const state = get();
+    if (!state.nodes.some((n) => n.id === nodeId)) {
+      set({ creatingNodeId: null });
+      return;
+    }
+    set({
+      nodes: renumberNodes(state.nodes.filter((n) => n.id !== nodeId)),
+      edges: state.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
+      creatingNodeId: null,
+    });
+    get().saveToLocalStorage();
   },
 
   addRoom: (label, position, size) => {
@@ -5257,6 +5974,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // produces two connections around a device the user never placed, and stubbing
     // both would put four stub labels and a floating adapter where one link belongs.
     if (!applyDefaultConnectionType(newEdge.id)) get().saveToLocalStorage();
+    warnNewExclusiveConflicts(state.edges);
   },
 
   insertAdapterBetween: (template) => {
@@ -5357,7 +6075,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       type: "device",
       position: { x: idealX, y: idealY },
       ...(adapterParentId ? { parentId: adapterParentId } : {}),
-      data: {
+      data: stampNewDevice({ // a new device like any other (#418)
         label: template.label,
         deviceType: template.deviceType,
         ports: adapterPorts,
@@ -5378,7 +6096,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         ...(template.ampLoad ? { ampLoad: { ...template.ampLoad } } : {}),
         ...(template.category ? { category: template.category } : {}),
         ...(hiddenPorts && hiddenPorts.length > 0 ? { hiddenPorts } : {}),
-      },
+      }),
     };
 
     // Move the adapter off the midpoint if devices are already sitting there. Every
@@ -5600,6 +6318,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       pendingIncompatibleConnection: null,
     });
     get().saveToLocalStorage();
+    warnNewExclusiveConflicts(state.edges);
     return true;
   },
 
@@ -5827,6 +6546,16 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     get().saveToLocalStorage();
   },
 
+  updateDocumentType: (kind, def) => {
+    const key = kind === "signal" ? "signals" : kind === "connector" ? "connectors" : "deviceTypes";
+    const docTypes = get().documentTypes;
+    const list = (docTypes[key] ?? []) as { id: string }[];
+    if (!list.some((d) => d.id === def.id)) return;
+    const next = normalizeTypeDefs({ ...docTypes, [key]: list.map((d) => (d.id === def.id ? def : d)) });
+    set({ documentTypes: next });
+    get().saveToLocalStorage();
+  },
+
   setReportHiddenColumns: (tableId, columnIds) => {
     const next = { ...get().reportHiddenColumns };
     if (columnIds) next[tableId] = columnIds;
@@ -5885,7 +6614,11 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   },
 
   setLabelCase: (mode) => {
+    const state = get();
     set({ labelCase: mode });
+    // Case changes label widths, so every fit-width device may resize (#418). The label
+    // case is a preference, not an undoable edit, so the re-anchor isn't one either.
+    settleFitWidthChanges(state.nodes, state.labelCase);
     get().saveToLocalStorage();
   },
 
@@ -6289,7 +7022,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     saveLibraryMeta(libraryMeta);
   },
 
-  importCustomTemplates: (templates) => {
+  importCustomTemplates: (templates, customTypes) => {
+    // An archive's own types join the library first, so its templates render right away.
+    if (customTypes) importUserTypes(customTypes);
     migrateLegacyConnectorTypes(templates); // a template file exported before the switch to "schuko"
     const incoming = dropBundledDuplicates(templates);
     const skipped = templates.length - incoming.length;
@@ -7840,6 +8575,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       nodes: state.nodes.map(({ selected: _s, ...rest }) => rest) as SchematicNode[],
       edges: state.edges.map(({ zIndex: _, selected: _s, ...rest }) => rest) as ConnectionEdge[],
       ownedGear: state.ownedGear.length > 0 ? state.ownedGear : undefined,
+      customTypes: embeddedTypesFor(state.nodes, state.edges, state.pages),
       signalColors: state.signalColors,
       wallMaterials: state.wallMaterials,
       signalLineStyles: state.signalLineStyles,
@@ -7946,6 +8682,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
             isDemo: true,
             schematicName: data.name ?? "Demo Schematic",
             ownedGear: data.ownedGear ?? [],
+            documentTypes: normalizeTypeDefs(data.customTypes),
             signalColors: data.signalColors,
             wallMaterials: data.wallMaterials,
             signalLineStyles: data.signalLineStyles,
@@ -8052,6 +8789,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         edges: data.edges,
         schematicName: data.name ?? "Untitled Schematic",
         ownedGear: data.ownedGear ?? [],
+        documentTypes: normalizeTypeDefs(data.customTypes),
         signalColors: data.signalColors,
         wallMaterials: data.wallMaterials,
         signalLineStyles: data.signalLineStyles,
@@ -8163,6 +8901,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       nodes: state.nodes.map(({ selected: _s, ...rest }) => rest) as SchematicNode[],
       edges: state.edges.map(({ zIndex: _, selected: _s, ...rest }) => rest) as ConnectionEdge[],
       customTemplates: state.customTemplates.length > 0 ? state.customTemplates : undefined,
+      // The embedded library templates' ports count too, so they open with their types.
+      customTypes: embeddedTypesFor(state.nodes, state.edges, state.customTemplates, state.pages),
       ownedGear: state.ownedGear.length > 0 ? state.ownedGear : undefined,
       signalColors: state.signalColors,
       wallMaterials: state.wallMaterials,
@@ -8262,6 +9002,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         const merged = [...existing, ...newTemplates];
         set({ customTemplates: merged });
         saveCustomTemplates(merged);
+        // Templates joining the library bring the user types their ports use with them.
+        importUserTypes(libraryTypesFor(normalizeTypeDefs(data.customTypes), newTemplates));
       }
     }
     // Always apply colors — if file has none, reset to defaults
@@ -8274,6 +9016,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       schematicName: data.name ?? "Imported Schematic",
       isDemo: false,
       ownedGear: data.ownedGear ?? [],
+      documentTypes: normalizeTypeDefs(data.customTypes),
       signalColors: data.signalColors,
       wallMaterials: data.wallMaterials,
       signalLineStyles: data.signalLineStyles,
@@ -8434,6 +9177,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         templateHiddenSignals: {},
         templatePresets: {},
         favoriteTemplates: [],
+        documentTypes: {},
         reportLayouts: {},
         reportHiddenColumns: {},
         globalReportHeaderLayout: null,
@@ -9128,10 +9872,18 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const state = get();
     const results: Record<string, RoutedEdge> = {};
 
+    // Hidden adapters splice into one connection drawn straight through, exactly as on
+    // the A* path — and the hidden set is published from here too, or nothing hides
+    // while auto-route is off (#425).
+    const splice = spliceHiddenAdapters(state.nodes, state.edges, state.edges, state.hideAdapters, true);
+
     // Bundle members route along one shared trunk (straight L-gather + trunk + L-fan, no
     // A*). Tally present members per bundle; a bundle is live only with ≥2 members.
+    // Tallied over the edges this pass actually draws (hidden adapter runs spliced), the
+    // same "present in this pass" rule edgeRouter uses — tallying the raw edge list let a
+    // spliced run's bundle-mate wait for a partner that never arrives, and go unrouted.
     const bundleCounts = new Map<string, number>();
-    for (const e of state.edges) {
+    for (const e of splice.edges) {
       const bid = e.data?.bundleId;
       if (bid) bundleCounts.set(bid, (bundleCounts.get(bid) ?? 0) + 1);
     }
@@ -9163,7 +9915,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       );
     };
 
-    for (const edge of state.edges) {
+    for (const edge of splice.edges) {
       const srcInternal = rfInstance.getInternalNode(edge.source);
       const tgtInternal = rfInstance.getInternalNode(edge.target);
       if (!srcInternal || !tgtInternal) continue;
@@ -9315,6 +10067,16 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       };
     }
 
+    // Map virtual edge routes (hidden adapters) back to their primary real edge IDs —
+    // the same remap applyRoutingResult does for the A* result.
+    for (const [virtualId, mapping] of splice.virtualEdgeSources) {
+      const route = results[virtualId];
+      if (route) {
+        results[mapping.primaryEdgeId] = { ...route, edgeId: mapping.primaryEdgeId };
+        delete results[virtualId];
+      }
+    }
+
     // Detect crossings so line hops render in manual mode too.
     const stubbedIds = new Set(state.edges.filter((e) => e.data?.stubbed).map((e) => e.id));
     const entries = Object.values(results).filter((r) => !stubbedIds.has(r.edgeId) && !r.edgeId.startsWith("bundle:"));
@@ -9359,7 +10121,14 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       }
     }
 
-    set({ routedEdges: results });
+    const syncedNodes = syncHiddenAdapterStyles(state.nodes, splice.hiddenAdapterNodeIds);
+    set({
+      routedEdges: results,
+      ...(syncedNodes !== state.nodes ? { nodes: syncedNodes } : {}),
+      hiddenAdapterNodeIds: splice.hiddenAdapterNodeIds,
+      hiddenVirtualEdgeIds: splice.hiddenVirtualEdgeIds,
+      virtualEdgeGradients: splice.virtualEdgeGradients,
+    });
   },
 
   recomputeRoutes: (rfInstance) => {
@@ -9370,66 +10139,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       : state.edges;
 
     // --- Adapter visibility: compute hidden adapters and virtual edges ---
-    const hiddenAdapterNodeIds = resolveHiddenAdapterIds(state.nodes, state.hideAdapters);
-    const hiddenVirtualEdgeIds = new Set<string>();
-    const virtualEdgeGradients: Record<string, { sourceColor: string; targetColor: string }> = {};
-    // Map from virtual edge ID back to the hidden partner edge ID
-    const virtualEdgeSources = new Map<string, { primaryEdgeId: string; secondaryEdgeId: string; adapterNodeId: string }>();
-
-    if (hiddenAdapterNodeIds.size > 0) {
-      // For each hidden adapter, find its edge pair and create virtual edges
-      const virtualEdges: ConnectionEdge[] = [];
-      const replacedEdgeIds = new Set<string>();
-
-      for (const adapterId of hiddenAdapterNodeIds) {
-        // Find edges connected to this adapter
-        const inboundEdge = visibleEdges.find((e) => e.target === adapterId);
-        const outboundEdge = visibleEdges.find((e) => e.source === adapterId);
-
-        if (inboundEdge && outboundEdge) {
-          // Create virtual edge: source of inbound → target of outbound
-          const virtualId = `virtual-${inboundEdge.id}-${outboundEdge.id}`;
-          const srcSignalType = inboundEdge.data?.signalType ?? "custom";
-          const tgtSignalType = outboundEdge.data?.signalType ?? "custom";
-
-          virtualEdges.push({
-            id: virtualId,
-            source: inboundEdge.source,
-            target: outboundEdge.target,
-            sourceHandle: inboundEdge.sourceHandle,
-            targetHandle: outboundEdge.targetHandle,
-            data: {
-              signalType: srcSignalType as SignalType,
-            },
-            style: inboundEdge.style,
-          });
-
-          replacedEdgeIds.add(inboundEdge.id);
-          replacedEdgeIds.add(outboundEdge.id);
-          hiddenVirtualEdgeIds.add(outboundEdge.id);
-
-          virtualEdgeSources.set(virtualId, {
-            primaryEdgeId: inboundEdge.id,
-            secondaryEdgeId: outboundEdge.id,
-            adapterNodeId: adapterId,
-          });
-
-          // If signal types differ, store gradient info for the primary edge
-          if (srcSignalType !== tgtSignalType) {
-            virtualEdgeGradients[inboundEdge.id] = {
-              sourceColor: `var(--color-${srcSignalType})`,
-              targetColor: `var(--color-${tgtSignalType})`,
-            };
-          }
-        }
-      }
-
-      // Replace real edge pairs with virtual edges for routing
-      visibleEdges = [
-        ...visibleEdges.filter((e) => !replacedEdgeIds.has(e.id)),
-        ...virtualEdges,
-      ];
-    }
+    const splice = spliceHiddenAdapters(state.nodes, state.edges, visibleEdges, state.hideAdapters);
+    const { hiddenAdapterNodeIds, hiddenVirtualEdgeIds, virtualEdgeGradients, virtualEdgeSources } = splice;
+    visibleEdges = splice.edges;
 
     // Exclude hidden adapters AND off-canvas devices (virtual patch panels) from
     // obstacle computation — neither is rendered, so neither should block routes.
@@ -9666,6 +10378,12 @@ export function reloadCustomTemplatesFromStorage(): void {
     customTemplateGroupAssignments: meta.groupAssignments,
   });
 }
+
+// The open file's own types are the type registry's `document` layer: every load path sets
+// `documentTypes`, and this keeps the registry in step (synchronously, before the render).
+useSchematicStore.subscribe((s, prev) => {
+  if (s.documentTypes !== prev.documentTypes) registerTypes("document", s.documentTypes);
+});
 
 // Keep every open tab's device library in step with the shared localStorage (#251). The
 // "storage" event fires in the OTHER tabs of this origin whenever one tab writes a key. A

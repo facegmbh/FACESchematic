@@ -8,6 +8,7 @@ import type { CompanyProfile } from "../types";
 import { DEFAULT_SCROLL_CONFIG, DEFAULT_STUB_LABEL_SHOW_ARROW, DEFAULT_STUB_LABEL_SHOW_PORT, DEFAULT_STUB_LABEL_PAGE_MODE, DEFAULT_STUB_LABEL_MODE, DEFAULT_CONNECTION_TYPE, PROJECT_STATUS_LABELS } from "../types";
 import type { DefaultConnectionType, LabelCaseMode, PanMode, ProjectStatus, ScrollAction, ScrollConfig, StubLabelMode, StubLabelPageMode } from "../types";
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, useT, type Locale } from "../i18n";
+import CustomTypesPanel from "./CustomTypesPanel";
 
 const AUTOROUTE_PREF_KEY = "easyschematic-autoroute-pref";
 
@@ -163,13 +164,14 @@ function ColorRow({
   );
 }
 
-type PrefTab = "canvas" | "display" | "company" | "ai";
+type PrefTab = "canvas" | "display" | "company" | "types" | "ai";
 
 /** English source strings — the i18n keys. Translated where they are rendered. */
 const TAB_LABELS: Record<PrefTab, string> = {
   canvas: "Canvas",
   display: "Display",
   company: "Company",
+  types: "Custom types",
   ai: "AI (Beta)",
 };
 
@@ -846,6 +848,8 @@ export default function PreferencesDialog({ onClose }: { onClose: () => void }) 
               </div>
             </>
           )}
+
+          {activeTab === "types" && <CustomTypesPanel />}
 
           {activeTab === "ai" && (
             <>

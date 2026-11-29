@@ -1,17 +1,22 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { SerializedUnderlaySource } from "./underlaySource";
+import type { CustomTypeDefs } from "./customTypes/model";
 
-export type ConnectorType =
-  | "bnc" | "hdmi" | "displayport" | "vga"
+/** Connector types defined in code. Tables keyed by this stay exhaustive, so adding a
+ *  built-in forces every entry; everything else uses the wide `ConnectorType`. */
+export type BuiltinConnectorType =
+  | "bnc" | "hd-bnc" | "hdmi" | "displayport" | "vga"
   | "xlr-3" | "xlr-4" | "xlr-5" | "trs-quarter" | "ts-quarter" | "trs-eighth" | "combo-xlr-trs"
   | "rj45" | "ethercon" | "sfp" | "lc" | "sc" | "st"
   | "usb-a" | "usb-b" | "usb-c"
   | "db7w2" | "db9" | "db15" | "db25" | "din-5" | "phoenix" | "terminal-block" | "powercon" | "edison" | "iec" | "iec-c5" | "iec-c7" | "iec-c15" | "iec-c20"
   | "schuko" | "french-power" | "europlug" | "uk-power"
+  | "cee17-16a-1p-230v" | "cee17-32a-1p-230v" | "cee17-63a-1p-230v" | "cee17-125a-1p-230v" | "cee17-16a-3p-400v" | "cee17-32a-3p-400v" | "cee17-63a-3p-400v" | "cee17-125a-3p-400v"
+  | "sc32" | "pa-com-8"
   | "speakon" | "socapex" | "multipin" | "rca" | "toslink" | "barrel"
   | "banana" | "binding-post" | "binding-post-banana" | "dvi" | "mini-xlr" | "opticalcon"
   | "l5-20" | "l6-20" | "l6-30" | "l21-30" | "cam-lok" | "powercon-true1"
-  | "qsfp" | "qsfp28" | "mpo" | "digilink" | "pcie-6pin"
+  | "qsfp" | "qsfp28" | "qsfp-dd" | "mpo" | "digilink" | "pcie-6pin"
   | "mini-din-4" | "mini-din-7" | "mini-din-8"
   | "mini-hdmi" | "micro-hdmi" | "mini-displayport"
   | "rj11" | "rj12" | "usb-mini" | "usb-micro" | "trs-2.5mm"
@@ -21,6 +26,10 @@ export type ConnectorType =
   | "wireless"
   | "solder-cup" | "punch-down-110" | "punch-down-66" | "krone-idc" | "d-hole-insert"
   | "none" | "other";
+
+/** Any connector id: a built-in, or a community / user type the registry knows (or not).
+ *  Look its label, cable, gender and mating up through `typeRegistry`. */
+export type ConnectorType = BuiltinConnectorType | (string & {});
 
 export interface PortNetworkConfig {
   ip?: string;
@@ -52,7 +61,9 @@ export interface PortActiveConfig {
   colorSpace?: string;
 }
 
-export type SignalType =
+/** Signal types defined in code. Tables keyed by this stay exhaustive, so adding a
+ *  built-in forces every entry; everything else uses the wide `SignalType`. */
+export type BuiltinSignalType =
   | "sdi"
   | "hdmi"
   | "ndi"
@@ -126,6 +137,7 @@ export type SignalType =
   | "dali"
   | "knx"
   | "nlight"
+  | "dcp"
   | "sensor"
   // Intrusion-alarm buses. Fibra and BUS-2 are wired detector lines many devices share;
   // Jeweller is Ajax's radio link, modelled as a signal so the plan documents which hub a
@@ -137,6 +149,10 @@ export type SignalType =
   | "bus-1"
   | "dss2"
   | "custom";
+
+/** Any signal id: a built-in, or a community / user type the registry knows (or not).
+ *  Look its label, color, group and cable up through `typeRegistry`. */
+export type SignalType = BuiltinSignalType | (string & {});
 
 export type LineStyle = "solid" | "dashed" | "dotted" | "dash-dot";
 
@@ -195,6 +211,10 @@ export interface Port {
   directAttach?: boolean;
   /** When true, port renders on the opposite side of the device (input on right, output on left) */
   flipped?: boolean;
+  /** Ports on the same device sharing this value are mutually exclusive — physically separate
+   *  jacks on one signal path, only one usable at a time (e.g. a front-panel input that overrides
+   *  the rear one). Purely advisory: connecting two of them warns, never blocks (#414). */
+  exclusiveGroup?: string;
   notes?: string;
   /** PoE power draw in watts for this port (consumed when powered by switch) */
   poeDrawW?: number;
@@ -218,6 +238,10 @@ export interface SlotDefinition {
    *  Default false — preserves the existing "(empty)" rendering for active expansion slots.
    *  Set true on storage-media slots (SD card bays etc.) where empty rows would be visual noise. */
   hideWhenEmpty?: boolean;
+  /** Set on the entries Save as Template writes for a card's sub-slot (id `parent/child`):
+   *  not a chassis slot, but the card that sub-slot held when the device was saved (#422).
+   *  Only user templates carry these — see slotDefinitions.ts. */
+  nestedOverride?: boolean;
 }
 
 export interface InstalledSlot {
@@ -326,6 +350,11 @@ export interface DeviceData {
    *  global SchematicFile.hideUnconnectedPorts view setting. Display-only: reports and
    *  routing are unaffected. */
   showOnlyConnectedPorts?: boolean;
+  /** Size the canvas box to fit its port labels instead of the standard 144 px (#418).
+   *  A live mode, not a stored width: the device re-fits whenever its labels change.
+   *  Stamped on every newly placed device; devices from files saved before it existed
+   *  stay standard width until the user opts in (device menu > Fit Width to Labels). */
+  fitWidth?: boolean;
   dhcpServer?: DhcpServerConfig;
   isCableAccessory?: boolean;
   integratedWithCable?: boolean;
@@ -605,6 +634,9 @@ export interface ConnectionData {
   directAttach?: boolean;
   /** Visual line style — solid (default), dashed, dotted, or dash-dot */
   lineStyle?: LineStyle;
+  /** Per-connection drawn line width in px, 1–8 (#415). Absent = the default 2px. Purely
+   *  visual — routing never reads it. Ignored for direct-attach. See src/lineWidth.ts. */
+  strokeWidth?: number;
   /** Per-connection color override (CSS color). Falls back to signal-type color. Ignored for direct-attach. */
   color?: string;
   /** User-dragged cable-ID label position, stored as an offset (in flow units) relative to the
@@ -1954,6 +1986,10 @@ export interface SchematicFile {
   nodes: SchematicNode[];
   edges: ConnectionEdge[];
   customTemplates?: DeviceTemplate[];
+  /** Definitions of every non-built-in (community or user) signal, connector and device
+   *  type the drawing uses (schema v44), so the file opens with the right labels and
+   *  colours on a client that has never seen them. Registered as the document's own layer. */
+  customTypes?: CustomTypeDefs;
   ownedGear?: OwnedGearItem[];
   /** Measured wall attenuation, overriding WALL_MATERIAL_DEFAULTS. Travels in the project
    *  file so a calibration done on one site is not retyped on the next. */
@@ -2163,7 +2199,7 @@ export const DEFAULT_SCROLL_CONFIG: ScrollConfig = {
   trackpadEnabled: true,
 };
 
-export const SIGNAL_COLORS: Record<SignalType, string> = {
+export const SIGNAL_COLORS: Record<BuiltinSignalType, string> = {
   sdi: "var(--color-sdi)",
   hdmi: "var(--color-hdmi)",
   ndi: "var(--color-ndi)",
@@ -2237,6 +2273,7 @@ export const SIGNAL_COLORS: Record<SignalType, string> = {
   dali: "var(--color-dali)",
   knx: "var(--color-knx)",
   nlight: "var(--color-nlight)",
+  dcp: "var(--color-dcp)",
   fibra: "var(--color-fibra)",
   jeweller: "var(--color-jeweller)",
   "bus-2": "var(--color-bus-2)",
@@ -2247,8 +2284,9 @@ export const SIGNAL_COLORS: Record<SignalType, string> = {
   custom: "var(--color-custom)",
 };
 
-export const CONNECTOR_LABELS: Record<ConnectorType, string> = {
+export const CONNECTOR_LABELS: Record<BuiltinConnectorType, string> = {
   bnc: "BNC",
+  "hd-bnc": "HD-BNC",
   hdmi: "HDMI",
   displayport: "DisplayPort",
   vga: "VGA (DB15)",
@@ -2286,6 +2324,16 @@ export const CONNECTOR_LABELS: Record<ConnectorType, string> = {
   "french-power": "CEE French Power (7/5/7)",
   europlug: "CEE Europlug (7/16)",
   "uk-power": "UK Power (BS 1363)",
+  "cee17-16a-1p-230v": "CEE17 16A 1P+N+E (blue, 230V)",
+  "cee17-32a-1p-230v": "CEE17 32A 1P+N+E (blue, 230V)",
+  "cee17-63a-1p-230v": "CEE17 63A 1P+N+E (blue, 230V)",
+  "cee17-125a-1p-230v": "CEE17 125A 1P+N+E (blue, 230V)",
+  "cee17-16a-3p-400v": "CEE17 16A 3P+N+E (red, 400V)",
+  "cee17-32a-3p-400v": "CEE17 32A 3P+N+E (red, 400V)",
+  "cee17-63a-3p-400v": "CEE17 63A 3P+N+E (red, 400V)",
+  "cee17-125a-3p-400v": "CEE17 125A 3P+N+E (red, 400V)",
+  sc32: "L-Acoustics SC32",
+  "pa-com-8": "PA-COM 8-pin",
   speakon: "speakON",
   socapex: "Socapex",
   multipin: "Multi-pin",
@@ -2314,6 +2362,7 @@ export const CONNECTOR_LABELS: Record<ConnectorType, string> = {
   rj12: "RJ12",
   qsfp: "QSFP+",
   qsfp28: "QSFP28",
+  "qsfp-dd": "QSFP-DD",
   mpo: "Fiber - MPO/MTP",
   digilink: "DigiLink",
   "pcie-6pin": "PCIe 6-pin Aux",
@@ -2348,7 +2397,7 @@ export function portSide(p: Port): "left" | "right" {
   return p.flipped ? "right" : "left";
 }
 
-export const SIGNAL_LABELS: Record<SignalType, string> = {
+export const SIGNAL_LABELS: Record<BuiltinSignalType, string> = {
   sdi: "SDI",
   hdmi: "HDMI",
   ndi: "NDI",
@@ -2371,7 +2420,7 @@ export const SIGNAL_LABELS: Record<SignalType, string> = {
   "contact-closure": "Contact Closure",
   rs422: "RS-422",
   rs485: "RS-485",
-  serial: "Serial",
+  serial: "RS-232 / Serial",
   thunderbolt: "Thunderbolt",
   composite: "Composite",
   "s-video": "S-Video",
@@ -2428,17 +2477,18 @@ export const SIGNAL_LABELS: Record<SignalType, string> = {
   "bus-1": "Telenot BUS-1",
   dss2: "Telenot Funk (DSS2)",
   nlight: "nLight",
+  dcp: "Yamaha DCP",
   sensor: "Sensor",
   custom: "Custom",
 };
 
 /** Signal types organized by functional group (for searchable dropdowns) */
-export const SIGNAL_GROUPS: Record<string, SignalType[]> = {
+export const SIGNAL_GROUPS: Record<string, BuiltinSignalType[]> = {
   "Video": ["sdi", "hdmi", "displayport", "dvi", "composite", "component-video", "s-video", "vga"],
   "Video over IP": ["ndi", "srt", "hdbaset", "st2110"],
   "Audio": ["analog-audio", "speaker-level", "bluetooth", "aes", "dante", "avb", "aes67", "madi", "spdif", "adat", "ultranet", "aes50", "stageconnect", "ydif", "soundgrid", "gigaace", "dx5", "dsnake", "slink", "fibreace", "digilink", "extron-exp", "pots", "blu-link"],
   "Network": ["ethernet", "fiber"],
-  "Control / Data": ["dmx", "artnet", "sacn", "rs422", "rs485", "serial", "gpio", "contact-closure", "ir", "midi", "tally", "usb", "thunderbolt", "dxlink", "ebus", "control-voltage", "cresnet", "nlight", "sensor"],
+  "Control / Data": ["dmx", "artnet", "sacn", "rs422", "rs485", "serial", "gpio", "contact-closure", "ir", "midi", "tally", "usb", "thunderbolt", "dxlink", "ebus", "control-voltage", "cresnet", "nlight", "dcp", "sensor"],
   "Building Automation": ["dali", "knx"],
   "Security": ["fibra", "jeweller", "bus-2", "com2bus", "bus-1", "dss2"],
   "Sync / Clock": ["genlock", "wordclock", "timecode", "dars", "gps"],
@@ -2448,14 +2498,14 @@ export const SIGNAL_GROUPS: Record<string, SignalType[]> = {
 };
 
 /** Connector types organized by functional group (for searchable dropdowns) */
-export const CONNECTOR_GROUPS: Record<string, ConnectorType[]> = {
-  "Video": ["bnc", "hdmi", "mini-hdmi", "micro-hdmi", "displayport", "mini-displayport", "dvi", "vga"],
+export const CONNECTOR_GROUPS: Record<string, BuiltinConnectorType[]> = {
+  "Video": ["bnc", "hd-bnc", "hdmi", "mini-hdmi", "micro-hdmi", "displayport", "mini-displayport", "dvi", "vga"],
   "Audio": ["xlr-3", "xlr-4", "xlr-5", "mini-xlr", "combo-xlr-trs", "trs-quarter", "ts-quarter", "trs-eighth", "trs-2.5mm", "rca", "din-5", "mini-din-4", "mini-din-7", "mini-din-8", "toslink"],
-  "Network / Data": ["rj45", "ethercon", "sfp", "lc", "sc", "st", "opticalcon", "qsfp", "qsfp28", "mpo", "rj11", "rj12"],
+  "Network / Data": ["rj45", "ethercon", "sfp", "lc", "sc", "st", "opticalcon", "qsfp", "qsfp28", "qsfp-dd", "mpo", "rj11", "rj12"],
   "USB": ["usb-a", "usb-b", "usb-c", "usb-mini", "usb-micro"],
   "D-Sub / Serial": ["db9", "db15", "db25", "db37", "db7w2", "lemo-5pin"],
-  "Power": ["iec", "iec-c5", "iec-c7", "iec-c15", "iec-c20", "powercon", "powercon-true1", "edison", "schuko", "french-power", "europlug", "uk-power", "barrel", "l5-20", "l6-20", "l6-30", "l21-30", "cam-lok", "socapex", "pcie-6pin", "lemo-2pin", "lemo-4pin", "kycon-4pin", "d-tap", "v-mount"],
-  "Speaker": ["speakon", "banana", "binding-post", "binding-post-banana"],
+  "Power": ["iec", "iec-c5", "iec-c7", "iec-c15", "iec-c20", "powercon", "powercon-true1", "edison", "schuko", "french-power", "europlug", "uk-power", "cee17-16a-1p-230v", "cee17-32a-1p-230v", "cee17-63a-1p-230v", "cee17-125a-1p-230v", "cee17-16a-3p-400v", "cee17-32a-3p-400v", "cee17-63a-3p-400v", "cee17-125a-3p-400v", "barrel", "l5-20", "l6-20", "l6-30", "l21-30", "cam-lok", "socapex", "pcie-6pin", "lemo-2pin", "lemo-4pin", "kycon-4pin", "d-tap", "v-mount"],
+  "Speaker": ["speakon", "sc32", "pa-com-8", "banana", "binding-post", "binding-post-banana"],
   "Terminal": ["phoenix", "terminal-block", "multipin", "solder-cup", "punch-down-110", "punch-down-66", "krone-idc"],
   "RF": ["reverse-tnc", "sma", "f-connector"],
   "Other": ["wireless", "digilink", "d-hole-insert", "none", "other"],

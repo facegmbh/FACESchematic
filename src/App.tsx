@@ -31,6 +31,7 @@ import PageBoundaryOverlay from "./components/PageBoundaryOverlay";
 import PrintViewBar from "./components/PrintViewBar";
 import DeviceLibrary from "./components/DeviceLibrary";
 import DeviceEditor from "./components/DeviceEditor";
+import { isDeviceEditorOpen } from "./deviceEditorHistory";
 import SignalColorPanel from "./components/SignalColorPanel";
 import ShowInfoPanel from "./components/ShowInfoPanel";
 import ViewOptionsPanel from "./components/ViewOptionsPanel";
@@ -41,6 +42,7 @@ import PortEditConflictDialog from "./components/PortEditConflictDialog";
 import DeviceSwapDialog from "./components/DeviceSwapDialog";
 import MobileGate from "./components/MobileGate";
 import ToastContainer from "./components/ToastContainer";
+import CustomTypeDialogHost from "./components/CustomTypeDialog";
 import PendingSubmissionBanner from "./components/PendingSubmissionBanner";
 import BetaBanner from "./components/BetaBanner";
 import UpdatePill from "./components/UpdatePill";
@@ -74,14 +76,22 @@ import {
   type SnapHandle,
 } from "./connectSnap";
 import { DEVICE_TEMPLATES } from "./deviceLibrary";
+import { loadSharedSchematic, checkSession, initCommunityTypes } from "./templateApi";
+import { initUserTypes } from "./userTypes";
 import { type TrackpadGesture, createTrackpadGesture, nextWheelViewport } from "./wheelViewport";
-import { loadSharedSchematic, checkSession } from "./templateApi";
 import { loadTestSchematicFromUrl } from "./testSchematic/load";
 import { refreshCloudCache } from "./cloudSync";
 import { useTheme } from "./hooks/useTheme";
 import { getLocale, t, useT } from "./i18n";
 import { FACE_BACKEND } from "./faceBackend";
 import OdooLockBanner from "./components/OdooLockBanner";
+
+// Community signals / connectors / device types the open schematic may use: register the
+// last-good copy (or the bundled one) before the first render; DeviceLibrary's
+// fetchTemplates() then refreshes them from GET /types. The user's own types (localStorage)
+// register alongside; the open file's types follow when the store loads it.
+initCommunityTypes();
+initUserTypes();
 
 /** Darkens the canvas area left of x=0 and above y=0, marking the printable origin. */
 function CanvasOriginOverlay() {
@@ -557,6 +567,8 @@ function SchematicCanvas() {
   const [connectPreview, setConnectPreview] = useState<{
     fromX: number; fromY: number; toX: number; toY: number; fromSource: boolean;
     snapped: boolean; valid: boolean; adaptable: boolean;
+    /** Why the snapped port refuses the connection — shown beside a red ghost (#439). */
+    reason?: string;
   } | null>(null);
 
   // Quick-add device dialog state
@@ -1139,7 +1151,12 @@ function SchematicCanvas() {
               const endpoints = { sourcePort: srcPort, targetPort: tgtPort };
               if (srcPort.signalType !== tgtPort.signalType) {
                 adaptable = findAdaptersForSignalBridge(srcPort.signalType, tgtPort.signalType, allTemplates, endpoints).length > 0;
-              } else if (srcPort.connectorType && tgtPort.connectorType && srcPort.connectorType !== tgtPort.connectorType) {
+              } else if (
+                srcPort.connectorType && tgtPort.connectorType && srcPort.connectorType !== tgtPort.connectorType
+                // Same signal, both outputs or both inputs: the drop is refused on direction
+                // whatever adapter exists, so the ghost must not promise one (#439).
+                && state2.explainConnectionRefusal(connection as Connection)?.code !== "direction"
+              ) {
                 adaptable = findAdaptersForConnectorBridge(srcPort.connectorType, tgtPort.connectorType, srcPort.signalType, allTemplates, endpoints).length > 0
                   || !areConnectorsCompatible(srcPort.connectorType, tgtPort.connectorType);
               }
@@ -1147,7 +1164,12 @@ function SchematicCanvas() {
           }
         }
 
-        return { x: best.x, y: best.y, valid, adaptable };
+        // A red ghost says why (#439). Yellow means an adapter will bridge it, so
+        // there is nothing to explain there.
+        const reason = !valid && !adaptable
+          ? state2.explainConnectionRefusal(connection as Connection)?.message
+          : undefined;
+        return { x: best.x, y: best.y, valid, adaptable, reason };
       };
 
       const onMove = (e: MouseEvent) => {
@@ -1160,6 +1182,7 @@ function SchematicCanvas() {
           snapped: !!snap,
           valid: snap ? snap.valid : true,
           adaptable: snap ? snap.adaptable : false,
+          reason: snap?.reason,
         });
       };
       window.addEventListener("mousemove", onMove);
@@ -1239,7 +1262,7 @@ function SchematicCanvas() {
       (t) => useSchematicStore.getState().isValidConnection(connectionFor(t)),
     );
     if (!target) return;
-    useSchematicStore.getState().onConnect(connectionFor(target));
+    useSchematicStore.getState().connectOrExplain(connectionFor(target), { rerouting: reconnectDragRef.current });
   }, [connectableHandles, connectionBetween, pointerConnectContext]);
 
   /** Click-to-connect landing on a device's body rather than on one of its ports: wire
@@ -1264,7 +1287,14 @@ function SchematicCanvas() {
       for (const h of handles) {
         if (!h.id) continue;
         state.onConnect(connectionBetween(from, { nodeId, handleId: h.id }));
-        if (useSchematicStore.getState().pendingIncompatibleConnection) break;
+        if (useSchematicStore.getState().pendingIncompatibleConnection) return;
+      }
+      // Nothing on the device took it and no adapter was offered: say so rather than
+      // let the click end in silence (#439).
+      const after = useSchematicStore.getState();
+      if (after.edges === state.edges) {
+        const label = (after.nodes.find((n) => n.id === nodeId)?.data as DeviceData | undefined)?.label;
+        after.addToast(`No free port on ${label ?? "that device"} accepts this connection.`, "error");
       }
     },
     [connectionBetween, rfInstance],
@@ -1309,7 +1339,7 @@ function SchematicCanvas() {
         clickedDeviceId,
       );
       if (decision.kind === "port") {
-        useSchematicStore.getState().onConnect(connectionFor(decision.target));
+        useSchematicStore.getState().connectOrExplain(connectionFor(decision.target));
       } else if (decision.kind === "device") {
         connectToDeviceBody(from, decision.nodeId);
       }
@@ -1836,7 +1866,7 @@ function SchematicCanvas() {
       <ResizeSnapGuides dragGuides={snapGuides} />
       {printView && <PageBoundaryOverlay />}
       {connectPreview && (() => {
-        const { fromX, fromY, toX, toY, fromSource, snapped, valid, adaptable } = connectPreview;
+        const { fromX, fromY, toX, toY, fromSource, snapped, valid, adaptable, reason } = connectPreview;
         const dx = Math.abs(toX - fromX);
         const ctrl = Math.max(dx * 0.5, 50);
         const c1x = fromSource ? fromX + ctrl : fromX - ctrl;
@@ -1855,6 +1885,27 @@ function SchematicCanvas() {
                 <circle cx={toX} cy={toY} r={4 / zoom} fill={color} opacity={0.6} />
               )}
             </svg>
+            {snapped && !valid && reason && (
+              <div
+                role="status"
+                style={{
+                  position: "absolute",
+                  left: toX * zoom + vx + 12,
+                  top: toY * zoom + vy + 12,
+                  maxWidth: 280,
+                  padding: "4px 8px",
+                  borderRadius: 6,
+                  fontSize: 12,
+                  lineHeight: 1.35,
+                  color: "var(--color-text)",
+                  background: "var(--color-surface)",
+                  border: "1px solid rgba(220, 38, 38, 0.5)",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+                }}
+              >
+                {reason}
+              </div>
+            )}
           </div>
         );
       })()}
@@ -2075,8 +2126,10 @@ export default function App() {
       const k = normalizeShortcutKey(e.key);
       // While the port-edit conflict dialog is open, undo/redo would swap the state
       // out from under the staged conflicts — resolve or close the dialog first (#306).
+      // Same while the device editor is open: it has its own undo for its form, and the
+      // canvas history behind it (down to the just-placed device itself) is off limits (#412).
       if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y") &&
-          useSchematicStore.getState().pendingPortEditConflicts) {
+          (useSchematicStore.getState().pendingPortEditConflicts || isDeviceEditorOpen(useSchematicStore.getState()))) {
         e.preventDefault();
         return;
       }
@@ -2165,6 +2218,7 @@ export default function App() {
       <DeviceSwapDialog />
       <MobileGate />
       <ToastContainer />
+      <CustomTypeDialogHost />
     </div>
   );
 }

@@ -5,7 +5,7 @@ export default function DeviceLibraryPage() {
 
       <h2>Built-in templates</h2>
       <p>
-        The device library sidebar contains <strong>2,000+ real-world device templates</strong> drawn from the
+        The device library sidebar contains <strong>3,800+ real-world device templates</strong> drawn from the
         community device library — switchers, routers, audio consoles, mixing consoles, microphones, intercom, KVM
         extenders, lighting, LED processors, media servers, and many more. Templates are fetched live from the
         community database when you're online, with a bundled subset shipped with the app for offline use.
@@ -40,6 +40,12 @@ export default function DeviceLibraryPage() {
       <p>
         Signed in with Odoo (FACE build), user templates are saved to the central library (see
         below). Otherwise they persist in your browser's localStorage.
+      </p>
+      <p>
+        A template keeps the device{"'"}s ports, settings and expansion cards: each installed card becomes its
+        slot{"'"}s default card (custom cards included), along with any modules fitted in a card{"'"}s sub-slots.
+        A face-plate layout arranged in the rack view stays with the one device and isn{"'"}t saved into the
+        template.
       </p>
 
       <h2>Updating a template</h2>
@@ -173,7 +179,11 @@ export default function DeviceLibraryPage() {
         <li>Each card contributes its own ports to the parent device</li>
         <li>Slots show the currently installed card name (or "Empty" if unoccupied)</li>
         <li>Swapping a card removes the old card's ports and adds the new card's ports</li>
+        <li>A slot's card list in the device editor also offers <strong>+ Create custom card...</strong> for cards the library doesn't have</li>
       </ul>
+      <p>
+        See <a href="/devices-and-ports">Devices &amp; Ports → Expansion slots</a> for sub-slots and how cards are saved into user templates.
+      </p>
 
       <h2>Community device database</h2>
       <p>
@@ -187,6 +197,15 @@ export default function DeviceLibraryPage() {
           so you can check the layout before submitting. Ports can be reordered by dragging their grip handle
           (or with the up/down buttons), and dragging a port into another group changes its direction</li>
         <li><strong>Suggest edits</strong> — see a mistake or missing port? Propose changes to any existing template</li>
+        <li><strong>New device types</strong> — if no device type fits, choose <em>Other — suggest new type</em> in the
+          device type picker. A moderator either matches it to an existing type or adds it to the community list of
+          device types, and approves your device without waiting for an app update. Types moderators add show up in
+          the picker for everyone straight away</li>
+        <li><strong>New signals and connectors</strong> — if a port's signal or connector isn't listed (a vendor
+          control bus, WECO 3-pin, a proprietary power connector), pick the closest match or <em>Custom</em> / <em>Other</em>
+          {" "}and say what it really is in <em>Notes to Moderators</em>. A moderator can add it as a community signal or
+          connector and approve your device with it, again without an app update. Community connectors list what they
+          mate with directly and what they reach through an adapter cable</li>
         <li><strong>Moderation</strong> — submissions are reviewed by moderators before going live to ensure accuracy</li>
         <li><strong>Reference URLs</strong> — branded devices link directly to the manufacturer's product page so
           moderators (and you) can verify specs</li>
@@ -195,7 +214,9 @@ export default function DeviceLibraryPage() {
         <li><strong>Submit from the app</strong> — right-click any custom device on the canvas and choose
           "Submit to Community" to submit it directly without re-entering the details on the devices site.
           This also works for improvements to existing library devices: edit any placed device (fix a port,
-          add a missing connector) and the same action appears in the device editor's save menu once you've made changes</li>
+          add a missing connector) and the same action appears in the device editor's save menu once you've made changes.
+          For a device with expansion slots, the submission carries the chassis and its empty slots; the cards you've
+          fitted aren't part of it, since cards are library entries of their own</li>
         <li><strong>Clone from an existing device</strong> — on the devices site, the "Submit a device" form has a
           <em>Clone existing device</em> option; pick any current template and the form prefills with its ports,
           connectors, and metadata. Tweak what's different (a sibling model, a regional variant) and submit — the

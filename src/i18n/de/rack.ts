@@ -242,4 +242,11 @@ export const DE_RACK: Record<string, string> = {
   "Pg {n}": "S. {n}",
   "SIGNAL KEY": "SIGNALLEGENDE",
   "Page {n} / {total}": "Seite {n} / {total}",
+
+  // ─── Upstream merge: Patch Bay ─────────────────────────────
+  "Need your own?": "Eigenes Panel nötig?",
+  "set Device Type to Patch Panel": "Gerätetyp auf Patchfeld setzen",
+  "passthrough circuits::patch panel how-to": "(Passthrough-Wege)",
+  "It shows up here.": "Dann erscheint es hier.",
+  "Rear: {rear} · Front: {front}": "Rückseite: {rear} · Front: {front}",
 };

@@ -104,7 +104,7 @@ export default function AboutDialog({ onClose }: { onClose: () => void }) {
               })}
             </span>
             <span>{t("2,000+ in the community library")}</span>
-            <span>{t("68 signal types")}</span>
+            <span>{t("82 signal types")}</span>
           </div>
 
           <div className="w-full h-px bg-[var(--color-border)]" />

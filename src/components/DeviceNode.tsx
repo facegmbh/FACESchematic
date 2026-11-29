@@ -1,7 +1,7 @@
 import { memo, useMemo, useCallback } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { DeviceNode as DeviceNodeType, Port } from "../types";
-import { SIGNAL_COLORS, SIGNAL_LABELS, portSide } from "../types";
+import { portSide } from "../types";
 import { useSchematicStore } from "../store";
 import {
   resolveAuxiliaryLine,
@@ -12,12 +12,15 @@ import {
   HEADER_LABEL_ZONE_2_PX,
 } from "../auxiliaryData";
 import type { AuxRow } from "../types";
-import { DEVICE_NODE_WIDTH } from "../gridConstants";
 import { useDisplayLabel } from "../labelCaseUtils";
 import { resolveDeviceLabel } from "../displayName";
 import { contrastingTextColor } from "../colorContrast";
 import { isPortConnected } from "../portVisibility";
 import { t, useT } from "../i18n";
+import { conflictingExclusivePortIds, exclusiveGroupOf } from "../exclusivePorts";
+import { signalCssColor, signalLabel } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
+import { estimateDeviceWidth } from "../deviceWidth";
 
 type ColumnItem =
   | { type: "port"; port: Port }
@@ -30,6 +33,15 @@ function usbcPowerSuffix(port: Port): string {
   if (port.usbcPowerSourceW != null) parts.push(t("delivers {n}W", { n: port.usbcPowerSourceW }));
   if (port.usbcPowerDrawW != null) parts.push(t("draws {n}W", { n: port.usbcPowerDrawW }));
   return parts.length ? ` — USB-C PD: ${parts.join(", ")}` : "";
+}
+
+/** Hover-tooltip suffix naming a port's exclusive group, and flagging it when in conflict. */
+function exclusiveGroupSuffix(port: Port, inConflict: boolean): string {
+  const group = exclusiveGroupOf(port);
+  if (!group) return "";
+  return inConflict
+    ? ` — ${t("⚠ exclusive group \"{group}\": another port in this group is also connected, only one can be in use", { group })}`
+    : ` — ${t("exclusive group \"{group}\"", { group })}`;
 }
 
 /** Build a list of ports interleaved with section headers where section changes. */
@@ -54,6 +66,7 @@ function buildColumnItems(ports: Port[]): ColumnItem[] {
 
 function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) {
   const t = useT();
+  useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const setEditingNodeId = useSchematicStore((s) => s.setEditingNodeId);
   const displayLabel = useDisplayLabel();
   const useShortNames = useSchematicStore((s) => s.useShortNames);
@@ -103,6 +116,17 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
     () => new Set(connectedHandleStr ? connectedHandleStr.split(",") : []),
     [connectedHandleStr],
   );
+  // Ports sharing an exclusive group with another connected port (#414).
+  // Scoped by slot so two identical cards in one frame don't flag each other.
+  const exclusiveConflictIds = useMemo(
+    () => conflictingExclusivePortIds(data.ports, connectedHandles, data.slots),
+    [data.ports, data.slots, connectedHandles],
+  );
+  // Wavy amber underline (.exclusive-conflict in index.css) — a text decoration, so the label
+  // box and port positions don't move; suppressed during image/PDF export and print.
+  const exclusiveLabelClass = (port: Port) =>
+    exclusiveConflictIds.has(port.id) ? " exclusive-conflict" : "";
+  const exclusiveTitle = (port: Port) => exclusiveGroupSuffix(port, exclusiveConflictIds.has(port.id));
 
   // Reactive signal-type map for edges connected to this node — drives passthrough port
   // color/label when the port inherits its signal type from the connected edge. Serialized
@@ -259,6 +283,14 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
     [passthroughPorts],
   );
 
+  // Box width — the one width rule (#418): 144 px, unless the device is in fit-width mode,
+  // then just wide enough (grid-snapped, capped) that none of its ports' labels truncate.
+  // Sized from the device's own non-hidden ports, NOT from what's visible right now, so
+  // connecting a port under "hide unconnected" doesn't widen the box mid-session; and
+  // re-fits live when labels or label case change. snapUtils, the DXF export and the
+  // routing harness call the same function.
+  const deviceWidth = useMemo(() => estimateDeviceWidth(data, displayLabel), [data, displayLabel]);
+
   /** A thin closing line marking the end of a section that runs into unsectioned ports. */
   const renderDivider = (key: string) => (
     <div key={key} className="h-1.5 flex items-center px-2" aria-hidden>
@@ -284,13 +316,13 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
             data-connected={connectedHandles.has(h.handleId) || undefined}
             data-multi-connect={port.multiConnect || undefined}
             className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-left-[5px]"
-            style={{ background: SIGNAL_COLORS[port.signalType], top: "50%" }}
+            style={{ background: signalCssColor(port.signalType), top: "50%" }}
           />
         )}
         <span
-          className="text-[10px] leading-4 truncate"
-          style={{ color: SIGNAL_COLORS[port.signalType] }}
-          title={`${displayLabel(port.label)} (${SIGNAL_LABELS[port.signalType]})${usbcPowerSuffix(port)}`}
+          className={`text-[10px] leading-4 truncate${exclusiveLabelClass(port)}`}
+          style={{ color: signalCssColor(port.signalType) }}
+          title={`${displayLabel(port.label)} (${signalLabel(port.signalType)})${usbcPowerSuffix(port)}${exclusiveTitle(port)}`}
         >
           {displayLabel(port.label)}
         </span>
@@ -302,7 +334,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
             data-connected={connectedHandles.has(h.handleId) || undefined}
             data-multi-connect={port.multiConnect || undefined}
             className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-right-[5px]"
-            style={{ background: SIGNAL_COLORS[port.signalType], top: "50%" }}
+            style={{ background: signalCssColor(port.signalType), top: "50%" }}
           />
         )}
       </div>
@@ -321,8 +353,8 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
     const resolvedSignal: string = port.inheritsSignal
       ? (signalByHandle.get(rearId) ?? signalByHandle.get(frontId) ?? port.signalType)
       : port.signalType;
-    const signalColor = SIGNAL_COLORS[resolvedSignal as keyof typeof SIGNAL_COLORS] ?? SIGNAL_COLORS.custom;
-    const signalLabel = SIGNAL_LABELS[resolvedSignal as keyof typeof SIGNAL_LABELS] ?? resolvedSignal;
+    const passColor = signalCssColor(resolvedSignal);
+    const passLabel = signalLabel(resolvedSignal);
     return (
       <div
         key={port.id}
@@ -336,15 +368,15 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
           id={rearId}
           data-connected={rearConnected || undefined}
           className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-left-[5px]"
-          style={{ background: signalColor, top: "50%" }}
+          style={{ background: passColor, top: "50%" }}
         />
         <span
-          className="text-[10px] leading-4 truncate px-3 flex-1 text-center"
-          style={{ color: signalColor }}
-          title={t("{label} ({signal}) — passthrough", {
+          className={`text-[10px] leading-4 truncate px-3 flex-1 text-center${exclusiveLabelClass(port)}`}
+          style={{ color: passColor }}
+          title={`${t("{label} ({signal}) — passthrough", {
             label: displayLabel(port.label),
-            signal: signalLabel,
-          })}
+            signal: passLabel,
+          })}${exclusiveTitle(port)}`}
         >
           ⇔ {displayLabel(port.label)}
         </span>
@@ -355,7 +387,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
           id={frontId}
           data-connected={frontConnected || undefined}
           className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-right-[5px]"
-          style={{ background: signalColor, top: "50%" }}
+          style={{ background: passColor, top: "50%" }}
         />
       </div>
     );
@@ -499,7 +531,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
         relative rounded-lg border bg-white
         ${isOverlapping ? "border-red-400 shadow-lg shadow-red-400/30" : selected ? "border-blue-500 shadow-lg shadow-blue-500/20" : "border-[var(--color-border)]"}
       `}
-      style={{ width: DEVICE_NODE_WIDTH, backgroundColor: data.color }}
+      style={{ width: deviceWidth, backgroundColor: data.color }}
     >
       {/* Header band — merged name strip + header aux rows. Height is always a 16-multiple
            (min 32) so the first port below stays on the pathfinding grid. */}
@@ -532,7 +564,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
               {leftItems.map((item, i) =>
                 item.type === "section" ? (
                   <div key={`lsec-${i}`} className="h-4 flex items-end pl-2">
-                    <span className="text-[9px] text-[var(--color-text-muted)] truncate border-b border-[var(--color-border)]/30 w-full pb-0.5 mr-1">
+                    <span className="text-[9px] text-[var(--color-text-muted)] truncate border-b border-[var(--color-border)]/30 w-full pb-0.5 mr-1" title={displayLabel(item.name)}>
                       {displayLabel(item.name)}
                     </span>
                   </div>
@@ -547,7 +579,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
               {rightItems.map((item, i) =>
                 item.type === "section" ? (
                   <div key={`rsec-${i}`} className="h-4 flex items-end pr-2">
-                    <span className="text-[9px] text-[var(--color-text-muted)] truncate text-right border-b border-[var(--color-border)]/30 w-full pb-0.5 ml-1">
+                    <span className="text-[9px] text-[var(--color-text-muted)] truncate text-right border-b border-[var(--color-border)]/30 w-full pb-0.5 ml-1" title={displayLabel(item.name)}>
                       {displayLabel(item.name)}
                     </span>
                   </div>
@@ -577,12 +609,12 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                           data-connected={connectedHandles.has(lh.handleId) || undefined}
                           data-multi-connect={left.multiConnect || undefined}
                           className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-left-[5px]"
-                          style={{ background: SIGNAL_COLORS[left.signalType], top: "50%" }}
+                          style={{ background: signalCssColor(left.signalType), top: "50%" }}
                         />
                         <span
-                          className="text-[10px] leading-4 truncate"
-                          style={{ color: SIGNAL_COLORS[left.signalType] }}
-                          title={`${displayLabel(left.label)} (${SIGNAL_LABELS[left.signalType]})${usbcPowerSuffix(left)}`}
+                          className={`text-[10px] leading-4 truncate${exclusiveLabelClass(left)}`}
+                          style={{ color: signalCssColor(left.signalType) }}
+                          title={`${displayLabel(left.label)} (${signalLabel(left.signalType)})${usbcPowerSuffix(left)}${exclusiveTitle(left)}`}
                         >
                           {displayLabel(left.label)}
                         </span>
@@ -593,9 +625,9 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                     {right && rh && (
                       <>
                         <span
-                          className="text-[10px] leading-4 truncate"
-                          style={{ color: SIGNAL_COLORS[right.signalType] }}
-                          title={`${displayLabel(right.label)} (${SIGNAL_LABELS[right.signalType]})${usbcPowerSuffix(right)}`}
+                          className={`text-[10px] leading-4 truncate${exclusiveLabelClass(right)}`}
+                          style={{ color: signalCssColor(right.signalType) }}
+                          title={`${displayLabel(right.label)} (${signalLabel(right.signalType)})${usbcPowerSuffix(right)}${exclusiveTitle(right)}`}
                         >
                           {displayLabel(right.label)}
                         </span>
@@ -606,7 +638,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                           data-connected={connectedHandles.has(rh.handleId) || undefined}
                           data-multi-connect={right.multiConnect || undefined}
                           className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-right-[5px]"
-                          style={{ background: SIGNAL_COLORS[right.signalType], top: "50%" }}
+                          style={{ background: signalCssColor(right.signalType), top: "50%" }}
                         />
                       </>
                     )}
@@ -650,7 +682,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
           {passthroughItems.map((item, i) =>
             item.type === "section" ? (
               <div key={`psec-${i}`} className="flex justify-center items-end h-4 mx-1">
-                <span className="text-[9px] text-[var(--color-text-muted)] pb-0.5 truncate border-b border-[var(--color-border)]/30 w-full text-center">
+                <span className="text-[9px] text-[var(--color-text-muted)] pb-0.5 truncate border-b border-[var(--color-border)]/30 w-full text-center" title={displayLabel(item.name)}>
                   {displayLabel(item.name)}
                 </span>
               </div>
@@ -668,7 +700,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
             if (item.type === "section") {
               return (
                 <div key={`bsec-${i}`} className="flex justify-center items-end h-4 mx-1">
-                  <span className="text-[9px] text-[var(--color-text-muted)] pb-0.5 truncate border-b border-[var(--color-border)]/30 w-full text-center">
+                  <span className="text-[9px] text-[var(--color-text-muted)] pb-0.5 truncate border-b border-[var(--color-border)]/30 w-full text-center" title={displayLabel(item.name)}>
                     {displayLabel(item.name)}
                   </span>
                 </div>
@@ -696,18 +728,18 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                   data-multi-connect={port.multiConnect || undefined}
                   className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-left-[5px]"
                   style={{
-                    background: inDisabled ? "#d1d5db" : SIGNAL_COLORS[port.signalType],
+                    background: inDisabled ? "#d1d5db" : signalCssColor(port.signalType),
                     opacity: inDisabled ? 0.4 : 1,
                     top: "50%",
                   }}
                 />
                 <span
-                  className="text-[10px] leading-4 truncate"
-                  style={{ color: SIGNAL_COLORS[port.signalType] }}
+                  className={`text-[10px] leading-4 truncate${exclusiveLabelClass(port)}`}
+                  style={{ color: signalCssColor(port.signalType) }}
                   title={`${t("{label} ({signal}) — bidirectional", {
                     label: displayLabel(port.label),
-                    signal: SIGNAL_LABELS[port.signalType],
-                  })}${usbcPowerSuffix(port)}`}
+                    signal: t(signalLabel(port.signalType)),
+                  })}${usbcPowerSuffix(port)}${exclusiveTitle(port)}`}
                 >
                   ↔ {displayLabel(port.label)}
                 </span>
@@ -719,7 +751,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                   data-multi-connect={port.multiConnect || undefined}
                   className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-right-[5px]"
                   style={{
-                    background: outDisabled ? "#d1d5db" : SIGNAL_COLORS[port.signalType],
+                    background: outDisabled ? "#d1d5db" : signalCssColor(port.signalType),
                     opacity: outDisabled ? 0.4 : 1,
                     top: "50%",
                   }}

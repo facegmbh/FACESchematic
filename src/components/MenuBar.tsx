@@ -4,7 +4,9 @@ import { useSchematicStore } from "../store";
 import { exportImage } from "../exportUtils";
 import { exportDxf } from "../dxfExport";
 import { exportPdf } from "../pdfExport";
-import { exportTemplatesToFile, readTemplateFile } from "../templateExport";
+import { exportTemplatesToFile, readTemplateArchive } from "../templateExport";
+import { userTypeLibrary } from "../userTypes";
+import { isEmptyTypeDefs } from "../customTypes/model";
 import { loadSchematicTemplate } from "../templateApi";
 import { getPaperSize } from "../printConfig";
 import type { SchematicFile, SchematicNode, AnnotationData } from "../types";
@@ -455,11 +457,12 @@ export default function MenuBar() {
 
   const handleSaveArchive = useCallback(() => {
     const templates = useSchematicStore.getState().exportCustomTemplates();
-    if (templates.length === 0) {
-      alert(t("No custom device templates to export."));
+    const customTypes = userTypeLibrary();
+    if (templates.length === 0 && isEmptyTypeDefs(customTypes)) {
+      alert(t("No custom device templates or custom types to export."));
       return;
     }
-    exportTemplatesToFile(templates);
+    exportTemplatesToFile(templates, customTypes);
   }, [t]);
 
   const handleOpenArchive = useCallback(() => {
@@ -471,12 +474,14 @@ export default function MenuBar() {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const templates = await readTemplateFile(file);
-        const { added, updated, skipped } = useSchematicStore.getState().importCustomTemplates(templates);
+        const { templates, customTypes } = await readTemplateArchive(file);
+        const { added, updated, skipped } = useSchematicStore.getState().importCustomTemplates(templates, customTypes);
+        const typeCount = (customTypes.signals?.length ?? 0) + (customTypes.connectors?.length ?? 0) + (customTypes.deviceTypes?.length ?? 0);
         const parts = [];
         if (added > 0) parts.push(t("{n} added", { n: added }));
         if (updated > 0) parts.push(t("{n} updated", { n: updated }));
         if (skipped > 0) parts.push(t("{n} already built in", { n: skipped }));
+        if (typeCount > 0) parts.push(typeCount === 1 ? t("1 custom type") : t("{n} custom types", { n: typeCount }));
         alert(
           parts.length > 0
             ? t("Imported device templates: {parts}.", { parts: parts.join(", ") })

@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { ConnectionEdge, DeviceData, DeviceTemplate } from "../types";
 import { useSchematicStore } from "../store";
 import { getBundledTemplates, fetchTemplates } from "../templateApi";
-import { getPanelOccupancy, segmentsForEdge } from "../patchCircuits";
+import { getPanelOccupancy, patchPanelPickerTemplates, segmentsForEdge } from "../patchCircuits";
 import { scoreTemplate } from "../templateSearch";
 import { useT } from "../i18n";
+import { signalCssColor } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 
 type CableFilter = "all" | "patched" | "direct";
 
@@ -12,6 +14,7 @@ type CableFilter = "all" | "patched" | "direct";
  *  the patch/unpatch assignment flow. */
 export default function PatchPanelSidebar() {
   const t = useT();
+  useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const nodes = useSchematicStore((s) => s.nodes);
   const edges = useSchematicStore((s) => s.edges);
   const cableIdMap = useSchematicStore((s) => s.cableIdMap);
@@ -53,17 +56,10 @@ export default function PatchPanelSidebar() {
 
   const occupancy = useMemo(() => getPanelOccupancy(nodes, edges), [nodes, edges]);
 
-  const panelTemplates = useMemo(() => {
-    const all = [...customTemplates, ...(apiTemplates ?? getBundledTemplates())];
-    const seen = new Set<string>();
-    return all.filter((t) => {
-      if (t.deviceType !== "patch-panel") return false;
-      const key = t.id ?? t.label;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [customTemplates, apiTemplates]);
+  const panelTemplates = useMemo(
+    () => patchPanelPickerTemplates(customTemplates, apiTemplates ?? getBundledTemplates()),
+    [customTemplates, apiTemplates],
+  );
 
   const pickerResults = useMemo(() => {
     if (!pickerQuery.trim()) return panelTemplates.slice(0, 20);
@@ -150,6 +146,10 @@ export default function PatchPanelSidebar() {
           </div>
           <div className="text-[10px] text-neutral-400 mt-1">
             {t("Panels added here are “virtual” — in reports and racks, but never on the schematic.")}
+          </div>
+          <div className="text-[10px] text-neutral-400 mt-1">
+            {t("Need your own?")} <b>{t("Create New Device")}</b> → {t("set Device Type to Patch Panel")} →
+            <b> + {t("Bulk Add")}</b> {t("passthrough circuits::patch panel how-to")} → <b>{t("Save as User Template")}</b>. {t("It shows up here.")}
           </div>
         </div>
       )}
@@ -257,7 +257,7 @@ export default function PatchPanelSidebar() {
             <div className="flex items-center gap-2">
               <span
                 className="inline-block w-2 h-2 rounded-full shrink-0"
-                style={{ background: `var(--color-${e.data?.signalType ?? "custom"})` }}
+                style={{ background: signalCssColor(e.data?.signalType ?? "custom") }}
               />
               <span className="font-bold font-mono text-[11px]">{baseIdFor(e)}</span>
               <span className="text-neutral-500 truncate flex-1" title={`${fromLabel} → ${toLabel}`}>

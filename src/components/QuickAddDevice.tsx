@@ -1,11 +1,11 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { getBundledTemplates, fetchTemplates } from "../templateApi";
-import { SIGNAL_LABELS } from "../types";
 import type { DeviceTemplate } from "../types";
 import { useSchematicStore, GRID_SIZE } from "../store";
-import { DEVICE_NODE_WIDTH } from "../gridConstants";
 import { scoreTemplate } from "../templateSearch";
 import { useT } from "../i18n";
+import { signalLabel } from "../typeRegistry";
+import { estimateDeviceWidth, stampNewDevice } from "../deviceWidth";
 
 const MAX_RESULTS = 12;
 
@@ -165,7 +165,12 @@ export default function QuickAddDevice({
 
   const placeDevice = useCallback(
     (template: DeviceTemplate) => {
-      const w = DEVICE_NODE_WIDTH;
+      // A new device is fit-width (#418) — centre on the width it will actually render at.
+      const w = estimateDeviceWidth(stampNewDevice({
+        label: template.label,
+        deviceType: template.deviceType,
+        ports: template.ports,
+      }));
       const portRows = Math.max(
         template.ports.filter((p) => p.direction === "input").length,
         template.ports.filter((p) => p.direction === "output").length,
@@ -369,7 +374,7 @@ export default function QuickAddDevice({
             }
             const template = result.template;
             const signals = [...new Set(template.ports.map((p) => p.signalType))]
-              .map((t) => SIGNAL_LABELS[t])
+              .map((t) => signalLabel(t))
               .join(" / ");
             const isFav = favoriteSet.has(template.id ?? template.deviceType);
             return (

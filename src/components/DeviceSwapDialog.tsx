@@ -11,9 +11,9 @@ import {
 } from "../deviceSwap";
 import { getBundledTemplates, fetchTemplates } from "../templateApi";
 import { scoreTemplate } from "../templateSearch";
-import { SIGNAL_LABELS, CONNECTOR_LABELS } from "../types";
 import type { DeviceTemplate, DeviceNode, Port } from "../types";
 import { t, useT } from "../i18n";
+import { connectorLabel, deviceTypeDisplay, signalLabel } from "../typeRegistry";
 
 export default function DeviceSwapDialog() {
   const t = useT();
@@ -151,7 +151,7 @@ export default function DeviceSwapDialog() {
                         </div>
                         <div className="text-[10px] text-[var(--color-text-muted)] truncate">
                           {tpl.manufacturer ? `${tpl.manufacturer} · ` : ""}
-                          {tpl.deviceType} ·{" "}
+                          {deviceTypeDisplay(tpl.deviceType)} ·{" "}
                           {tpl.ports.length === 1
                             ? t("1 port")
                             : t("{n} ports", { n: tpl.ports.length })}
@@ -390,8 +390,8 @@ function MappingRow({
           )}
         </div>
         <div className="text-[10px] text-[var(--color-text-muted)] truncate">
-          {DirChip(oldPort.direction)} · {SIGNAL_LABELS[oldPort.signalType] ?? oldPort.signalType}
-          {oldPort.connectorType ? ` · ${CONNECTOR_LABELS[oldPort.connectorType] ?? oldPort.connectorType}` : ""}
+          {DirChip(oldPort.direction)} · {t(signalLabel(oldPort.signalType))}
+          {oldPort.connectorType ? ` · ${t(connectorLabel(oldPort.connectorType))}` : ""}
           {edges.length > 1 ? ` · ${t("{n} edges", { n: edges.length })}` : ""}
         </div>
       </div>
@@ -415,8 +415,8 @@ function MappingRow({
               <optgroup key={dir} label={t(dir)}>
                 {grouped[dir].map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.label} ({SIGNAL_LABELS[p.signalType] ?? p.signalType}
-                    {p.connectorType ? `, ${CONNECTOR_LABELS[p.connectorType] ?? p.connectorType}` : ""})
+                    {p.label} ({signalLabel(p.signalType)}
+                    {p.connectorType ? `, ${connectorLabel(p.connectorType)}` : ""})
                   </option>
                 ))}
               </optgroup>
@@ -460,13 +460,13 @@ function conflictLabel(c: PortConflict): string {
       return t("direction: {from} → {to}", { from: c.old, to: c.nw });
     case "signalMismatch":
       return t("signal: {from} → {to}", {
-        from: SIGNAL_LABELS[c.old] ?? c.old,
-        to: SIGNAL_LABELS[c.nw] ?? c.nw,
+        from: t(signalLabel(c.old)),
+        to: t(signalLabel(c.nw)),
       });
     case "connectorMismatch":
       return t("connector: {from} → {to}", {
-        from: c.old ? (CONNECTOR_LABELS[c.old] ?? c.old) : "?",
-        to: c.nw ? (CONNECTOR_LABELS[c.nw] ?? c.nw) : "?",
+        from: c.old ? t(connectorLabel(c.old)) : "?",
+        to: c.nw ? t(connectorLabel(c.nw)) : "?",
       });
     case "capacityExceeded":
       return t("target port doesn't accept multiple connections");
