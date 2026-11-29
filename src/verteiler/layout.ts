@@ -28,7 +28,7 @@ import {
   type Potentiale,
   schaltetN,
 } from "./model";
-import { anschluesse, schaltzeichen, type Schaltzeichen, type SchaltzeichenTerminal } from "./schaltzeichen";
+import { anschluesse, hatSchaltzeichen, schaltzeichen, type Schaltzeichen, type SchaltzeichenTerminal } from "./schaltzeichen";
 
 // ── Geometry (mm on the sheet) ────────────────────────────────────────────────────────
 
@@ -224,7 +224,39 @@ type Quellen = Partial<Record<VerteilerLeiter, Quelle>>;
 const isPhase = (l: VerteilerLeiter): l is Phase => l === "L1" || l === "L2" || l === "L3";
 
 /** Map a terminal's pole in the symbol to the conductor it carries in this element. */
+// ── Single-line drawing (einpolig, DIN 18015-1 Bild C.2) ────────────────────────────────
+// One line per busbar and circuit; how many conductors it stands for is drawn as oblique
+// strokes. Drawn on the same machinery as allpolig, with every phase on the pseudo
+// conductor "L1" and no separate N or PE.
+
+/** The representation of the running layout; set by layoutVerteiler, synchronous only. */
+let ein = false;
+
+/** A role's Schaltzeichen in the running representation, allpolig where there is no
+ *  single-line form (contacts, coils — they are single-pole anyway). */
+function sz(rolle: string): { z: Schaltzeichen; d: "allpolig" | "einpolig" } {
+  const d = ein && hatSchaltzeichen(rolle, "einpolig") ? "einpolig" : "allpolig";
+  return { z: schaltzeichen(rolle, d), d };
+}
+
+/** n oblique strokes across a line: the number of conductors it stands for. */
+function schraegstriche(ctx: Ctx, x: number, y: number, n: number, senkrecht: boolean) {
+  for (let i = 0; i < n; i++) {
+    const o = (i - (n - 1) / 2) * 0.9;
+    if (senkrecht) ctx.band.striche.push({ x1: x - 1, y1: y + o + 0.6, x2: x + 1, y2: y + o - 0.6, durchgezogen: true });
+    else ctx.band.striche.push({ x1: x + o - 0.6, y1: y + 1, x2: x + o + 0.6, y2: y - 1, durchgezogen: true });
+  }
+}
+
+/** "L1–L3/N v. Q1": what a single-line busbar carries, after the potential it comes from. */
+function einName(pot: Potentiale, real: VerteilerLeiter[]): string {
+  const phases = real.filter(isPhase);
+  const label = (phases.length === 3 ? "L1–L3" : phases.join(",")) + (real.includes("N") ? "/N" : "");
+  return label + (pot[phases[0] ?? "L1"] ?? "").replace(/^L\d/, "");
+}
+
 function leiterFuer(page: VerteilerPage, e: VerteilerElement, ph: Map<string, Phase>, pole: string): VerteilerLeiter | undefined {
+  if (ein) return pole === "PE" ? "PE" : pole === "N" ? undefined : "L1";
   if (pole === "N" || pole === "PE") return pole;
   if (pole === "L") return geschalteteLeiter(page, e, ph).find(isPhase);
   if (pole === "L1" || pole === "L2" || pole === "L3") {
@@ -337,7 +369,7 @@ function elementMass(page: VerteilerPage, e: VerteilerElement): Mass {
     const right = plan.slots * BOX_W - BOX_W / 2;
     return reiheMass(page, kids, { left: -LABEL_W, right: right + 1 }, regStart(kids, right));
   }
-  const z = schaltzeichen(rolleFuer(e), "allpolig");
+  const z = sz(rolleFuer(e)).z;
   const kids = kinderVon(page, e);
   return reiheMass(page, kids, symbolMass(z), ersterAnker(e, kids));
 }
@@ -368,12 +400,13 @@ function reiheAnker(page: VerteilerPage, kids: Kind[], start = 0): number[] {
  * right of all of them and every phase comes across.
  */
 function ersterAnker(e: VerteilerElement, kids: Kind[]): number {
+  if (ein) return 0;
   const first = kids[0];
   if (!first || first.typ !== "abgang") return 0;
   const n = phasenZahl(e.pole);
   const phases = first.a.klemmen.filter((k) => isPhase(k.leiter)).length;
   if (n <= 1 || phases >= n) return 0;
-  const z = schaltzeichen(rolleFuer(e), "allpolig");
+  const z = sz(rolleFuer(e)).z;
   const a = anchorTerminal(z);
   const span = Math.max(...anschluesse(z, "s").map((t) => (t.x - a.x) * SCALE));
   return span + GAP - abgangMass(first.a).left;
@@ -434,7 +467,9 @@ function texteFuerElement(ctx: Ctx, e: VerteilerElement, symX: number, symY: num
   let y = symY + 3 + off.y;
   ctx.band.texte.push({ x, y, text: ctx.kz.get(e.id) ?? "", size: TEXT_KZ, anchor: "end", bold: true, elementId: e.id });
   y += TEXT_KZ * 1.1;
-  const werte = kennwerteText(e);
+  // Single-line loses which phase a circuit is on; the text keeps it.
+  const phase = ein && phasenZahl(e.pole) === 1 ? ctx.ph.get(e.id) : undefined;
+  const werte = [kennwerteText(e), phase].filter(Boolean).join(" · ");
   if (werte) {
     ctx.band.texte.push({ x, y, text: werte, size: TEXT, anchor: "end", elementId: e.id });
     y += TEXT * 1.15;
@@ -485,6 +520,12 @@ function setzeAbgang(ctx: Ctx, a: VerteilerAbgang, ax: number, quellen: Quellen,
     if (label) ctx.band.texte.push({ x: cx + 0.65, y: KL_Y + BOX_H - 0.8, text: label, size: TEXT, anchor: "start", rot: -90, abgangId: a.id });
     if (k.farbe) ctx.band.texte.push({ x: cx + 0.65, y: KL_Y + BOX_H + 1, text: `${k.farbe}:`, size: TEXT * 0.85, anchor: "end", rot: -90, abgangId: a.id });
     const top = { x: cx, y: KL_Y };
+    if (ein) {
+      // Single-line: one conductor to the cable's first phase terminal, no N and PE lines.
+      if (k.leiter === "N" || k.leiter === "PE" || a.klemmen.findIndex((x) => x.leiter !== "N" && x.leiter !== "PE") !== i) return;
+      verbinde(ctx, "L1", quellen.L1, top, viaY, true);
+      return;
+    }
     if (k.leiter === "PE") {
       dot(ctx, "PE", { x: cx, y: PE_Y });
       line(ctx, "PE", [{ x: cx, y: PE_Y }, top]);
@@ -517,11 +558,11 @@ function setzeElement(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quel
     setzeAktor(ctx, e, ax, y, quellen);
     return;
   }
-  const z = schaltzeichen(rolleFuer(e), "allpolig");
+  const z = sz(rolleFuer(e)).z;
   const a = anchorTerminal(z);
   const symX = ax - a.x * SCALE;
   const symY = y - a.y * SCALE;
-  ctx.band.symbole.push({ elementId: e.id, rolle: rolleFuer(e), darstellung: "allpolig", x: symX, y: symY });
+  ctx.band.symbole.push({ elementId: e.id, rolle: rolleFuer(e), darstellung: sz(rolleFuer(e)).d, x: symX, y: symY });
   texteFuerElement(ctx, e, symX, symY);
 
   // Inputs.
@@ -541,11 +582,22 @@ function setzeElement(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quel
     const p = { x: symX + t.x * SCALE, y: symY + t.y * SCALE };
     outY = Math.max(outY, p.y);
     if (l === "PE") {
+      if (ein) {
+        // No PE busbar in single-line: the arrester goes to earth where it stands.
+        const erde = schaltzeichen("erde", "einpolig");
+        const t0 = erde.terminals[0];
+        ctx.band.symbole.push({ elementId: e.id, rolle: "erde", darstellung: "einpolig", x: p.x - t0.x * SCALE, y: p.y + 2 - t0.y * SCALE });
+        line(ctx, "L1", [p, { x: p.x, y: p.y + 2 }]);
+        continue;
+      }
       dot(ctx, "PE", { x: p.x, y: PE_Y });
       line(ctx, "PE", [p, { x: p.x, y: PE_Y }]);
       continue;
     }
     outs[l] = { bus: false, p };
+    // Single-line: how many conductors leave a multi-pole element.
+    const n = geschalteteLeiter(ctx.page, e, ctx.ph).length;
+    if (ein && n > 1 && kinderVon(ctx.page, e).length) schraegstriche(ctx, p.x, p.y + 3, n, true);
   }
 
   if (!mitKindern) return;
@@ -579,7 +631,7 @@ function setzeAktor(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quelle
   if (!symbole.length) return;
   // The blade of a contact crosses y = 20 at 2.5 units left of its axis (erzeugen.mjs).
   const blade = (s: (typeof symbole)[number]) => {
-    const z = schaltzeichen(s.rolle, "allpolig");
+    const z = schaltzeichen(s.rolle, s.darstellung);
     const a = anchorTerminal(z);
     return { x: s.x + (a.x - 2.5) * SCALE, y: s.y + 20 * SCALE };
   };
@@ -593,13 +645,13 @@ function setzeAktor(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quelle
 
 /** One channel of an Aktor: a make contact fed from the Aktor's input, its cables below. */
 function setzeKanal(ctx: Ctx, e: VerteilerElement, nr: string, abgaenge: VerteilerAbgang[], ax: number, y: number, quellen: Quellen, phasenFolge: VerteilerLeiter[], rolle: "kontakt-relais" | "kontakt-no") {
-  const z = schaltzeichen(rolle, "allpolig");
+  const { z, d } = sz(rolle);
   const a = anchorTerminal(z);
   const symX = ax - a.x * SCALE;
   const symY = y - a.y * SCALE;
-  ctx.band.symbole.push({ elementId: e.id, rolle, darstellung: "allpolig", x: symX, y: symY, kanal: nr });
+  ctx.band.symbole.push({ elementId: e.id, rolle, darstellung: d, x: symX, y: symY, kanal: nr });
   ctx.band.texte.push({ x: symX + z.width * SCALE + 0.5, y: symY + 2, text: nr, size: TEXT * 0.9, anchor: "start", elementId: e.id });
-  const phase = phasenFolge[0] ?? "L1";
+  const phase = ein ? "L1" : phasenFolge[0] ?? "L1";
   const inP = { x: ax, y };
   verbinde(ctx, phase, quellen[phase], inP, y - 4);
   const outT = anschluesse(z, "s")[0];
@@ -616,12 +668,15 @@ function busQuellen(rows: Partial<Record<VerteilerLeiter, number>>): Quellen {
   return q;
 }
 
-function openSegments(ctx: Ctx, leiter: VerteilerLeiter[], pot: Potentiale, xs: Partial<Record<VerteilerLeiter, number>>, von?: Record<string, string>): Record<string, LSchiene> {
+function openSegments(ctx: Ctx, leiter: VerteilerLeiter[], pot: Potentiale, xs: Partial<Record<VerteilerLeiter, number>>, von?: Record<string, string>, real?: VerteilerLeiter[]): Record<string, LSchiene> {
   const segs: Record<string, LSchiene> = {};
   for (const l of leiter) {
     if (l === "PE") continue;
     const id = `s${++ctx.seg}`;
-    const s: LSchiene = { id, leiter: l, y: BUS_Y[l as keyof typeof BUS_Y], x1: xs[l] ?? ctx.x, x2: xs[l] ?? ctx.x, name: pot[l], fortsetzungVon: von?.[l] };
+    const name = ein && real ? einName(pot, real) : pot[l];
+    const s: LSchiene = { id, leiter: l, y: BUS_Y[l as keyof typeof BUS_Y], x1: xs[l] ?? ctx.x, x2: xs[l] ?? ctx.x, name, fortsetzungVon: von?.[l] };
+    // The strokes stand right after the name the busbar carries at its start.
+    if (ein && real) schraegstriche(ctx, s.x1 + 3 + name.length * TEXT * 0.52, s.y, real.length, false);
     ctx.band.schienen.push(s);
     segs[l] = s;
   }
@@ -632,7 +687,7 @@ function openSegments(ctx: Ctx, leiter: VerteilerLeiter[], pot: Potentiale, xs: 
  * Lay out the children of `parentId` hanging from a busbar with these conductors. Groups
  * get their own busbar segment to the right; the parent's busbar resumes after them.
  */
-function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Potentiale, segs: Record<string, LSchiene>) {
+function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Potentiale, segs: Record<string, LSchiene>, real: VerteilerLeiter[] = leiter) {
   const rows: Partial<Record<VerteilerLeiter, number>> = {};
   for (const l of leiter) if (l !== "PE") rows[l] = BUS_Y[l as keyof typeof BUS_Y];
   let current = segs;
@@ -640,7 +695,7 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
   children.forEach((c, i) => {
     ctx.x += ctx.page.layout.abstandVorMm?.[c.id] ?? 0;
     const m = isGruppe(ctx.page, c)
-      ? symbolMass(schaltzeichen(rolleFuer(c), "allpolig"))
+      ? symbolMass(sz(rolleFuer(c)).z)
       : elementMass(ctx.page, c);
     const ax = ctx.x - m.left;
     const x1 = ctx.x;
@@ -657,7 +712,8 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
     const spalte: LSpalte = { elementId: c.id, x1, x2: ax + m.right };
     ctx.band.spalten.push(spalte);
     const gLeiter = gruppenLeiter(ctx, c, leiter);
-    const z = schaltzeichen(rolleFuer(c), "allpolig");
+    const gReal = echteGruppenLeiter(ctx, c, real);
+    const z = sz(rolleFuer(c)).z;
     const sym = ctx.band.symbole.filter((s) => s.elementId === c.id).at(-1)!;
     const outs = new Map<VerteilerLeiter, Pt>();
     for (const t of anschluesse(z, "s")) {
@@ -683,8 +739,8 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
     spalte.x2 = segStart + gLeiter.length * BUS_DY;
     ctx.x = segStart + gLeiter.length * BUS_DY + GAP;
     const potG = ctx.pot.get(c.id)!;
-    const gSegs = openSegments(ctx, gLeiter, potG, ups);
-    setzeBus(ctx, c.id, gLeiter, potG, gSegs);
+    const gSegs = openSegments(ctx, gLeiter, potG, ups, undefined, gReal);
+    setzeBus(ctx, c.id, gLeiter, potG, gSegs, gReal);
     // The parent's busbar resumes for the siblings still to come.
     if (i < children.length - 1) {
       // Room for the cross reference in front of the resumed busbar (blaetter.ts).
@@ -693,7 +749,7 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
       for (const [l, s] of Object.entries(current)) von[l] = s.id;
       const xs: Partial<Record<VerteilerLeiter, number>> = {};
       for (const l of Object.keys(current)) xs[l as VerteilerLeiter] = ctx.x;
-      current = openSegments(ctx, Object.keys(current) as VerteilerLeiter[], pot, xs, von);
+      current = openSegments(ctx, Object.keys(current) as VerteilerLeiter[], pot, xs, von, real);
     }
   });
 }
@@ -701,6 +757,12 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
 /** The conductors behind a group: the phases it switches, and the neutral if the busbar
  *  it hangs from carries one. */
 function gruppenLeiter(ctx: Ctx, g: VerteilerElement, parentLeiter: VerteilerLeiter[]): VerteilerLeiter[] {
+  if (ein) return ["L1"];
+  return echteGruppenLeiter(ctx, g, parentLeiter);
+}
+
+/** The conductors a group's busbar really carries — for the single-line name and strokes. */
+function echteGruppenLeiter(ctx: Ctx, g: VerteilerElement, parentLeiter: VerteilerLeiter[]): VerteilerLeiter[] {
   const phases = geschalteteLeiter(ctx.page, g, ctx.ph).filter(isPhase);
   const out: VerteilerLeiter[] = [...phases];
   if (parentLeiter.includes("N")) out.push("N");
@@ -769,7 +831,7 @@ function setzeReg(ctx: Ctx, e: VerteilerElement, spec: VerteilerGeraetSpec, ax: 
   const x0 = ax - BOX_W / 2;
   const w = plan.slots * BOX_W;
   const xAt = (slot: number) => ax + slot * BOX_W;
-  const phase = geschalteteLeiter(ctx.page, e, ctx.ph).find(isPhase) ?? "L1";
+  const phase: VerteilerLeiter = ein ? "L1" : geschalteteLeiter(ctx.page, e, ctx.ph).find(isPhase) ?? "L1";
   ctx.band.kaesten.push({ x: x0, y, w, h: REG_H, elementId: e.id, leer: true });
   texteFuerElement(ctx, e, x0, y);
   const name = (x: number, yy: number, t: string) =>
@@ -864,10 +926,12 @@ export interface LayoutOptionen {
 
 export function layoutVerteiler(page: VerteilerPage, opts: LayoutOptionen = {}): VerteilerBand {
   vorlageFn = opts.vorlage;
+  ein = page.darstellung === "einpolig";
   try {
     return layoutBand(page);
   } finally {
     vorlageFn = undefined;
+    ein = false;
   }
 }
 
@@ -883,11 +947,23 @@ function layoutBand(page: VerteilerPage): VerteilerBand {
     abzweige: new Map(),
   };
   const einphasig = page.einspeisung.leiter === "L1NPE";
-  const mainLeiter: VerteilerLeiter[] = einphasig ? ["L1", "N"] : ["L1", "L2", "L3", "N"];
+  const realMain: VerteilerLeiter[] = einphasig ? ["L1", "N"] : ["L1", "L2", "L3", "N"];
+  const mainLeiter: VerteilerLeiter[] = ein ? ["L1"] : realMain;
 
   // The supply, bottom left: arrows, the cable, conductors up to the busbars.
   const xs: Partial<Record<VerteilerLeiter, number>> = {};
-  [...mainLeiter, "PE" as const].forEach((l, i) => {
+  if (ein) {
+    // One line with a stroke per conductor, PE included, and their names under the arrow.
+    const x = X0;
+    xs.L1 = x;
+    const z = schaltzeichen("einspeisung-pfeil", "einpolig");
+    const t = z.terminals[0];
+    ctx.band.symbole.push({ elementId: EINSPEISUNG, rolle: "einspeisung-pfeil", darstellung: "einpolig", x: x - t.x * SCALE, y: EINSP_Y - t.y * SCALE });
+    ctx.band.texte.push({ x, y: EINSP_Y + 4.5, text: [...realMain, "PE"].join(" "), size: TEXT, anchor: "middle", elementId: EINSPEISUNG });
+    line(ctx, "L1", [{ x, y: EINSP_Y }, { x, y: BUS_Y.L1 }]);
+    schraegstriche(ctx, x, EINSP_Y - 12, realMain.length + 1, true);
+  }
+  (ein ? [] : [...mainLeiter, "PE" as const]).forEach((l, i) => {
     const x = X0 + i * BUS_DY;
     xs[l] = x;
     const z = schaltzeichen("einspeisung-pfeil", "allpolig");
@@ -906,13 +982,13 @@ function layoutBand(page: VerteilerPage): VerteilerBand {
   }
   ctx.x = X0 + (mainLeiter.length + 1) * BUS_DY + GAP;
   const root: Potentiale = { L1: "L1", L2: "L2", L3: "L3", N: "N", PE: "PE" };
-  const segs = openSegments(ctx, mainLeiter, root, xs);
-  setzeBus(ctx, EINSPEISUNG, mainLeiter, root, segs);
+  const segs = openSegments(ctx, mainLeiter, root, xs, undefined, realMain);
+  setzeBus(ctx, EINSPEISUNG, mainLeiter, root, segs, realMain);
 
   for (const linie of page.knxLinien) setzeKnxLinie(ctx, linie);
   abzweigPunkte(ctx);
   const end = ctx.x + 4;
-  ctx.band.schienen.push({ id: `s${++ctx.seg}`, leiter: "PE", y: PE_Y, x1: xs.PE!, x2: end, name: "PE" });
+  if (!ein) ctx.band.schienen.push({ id: `s${++ctx.seg}`, leiter: "PE", y: PE_Y, x1: xs.PE!, x2: end, name: "PE" });
   ctx.band.breite = end + 4;
   return ctx.band;
 }

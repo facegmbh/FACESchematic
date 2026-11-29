@@ -70,6 +70,10 @@ test("the Prüfstein draws as one band and every element can be selected", async
   expect(await sheets.count()).toBeGreaterThanOrEqual(9);
   await expect(sheets.nth(1)).toContainText(/2 \/ \d+/);
   if (process.env.VERTEILER_SHOT) await page.screenshot({ path: process.env.VERTEILER_SHOT, fullPage: false });
+  // Single-line: one busbar line named by what it carries.
+  await page.getByRole("button", { name: /^(Single-line|Einpolig)$/ }).click();
+  await expect(plan.locator("text=L1–L3/N v. Q1").first()).toBeVisible();
+  await page.getByRole("button", { name: /^(All-pole|Allpolig)$/ }).click();
   await sidebar.getByRole("treeitem").filter({ hasText: "-Q3" }).click();
   await expect(page.getByTestId("verteiler-properties")).toContainText("-Q3");
 });

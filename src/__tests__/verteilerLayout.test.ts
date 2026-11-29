@@ -8,6 +8,7 @@ import { BOX_W, BUS_Y, KL_Y, layoutVerteiler, PE_Y, type LLeiter, type Pt, SCALE
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, kennzeichen, type NeuesElement } from "../verteiler/model";
 import { schaltzeichen } from "../verteiler/schaltzeichen";
 import { verteilerBandSvg } from "../verteiler/svg";
+import { verteilerBlaetter } from "../verteiler/blaetter";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
@@ -265,5 +266,48 @@ describe("REG devices from the library", () => {
     const band = layoutVerteiler(page);
     expect(band.kaesten.some((k) => k.elementId === aktor && !k.abgangId)).toBe(false);
     expect(band.symbole.some((s) => s.elementId === aktor)).toBe(true);
+  });
+});
+
+describe("single-line (einpolig, DIN 18015-1 Bild C.2)", () => {
+  const page = { ...verteilerBeispiel(), darstellung: "einpolig" as const };
+  const band = layoutVerteiler(page);
+
+  it("draws one line per busbar and circuit: no N, no PE", () => {
+    expect([...new Set(band.leiter.map((l) => l.leiter))]).toEqual(["L1"]);
+    expect([...new Set(band.schienen.map((s) => s.leiter))]).toEqual(["L1"]);
+    expect(ueberlagerungen(band)).toEqual([]);
+  });
+
+  it("names a busbar by what it carries and marks the conductors with strokes", () => {
+    const names = band.schienen.map((s) => s.name);
+    expect(names[0]).toBe("L1–L3/N");
+    expect(names).toContain("L1–L3/N v. Q1");
+    expect(names).toContain("L1–L3/N v. F1");
+    // A stroke per conductor on every busbar start, five at the supply (with PE).
+    const strokes = band.striche.filter((s) => !s.elementId);
+    expect(strokes.length).toBeGreaterThanOrEqual(band.schienen.length * 4 + 5);
+  });
+
+  it("uses the single-line Schaltzeichen and keeps each circuit's phase in its text", () => {
+    for (const s of band.symbole) {
+      if (["kontakt-no", "kontakt-relais", "zeitschalter", "netzteil", "schuetz-spule", "stromstoss"].includes(s.rolle)) continue;
+      expect(s.darstellung, s.rolle).toBe("einpolig");
+    }
+    const f11 = [...kennzeichen(page)].find(([, v]) => v === "-F1.1")![0];
+    expect(band.texte.some((t) => t.elementId === f11 && t.text === "B16 · L1")).toBe(true);
+  });
+
+  it("brings one conductor to each cable's first phase terminal", () => {
+    const cables = page.elemente.flatMap((e) => [...e.abgaenge, ...(e.kanaele ?? []).flatMap((k) => k.abgaenge)]);
+    const arrows = band.leiter.filter((l) => l.pfeil);
+    expect(arrows.length).toBe(cables.length);
+  });
+
+  it("goes on sheets like allpolig, needing no more of them", () => {
+    const info = { datum: "2026-11-29" };
+    const ein = verteilerBlaetter(page, info);
+    const all = verteilerBlaetter({ ...page, darstellung: "allpolig" }, info);
+    expect(ein.length).toBeLessThanOrEqual(all.length);
   });
 });

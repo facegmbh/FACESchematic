@@ -33,8 +33,6 @@ export default function VerteilerPage() {
               key={d}
               type="button"
               aria-pressed={page.darstellung === d}
-              disabled={d === "einpolig"}
-              title={d === "einpolig" ? t("Single-line representation follows in a later step.") : undefined}
               className={`px-2 py-0.5 ${page.darstellung === d ? "bg-amber-500/15 text-[var(--color-text)]" : "text-[var(--color-text-muted)]"} disabled:opacity-40`}
               onClick={() => updateVerteilerPage(page.id, { darstellung: d })}
             >

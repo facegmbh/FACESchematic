@@ -279,7 +279,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 
 - [x] Task 60: Blätter A4/A3 mit Spaltenraster 1–8 und Schriftfeld, Schnitt nur zwischen Spalten, Querverweise `/Blatt.Spalte` (Blattrand und fortgesetzte Schienen), Deckblatt, Aktor-Kanäle wie im Vorbild, KNX-Linien; vorher Schaltzeichen im Normstil (Jean-Luc: „nicht 1:1 richtig“)
 - [x] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild aus Hersteller-DXF wie MDT, Geräte-Editor mit Vorschau, Auswahl in den Eigenschaften, Prüfung für Claude)
-- [ ] Task 61: einpolig
+- [x] Task 61: einpolig nach DIN 18015-1 Bild C.2 (eine Linie, Schrägstriche je Leiter, Schienennamen „L1–L3/N v. Q1“, Phase in den Kennwerten)
 - [ ] Task 62: Hand-Änderungen (Ziehen, Abstände, Umbruch, Notizen), Klärpunkte
 - [ ] Task 63: PDF mit Schriftfeld und Deckblatt
 - [ ] Task 64: Handbuch, E2E
@@ -288,6 +288,10 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [ ] Alle Tests und `tsc -b` grün; Prüfstein komplett, PDF neben dem Vorbild ohne fehlende Information
 - [ ] Jean-Luc legt einen echten Verteiler an und speichert ihn in Odoo
 - [ ] Freigabe, Push auf master
+
+### Vorgemerkt: Bibliothek füllen (Jean-Luc, 29.11.: „später“)
+- [ ] Task 65: Alle MDT-Komponenten in die zentrale Bibliothek (Odoo): je Gerät eine Vorlage mit Klemmenbild aus den MDT-CAD-Paketen (`MDT_CAD_*.zip`, DXF je Gerät, `klemmenDxf.ts`), Typ, Bezeichnung, TE; Produktdaten und Bild von MDT; Odoo-Artikel verknüpfen, wo vorhanden. Vor dem Schreiben in die Produktions-Bibliothek: Liste zeigen, Freigabe.
+- [ ] Task 66: Phoenix Contact Catan C1 Building Controller (1886438, 6 TE, 3× Ethernet, 2× RS-485, KNX-TP) mit allen Erweiterungen (E/A-Module über Single Pair Ethernet, Catan Control Panel) als Vorlagen mit Klemmenbild; Klemmen aus den CAD-/Datenblattangaben von Phoenix Contact. Vorher prüfen, welche CAD-Formate Phoenix liefert.
 
 ## Risks and Mitigations
 

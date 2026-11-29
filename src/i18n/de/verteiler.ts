@@ -8,7 +8,6 @@ export const DE_VERTEILER: Record<string, string> = {
   "Representation": "Darstellung",
   "All-pole": "Allpolig",
   "Single-line": "Einpolig",
-  "Single-line representation follows in a later step.": "Die einpolige Darstellung folgt in einem späteren Schritt.",
   "Zoom in": "Vergrößern",
   "Zoom out": "Verkleinern",
   // Sidebar

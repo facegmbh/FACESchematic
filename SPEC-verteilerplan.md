@@ -248,6 +248,19 @@ diesem Ergebnis, sie rechnen nichts selbst.
 - **KNX-Linien** stehen als eigener Abschnitt nach den Gruppen. Ein Aktor wird gezeichnet als
   Rahmen mit je einem Schließer pro Kanal, gespeist vom LS darüber.
 
+**Einpolig, gebaut (Task 61, 29.11.)** nach DIN 18015-1 Bild C.2:
+- Je Sammelschiene und Stromkreis eine Linie. Die Leiterzahl steht als Schrägstriche: an der
+  Einspeisung mit PE, an jedem Schienenanfang und am Ausgang mehrpoliger Elemente.
+- Schienennamen sagen, was die Schiene trägt: „L1–L3/N v. Q1“.
+- Die Schaltzeichen sind die einpoligen der Rollentabelle. Kontakte, Spulen und Netzteil sind
+  ohnehin einpolig.
+- Es gibt keinen N- und PE-Leiter, und die Leitung führt nur zur ersten Phasenklemme des
+  Abgangs. Die Klemmleiste zeigt trotzdem alle Klemmen. Ein Überspannungsschutz bekommt sein
+  Erdzeichen direkt am Gerät.
+- Die Phase eines einphasigen Kreises steht in den Kennwerten („B16 · L2“), weil das Bild
+  sie nicht mehr zeigt.
+- Blätter, Querverweise, Hand-Änderungen und REG-Kästen gelten unverändert.
+
 ## Hand-Änderungen
 
 Jede Hand-Änderung ist **Daten**, keine Pixel. Sie überlebt deshalb jedes Neu-Zeichnen:
