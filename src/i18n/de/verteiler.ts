@@ -144,6 +144,10 @@ export const DE_VERTEILER: Record<string, string> = {
   "Drag the note in the plan to move it.": "Die Notiz im Plan ziehen, um sie zu verschieben.",
   "Remove note": "Notiz entfernen",
   "Only open points ({n})": "Nur Klärpunkte ({n})",
+  // PDF (Task 63)
+  "PDF export failed:": "PDF-Export fehlgeschlagen:",
+  "Draw the open points ([P], [?]) into the PDF too": "Die Klärpunkte ([P], [?]) auch ins PDF zeichnen",
+  "with open points": "mit Klärpunkten",
   // Kinds of element
   "MCB": "LS-Schalter",
   "RCD": "FI-Schalter",

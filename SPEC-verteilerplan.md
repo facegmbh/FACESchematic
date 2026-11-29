@@ -325,6 +325,19 @@ Daten ändern.
   aus der Verteiler-Seite. Reicht das vorhandene Schriftfeld-Raster (`titleBlockLayout.ts`)
   dafür nicht, bekommt der Verteiler ein eigenes festes Schriftfeld. Das klärt Task 62.
 
+**Gebaut (Task 63, 29.11.):**
+- `src/verteilerPdf.ts` zeichnet dieselben Blätter wie der Bildschirm mit jsPDF, alles als
+  Vektor: Linien in Farbe und Strichmuster, Schaltzeichen aus ihren Grundformen samt
+  Bézierkurven, Text als Text, gedrehte Texte richtig verankert. Nur ein Logo wird als Bild
+  eingebettet. Ein SVG-Logo kann jsPDF nicht einbetten, es bleibt dann weg, statt den Export
+  abzubrechen.
+- Schrift ist Inter wie beim Rack-Export. Ohne Schriftdateien, also offline oder im Test,
+  nimmt der Export Helvetica.
+- Die Klärpunkte kommen nur mit dem Haken „mit Klärpunkten“ ins PDF.
+- Der Dateiname lautet „1002 - UV EG - Verteilerdokumentation.pdf“.
+- Das Schriftfeld entsteht in `blaetter.ts` (Task 60), also mit Firma, Projekt und Logo aus
+  dem Projekt-Schriftfeld. Ein eigenes Raster nach `titleBlockLayout.ts` war nicht nötig.
+
 ## Odoo
 
 Die Seite reist in der Projektdatei, also speichern „In Odoo speichern“ und „Aus Odoo öffnen“

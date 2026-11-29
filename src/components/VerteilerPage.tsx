@@ -3,7 +3,8 @@ import { useSchematicStore } from "../store";
 import type { VerteilerPage as VerteilerPageType } from "../types";
 import { useT } from "../i18n";
 import VerteilerSidebar from "./VerteilerSidebar";
-import VerteilerRenderer, { type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
+import VerteilerRenderer, { useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
+import { exportVerteilerPdf } from "../verteilerPdf";
 import VerteilerProperties from "./VerteilerProperties";
 
 /**
@@ -19,6 +20,11 @@ export default function VerteilerPage() {
   const [auswahl, setAuswahl] = useState<VerteilerAuswahl>({ elementId: null, notizId: null });
   const [werkzeug, setWerkzeug] = useState<VerteilerWerkzeug>("auswahl");
   const [zoom, setZoom] = useState(3);
+  const [mitKlaerung, setMitKlaerung] = useState(false);
+  const [exportiert, setExportiert] = useState(false);
+  const info = useBlattInfo();
+  const vorlage = useVorlagen();
+  const addToast = useSchematicStore((s) => s.addToast);
   const setSelected = (id: string | null) => setAuswahl({ elementId: id, notizId: null });
 
   const page = pages.find((p): p is VerteilerPageType => p.id === activePage && p.type === "verteiler");
@@ -65,6 +71,27 @@ export default function VerteilerPage() {
         >
           {t("+ Note")}
         </button>
+        <button
+          type="button"
+          disabled={exportiert}
+          className="px-2 py-0.5 rounded border border-[var(--color-border)] hover:border-amber-500 disabled:opacity-50"
+          onClick={async () => {
+            setExportiert(true);
+            try {
+              await exportVerteilerPdf(page, { info, vorlage, klaerpunkte: mitKlaerung });
+            } catch (e) {
+              addToast(`${t("PDF export failed:")} ${e instanceof Error ? e.message : String(e)}`, "error");
+            } finally {
+              setExportiert(false);
+            }
+          }}
+        >
+          {t("PDF")}
+        </button>
+        <label className="flex items-center gap-1" title={t("Draw the open points ([P], [?]) into the PDF too")}>
+          <input type="checkbox" checked={mitKlaerung} onChange={(e) => setMitKlaerung(e.target.checked)} />
+          {t("with open points")}
+        </label>
         <div className="flex items-center gap-1 ml-auto">
           <button type="button" className="px-1.5 rounded hover:bg-[var(--color-surface-hover)]" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label={t("Zoom out")}>−</button>
           <span className="w-10 text-center text-[var(--color-text-muted)]">{Math.round((zoom / 3) * 100)}%</span>

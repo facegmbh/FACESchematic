@@ -281,7 +281,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [x] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild aus Hersteller-DXF wie MDT, Geräte-Editor mit Vorschau, Auswahl in den Eigenschaften, Prüfung für Claude)
 - [x] Task 61: einpolig nach DIN 18015-1 Bild C.2 (eine Linie, Schrägstriche je Leiter, Schienennamen „L1–L3/N v. Q1“, Phase in den Kennwerten)
 - [x] Task 62: Hand-Änderungen im Plan (Stromkreis ziehen, Beschriftung ziehen, Notizen setzen/ziehen, Abstand und Blattumbruch in den Eigenschaften), Klärpunkte [P]/[?] mit Filter; E2E mit echter Maus
-- [ ] Task 63: PDF mit Schriftfeld und Deckblatt
+- [x] Task 63: PDF als Vektor (jsPDF, Inter), Deckblatt und Schriftfeld aus den Blättern, Klärpunkte nur auf Wunsch, Dateiname mit Zeichnungsnummer; E2E-Download
 - [ ] Task 64: Handbuch, E2E
 
 ### Checkpoint M (Freigabe, Push)

@@ -76,6 +76,15 @@ test("the Prüfstein draws as one band and every element can be selected", async
   await page.getByRole("button", { name: /^(All-pole|Allpolig)$/ }).click();
   await sidebar.getByRole("treeitem").filter({ hasText: "-Q3" }).click();
   await expect(page.getByTestId("verteiler-properties")).toContainText("-Q3");
+
+  // The PDF: downloaded under drawing number and board, Inter embedded, a page per sheet.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PDF", exact: true }).click()]);
+  expect(download.suggestedFilename()).toBe("1002 - UV Beispiel - Verteilerdokumentation.pdf");
+  const path = await download.path();
+  const { readFileSync } = await import("node:fs");
+  const pdf = readFileSync(path!).toString("latin1");
+  expect(pdf).toContain("/FontName /");
+  expect((pdf.match(/\/Type \/Page[^s]/g) ?? []).length).toBeGreaterThanOrEqual(9);
 });
 
 test("hand changes in the plan: drag a circuit, drag its label, put and move a note", async ({ page }) => {
