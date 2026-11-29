@@ -1,6 +1,8 @@
 /**
  * Task 65: MDT's DIN-rail devices as FACESchematic templates with their terminal layout, from
- * MDT's public CAD packages (one DXF front view per device). Writes the import file and a
+ * MDT's public CAD packages (one DXF front view per device; the AMI/AMS series and single
+ * devices MDT publishes as DWG only, converted beforehand with LibreDWG's dwg2dxf). Each
+ * template carries the front view the Verteilerplan draws. Writes the import file and a
  * review list with a Verteilerplan preview per device. Run bundled, the MDT files stay outside the repo:
  *   npx esbuild tools/mdtBibliothek.ts --bundle --platform=node --format=esm --outfile=/tmp/mdt.mjs
  *   node /tmp/mdt.mjs <entpackte MDT_CAD_*-Ordner> <mdt-bibliothek.json> <liste.json>
@@ -8,6 +10,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { klemmenbildAusDxf, teAusDxf, typAusDateiname } from "../src/verteiler/klemmenDxf";
+import { ansichtLesen } from "../src/verteiler/dxfAnsicht";
 import { layoutVerteiler } from "../src/verteiler/layout";
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen } from "../src/verteiler/model";
 import { verteilerBandSvg } from "../src/verteiler/svg";
@@ -24,6 +27,9 @@ function familie(typ: string, en: string): { name: string; deviceType: string; s
   const strom = /-\d{2}(\d{2})\./.exec(typ)?.[1];
   const a = strom && ["10", "16", "20"].includes(strom) ? `${Number(strom)} A ` : "";
   if (/^AKS-/.test(typ)) return { name: `Schaltaktor ${fach}${a}C-Last`.trim(), deviceType: "knx-actuator", signal: "out" };
+  if (/^AMI-/.test(typ)) return { name: `Schaltaktor ${fach}16/20 A C-Last, mit Strommessung`.trim(), deviceType: "knx-actuator", signal: "out" };
+  if (/^AMS-/.test(typ)) return { name: `Schaltaktor ${fach}16 A C-Last, mit Strommessung`.trim(), deviceType: "knx-actuator", signal: "out" };
+  if (/^SCN-MBG/.test(typ)) return { name: "Modbus-Gateway RTU485", deviceType: "control-processor" };
   if (/^AKI-/.test(typ)) return { name: `Schaltaktor ${fach}${a}Industrie, C-Last`.trim(), deviceType: "knx-actuator", signal: "out" };
   if (/^AKK-04FC/.test(typ)) return { name: "Schaltaktor 4-fach kompakt FanCoil", deviceType: "knx-actuator", signal: "out" };
   if (/^AKK-/.test(typ)) return { name: `Schaltaktor ${fach}${a}kompakt`.trim(), deviceType: "knx-actuator", signal: "out" };
@@ -63,7 +69,8 @@ function familie(typ: string, en: string): { name: string; deviceType: string; s
   return { name: en || typ, deviceType: "knx-actuator" };
 }
 
-/** MDT's front views leave the bus terminal out; every KNX device has one, underneath. */
+/** Every KNX device has a bus terminal: where the front view does not show one, underneath
+ *  without a place on it. */
 function mitBus(spec: VerteilerGeraetSpec): VerteilerGeraetSpec {
   if (spec.klemmen.some((k) => k.funktion === "bus+" || k.funktion === "bus-")) return spec;
   const pos = Math.max(0, ...spec.klemmen.filter((k) => k.seite === "unten").map((k) => k.pos));
@@ -80,8 +87,8 @@ function vorschau(spec: VerteilerGeraetSpec): string {
   const a = elementeHinzufuegen(ls.page, ls.ids[0], [{ art: "aktor", pole: "1P", kennwerte: {}, templateId: "t", kanaele: (spec.kanaele ?? []).map((k) => ({ nr: k.nr, abgaenge: [] })) }]);
   page = a.page;
   const band = layoutVerteiler(page, { vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: spec }) });
-  const box = band.kaesten.find((k) => k.elementId === a.ids[0])!;
-  const x = box.x - 6, y = box.y - 8, w = box.w + 14, h = box.h + 18;
+  const v = band.ansichten.find((k) => k.elementId === a.ids[0])!;
+  const x = v.x - 22, y = v.y - 10, w = v.ansicht.w * v.m + 28, h = v.ansicht.h * v.m + 18;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${(w * 3.2).toFixed(0)}" height="${(h * 3.2).toFixed(0)}">${verteilerBandSvg(band)}</svg>`;
 }
 
@@ -103,8 +110,11 @@ for (const pkg of readdirSync(xdir).sort()) {
       const r = klemmenbildAusDxf(text, { datei: basename(f) });
       typ = r.typ; en = r.bezeichnung ?? ""; spec = r.spec; hinweise = r.hinweise;
     } catch {
+      // No terminal names: the front view and the drawn bus terminal still are there.
       typ = typAusDateiname(basename(f));
-      spec = { teBreite: teAusDxf(text) ?? 2, klemmen: [] };
+      const { ansicht, orte } = ansichtLesen(text);
+      const bus: VerteilerGeraetKlemme[] = orte.bus.map((b, i) => ({ name: b.pol === "+" ? "KNX +" : "KNX −", seite: "unten", pos: i + 1, funktion: b.pol === "+" ? "bus+" : "bus-", x: b.x }));
+      spec = { teBreite: teAusDxf(text) ?? 2, klemmen: bus, ...(ansicht ? { ansicht } : {}) };
       hinweise = ["Keine Klemmenbezeichnungen in der Datei: nur die Busklemme."];
     }
     if (!typ) { fehlt.push({ datei: basename(f), grund: "Typ nicht lesbar" }); continue; }
@@ -156,7 +166,7 @@ for (const pkg of readdirSync(xdir).sort()) {
     liste.push({ paket: pkg.replace("MDT_CAD_", ""), typ, name: fam.name, en, te: spec.teBreite, klemmen: spec.klemmen.length, kanaele: kanaele.length, kanalArt: kanaele[0]?.art ?? "", deviceType: fam.deviceType, hinweise, svg: vorschau(spec) });
   }
 }
-writeFileSync(outJson, JSON.stringify(templates, null, 1));
+writeFileSync(outJson, JSON.stringify(templates));
 writeFileSync(outListe, JSON.stringify({ liste, fehlt }, null, 1));
 console.log(`${templates.length} Vorlagen, ${fehlt.length} nicht dabei`);
 for (const x of fehlt) console.log("  fehlt:", x.datei, "—", x.grund);

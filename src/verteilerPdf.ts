@@ -11,7 +11,7 @@
 import { jsPDF } from "jspdf";
 import type { DeviceTemplate, VerteilerPage } from "./types";
 import { verteilerBlaetter, type BlattInfo } from "./verteiler/blaetter";
-import { layoutVerteiler, SCALE, type VerteilerBand } from "./verteiler/layout";
+import { ANSICHT_KLEMME_MIN, layoutVerteiler, SCALE, type LAnsicht, type VerteilerBand } from "./verteiler/layout";
 import { schaltzeichen, type SchaltzeichenShape } from "./verteiler/schaltzeichen";
 import { LEITER_STIL } from "./verteiler/svg";
 import { loadInterFont } from "./rackPdf";
@@ -112,6 +112,29 @@ function symbol(doc: jsPDF, shapes: SchaltzeichenShape[], ox: number, oy: number
   }
 }
 
+/** A REG device's front view (svg.ts ansichtInnen): white ground, thin lines, filled areas,
+ *  texts — terminal names at least ANSICHT_KLEMME_MIN high. */
+function ansicht(doc: jsPDF, a: LAnsicht, family: string) {
+  const X = (v: number) => a.x + v * a.m;
+  const Y = (v: number) => a.y + v * a.m;
+  const v = a.ansicht;
+  doc.setFillColor("#ffffff");
+  doc.rect(a.x, a.y, v.w * a.m, v.h * a.m, "F");
+  const zug = (l: number[], style: "S" | "F", closed: boolean) => {
+    const deltas: number[][] = [];
+    for (let i = 2; i + 1 < l.length; i += 2) deltas.push([(l[i] - l[i - 2]) * a.m, (l[i + 1] - l[i - 1]) * a.m]);
+    if (deltas.length) doc.lines(deltas, X(l[0]), Y(l[1]), [1, 1], style, closed);
+  };
+  doc.setFillColor("#000000");
+  for (const f of v.flaechen) zug(f, "F", true);
+  stift(doc, { farbe: "#000000", breite: 0.13 });
+  for (const l of v.linien) zug(l, "S", false);
+  for (const t of v.texte) {
+    const size = (t.klemme ? Math.max(t.s, ANSICHT_KLEMME_MIN / a.m) : t.s) * a.m;
+    text(doc, { x: X(t.x), y: Y(t.y), text: t.t, size, anchor: t.a ?? "start", rot: t.r }, family);
+  }
+}
+
 /** Everything of one sheet, in the order the screen draws it (svg.ts). */
 export function zeichneBand(doc: jsPDF, band: VerteilerBand, opts: { klaerpunkte: boolean; family: string }) {
   for (const s of band.schienen) {
@@ -158,6 +181,7 @@ export function zeichneBand(doc: jsPDF, band: VerteilerBand, opts: { klaerpunkte
       // A logo jsPDF cannot embed (an SVG) is left out rather than breaking the export.
     }
   }
+  for (const a of band.ansichten ?? []) ansicht(doc, a, opts.family);
   for (const s of band.symbole) symbol(doc, schaltzeichen(s.rolle, s.darstellung).shapes, s.x, s.y, opts.family);
   for (const t of band.texte) {
     if (t.klaerung && !opts.klaerpunkte) continue;

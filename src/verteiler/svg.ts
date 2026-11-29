@@ -6,9 +6,9 @@
  * junctions as filled dots in the conductor's colour.
  */
 
-import type { VerteilerLeiter } from "../types";
+import type { GeraeteAnsicht, VerteilerLeiter } from "../types";
 import type { VerteilerBand } from "./layout";
-import { SCALE } from "./layout";
+import { ANSICHT_KLEMME_MIN, SCALE } from "./layout";
 import { schaltzeichen, schaltzeichenSvg } from "./schaltzeichen";
 
 export const LEITER_STIL: Record<VerteilerLeiter, { color: string; dash?: string }> = {
@@ -63,6 +63,10 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
   for (const b of band.bilder ?? []) {
     out.push(`<image x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" href="${attr(b.src)}" preserveAspectRatio="xMidYMid meet"/>`);
   }
+  for (const a of band.ansichten ?? []) {
+    const color = opts.selected && a.elementId === opts.selected ? "#2563eb" : "#000000";
+    out.push(`<g transform="translate(${n(a.x)} ${n(a.y)}) scale(${a.m})" data-element="${attr(a.elementId)}">${ansichtInnen(a.ansicht, a.m, color)}</g>`);
+  }
   for (const s of band.symbole) {
     const z = schaltzeichen(s.rolle, s.darstellung);
     const color = opts.selected && s.elementId === opts.selected ? "#2563eb" : undefined;
@@ -79,6 +83,33 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
     out.push(`<text x="${n(t.x)}" y="${n(t.y)}" font-size="${n(t.size)}"${t.bold ? ' font-weight="bold"' : ""} fill="${color}" font-family="Liberation Sans, Arial, sans-serif"${anchor}${rot}${data}>${esc(t.text)}</text>`);
   }
   return out.join("\n");
+}
+
+/** A device's front view in its own millimetres: a white hit area, the drawing in thin lines,
+ *  terminal names at least ANSICHT_KLEMME_MIN high on the sheet. */
+export function ansichtInnen(a: GeraeteAnsicht, m: number, color = "#000000"): string {
+  // Templates from the central library are only checked loosely: every value goes in as a number.
+  const z = (v: unknown) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? String(x) : "0";
+  };
+  const pts = (l: unknown) => {
+    if (!Array.isArray(l)) return "";
+    let s = "";
+    for (let i = 0; i + 1 < l.length; i += 2) s += `${i ? " " : ""}${z(l[i])},${z(l[i + 1])}`;
+    return s;
+  };
+  const out: string[] = [`<rect x="0" y="0" width="${z(a.w)}" height="${z(a.h)}" fill="#ffffff" stroke="none"/>`];
+  for (const f of a.flaechen ?? []) out.push(`<polygon points="${pts(f)}" fill="${color}" stroke="none"/>`);
+  const sw = n(0.13 / m);
+  out.push(`<g fill="none" stroke="${color}" stroke-width="${sw}" stroke-linejoin="round">${(a.linien ?? []).map((l) => `<polyline points="${pts(l)}"/>`).join("")}</g>`);
+  for (const t of a.texte ?? []) {
+    const size = t.klemme ? Math.max(Number(t.s) || 0, ANSICHT_KLEMME_MIN / m) : Number(t.s) || 0;
+    const anchor = t.a === "middle" || t.a === "end" ? ` text-anchor="${t.a}"` : "";
+    const rot = t.r ? ` transform="rotate(${z(t.r)} ${z(t.x)} ${z(t.y)})"` : "";
+    out.push(`<text x="${z(t.x)}" y="${z(t.y)}" font-size="${n(size)}" fill="${color}" font-family="Liberation Sans, Arial, sans-serif"${anchor}${rot}>${esc(String(t.t ?? ""))}</text>`);
+  }
+  return out.join("");
 }
 
 /** A whole band as a standalone SVG document, for checks and debugging. */

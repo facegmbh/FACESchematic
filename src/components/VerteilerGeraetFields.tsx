@@ -15,7 +15,8 @@ interface Props {
 
 const inp = "border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] min-w-0";
 
-/** How the device looks in the Verteilerplan: an MCB feeding it, the box with its terminals. */
+/** How the device looks in the Verteilerplan: an MCB feeding it, the device's front view with
+ *  the conductors at its terminals. */
 function vorschauSvg(spec: VerteilerGeraetSpec): { svg: string; w: number; h: number; x: number; y: number } {
   let page: VerteilerPage = createVerteilerPage("vorschau", "Vorschau");
   let r = elementeHinzufuegen(page, EINSPEISUNG, [{ art: "ls", pole: "1P", kennwerte: { charakteristik: "B", nennstromA: 16 } }]);
@@ -23,10 +24,11 @@ function vorschauSvg(spec: VerteilerGeraetSpec): { svg: string; w: number; h: nu
   const kanaele = (spec.kanaele ?? []).map((k) => ({ nr: k.nr, abgaenge: [] }));
   r = elementeHinzufuegen(page, r.ids[0], [{ art: "aktor", pole: "1P", kennwerte: {}, templateId: "vorschau", kanaele }]);
   const band = layoutVerteiler(r.page, { vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: spec }) });
-  const sym = band.kaesten.find((k) => k.elementId === r.ids[0]);
-  const x = (sym?.x ?? 40) - 22;
-  const w = Math.max(60, (sym?.w ?? 20) + 30);
-  return { svg: verteilerBandSvg(band), x, y: 38, w, h: 46 };
+  const a = band.ansichten.find((k) => k.elementId === r.ids[0]);
+  const x = (a?.x ?? 40) - 24;
+  const w = Math.max(60, (a ? a.ansicht.w * a.m : 20) + 30);
+  const h = a ? a.y + a.ansicht.h * a.m + 8 - 38 : 46;
+  return { svg: verteilerBandSvg(band), x, y: 38, w, h };
 }
 
 /**
@@ -184,7 +186,7 @@ export default function VerteilerGeraetFields({ spec, onChange, onModel }: Props
               xmlns="http://www.w3.org/2000/svg"
               viewBox={`${vorschau.x} ${vorschau.y} ${vorschau.w} ${vorschau.h}`}
               className="block w-full mt-2 bg-white rounded border border-[var(--color-border)]"
-              style={{ maxHeight: 180 }}
+              style={{ maxHeight: 260 }}
               aria-label={t("Preview in the Verteilerplan")}
               dangerouslySetInnerHTML={{ __html: vorschau.svg }}
             />

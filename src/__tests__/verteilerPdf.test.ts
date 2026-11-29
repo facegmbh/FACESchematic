@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { verteilerBlaetter } from "../verteiler/blaetter";
 import { verteilerPdfDoc, verteilerPdfName } from "../verteilerPdf";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
+import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen } from "../verteiler/model";
 
 const INFO = { firma: "FACE Communication Equipment GmbH", projekt: "Beispiel UV", datum: "2026-11-29" };
 const raw = (doc: { output: (t: "arraybuffer") => ArrayBuffer }) => new TextDecoder("latin1").decode(doc.output("arraybuffer"));
@@ -30,6 +31,33 @@ describe("the Verteilerdokumentation as PDF", () => {
     // Bézier curves of the Schaltzeichen and the dash patterns of N and PE.
     expect(pdf).toMatch(/ c\n/);
     expect(pdf).toMatch(/\[[\d.]+ [\d. ]+\] 0\.? d/);
+  });
+
+  it("draws a REG device as its front view: lines, filled areas, terminal names as text", async () => {
+    const ansicht = {
+      w: 36,
+      h: 90,
+      linien: [[0, 0, 36, 0, 36, 90, 0, 90, 0, 0]],
+      flaechen: [[10, 40, 20, 40, 15, 50]],
+      texte: [{ x: 9, y: 8, s: 2.5, t: "Klemme-A", r: -90, klemme: true }, { x: 18, y: 60, s: 2, t: "AKS-0216.03", a: "middle" as const }],
+    };
+    const verteiler = {
+      teBreite: 2,
+      ansicht,
+      klemmen: [
+        { name: "Klemme-A", seite: "oben" as const, pos: 1, funktion: "kanal-ein" as const, kanal: "A", x: 9 },
+        { name: "A'", seite: "oben" as const, pos: 2, funktion: "kanal-aus" as const, kanal: "A", x: 16 },
+      ],
+      kanaele: [{ nr: "A", art: "schliesser" as const }],
+    };
+    let page = createVerteilerPage("v", "UV");
+    const ls = elementeHinzufuegen(page, EINSPEISUNG, [{ art: "ls", pole: "1P", kennwerte: {} }]);
+    page = elementeHinzufuegen(ls.page, ls.ids[0], [{ art: "aktor", pole: "1P", kennwerte: {}, templateId: "t", kanaele: [{ nr: "A", abgaenge: [] }] }]).page;
+    const doc = await verteilerPdfDoc({ ...page, deckblatt: false }, { info: INFO, schrift: false, vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler }) });
+    const pdf = raw(doc);
+    for (const want of ["(Klemme-A)", "(AKS-0216.03)"]) expect(pdf, want).toContain(want);
+    expect(pdf).not.toContain("NaN");
+    expect(pdf).not.toContain("/Subtype /Image");
   });
 
   it("leaves the Klärpunkte out unless asked for", async () => {

@@ -89,7 +89,7 @@ function ziel(page: VerteilerPage, blatt: VerteilerBlatt, x: number, gezogen: st
   const t = findElement(page, spalte.elementId);
   if (!t) return null;
   // Before or after: the symbol of the column is the divide — its label belongs to the left.
-  const sym = blatt.inhalt.symbole.find((s) => s.elementId === t.id) ?? blatt.inhalt.kaesten.find((k) => k.elementId === t.id);
+  const sym = blatt.inhalt.symbole.find((s) => s.elementId === t.id) ?? blatt.inhalt.ansichten.find((k) => k.elementId === t.id);
   const teiler = sym ? sym.x + 1 : (spalte.x1 + spalte.x2) / 2;
   const nach = x > teiler;
   const geschwister = kinder(page, t.parentId).filter((e) => e.id !== gezogen);

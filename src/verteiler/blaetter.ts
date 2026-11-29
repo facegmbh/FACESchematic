@@ -94,7 +94,7 @@ export function blattMasse(page: VerteilerPage): { w: number; h: number } {
 }
 
 function leer(band: VerteilerBand): VerteilerBand {
-  return { ...band, breite: 0, symbole: [], leiter: [], schienen: [], punkte: [], texte: [], kaesten: [], striche: [], bilder: [], spalten: [] };
+  return { ...band, breite: 0, symbole: [], leiter: [], schienen: [], punkte: [], texte: [], kaesten: [], striche: [], bilder: [], ansichten: [], spalten: [] };
 }
 
 /** Column number 1–8 of a sheet x. */
@@ -328,6 +328,10 @@ export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: Ve
   for (const l of band.striche) {
     const i = at(l.x1);
     sheets[i].inhalt.striche.push({ ...l, x1: sx(i, l.x1), x2: sx(i, l.x2) });
+  }
+  for (const a of band.ansichten) {
+    const i = at(a.x + (a.ansicht.w * a.m) / 2);
+    sheets[i].inhalt.ansichten.push({ ...a, x: sx(i, a.x) });
   }
   for (const c of band.spalten) {
     const i = at(c.x1 + 1);

@@ -49,7 +49,7 @@ User Stories:
    jeweils NYM-J 3×1,5 mm² zu „Putzlicht Halogen 1–3“.
 3. Hinter `-F1.5` setze ich einen Shelly `-K3.1` mit drei Kanälen, jeder Kanal mit eigenem
    Abgang. Einen KNX-Schaltaktor 8-fach wähle ich aus der Gerätebibliothek. Er erscheint als
-   REG-Kasten mit seinen echten Klemmen, und das Produktbild ist in den Eigenschaften zu sehen.
+   CAD-Zeichnung mit seinen echten Klemmen, und das Produktbild ist in den Eigenschaften zu sehen.
    Dazu kommen Netzteil und IP-Router auf der KNX-Linie.
 4. Ich schalte zwischen **allpolig** (wie das Vorbild) und **einpolig** um.
 5. Ich ziehe `-F2.4` vor `-F2.3`, erzwinge einen Blattumbruch vor `-Q3` und setze einen
@@ -177,10 +177,9 @@ Zeichnungen. Die gehören zu DDS-CAD.
     kanaele?: { nr: string; art: "schliesser" | "wechsler" | "dimmer" | "jalousie" | "eingang" }[];
   };
   ```
-- Ein Element mit `templateId` wird als **REG-Kasten in Gerätebreite** gezeichnet. Die Klemmen
-  sitzen oben und unten an ihren Plätzen und sind beschriftet wie auf dem Gerät. Im Kasten steht
-  je Kanal das Schaltzeichen (Schließer, Wechsler) aus `stromlaufplan-symbole`. Die Leiter laufen
-  an die echten Klemmennummern. Busklemmen gehen auf die KNX-Linie.
+- Ein Element mit `templateId` wird als **Gerät in seiner CAD-Frontansicht** gezeichnet (siehe
+  „Geräte als CAD-Zeichnung“ unten), ohne Schaltzeichen. Die Leiter laufen an die echten Klemmen
+  an ihrem Platz. Busklemmen gehen auf die KNX-Linie.
 - Ohne Vorlage bleibt es beim allgemeinen Aktor (Rahmen mit je einem Schließer pro Kanal).
 - Das **Bild** der Vorlage (`imageUrl`, gibt es schon) zeigt die Eigenschaftenleiste. Im
   Hutschienen-Aufbauplan (`verteiler-aufbau`) zeigt es die Ansicht von vorn.
@@ -202,11 +201,8 @@ Zeichnungen. Die gehören zu DDS-CAD.
   Jalousie-Kanal. Geprüft an AKS-0416, AKS-2416, AKU-0416 und AKU-1616. Die Busklemme steht
   bei MDT nicht als Text in der Datei. Der Import sagt das und nennt alles, was er nur rät.
   MDT-Dateien kommen nicht ins Repo, der Test baut eine eigene DXF im selben Aufbau.
-- **Darstellung im Plan: logisch, nicht physisch.** Je Kanal ein Kontakt, oben der Eingang,
-  unten der Ausgang, beide mit dem Namen vom Gerät. L, N und PE stehen oben, Bus und Rest
-  unten. So zeigen es EPLAN und DDS-CAD im Stromlaufplan. Wo die Klemmen auf dem Gerät sitzen
-  (beim AKS alle oben), zeigt der Aufbauplan (`verteiler-aufbau`). Die Abgänge beginnen rechts
-  neben dem Kasten.
+- ~~Darstellung im Plan: logisch, nicht physisch~~ (je Kanal ein Kontakt im Kasten) — am 29.11.
+  ersetzt, siehe unten.
 - Der Geräte-Editor hat den Abschnitt „Verteiler (Hutschiene)“: „Aus CAD-Datei (DXF)…“,
   „Standard-Aktor“ mit n Kanälen, Klemmentabelle und eine Vorschau, die mit derselben
   Layout-Funktion gezeichnet ist wie der Plan.
@@ -226,6 +222,29 @@ Im Plan hat ein Eingangskanal keinen Kontakt und keine Einspeisung. Der JSON-Imp
 Editor behält das Klemmenbild, wenn es die Prüfung besteht. `tools/mdtBibliothek.ts` erzeugt
 Importdatei und Freigabeliste; die Busklemme ergänzt er (MDT zeichnet sie nicht). AMI/AMS gibt
 MDT nur als DWG heraus.
+
+**Geräte als CAD-Zeichnung (29.11., Jean-Luc: „In den Geräten will ich keine Schaltzeichen. Ich
+will einfach nur die CAD-Zeichnungen mit den Ports dran und entsprechend angeschlossen.“):**
+- Die Vorlage trägt die **Frontansicht** aus der DXF (`verteiler.ansicht`: Linien, Flächen, Texte
+  in mm, y nach unten) und je Klemme ihren **Platz** darauf (`klemmen[].x`).
+  `src/verteiler/dxfAnsicht.ts` liest LINE, LWPOLYLINE/POLYLINE mit Bögen, CIRCLE, ARC, ELLIPSE,
+  SPLINE, HATCH, SOLID, TEXT, MTEXT und ATTRIB, löst Blöcke auf und vereinfacht auf 0,05 mm;
+  eine MDT-Ansicht braucht 9–62 KB. Der Klemmenplatz ist die Mitte der Klemmenzelle, in der der
+  Name steht. Die Busklemme zeichnet MDT als Block ohne Text: zwei Schrauben, „+“ an seinem
+  senkrechten Strich. Daraus entstehen „KNX −“ und „KNX +“ mit Platz.
+- Im Plan steht das Gerät als diese Zeichnung, 0,4-fach (6 TE = 43 × 36 mm), ohne Schaltzeichen;
+  Klemmennamen mindestens 1,3 mm hoch. Die Leiter enden an den Klemmen, wo sie am Gerät sind:
+  die Phase an L, „←“ und jeden Kanaleingang, N an N, der Bus an − und +. Ein Abgang beginnt an
+  seiner Ausgangsklemme, biegt auf einer eigenen Zeile über dem Gerät nach rechts ab und läuft
+  zur Klemmleiste; ▲ und ▼ eines Jalousiekanals gehen auf die zwei Phasenklemmen des Abgangs
+  (br, sw). Klemmen unten (L/N der Elektronik beim JAL-0410) werden links am Gerät vorbei von
+  unten gespeist; nichts läuft durch das Gerät. Das Gerät beginnt rechts neben der Phasenleitung
+  seiner Spalte, die N-Leitungen von der Schiene gehen daneben vorbei.
+- Ohne Frontansicht (eigene Vorlage, Standard-Aktor) zeichnet der Plan ein schlichtes Gehäuse in
+  TE-Breite mit den Klemmen in Platzfolge, beschriftet — auch ohne Schaltzeichen.
+- Die strenge Prüfung kennt `ansicht` (nur Zahlen und kurze Texte, höchstens 200 000 Zahlen) und
+  `x`. AMI/AMS und SCN-MBGRTU01 gibt MDT nur als DWG heraus; sie werden vorher mit LibreDWG
+  (`dwg2dxf`) umgewandelt. Damit sind es 87 Vorlagen.
 
 ## Plan: Layout
 

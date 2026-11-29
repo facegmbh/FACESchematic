@@ -238,6 +238,53 @@ function micCoverage(value: unknown): Rec {
 const KLEMMEN_FUNKTIONEN = ["L", "N", "PE", "kanal-ein", "kanal-aus", "bus+", "bus-", "eingang", "sonstiges"] as const;
 const KANAL_ARTEN = ["schliesser", "wechsler", "dimmer", "jalousie", "eingang"] as const;
 
+const ANSICHT_MAX_ZAHLEN = 200_000;
+
+/** Polylines of a front view: lists of finite coordinates in pairs, bounded in total. */
+function linien(value: unknown, field: string, minPunkte: number, budget: { n: number }): number[][] {
+  if (!Array.isArray(value) || value.length > 10_000) fail(`${field} muss eine Liste mit höchstens 10000 Linien sein.`);
+  return (value as unknown[]).map((l, i) => {
+    const g = `${field}[${i}]`;
+    if (!Array.isArray(l) || l.length % 2 !== 0 || l.length < minPunkte * 2) fail(`${g} muss eine Liste aus mindestens ${minPunkte} x/y-Paaren sein.`);
+    budget.n += (l as unknown[]).length;
+    if (budget.n > ANSICHT_MAX_ZAHLEN) fail(`${field}: die Ansicht hat mehr als ${ANSICHT_MAX_ZAHLEN} Zahlen.`);
+    for (const v of l as unknown[]) if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > 2000) fail(`${g} enthält eine ungültige Koordinate.`);
+    return l as number[];
+  });
+}
+
+/** A device's front view (verteiler/dxfAnsicht.ts): only numbers and short texts. */
+function ansicht(value: unknown, field: string): Rec {
+  const budget = { n: 0 };
+  const a = block(value, field, {
+    w: (x, f) => num(x, f, 1, 1000),
+    h: (x, f) => num(x, f, 1, 1000),
+    linien: (x, f) => linien(x, f, 2, budget),
+    flaechen: (x, f) => linien(x, f, 3, budget),
+    texte: (x, f) => {
+      if (!Array.isArray(x) || x.length > 1000) fail(`${f} muss eine Liste mit höchstens 1000 Texten sein.`);
+      return (x as unknown[]).map((t, i) =>
+        block(t, `${f}[${i}]`, {
+          x: (y, g) => num(y, g, -2000, 2000),
+          y: (y, g) => num(y, g, -2000, 2000),
+          s: (y, g) => num(y, g, 0.1, 50),
+          t: (y, g) => text(y, g, 120),
+          a: (y, g) => {
+            if (y !== "start" && y !== "middle" && y !== "end") fail(`${g} muss start, middle oder end sein.`);
+            return y;
+          },
+          r: (y, g) => num(y, g, -360, 360),
+          klemme: (y, g) => bool(y, g),
+        }),
+      );
+    },
+  });
+  if (a.w === undefined || a.h === undefined || a.linien === undefined || a.flaechen === undefined || a.texte === undefined) {
+    fail(`${field} braucht w, h, linien, flaechen und texte.`);
+  }
+  return a;
+}
+
 /** A DIN-rail device for the Verteilerplan (SPEC-verteilerplan.md, „REG-Geräte“): TE width,
  *  terminals with side, place and function, channels. Every channel terminal must name a
  *  channel that exists, and no two terminals share a name or a place. */
@@ -263,9 +310,11 @@ function verteiler(value: unknown): Rec {
             return y;
           },
           kanal: (y, g) => text(y, g, 8),
+          x: (y, g) => num(y, g, 0, 1000),
         }),
       );
     },
+    ansicht: (x, f) => ansicht(x, f),
     kanaele: (x, f) => {
       if (!Array.isArray(x) || x.length > 64) fail(`${f} muss eine Liste mit höchstens 64 Kanälen sein.`);
       return (x as unknown[]).map((k, i) =>

@@ -88,19 +88,25 @@ export default function DistributionBoardsPage() {
 
       <h2>REG-Geräte mit ihren echten Klemmen</h2>
       <p>
-        Ein Aktor, Netzteil oder Shelly aus der Gerätebibliothek wird mit seinen echten Klemmen
-        gezeichnet: rechts unter <strong>Gerät aus der Bibliothek</strong> die Vorlage wählen. Der Plan
-        zeigt ihn als Kasten, je Kanal ein Kontakt mit Eingangsklemme oben und Ausgangsklemme unten, so
-        bezeichnet wie auf dem Gerät; die Kanäle übernimmt das Element aus der Vorlage.
+        Ein Aktor, Netzteil oder Shelly aus der Gerätebibliothek wird gezeichnet, wie er aussieht:
+        rechts unter <strong>Gerät aus der Bibliothek</strong> die Vorlage wählen. Der Plan zeigt die
+        Frontansicht aus der CAD-Datei des Herstellers, ohne Schaltzeichen darin, und die Leitungen
+        enden an den Klemmen, wo sie am Gerät sitzen: die Phase an L und den Kanaleingängen, N an N,
+        jeder Abgang an seiner Ausgangsklemme, der Bus unten an − und +. Ein Abgang von einer Klemme
+        oben biegt über dem Gerät nach rechts ab und läuft zur Klemmleiste; Auf und Ab eines
+        Jalousiekanals gehen auf die zwei Adern des Abgangs. Die Kanäle übernimmt das Element aus der
+        Vorlage.
       </p>
       <p>
         Das Klemmenbild einer Vorlage entsteht im Geräte-Editor unter{" "}
         <strong>Verteiler (Hutschiene)</strong>. Am schnellsten aus der CAD-Datei des Herstellers:{" "}
-        <strong>Aus CAD-Datei (DXF)…</strong> liest Breite in TE, Klemmen, Seite, Platz und Kanäle.
-        MDT etwa stellt je Gerät eine DXF-Frontansicht bereit (Downloads → CAD-Zeichnungen). Was die
-        Datei nicht hergibt — bei MDT die Busklemme —, nennt der Import; es lässt sich in der Tabelle
-        ergänzen. <strong>Standard-Aktor</strong> legt für Geräte ohne CAD-Datei ein Klemmenbild mit n
-        Kanälen an. Die Vorschau zeigt sofort, wie das Gerät im Plan aussieht.
+        <strong>Aus CAD-Datei (DXF)…</strong> liest die Frontansicht, Breite in TE, Klemmen mit ihrem
+        Platz, Seite und Kanäle, auch die Busklemme, die MDT nur als Zeichnung ohne Text hat. MDT etwa
+        stellt je Gerät eine DXF-Frontansicht bereit (Downloads → CAD-Zeichnungen); eine DWG lässt sich
+        vorher als DXF speichern. Was die Datei nicht hergibt, nennt der Import; es lässt sich in der
+        Tabelle ergänzen. <strong>Standard-Aktor</strong> legt für Geräte ohne CAD-Datei ein Klemmenbild
+        mit n Kanälen an; der Plan zeichnet es als schlichtes Gehäuse mit den Klemmen. Die Vorschau
+        zeigt sofort, wie das Gerät im Plan aussieht.
       </p>
 
       <h2>KNX-Linien</h2>

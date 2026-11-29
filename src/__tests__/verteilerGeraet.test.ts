@@ -12,7 +12,10 @@ import { klemmenbildAusDxf, mtextKlar, standardAktor, teAusDxf, typAusDateiname 
 import { layoutVerteiler } from "../verteiler/layout";
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen } from "../verteiler/model";
 import type { VerteilerGeraetSpec } from "../types";
-import { parseTemplateInput } from "../mcp/templateValidation";
+import { parseTemplateInput, verteilerProblem } from "../mcp/templateValidation";
+import { ansichtLesen } from "../verteiler/dxfAnsicht";
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
 
 /** A minimal DXF: one pair of group codes per line pair. */
 function dxf(sections: { blocks: string[][]; entities: string[][] }): string {
@@ -187,7 +190,7 @@ describe("MDT's conventions (Task 65)", () => {
     expect(teAusDxf(dxf({ blocks: [], entities: [mtext("4 SU", 0, 0, "Gehäuse")] }))).toBe(4);
   });
 
-  it("draws an input without contact or supply, and a blind channel with both outputs", () => {
+  it("feeds no binary input and a blind actuator at its common supply", () => {
     const zeichne = (spec: VerteilerGeraetSpec) => {
       let page = createVerteilerPage("v", "V");
       const ls = elementeHinzufuegen(page, EINSPEISUNG, [{ art: "ls", pole: "1P", kennwerte: {} }]);
@@ -195,10 +198,13 @@ describe("MDT's conventions (Task 65)", () => {
       page = a.page;
       return layoutVerteiler(page, { vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: spec }) });
     };
+    // A binary input gets no phase: nothing ends at its terminals from above.
     const be = zeichne(klemmenbildAusDxf(front(["A", "←", "B"], "BE-04000.02")).spec);
-    expect(be.striche.filter((l) => Math.abs(l.x2 - l.x1 - 1.25) < 0.01)).toHaveLength(0);
+    const a = be.ansichten[0];
+    expect(be.leiter.some((l) => near(l.pts.at(-1)!.y, a.y))).toBe(false);
+    // A blind actuator's common supply "←" is fed.
     const jal = zeichne(klemmenbildAusDxf(front(["A ▲", "A ▼", "←"], "JAL-0210.02")).spec);
-    expect(jal.texte.some((t) => t.text === "A ▲/A ▼")).toBe(true);
+    expect(jal.leiter.filter((l) => near(l.pts.at(-1)!.y, jal.ansichten[0].y))).toHaveLength(1);
   });
 });
 
@@ -213,5 +219,63 @@ describe("the JSON import of device templates (Task 65)", () => {
     expect(kaputt.templates[0].template.verteiler).toBeUndefined();
     expect(kaputt.templates[0].validation.ok).toBe(false);
     expect(kaputt.templates[0].validation.errors.join(" ")).toMatch(/verteiler: .*braucht kanal/);
+  });
+});
+
+describe("the front view from the CAD file", () => {
+  const rechteck = (x1: number, y1: number, x2: number, y2: number, layer: string) => [
+    "0", "LWPOLYLINE", "8", layer, "90", "4", "70", "1",
+    "10", String(x1), "20", String(y1), "10", String(x2), "20", String(y1), "10", String(x2), "20", String(y2), "10", String(x1), "20", String(y2),
+  ];
+  const kreis = (x: number, y: number, r: number) => ["0", "CIRCLE", "8", "Klemmen", "10", String(x), "20", String(y), "40", String(r)];
+  const linie = (x1: number, y1: number, x2: number, y2: number) => ["0", "LINE", "8", "Klemmen", "10", String(x1), "20", String(y1), "11", String(x2), "21", String(y2)];
+  /** A 2 TE device like MDT draws it: housing, two terminal cells on top with their names
+   *  (off-centre, as rotated texts sit), the bus terminal as a drawn block — − left, + right
+   *  with its vertical stroke under the screw — and the device inserted off the origin. */
+  function geraet(): string {
+    return dxf({
+      blocks: [
+        ...block("KNX_Terminal", [kreis(0, 0, 0.5), kreis(6, 0, 0.5), linie(5.5, -2, 6.5, -2), linie(6, -1.5, 6, -2.5)]),
+        ...block("Gerät", [
+          rechteck(0, 0, 36, 91, "Gehäuse"),
+          rechteck(4, 80, 11.6, 90, "Klemmen"),
+          rechteck(11.6, 80, 19.2, 90, "Klemmen"),
+          attrib("L", 9, 82),
+          attrib("A", 16.6, 82),
+          ["0", "INSERT", "8", "0", "2", "KNX_Terminal", "10", "8", "20", "6"],
+          mtext("2 SU", 18, 70, "Gehäuse"),
+        ]),
+      ],
+      entities: [["0", "INSERT", "8", "0", "2", "Gerät", "10", "100", "20", "50"]],
+    });
+  }
+
+  it("reads the housing in mm, y down, from the top-left", () => {
+    const { ansicht } = ansichtLesen(geraet());
+    expect(ansicht!.w).toBe(36);
+    expect(ansicht!.h).toBe(91);
+    expect(ansicht!.linien[0].slice(0, 4)).toEqual([0, 91, 36, 91]);
+    expect(ansicht!.texte.filter((t) => t.klemme).map((t) => t.t)).toEqual(["L", "A"]);
+  });
+
+  it("puts each terminal at the centre of its cell and finds the bus terminal's − and +", () => {
+    const { orte } = ansichtLesen(geraet());
+    expect(orte.texte.map((t) => `${t.t}@${t.x}`)).toEqual(["L@7.8", "A@15.4"]);
+    expect(orte.bus.map((b) => `${b.pol}@${b.x}`)).toEqual(["-@8", "+@14"]);
+  });
+
+  it("gives the terminal layout its front view, every terminal its place, and the bus", () => {
+    const r = klemmenbildAusDxf(geraet());
+    expect(r.spec.ansicht?.w).toBe(36);
+    expect(r.spec.klemmen.map((k) => `${k.name}:${k.seite}:${k.funktion}@${k.x}`)).toEqual(["L:oben:L@7.8", "A:oben:sonstiges@15.4", "KNX −:unten:bus-@8", "KNX +:unten:bus+@14"]);
+    expect(r.hinweise.join(" ")).not.toMatch(/Busklemme/);
+    expect(verteilerProblem(r.spec)).toBeNull();
+  });
+
+  it("refuses a front view that is not plain numbers and short texts", () => {
+    const spec = standardAktor(1);
+    expect(verteilerProblem({ ...spec, ansicht: { w: 36, h: 91, linien: [[0, 0, "x", 1]], flaechen: [], texte: [] } })).toMatch(/Koordinate/);
+    expect(verteilerProblem({ ...spec, ansicht: { w: 36, h: 91, linien: [], flaechen: [], texte: [{ x: 0, y: 0, s: 2, t: "<script>", onclick: 1 }] } })).toMatch(/Unbekanntes Feld/);
+    expect(verteilerProblem({ ...spec, ansicht: { w: 36, h: 91, linien: [[1, 2, 3]], flaechen: [], texte: [] } })).toMatch(/Paaren/);
   });
 });

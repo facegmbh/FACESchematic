@@ -55,11 +55,13 @@ export default function DistributionBoardsPage() {
       <h2>DIN-rail devices with their real terminals</h2>
       <p>
         Choose a library template under <strong>Device from the library</strong> and the actuator, power
-        supply or Shelly is drawn as a box with its real terminals — a contact per channel, input on
-        top, output underneath, named as on the device. The terminal layout of a template is set in the
-        device editor under <strong>Distribution board (DIN rail)</strong>, fastest with{" "}
-        <strong>From CAD file (DXF)…</strong> from the manufacturer's CAD front view (MDT publishes one per
-        device), or with <strong>Standard actuator</strong>.
+        supply or Shelly is drawn as it looks — the manufacturer's CAD front view, no symbols inside —
+        and the conductors end at its terminals where they are on the device: the phase at L and the
+        channel inputs, N at N, each cable from its output terminal, the bus at − and +. The terminal
+        layout and the front view of a template come from the device editor under{" "}
+        <strong>Distribution board (DIN rail)</strong>, fastest with <strong>From CAD file (DXF)…</strong>{" "}
+        (MDT publishes one per device). Without a CAD file, <strong>Standard actuator</strong> gives a
+        plain housing with its terminals in order.
       </p>
 
       <h2>Representation, sheets, PDF</h2>

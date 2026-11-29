@@ -23,6 +23,7 @@
  */
 
 import type { VerteilerGeraetKlemme, VerteilerGeraetSpec, VerteilerKlemmenFunktion } from "../types";
+import { ansichtLesen, type KlemmenOrte } from "./dxfAnsicht";
 
 interface Roh {
   typ: string;
@@ -231,6 +232,19 @@ export function klemmenbildAusDxf(dxf: string, opts: { datei?: string } = {}): D
     teBreite = Math.max(1, Math.ceil(Math.max(...roh.map((r) => r.x)) / 18));
   }
 
+  // The front view, and each terminal's place on it.
+  const { ansicht, orte } = ansichtLesen(dxf);
+  if (ansicht) {
+    klemmenOrten(klemmen, orte, roh.filter((r) => r.seite === "oben").length, roh.filter((r) => r.seite === "unten").length, hinweise);
+    if (!klemmen.some((k) => k.funktion === "bus+" || k.funktion === "bus-") && orte.bus.length === 2) {
+      // MDT draws the bus terminal as a block without text: − and + by its plus sign.
+      const unten = klemmen.filter((k) => k.seite === "unten").length;
+      orte.bus.forEach((b, i) =>
+        klemmen.push({ name: b.pol === "+" ? "KNX +" : "KNX −", seite: "unten", pos: unten + i + 1, funktion: b.pol === "+" ? "bus+" : "bus-", x: b.x }),
+      );
+    }
+  }
+
   const sonstige = klemmen.filter((k) => k.funktion === "sonstiges").map((k) => k.name);
   if (sonstige.length) hinweise.push(`Klemmen ohne erkannte Funktion: ${sonstige.join(", ")} — bitte prüfen.`);
   if (!klemmen.some((k) => k.funktion === "bus+" || k.funktion === "bus-")) {
@@ -238,11 +252,35 @@ export function klemmenbildAusDxf(dxf: string, opts: { datei?: string } = {}): D
   }
 
   return {
-    spec: { teBreite, klemmen, ...(kanaele.length ? { kanaele } : {}) },
+    spec: { teBreite, klemmen, ...(kanaele.length ? { kanaele } : {}), ...(ansicht ? { ansicht } : {}) },
     typ: typ || undefined,
     bezeichnung,
     hinweise,
   };
+}
+
+/** Each terminal's x on the front view: the terminal texts of a row, left to right, are its
+ *  places — the same count as read, else by name. */
+function klemmenOrten(klemmen: VerteilerGeraetKlemme[], orte: KlemmenOrte, nOben: number, nUnten: number, hinweise: string[]) {
+  const ys = [...new Set(orte.texte.map((t) => t.y))].sort((a, b) => a - b);
+  const rows: number[] = [];
+  for (const y of ys) if (!rows.some((r) => Math.abs(r - y) < 3)) rows.push(y);
+  const reihe = (seite: "oben" | "unten") =>
+    orte.texte.filter((t) => (Math.abs(t.y - rows[0]) < 3) === (seite === "oben")).sort((a, b) => a.x - b.x);
+  let fehlt = 0;
+  for (const [seite, n] of [["oben", nOben], ["unten", nUnten]] as const) {
+    const r = reihe(seite);
+    const frei = [...r];
+    for (const k of klemmen.filter((x) => x.seite === seite)) {
+      if (r.length === n && r[k.pos - 1]) k.x = r[k.pos - 1].x;
+      else {
+        const i = frei.findIndex((t) => t.t === k.name);
+        if (i >= 0) k.x = frei.splice(i, 1)[0].x;
+        else fehlt++;
+      }
+    }
+  }
+  if (fehlt) hinweise.push(`${fehlt} Klemmen ohne Platz auf der Frontansicht.`);
 }
 
 /** For a template without a CAD file: a typical actuator with `n` channels — input and output

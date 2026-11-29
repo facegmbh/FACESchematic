@@ -647,11 +647,40 @@ export interface VerteilerGeraetKlemme {
   funktion: VerteilerKlemmenFunktion;
   /** The channel a channel terminal belongs to: "A", "1". */
   kanal?: string;
+  /** Where the terminal is on the front view (`ansicht`), mm from its left edge. */
+  x?: number;
+}
+
+export interface GeraeteAnsichtText {
+  x: number;
+  y: number;
+  /** Text height in mm. */
+  s: number;
+  t: string;
+  a?: "start" | "middle" | "end";
+  /** Degrees, clockwise on the sheet. */
+  r?: number;
+  /** A terminal name. */
+  klemme?: boolean;
+}
+
+/** A device's front view from the manufacturer's CAD file (verteiler/dxfAnsicht.ts): mm,
+ *  y down, origin top-left. The Verteilerplan draws the device as this picture. */
+export interface GeraeteAnsicht {
+  w: number;
+  h: number;
+  /** Polylines, flat [x0, y0, x1, y1, …]. */
+  linien: number[][];
+  /** Filled closed areas, flat as above. */
+  flaechen: number[][];
+  texte: GeraeteAnsichtText[];
 }
 
 export interface VerteilerGeraetSpec {
   teBreite: number;
   klemmen: VerteilerGeraetKlemme[];
+  /** The front view; without one the plan draws a plain box with the terminal names. */
+  ansicht?: GeraeteAnsicht;
   kanaele?: { nr: string; art: "schliesser" | "wechsler" | "dimmer" | "jalousie" | "eingang" }[];
 }
 

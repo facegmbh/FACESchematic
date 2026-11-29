@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from "vitest";
 import type { VerteilerLeiter, VerteilerPage } from "../types";
-import { BOX_W, BUS_Y, KL_Y, layoutVerteiler, PE_Y, type LLeiter, type Pt, SCALE, type VerteilerBand } from "../verteiler/layout";
+import { BOX_W, BUS_Y, einfacheAnsicht, KL_Y, layoutVerteiler, PE_Y, type LLeiter, type Pt, SCALE, type VerteilerBand } from "../verteiler/layout";
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, kennzeichen, type NeuesElement } from "../verteiler/model";
 import { schaltzeichen } from "../verteiler/schaltzeichen";
-import { verteilerBandSvg } from "../verteiler/svg";
+import { ansichtInnen, verteilerBandSvg } from "../verteiler/svg";
 import { verteilerBlaetter } from "../verteiler/blaetter";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 
@@ -228,37 +228,123 @@ describe("REG devices from the library", () => {
     return { page: r2.page, aktor: r2.ids[0] };
   }
 
-  it("draws the device as a box with its terminals named as on the device", () => {
+  it("draws the device as its front view — no Schaltzeichen, terminals named as on the device", () => {
     const { page, aktor } = seite();
     const band = layoutVerteiler(page, { vorlage });
-    const box = band.kaesten.find((k) => k.elementId === aktor)!;
-    expect(box).toBeTruthy();
-    expect(box.w).toBeCloseTo((4 + 2) * BOX_W);
-    const names = band.texte.filter((t) => t.elementId === aktor).map((t) => t.text);
-    for (const n of ["A", "A'", "D", "D'", "Bus+", "KNX", "AKS-0416.03"]) expect(names, n).toContain(n);
-    // No contact symbol for it: the box replaces the Schaltzeichen.
+    const a = band.ansichten.find((x) => x.elementId === aktor)!;
+    expect(a).toBeTruthy();
+    // No front view in the template: a plain housing, TE wide.
+    expect(a.ansicht.w).toBe(4 * 18);
+    const klemmen = a.ansicht.texte.filter((t) => t.klemme).map((t) => t.t);
+    for (const n of ["A", "A'", "D", "D'", "Bus+", "Bus-"]) expect(klemmen, n).toContain(n);
+    const texte = band.texte.filter((t) => t.elementId === aktor).map((t) => t.text);
+    for (const n of ["KNX", "AKS-0416.03"]) expect(texte, n).toContain(n);
     expect(band.symbole.some((s) => s.elementId === aktor)).toBe(false);
+    expect(band.kaesten.some((k) => k.elementId === aktor)).toBe(false);
   });
 
-  it("feeds every channel from the circuit breaker and takes each cable from its channel's output", () => {
+  it("brings the phase to every channel input and takes each cable from its output terminal, where they are", () => {
     const { page, aktor } = seite();
     const band = layoutVerteiler(page, { vorlage });
-    const box = band.kaesten.find((k) => k.elementId === aktor)!;
-    const inputs = band.leiter.filter((l) => l.pts.at(-1)!.y === box.y && l.pts.at(-1)!.x > box.x && l.pts.at(-1)!.x < box.x + box.w);
-    expect(inputs.length).toBe(4);
-    const outA = box.x + BOX_W / 2;
-    const fromA = band.leiter.filter((l) => near(l.pts[0].x, outA) && near(l.pts[0].y, box.y + box.h));
-    expect(fromA.length).toBeGreaterThan(0);
-    expect(fromA.every((l) => l.pts.at(-1)!.y === KL_Y)).toBe(true);
+    const a = band.ansichten.find((x) => x.elementId === aktor)!;
+    const xs = einfacheAnsicht(spec).x;
+    const at = (name: string) => a.x + xs.get(spec.klemmen.find((k) => k.name === name)!)! * a.m;
+    for (const n of ["A", "B", "C", "D"]) {
+      expect(band.leiter.some((l) => near(l.pts.at(-1)!.x, at(n)) && near(l.pts.at(-1)!.y, a.y) && l.pfeil), n).toBe(true);
+    }
+    for (const n of ["A'", "B'"]) {
+      const von = band.leiter.filter((l) => near(l.pts[0].x, at(n)) && near(l.pts[0].y, a.y));
+      expect(von.length, n).toBe(1);
+      // Up first, then across to the cable, down into its terminal strip.
+      expect(von[0].pts[1].y).toBeLessThan(a.y);
+      expect(von[0].pts.at(-1)!.y).toBe(KL_Y);
+    }
+    // C' and D' carry no cable.
+    expect(band.leiter.some((l) => near(l.pts[0].x, at("C'")) && near(l.pts[0].y, a.y))).toBe(false);
     expect(ueberlagerungen(band)).toEqual([]);
   });
 
-  it("starts the cables right of the box", () => {
+  it("starts the cables right of the device", () => {
     const { page, aktor } = seite();
     const band = layoutVerteiler(page, { vorlage });
-    const box = band.kaesten.find((k) => k.elementId === aktor)!;
+    const a = band.ansichten.find((x) => x.elementId === aktor)!;
     const cables = band.kaesten.filter((k) => k.abgangId?.startsWith("ab-k"));
-    expect(Math.min(...cables.map((c) => c.x))).toBeGreaterThan(box.x + box.w);
+    expect(Math.min(...cables.map((c) => c.x))).toBeGreaterThan(a.x + a.ansicht.w * a.m);
+  });
+
+  it("uses the template's front view and each terminal's place on it", () => {
+    const ansicht = { w: 72, h: 90, linien: [[0, 0, 72, 0, 72, 90, 0, 90, 0, 0]], flaechen: [], texte: [] };
+    const mitAnsicht = { ...spec, ansicht, klemmen: spec.klemmen.map((k, i) => ({ ...k, x: 5 + i * 6 })) };
+    const v = (id: string) => (id === "mdt-aks-0416" ? { id, label: "", deviceType: "knx-actuator", ports: [], verteiler: mitAnsicht } : undefined);
+    const { page, aktor } = seite();
+    const band = layoutVerteiler(page, { vorlage: v });
+    const a = band.ansichten.find((x) => x.elementId === aktor)!;
+    expect(a.ansicht).toBe(ansicht);
+    // "A'" is the second terminal: x 11 on the device.
+    expect(band.leiter.some((l) => near(l.pts[0].x, a.x + 11 * a.m) && near(l.pts[0].y, a.y))).toBe(true);
+  });
+
+  it("takes a blind's ▲ and ▼ into the cable's two phase terminals", () => {
+    const jal = {
+      teBreite: 2,
+      klemmen: [
+        { name: "A ▲", seite: "oben" as const, pos: 1, funktion: "kanal-aus" as const, kanal: "A" },
+        { name: "A ▼", seite: "oben" as const, pos: 2, funktion: "kanal-aus" as const, kanal: "A" },
+        { name: "L", seite: "oben" as const, pos: 3, funktion: "L" as const },
+      ],
+      kanaele: [{ nr: "A", art: "jalousie" as const }],
+    };
+    const { page, q1 } = klein();
+    const r = elementeHinzufuegen(page, q1, [B16("Rollladen")]);
+    const kabel = { id: "ab-j", ziel: "Rollladen", klemmleiste: "-X1", klemmen: [{ nr: "1", leiter: "L1" as const, farbe: "br" }, { nr: "2", leiter: "L1" as const, farbe: "sw" }, { nr: "", leiter: "N" as const }, { nr: "", leiter: "PE" as const }] };
+    const r2 = elementeHinzufuegen(r.page, r.ids[0], [{ art: "aktor", pole: "1P", kennwerte: {}, templateId: "j", kanaele: [{ nr: "A", abgaenge: [kabel] }] }]);
+    const band = layoutVerteiler(r2.page, { vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: jal }) });
+    const a = band.ansichten[0];
+    const xs = einfacheAnsicht(jal).x;
+    const auf = a.x + xs.get(jal.klemmen[0])! * a.m;
+    const ab = a.x + xs.get(jal.klemmen[1])! * a.m;
+    const [b1, b2] = band.kaesten.filter((k) => k.abgangId === "ab-j" && k.w === BOX_W);
+    const ende = (x0: number) => band.leiter.find((l) => near(l.pts[0].x, x0) && near(l.pts[0].y, a.y))?.pts.at(-1)?.x;
+    expect(ende(auf)).toBeCloseTo(b1.x + BOX_W / 2);
+    expect(ende(ab)).toBeCloseTo(b2.x + BOX_W / 2);
+  });
+
+  it("feeds L and N underneath from below, around the device, never through it", () => {
+    const unten = {
+      teBreite: 4,
+      klemmen: [
+        { name: "A", seite: "oben" as const, pos: 1, funktion: "kanal-aus" as const, kanal: "A" },
+        { name: "←", seite: "oben" as const, pos: 2, funktion: "L" as const },
+        { name: "KNX −", seite: "unten" as const, pos: 1, funktion: "bus-" as const },
+        { name: "KNX +", seite: "unten" as const, pos: 2, funktion: "bus+" as const },
+        { name: "L", seite: "unten" as const, pos: 5, funktion: "L" as const },
+        { name: "N", seite: "unten" as const, pos: 6, funktion: "N" as const },
+      ],
+      kanaele: [{ nr: "A", art: "schliesser" as const }],
+    };
+    for (const direkt of [false, true]) {
+      // Behind an LS, and straight from the busbars.
+      const { page, q1 } = klein();
+      const r = direkt ? { page, ids: [q1] } : elementeHinzufuegen(page, q1, [B16("Licht")]);
+      const r2 = elementeHinzufuegen(r.page, r.ids[0], [{ art: "aktor", pole: "1P", kennwerte: {}, templateId: "u", kanaele: [{ nr: "A", abgaenge: [] }] }]);
+      const band = layoutVerteiler(r2.page, { vorlage: () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: unten }) });
+      const a = band.ansichten[0];
+      const x1 = a.x, x2 = a.x + a.ansicht.w * a.m, y1 = a.y, y2 = a.y + a.ansicht.h * a.m;
+      const xs = einfacheAnsicht(unten).x;
+      for (const k of unten.klemmen.slice(4)) {
+        const x = a.x + xs.get(k)! * a.m;
+        expect(band.leiter.some((l) => near(l.pts.at(-1)!.x, x) && near(l.pts.at(-1)!.y, y2) && l.pts.at(-2)!.y > y2), `${k.name} direkt=${direkt}`).toBe(true);
+      }
+      const durch = band.leiter.some((l) =>
+        l.pts.slice(1).some((p, i) => {
+          const q = l.pts[i];
+          const vertikal = near(p.x, q.x) && p.x > x1 + 0.01 && p.x < x2 - 0.01 && Math.min(p.y, q.y) < y2 - 0.01 && Math.max(p.y, q.y) > y1 + 0.01;
+          const waagerecht = near(p.y, q.y) && p.y > y1 + 0.01 && p.y < y2 - 0.01 && Math.min(p.x, q.x) < x2 && Math.max(p.x, q.x) > x1;
+          return vertikal || waagerecht;
+        }),
+      );
+      expect(durch, `direkt=${direkt}`).toBe(false);
+    }
   });
 
   it("falls back to the Schaltzeichen without the template", () => {
@@ -332,6 +418,14 @@ describe("review fixes", () => {
     const band = layoutVerteiler(r.page, { vorlage });
     expect(band.symbole.find((s) => s.elementId === fi.ids[0])?.rolle).toBe("fi-4p");
     expect(band.kaesten.some((k) => k.elementId === fi.ids[0] && !k.gestrichelt)).toBe(false);
+  });
+
+  it("writes a front view from an unchecked template only as numbers and escaped text", () => {
+    const boese = { w: 10, h: 10, linien: [[0, 0, '1"/><script>x</script>', 2]], flaechen: [], texte: [{ x: '0" onload="x', y: 1, s: 2, t: "<b>A</b>", a: '" x="' }] } as never;
+    const svg = ansichtInnen(boese, 0.4);
+    expect(svg).not.toContain("<script>");
+    expect(svg).not.toContain("onload");
+    expect(svg).toContain("&lt;b&gt;A&lt;/b&gt;");
   });
 
   it("escapes quotes in ids written into attributes", () => {
