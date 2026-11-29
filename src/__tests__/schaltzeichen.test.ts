@@ -18,21 +18,21 @@ const ROOT = join(__dirname, "../..");
 const ROLLEN: Record<string, boolean> = {
   "ls-1p": true, "ls-1pn": true, "ls-2p": true, "ls-3p": true, "ls-3pn": true, "sls-3p": true,
   "fi-2p": true, "fi-4p": true, "fils-1pn": true, "hs-3p": true, "hs-4p": true,
-  "sich-1p": true, "sich-3p": true, "sich-3pn": true, "spd-1pn": true, "spd-3pn": true, zaehler: true,
+  "sich-1p": true, "sich-3p": true, "sich-3pn": true, "spd-1pn": true, "spd-3pn": true, zaehler: true, "zaehler-3pn": true,
   "schuetz-1p": true, "schuetz-2p": true, "schuetz-3p": true, "schuetz-4p": true, "schuetz-spule": false,
-  stromstoss: false, "kontakt-no": false, "kontakt-nc": false, "kontakt-wechsler": false, zeitschalter: false,
+  stromstoss: false, "kontakt-no": false, "kontakt-relais": false, "kontakt-nc": false, "kontakt-wechsler": false, zeitschalter: false,
   netzteil: false, "schalter-hand-1p": true, "schalter-hand-2p": true, "einspeisung-pfeil": true, erde: true,
 };
 
 /** Roles whose terminals are one in and one out per pole, with the poles in drawing order. */
 const POLE: Record<string, string[]> = {
-  "ls-1p": ["L1"], "ls-1pn": ["N", "L1"], "ls-2p": ["L1", "L2"], "ls-3p": ["L1", "L2", "L3"],
-  "ls-3pn": ["N", "L1", "L2", "L3"], "sls-3p": ["L1", "L2", "L3"], "fi-2p": ["N", "L1"],
-  "fi-4p": ["N", "L1", "L2", "L3"], "fils-1pn": ["N", "L1"], "hs-3p": ["L1", "L2", "L3"],
+  "ls-1p": ["L1"], "ls-1pn": ["L1", "N"], "ls-2p": ["L1", "L2"], "ls-3p": ["L1", "L2", "L3"],
+  "ls-3pn": ["L1", "L2", "L3", "N"], "sls-3p": ["L1", "L2", "L3"], "fi-2p": ["L1", "N"],
+  "fi-4p": ["L1", "L2", "L3", "N"], "fils-1pn": ["L1", "N"], "hs-3p": ["L1", "L2", "L3"],
   "hs-4p": ["L1", "L2", "L3", "N"], "sich-1p": ["L1"], "sich-3p": ["L1", "L2", "L3"],
-  "sich-3pn": ["N", "L1", "L2", "L3"], zaehler: ["L1", "N"], "schuetz-1p": ["L1"],
+  "sich-3pn": ["L1", "L2", "L3", "N"], zaehler: ["L1", "N"], "zaehler-3pn": ["L1", "L2", "L3", "N"], "schuetz-1p": ["L1"],
   "schuetz-2p": ["L1", "N"], "schuetz-3p": ["L1", "L2", "L3"], "schuetz-4p": ["L1", "L2", "L3", "N"],
-  "kontakt-no": ["L"], "kontakt-nc": ["L"], zeitschalter: ["L"], "schalter-hand-1p": ["L1"],
+  "kontakt-no": ["L"], "kontakt-relais": ["L"], "kontakt-nc": ["L"], zeitschalter: ["L"], "schalter-hand-1p": ["L1"],
   "schalter-hand-2p": ["L1", "N"],
 };
 

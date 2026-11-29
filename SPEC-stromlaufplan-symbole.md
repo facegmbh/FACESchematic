@@ -215,6 +215,32 @@ Sichtprüfung: Kontaktbogen einmal von Jean-Luc ansehen lassen (Checkpoint).
 - Task 56: `src/verteiler/schaltzeichen.generated.ts` erzeugen, `schaltzeichen.ts`, Tests, LICENSE-Abschnitt
 - Checkpoint M1: Jean-Luc sieht den Kontaktbogen durch
 
+## Eigene Zeichnungen statt QElectroTech (geändert 29.11.)
+
+Jean-Luc am 29.11.: „Die Symbole sind aber nicht 1:1 richtig.“ Das Vorbild (Verteilerdoku
+1002) und die Beispiele in DIN 18015-1, Anhang C (Bild C.2, C.3) zeichnen jedes Schaltgerät
+gleich: als Schließer (Leiter, schräger Kontakt, Leiter, 10 mm hoch) mit dem
+Betätigungszeichen links daneben. QElectroTech zeichnet anders (LS mit Kreuz und großer
+Thermo-Schleife, Klemmennummern in der Sicherung, N links).
+
+Deshalb erzeugt `tools/schaltzeichen-eigen/erzeugen.mjs` die Schaltgeräte selbst nach
+DIN EN 60617-7:
+
+| Gerät | Zeichen |
+|---|---|
+| LS | Schließer mit Thermo-Stufe und Auslösepfeil |
+| FI | Schließer mit Auslösepfeil und Querstrich |
+| FI/LS | beides |
+| Schalter (Hand), Shelly/Aktor | Schließer mit „⊢“ und Knick, beim Schalter gestrichelt angebunden |
+| Schütz, Aktor-Kanal | Schließer ohne Zeichen, mehrere Pole mit gestrichelter Wirkverbindung |
+| Sicherung | Rechteck auf dem Leiter, N bei 3P+N durchgehend |
+| Überspannungsschutz, Zähler, SLS | Kasten mit „Ü“, „kWh“, „S“ wie DIN 18015-1 Bild C.2 |
+
+Polabstand 20 Einheiten (5 mm), **N ist der rechte Pol** wie im Vorbild. Aus der Sammlung
+bleiben Spulen, Öffner, Wechsler, Zeitschaltuhr und Netzteil. Neue Rollen: `zaehler-3pn`,
+`kontakt-relais` (der erste Kanal eines Aktors mit Betätigungszeichen). Zusammen 34 Rollen,
+60 Zeichen.
+
 ## Vorbild
 
 Die Verteilerdokumentation 1002 aus stromlaufplan.de (siehe `SPEC-verteilerplan.md`) zeigt,

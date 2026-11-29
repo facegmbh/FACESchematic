@@ -32,27 +32,13 @@ const PINNED_COMMIT = "661f5e9ce5caa76277cafd3ebf0e0320fc4af229";
 const GRID = 10;
 
 const AP = "10_electric/10_allpole";
-const SP = "10_electric/11_singlepole";
-const CB = `${AP}/200_fuses_protective_gears/11_circuit_breakers`;
-const RCD = `${AP}/200_fuses_protective_gears/50_residual_current_circuit_breaker`;
-const FUSE = `${AP}/200_fuses_protective_gears/10_fuses`;
-const DISC = `${AP}/200_fuses_protective_gears/20_disconnecting_switches`;
-const POWER = `${AP}/310_relays_contactors_contacts/02_contacts_cross_referencing/02_power_contacts`;
 const AUX = `${AP}/310_relays_contactors_contacts/02_contacts_cross_referencing/01_auxiliary_contacts`;
 const COIL = `${AP}/310_relays_contactors_contacts/01_coils`;
-const SELECT = `${AP}/380_signaling_operating/21_selector_switches`;
-
-const LS_1 = `${SP}/200_fuses_protective_gears/11_circuit_breakers/jistic_1p.elmt`;
-const FI_1 = `${SP}/200_fuses_protective_gears/50_residual_current_circuit_breaker/rccb.elmt`;
-const FILS_1 = `${SP}/200_fuses_protective_gears/50_residual_current_circuit_breaker/rcbo.elmt`;
-const LAST_1 = `${SP}/200_fuses_protective_gears/11_circuit_breakers/disjoncteur1.elmt`;
-const SICH_1 = `${FUSE}/pojistka1p.elmt`;
-const NO_1 = `${POWER}/com_puiss1.elmt`;
-const HAND_1 = `${SELECT}/contact_001.elmt`;
 
 /**
  * One row per role. `allpolig` and `einpolig` name a file — `qet:` in the collection, `eigen:`
- * among FACE's own — and how its terminals map to poles:
+ * among FACE's own (tools/schaltzeichen-eigen/, made by erzeugen.mjs) — and how its terminals
+ * map to poles:
  *  - `pole`: the poles left to right. Terminals facing up (n) are the inputs, facing down (s)
  *    the outputs; each side must have exactly one terminal per pole.
  *  - `map`: terminal name → pole, for symbols whose terminals are not one in, one out per pole
@@ -60,43 +46,45 @@ const HAND_1 = `${SELECT}/contact_001.elmt`;
  * A single-line (einpolig) symbol always carries pole "L": the plan marks the pole count with
  * slashes on the line (EN 60617-3).
  *
- * The order in `pole` is the drawing's, checked on the contact sheet: in the collection's
- * LS 1P+N, LS 3P+N, FI and Sicherungstrenner 3P+N the neutral is the LEFT pole (no trip
- * marks, no fuse), so those rows start with "N". A changeover contact carries the EN 60947
- * numbers: 11 common, 12 break, 14 make.
+ * The switching devices are FACE's own drawings since 29.11.: the Vorbild (Verteilerdoku 1002)
+ * and DIN 18015-1, Anhang C draw them as a make contact with its operating element beside it,
+ * which the collection does not. The neutral is the right-most pole, as in the Vorbild. A
+ * changeover contact carries the EN 60947 numbers: 11 common, 12 break, 14 make.
  */
+const e = (name, pole) => (pole ? { eigen: `${name}.elmt`, pole } : { eigen: `${name}.elmt` });
 const ROLES = [
-  { rolle: "ls-1p", name: "Leitungsschutzschalter 1P", allpolig: { qet: `${CB}/disjonct-m_1f.elmt`, pole: ["L1"] }, einpolig: { qet: LS_1 } },
-  { rolle: "ls-1pn", name: "Leitungsschutzschalter 1P+N", allpolig: { qet: `${CB}/disjonct-m_1fn.elmt`, pole: ["N", "L1"] }, einpolig: { qet: LS_1 } },
-  { rolle: "ls-2p", name: "Leitungsschutzschalter 2P", allpolig: { qet: `${CB}/disjonct-m_2f2.elmt`, pole: ["L1", "L2"] }, einpolig: { qet: LS_1 } },
-  { rolle: "ls-3p", name: "Leitungsschutzschalter 3P", allpolig: { qet: `${CB}/disjonct-m_3f.elmt`, pole: ["L1", "L2", "L3"] }, einpolig: { qet: LS_1 } },
-  { rolle: "ls-3pn", name: "Leitungsschutzschalter 3P+N", allpolig: { qet: `${CB}/disjonct-m_3fn.elmt`, pole: ["N", "L1", "L2", "L3"] }, einpolig: { qet: LS_1 } },
-  // The SLS has no symbol of its own in the collection: an LS 3P, the plan writes "SLS" beside it.
-  { rolle: "sls-3p", name: "Selektiver Hauptleitungsschutzschalter 3P", allpolig: { qet: `${CB}/disjonct-m_3f.elmt`, pole: ["L1", "L2", "L3"] }, einpolig: { qet: LS_1 } },
-  { rolle: "fi-2p", name: "Fehlerstromschutzschalter 1P+N", allpolig: { qet: `${RCD}/ddr2.elmt`, pole: ["N", "L1"] }, einpolig: { qet: FI_1 } },
-  { rolle: "fi-4p", name: "Fehlerstromschutzschalter 3P+N", allpolig: { qet: `${RCD}/ddr5.elmt`, pole: ["N", "L1", "L2", "L3"] }, einpolig: { qet: FI_1 } },
-  { rolle: "fils-1pn", name: "FI/LS-Schalter 1P+N", allpolig: { qet: `${RCD}/disjoncteur_differentiel_ph_n.elmt`, pole: ["N", "L1"] }, einpolig: { qet: FILS_1 } },
-  { rolle: "hs-3p", name: "Hauptschalter 3P", allpolig: { qet: `${DISC}/itcv.elmt`, pole: ["L1", "L2", "L3"] }, einpolig: { qet: LAST_1 } },
-  { rolle: "hs-4p", name: "Hauptschalter 4P", allpolig: { qet: `${CB}/disjoncteur5.elmt`, pole: ["L1", "L2", "L3", "N"] }, einpolig: { qet: LAST_1 } },
-  { rolle: "sich-1p", name: "Sicherung 1P", allpolig: { qet: SICH_1, pole: ["L1"] }, einpolig: { qet: SICH_1 } },
-  { rolle: "sich-3p", name: "Sicherung 3P", allpolig: { qet: `${FUSE}/pojistka3p.elmt`, pole: ["L1", "L2", "L3"] }, einpolig: { qet: SICH_1 } },
-  { rolle: "sich-3pn", name: "Sicherungstrenner 3P+N", allpolig: { qet: `${FUSE}/sec_fus5.elmt`, pole: ["N", "L1", "L2", "L3"] }, einpolig: { qet: SICH_1 } },
-  { rolle: "spd-1pn", name: "Überspannungsschutz 1P+N", allpolig: { eigen: "spd-2p.elmt", map: { 1: "L1", 2: "N", PE: "PE" } }, einpolig: { eigen: "spd-2p.elmt", map: { 1: "L", 2: "L", PE: "PE" } } },
-  { rolle: "spd-3pn", name: "Überspannungsschutz 3P+N", allpolig: { eigen: "spd-4p.elmt", map: { 1: "L1", 2: "L2", 3: "L3", 4: "N", PE: "PE" } }, einpolig: { eigen: "spd-2p.elmt", map: { 1: "L", 2: "L", PE: "PE" } } },
-  { rolle: "zaehler", name: "Wattstundenzähler", allpolig: { qet: `${AP}/500_home_installation/40_meters/wattheuremetre_08-04-03_en60617.elmt`, pole: ["L1", "N"] }, einpolig: { eigen: "zaehler-ein.elmt", map: { 1: "L", 2: "L" } } },
-  { rolle: "schuetz-1p", name: "Schütz 1P", allpolig: { qet: NO_1, pole: ["L1"] }, einpolig: { qet: NO_1 } },
-  { rolle: "schuetz-2p", name: "Schütz 2P", allpolig: { qet: `${POWER}/contact_puissance_2ph.elmt`, pole: ["L1", "N"] }, einpolig: { qet: NO_1 } },
-  { rolle: "schuetz-3p", name: "Schütz 3P", allpolig: { qet: `${POWER}/com_puiss4.elmt`, pole: ["L1", "L2", "L3"] }, einpolig: { qet: NO_1 } },
-  { rolle: "schuetz-4p", name: "Schütz 4P", allpolig: { qet: `${POWER}/com_puiss6.elmt`, pole: ["L1", "L2", "L3", "N"] }, einpolig: { qet: NO_1 } },
+  { rolle: "ls-1p", name: "Leitungsschutzschalter 1P", allpolig: e("ls-1p", ["L1"]), einpolig: e("ls-1p") },
+  { rolle: "ls-1pn", name: "Leitungsschutzschalter 1P+N", allpolig: e("ls-2p", ["L1", "N"]), einpolig: e("ls-1p") },
+  { rolle: "ls-2p", name: "Leitungsschutzschalter 2P", allpolig: e("ls-2p", ["L1", "L2"]), einpolig: e("ls-1p") },
+  { rolle: "ls-3p", name: "Leitungsschutzschalter 3P", allpolig: e("ls-3p", ["L1", "L2", "L3"]), einpolig: e("ls-1p") },
+  { rolle: "ls-3pn", name: "Leitungsschutzschalter 3P+N", allpolig: e("ls-4p", ["L1", "L2", "L3", "N"]), einpolig: e("ls-1p") },
+  { rolle: "sls-3p", name: "Selektiver Hauptleitungsschutzschalter 3P", allpolig: e("sls-3", ["L1", "L2", "L3"]), einpolig: e("sls-1") },
+  { rolle: "fi-2p", name: "Fehlerstromschutzschalter 1P+N", allpolig: e("fi-2p", ["L1", "N"]), einpolig: e("fi-1p") },
+  { rolle: "fi-4p", name: "Fehlerstromschutzschalter 3P+N", allpolig: e("fi-4p", ["L1", "L2", "L3", "N"]), einpolig: e("fi-1p") },
+  { rolle: "fils-1pn", name: "FI/LS-Schalter 1P+N", allpolig: e("fils-2p", ["L1", "N"]), einpolig: e("fils-1p") },
+  { rolle: "hs-3p", name: "Hauptschalter 3P", allpolig: e("schalter-3p", ["L1", "L2", "L3"]), einpolig: e("schalter-1p") },
+  { rolle: "hs-4p", name: "Hauptschalter 4P", allpolig: e("schalter-4p", ["L1", "L2", "L3", "N"]), einpolig: e("schalter-1p") },
+  { rolle: "sich-1p", name: "Sicherung 1P", allpolig: e("sicherung-1p", ["L1"]), einpolig: e("sicherung-1p") },
+  { rolle: "sich-3p", name: "Sicherung 3P", allpolig: e("sicherung-3p", ["L1", "L2", "L3"]), einpolig: e("sicherung-1p") },
+  { rolle: "sich-3pn", name: "Sicherung 3P, N durchgehend", allpolig: e("sicherung-3pn", ["L1", "L2", "L3", "N"]), einpolig: e("sicherung-1p") },
+  { rolle: "spd-1pn", name: "Überspannungsschutz 1P+N", allpolig: { eigen: "spd-2.elmt", map: { 1: "L1", 3: "N", PE: "PE" } }, einpolig: { eigen: "spd-1.elmt", map: { 1: "L", PE: "PE" } } },
+  { rolle: "spd-3pn", name: "Überspannungsschutz 3P+N", allpolig: { eigen: "spd-4.elmt", map: { 1: "L1", 3: "L2", 5: "L3", 7: "N", PE: "PE" } }, einpolig: { eigen: "spd-1.elmt", map: { 1: "L", PE: "PE" } } },
+  { rolle: "zaehler", name: "Zähler 1-phasig", allpolig: e("zaehler-2", ["L1", "N"]), einpolig: e("zaehler-1") },
+  { rolle: "zaehler-3pn", name: "Zähler 3-phasig", allpolig: e("zaehler-4", ["L1", "L2", "L3", "N"]), einpolig: e("zaehler-1") },
+  { rolle: "schuetz-1p", name: "Schütz 1P", allpolig: e("kontakt-1p", ["L1"]), einpolig: e("kontakt-1p") },
+  { rolle: "schuetz-2p", name: "Schütz 2P", allpolig: e("kontakt-2p", ["L1", "N"]), einpolig: e("kontakt-1p") },
+  { rolle: "schuetz-3p", name: "Schütz 3P", allpolig: e("kontakt-3p", ["L1", "L2", "L3"]), einpolig: e("kontakt-1p") },
+  { rolle: "schuetz-4p", name: "Schütz 4P", allpolig: e("kontakt-4p", ["L1", "L2", "L3", "N"]), einpolig: e("kontakt-1p") },
   { rolle: "schuetz-spule", name: "Schützspule", allpolig: { qet: `${COIL}/bobine3.elmt`, map: { A1: "A1", A2: "A2" } } },
   { rolle: "stromstoss", name: "Stromstoßschalter (Spule)", allpolig: { qet: `${COIL}/telerupteur.elmt`, map: { A1: "A1", A2: "A2" } } },
-  { rolle: "kontakt-no", name: "Schließer", allpolig: { qet: `${AUX}/con_simple.elmt`, pole: ["L"] } },
+  { rolle: "kontakt-no", name: "Schließer", allpolig: e("kontakt-1p", ["L"]) },
+  { rolle: "kontakt-relais", name: "Relaiskontakt (Shelly, Aktor)", allpolig: e("relais-1p", ["L"]) },
   { rolle: "kontakt-nc", name: "Öffner", allpolig: { qet: `${AUX}/con_simple_nf.elmt`, pole: ["L"] } },
   { rolle: "kontakt-wechsler", name: "Wechsler", allpolig: { qet: `${AUX}/contnonc.elmt`, map: { T2: "11", T3: "12", T1: "14" } } },
   { rolle: "zeitschalter", name: "Zeitschaltuhr (Kontakt)", allpolig: { qet: `${AP}/390_sensors_instruments/60_timers/horloge.elmt`, pole: ["L"] } },
   { rolle: "netzteil", name: "Netzteil AC/DC", allpolig: { qet: `${AP}/330_transformers_power_supplies/30_power_supplies/ac2_dc.elmt`, map: { L: "L1", N: "N", "L+": "+", "L-": "-" } } },
-  { rolle: "schalter-hand-1p", name: "Schalter mit Handbetätigung 1P", allpolig: { qet: HAND_1, pole: ["L1"] }, einpolig: { qet: HAND_1 } },
-  { rolle: "schalter-hand-2p", name: "Schalter mit Handbetätigung 2P", allpolig: { qet: `${SELECT}/012_switch_dpst.elmt`, pole: ["L1", "N"] }, einpolig: { qet: HAND_1 } },
+  { rolle: "schalter-hand-1p", name: "Schalter mit Handbetätigung 1P", allpolig: e("schalter-1p", ["L1"]), einpolig: e("schalter-1p") },
+  { rolle: "schalter-hand-2p", name: "Schalter mit Handbetätigung 2P", allpolig: e("schalter-2p", ["L1", "N"]), einpolig: e("schalter-1p") },
   { rolle: "einspeisung-pfeil", name: "Anschlusspfeil der Einspeisung", allpolig: { eigen: "einspeisung-pfeil.elmt", map: { 1: "L" } }, einpolig: { eigen: "einspeisung-pfeil.elmt", map: { 1: "L" } } },
   { rolle: "erde", name: "Erde, Schutzleiteranschluss", allpolig: { eigen: "erde.elmt", map: { PE: "PE" } }, einpolig: { eigen: "erde.elmt", map: { PE: "PE" } } },
 ];

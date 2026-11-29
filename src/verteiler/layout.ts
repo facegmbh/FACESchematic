@@ -113,6 +113,16 @@ export interface LKasten {
   gestrichelt?: boolean;
 }
 
+/** A line that is not a conductor: the dashed operating link between the contacts of one
+ *  device (an Aktor's channels). */
+export interface LStrich {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  elementId?: string;
+}
+
 export interface LSpalte {
   elementId: string;
   x1: number;
@@ -128,13 +138,15 @@ export interface VerteilerBand {
   punkte: (Pt & { leiter: VerteilerLeiter })[];
   texte: LText[];
   kaesten: LKasten[];
+  striche: LStrich[];
   /** The columns hanging from a busbar, left to right — where sheets may be cut. */
   spalten: LSpalte[];
 }
 
 // ── Which symbol an element is drawn with ─────────────────────────────────────────────
 
-/** The Schaltzeichen role for an element, allpolig. Aktor channels use "kontakt-no". */
+/** The Schaltzeichen role for an element, allpolig. Aktor channels: the first is drawn with
+ *  its operating element ("kontakt-relais"), the others as bare contacts linked to it. */
 export function rolleFuer(e: VerteilerElement): string {
   const p = e.pole;
   switch (e.art) {
@@ -155,7 +167,7 @@ export function rolleFuer(e: VerteilerElement): string {
     case "spd":
       return phasenZahl(p) === 1 ? "spd-1pn" : "spd-3pn";
     case "zaehler":
-      return "zaehler";
+      return phasenZahl(p) === 3 ? "zaehler-3pn" : "zaehler";
     case "schuetz":
       return p === "1P" ? "schuetz-1p" : phasenZahl(p) === 1 || p === "2P" ? "schuetz-2p" : schaltetN(p) ? "schuetz-4p" : "schuetz-3p";
     case "schalter":
@@ -167,6 +179,7 @@ export function rolleFuer(e: VerteilerElement): string {
     case "netzteil":
       return "netzteil";
     case "aktor":
+      return "kontakt-relais";
     case "sonstiges":
       return "kontakt-no";
   }
@@ -510,38 +523,46 @@ function setzeElement(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quel
     const viaY = outY + 3;
     if (k.typ === "abgang") setzeAbgang(ctx, k.a, kx, outs, phasenFolge, viaY);
     else if (k.typ === "element") setzeElement(ctx, k.e, kx, childY, outs);
-    else setzeKanal(ctx, k.e, k.nr, k.abgaenge, kx, childY, outs, phasenFolge);
+    else setzeKanal(ctx, k.e, k.nr, k.abgaenge, kx, childY, outs, phasenFolge, i === 0 ? "kontakt-relais" : "kontakt-no");
   });
 }
 
-/** An Aktor with channels: one make contact per channel side by side, in a dashed frame
- *  that makes them one device, named once on the left. */
+/** An Aktor with channels: one make contact per channel side by side, the first with its
+ *  operating element, all joined by a dashed operating link as in the Vorbild (Shelly -K3.1),
+ *  named once on the left. */
 function setzeAktor(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quellen: Quellen) {
   const phasenFolge = geschalteteLeiter(ctx.page, e, ctx.ph).filter(isPhase);
   const kids = kinderVon(ctx.page, e);
   const anker = reiheAnker(ctx.page, kids);
   kids.forEach((k, i) => {
     const kx = ax + anker[i];
-    if (k.typ === "kanal") setzeKanal(ctx, e, k.nr, k.abgaenge, kx, y, quellen, phasenFolge);
+    if (k.typ === "kanal") setzeKanal(ctx, e, k.nr, k.abgaenge, kx, y, quellen, phasenFolge, i === 0 ? "kontakt-relais" : "kontakt-no");
     else if (k.typ === "abgang") setzeAbgang(ctx, k.a, kx, quellen, phasenFolge, y + 18);
     else setzeElement(ctx, k.e, kx, y + 25, quellen);
   });
   const symbole = ctx.band.symbole.filter((s) => s.elementId === e.id && s.kanal !== undefined);
   if (!symbole.length) return;
-  const x1 = Math.min(...symbole.map((s) => s.x)) - 1;
-  const x2 = Math.max(...symbole.map((s) => s.x + schaltzeichen(s.rolle, "allpolig").width * SCALE)) + 1;
-  const top = Math.min(...symbole.map((s) => s.y));
-  ctx.band.kaesten.push({ x: x1, y: top - 1, w: x2 - x1, h: 15 * SCALE * 4 + 2, elementId: e.id, gestrichelt: true });
-  texteFuerElement(ctx, e, x1 - 0.5, symbole[0].y);
+  // The blade of a contact crosses y = 20 at 2.5 units left of its axis (erzeugen.mjs).
+  const blade = (s: (typeof symbole)[number]) => {
+    const z = schaltzeichen(s.rolle, "allpolig");
+    const a = anchorTerminal(z);
+    return { x: s.x + (a.x - 2.5) * SCALE, y: s.y + 20 * SCALE };
+  };
+  if (symbole.length > 1) {
+    const a = blade(symbole[0]);
+    const b = blade(symbole[symbole.length - 1]);
+    ctx.band.striche.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, elementId: e.id });
+  }
+  texteFuerElement(ctx, e, symbole[0].x, symbole[0].y);
 }
 
 /** One channel of an Aktor: a make contact fed from the Aktor's input, its cables below. */
-function setzeKanal(ctx: Ctx, e: VerteilerElement, nr: string, abgaenge: VerteilerAbgang[], ax: number, y: number, quellen: Quellen, phasenFolge: VerteilerLeiter[]) {
-  const z = schaltzeichen("kontakt-no", "allpolig");
+function setzeKanal(ctx: Ctx, e: VerteilerElement, nr: string, abgaenge: VerteilerAbgang[], ax: number, y: number, quellen: Quellen, phasenFolge: VerteilerLeiter[], rolle: "kontakt-relais" | "kontakt-no") {
+  const z = schaltzeichen(rolle, "allpolig");
   const a = anchorTerminal(z);
   const symX = ax - a.x * SCALE;
   const symY = y - a.y * SCALE;
-  ctx.band.symbole.push({ elementId: e.id, rolle: "kontakt-no", darstellung: "allpolig", x: symX, y: symY, kanal: nr });
+  ctx.band.symbole.push({ elementId: e.id, rolle, darstellung: "allpolig", x: symX, y: symY, kanal: nr });
   ctx.band.texte.push({ x: symX + z.width * SCALE + 0.5, y: symY + 2, text: nr, size: TEXT * 0.9, anchor: "start", elementId: e.id });
   const phase = phasenFolge[0] ?? "L1";
   const inP = { x: ax, y };
@@ -654,7 +675,7 @@ export function layoutVerteiler(page: VerteilerPage): VerteilerBand {
     kz: deriveKennzeichen(page),
     ph: derivePhasen(page),
     pot: derivePotentiale(page),
-    band: { breite: 0, hoehe: 210, symbole: [], leiter: [], schienen: [], punkte: [], texte: [], kaesten: [], spalten: [] },
+    band: { breite: 0, hoehe: 210, symbole: [], leiter: [], schienen: [], punkte: [], texte: [], kaesten: [], striche: [], spalten: [] },
     x: X0,
     seg: 0,
     abzweige: new Map(),

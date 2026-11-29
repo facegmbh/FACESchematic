@@ -49,6 +49,10 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
     // Filled white (not "none") so a click inside a box hits it.
     out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="${k.gestrichelt ? "none" : "#ffffff"}" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}${data}/>`);
   }
+  for (const l of band.striche) {
+    const data = l.elementId ? ` data-element="${esc(l.elementId)}"` : "";
+    out.push(`<line x1="${n(l.x1)}" y1="${n(l.y1)}" x2="${n(l.x2)}" y2="${n(l.y2)}" stroke="#000000" stroke-width="${STROKE}" stroke-dasharray="1 0.8"${data}/>`);
+  }
   for (const s of band.symbole) {
     const z = schaltzeichen(s.rolle, s.darstellung);
     const color = opts.selected && s.elementId === opts.selected ? "#2563eb" : undefined;
