@@ -1,7 +1,7 @@
 # Spec: plansymbole-elektro
 
 Modul für `CAPABILITY-MAP.md` · hängt ab von nichts (nutzt die BHE-Bibliothek `src/symbolLibrary.ts`) ·
-Stand 2026-11-29 · **Spec-Entwurf**
+Stand 2026-11-29 · **gebaut (Tasks 49–53), Freigabe offen**
 
 ## Objective
 
@@ -240,7 +240,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
   Anmeldung, PWA-Cache, E2E.
 - [x] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`,
   Leitfaden, Weg über `schaltplan_befehl` prüfen.
-- [ ] Task 53: Handbuch (deutsche Ausgabe, Kapitel Grundriss), `CAPABILITY-MAP.md`.
+- [x] Task 53: Handbuch (deutsche Ausgabe, Kapitel Grundriss), `CAPABILITY-MAP.md`.
 
 ### Checkpoint L (Freigabe, Push)
 - [ ] Alle Tests grün; Symbole sichtbar ohne Anmeldung und offline

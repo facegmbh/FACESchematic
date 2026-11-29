@@ -252,6 +252,23 @@ export default function FloorplansPage() {
           editor → <em>Plan symbol</em>) and every plan that uses the model gets it.
         </li>
         <li>
+          <strong>Standard symbol</strong> — <em>Plan symbol…</em> opens the symbol libraries: the{" "}
+          <strong>BHE symbols</strong> of German security engineering (cameras, detectors, sounders,
+          panels, access control) and the installation symbols of <strong>EN 60617-11</strong> (sockets,
+          switches and push-buttons, luminaires, telecom and antenna outlets, meters, door openers). The
+          switch at the top shows <em>All</em>, <em>BHE</em> or <em>EN 60617-11</em>; chapters keep the
+          standard&apos;s numbering (for example <em>11-13 Steckdosen</em>) and the search finds by name.
+          The standard symbol replaces the shape and the glyph and is drawn in black, the way a plan
+          handed over is read; <em>in colour</em> draws it in the group&apos;s color. Chosen on the device
+          (device editor → <em>Plan symbol…</em>), every plan that uses the model gets it. New groups get
+          their standard symbol by themselves where the device type is clear — cameras and detectors the
+          BHE one; sockets, data outlets, light switches, push-buttons, luminaires, emergency lights,
+          meters and door openers the EN 60617-11 one; loudspeakers, microphones and displays keep their
+          shapes. The BHE symbols are member material and appear only once signed in; the EN 60617-11
+          symbols come from the QElectroTech collection (CC-BY 3.0, source named at the foot of the
+          picker) and are always there, offline too.
+        </li>
+        <li>
           <strong>Outline</strong> — the line around the symbol body, in color and in
           thickness. The thickness is given in paper mm, so it prints the same weight whatever
           the symbol size; <code>0</code> drops the outline entirely for a flat, filled symbol.
@@ -490,6 +507,9 @@ export default function FloorplansPage() {
         <code>sync_floorplan_lines</code>, <code>list_floorplan_lines</code>,{" "}
         <code>update_floorplan_line</code> (channel, mode, tap, name, rename) and{" "}
         <code>speaker_load_report</code> (every amplifier on the schematic, channel by channel).
+        Standard symbols are found with <code>search_plan_symbols</code> (by name or chapter, BHE or
+        EN 60617-11); the id goes to <code>add_floorplan_group</code> or{" "}
+        <code>update_floorplan_group</code> as <code>symbolLibraryId</code>.
         The server ships a <em>floorplan</em> playbook that walks
         the assistant through the right order. The architect&apos;s drawing itself is imported and
         calibrated in the editor — the assistant is told so when it is missing.

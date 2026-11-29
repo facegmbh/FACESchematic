@@ -250,6 +250,23 @@ export default function FloorplansPage() {
           → <em>Plansymbol</em>), erhält es jeder Plan, der das Modell verwendet.
         </li>
         <li>
+          <strong>Normsymbol</strong> — <em>Plansymbol…</em> öffnet die Symbolbibliotheken: die{" "}
+          <strong>BHE-Symbole</strong> der Sicherheitstechnik (Kameras, Melder, Signalgeber, Zentralen,
+          Zutritt) und die Installationssymbole nach <strong>EN 60617-11</strong> (Steckdosen, Schalter
+          und Taster, Leuchten, Fernmelde- und Antennendosen, Zähler, Türöffner). Oben schaltet man
+          zwischen <em>Alle</em>, <em>BHE</em> und <em>EN 60617-11</em> um; die Kapitel tragen die Nummer
+          der Norm (zum Beispiel <em>11-13 Steckdosen</em>), die Suche findet nach Name. Das Normsymbol
+          ersetzt Form und Zeichen und wird schwarz gezeichnet, so wie ein abgegebener Plan gelesen wird;{" "}
+          <em>farbig</em> zeichnet es in der Gruppenfarbe. Am Gerät gewählt (Geräte-Editor →{" "}
+          <em>Plansymbol…</em>), erhält es jeder Plan, der das Modell verwendet. Neue Gruppen bekommen
+          ihr Normsymbol von selbst, wenn der Gerätetyp eindeutig ist — Kameras und Melder das BHE-Symbol,
+          Steckdosen, Datendosen, Lichtschalter, Taster, Leuchten, Notleuchten, Zähler und Türöffner das
+          nach EN 60617-11; Lautsprecher, Mikrofone und Displays behalten ihre Formen. Die BHE-Symbole
+          sind Mitgliedsmaterial und erscheinen nur nach der Anmeldung; die EN-60617-11-Symbole stammen
+          aus der Sammlung von QElectroTech (CC-BY 3.0, Quelle unten im Auswahlfenster) und sind immer
+          da, auch offline.
+        </li>
+        <li>
           <strong>Kontur</strong> — die Linie um den Symbolkörper, in Farbe und
           Stärke. Die Stärke wird in Papier-mm angegeben, sie druckt also unabhängig von der Symbolgröße
           gleich kräftig; <code>0</code> lässt die Kontur ganz weg und ergibt ein flaches, gefülltes Symbol.
@@ -488,6 +505,9 @@ export default function FloorplansPage() {
         <code>sync_floorplan_lines</code>, <code>list_floorplan_lines</code>,{" "}
         <code>update_floorplan_line</code> (Kanal, Betriebsart, Abgriff, Name, Umbenennen) und{" "}
         <code>speaker_load_report</code> (jede Endstufe im Schaltplan, Kanal für Kanal) ab.
+        Normsymbole sucht <code>search_plan_symbols</code> (nach Name oder Kapitel, BHE oder EN 60617-11);
+        die Id geht als <code>symbolLibraryId</code> an <code>add_floorplan_group</code> oder{" "}
+        <code>update_floorplan_group</code>.
         Der Server liefert ein Playbook <em>floorplan</em> mit, das
         den Assistenten durch die richtige Reihenfolge führt. Die Zeichnung des Architekten selbst wird im Editor importiert und
         kalibriert — der Assistent erfährt es, wenn sie fehlt.

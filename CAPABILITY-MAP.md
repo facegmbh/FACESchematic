@@ -20,10 +20,10 @@ FACE-Odoo-Connector, den alle schon verbunden haben. Ersetzt in diesem Punkt die
 | `schaltplan-layout` | Claude gliedert örtlich (Orte → Racks), prüft Überlappungen und Leitungsführung, ordnet, verlegt neu und sieht das Ergebnis als Bild (21.11.) | cloud-bridge |
 | `schaltplan-leitungen` | Keine Linien außerhalb der Zeichnung und über Text: Port-Seiten wählen, Ortsnamen/Notizen als Hindernisse, Ränder und Abstände, eigene Stützpunkte (21.11.) | schaltplan-layout |
 | `schaltplan-rahmen` | Keine Linien auf Rahmen oder durch fremde Orte/Bereiche (Router, für alle Zeichnungen), Geräte leicht verschieben für gerade Leitungen (22.11.) | schaltplan-leitungen |
-| `plansymbole-elektro` | Symbole der Elektro- und Fernmeldeinstallation (EN 60617-11) im Grundriss, aus der QElectroTech-Bibliothek in SVG umgewandelt, ohne Anmeldung ausgeliefert, auch über den Connector (29.11.) — **Spec-Entwurf** | — |
+| `plansymbole-elektro` | Symbole der Elektro- und Fernmeldeinstallation (EN 60617-11) im Grundriss: 211 Symbole aus der QElectroTech-Bibliothek in SVG umgewandelt (CC-BY), neben BHE im Dialog „Plansymbol“, automatisch für Steckdose, Schalter, Leuchte & Co., ohne Anmeldung und offline, über den Connector mit `search_plan_symbols` (29.11.) — **gebaut, Freigabe offen (Checkpoint L)** | — |
 | `schaltplan-lebenszyklus` | Zeichnung durch Kalkulation → Angebot → Auftrag → Montage/Abnahme → Wartung: Abgleich Zeichnung ↔ Positionen, Seriennummern/Asset-IDs, Verknüpfung mit der Anlage (`face.installation`) — **vorgemerkt, Spec folgt** | odoo-mcp-schaltplan, odoo-device-library |
 
-Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → schaltplan-lebenszyklus
+Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → plansymbole-elektro → schaltplan-lebenszyklus
 
 ## Übergreifende Entscheidungen
 
