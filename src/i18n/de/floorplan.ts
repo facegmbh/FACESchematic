@@ -692,23 +692,25 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Printed just past the area's far edge. Empty means it takes the device's number and keeps taking it — renumber the device and this follows.":
     "Steht knapp hinter der äußeren Kante. Leer heißt: sie übernimmt die Nummer des Geräts und behält sie bei — nummerierst du das Gerät um, geht sie mit.",
 
-  // ── BHE-Symbolbibliothek ──
-  "BHE symbol": "BHE-Symbol",
+  // ── Plansymbole (BHE, EN 60617-11) ──
+  "Plan symbol": "Plansymbol",
+  "Plan symbol…": "Plansymbol…",
   "in colour": "farbig",
-  "Draw the BHE symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.":
-    "Das BHE-Symbol in der Farbe dieser Gruppe zeichnen statt in Schwarz. Ein abgegebener Plan wird in Schwarz gelesen — das hier ist für den Bildschirm und zum Auseinanderhalten der Gewerke.",
-  "BHE symbol…": "BHE-Symbol…",
+  "Draw the library symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.":
+    "Das Bibliothekssymbol in der Farbe dieser Gruppe zeichnen statt in Schwarz. Ein abgegebener Plan wird in Schwarz gelesen — das hier ist für den Bildschirm und zum Auseinanderhalten der Gewerke.",
   "No library symbol — use the drawn shape": "Kein Bibliothekssymbol — gezeichnete Form verwenden",
   "Nothing matches that.": "Dazu passt nichts.",
-  "Pick the BHE symbol for this group — the drawn standard for German security engineering. An uploaded picture wins over it.":
-    "Das BHE-Symbol dieser Gruppe wählen — der gezeichnete Standard der Sicherheitstechnik. Ein hochgeladenes Bild sticht es.",
-  "Pick the BHE symbol for this model — the drawn standard for German security engineering. An uploaded picture wins over it.":
-    "Das BHE-Symbol dieses Modells wählen — der gezeichnete Standard der Sicherheitstechnik. Ein hochgeladenes Bild sticht es.",
+  "Pick the plan symbol for this group — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.":
+    "Das Plansymbol dieser Gruppe wählen — BHE für die Sicherheitstechnik, EN 60617-11 für Elektro- und Fernmeldeinstallation. Ein hochgeladenes Bild sticht es.",
+  "Pick the plan symbol for this model — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.":
+    "Das Plansymbol dieses Modells wählen — BHE für die Sicherheitstechnik, EN 60617-11 für Elektro- und Fernmeldeinstallation. Ein hochgeladenes Bild sticht es.",
   "Search all {n} symbols…": "In allen {n} Symbolen suchen…",
-  "The BHE symbol library is not installed on this build.":
-    "Die BHE-Symbolbibliothek ist in dieser Installation nicht enthalten.",
-  "The drawings are BHE member material and are not part of the source. Generate them with tools/bheSymbols.mjs and the symbol CD at hand.":
-    "Die Zeichnungen sind BHE-Mitgliedsmaterial und liegen nicht im Quellcode. Mit tools/bheSymbols.mjs und der Symbol-CD erzeugen.",
+  "Search {n} symbols…": "In {n} Symbolen suchen…",
+  "Which library to show": "Welche Bibliothek gezeigt wird",
+  "No symbol library is installed on this build.": "In dieser Installation ist keine Symbolbibliothek enthalten.",
+  "The BHE symbols are not installed on this build: they are BHE member material and not part of the source (tools/bheSymbols.mjs and the symbol CD).":
+    "Die BHE-Symbole sind in dieser Installation nicht enthalten: Sie sind BHE-Mitgliedsmaterial und liegen nicht im Quellcode (tools/bheSymbols.mjs und die Symbol-CD).",
+  "EN 60617-11 symbols from QElectroTech, CC-BY 3.0": "EN 60617-11: Symbole aus QElectroTech, CC-BY 3.0",
   // Projection planning (FloorplanProjectionPanel, FloorplanProjectionLayer).
   "Brightness": "Helligkeit",
   "Centre": "Mittig",

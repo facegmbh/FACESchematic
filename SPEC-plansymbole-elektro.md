@@ -138,8 +138,10 @@ deutschen Namen. Der Name steht im Katalog.
   geschützten `^~ /symbols/` einen eigenen Block `location ^~ /symbols/qet/` ohne
   `auth_request`, mit `expires 1h` und `Cache-Control: public, must-revalidate`. Die Ansicht,
   die Odoo einbettet, und nicht angemeldete Nutzer bekommen die Symbole damit auch.
-- Der PWA-Service-Worker nimmt `/symbols/qet/` in den Laufzeit-Cache auf, damit Pläne offline
-  ihre Symbole zeigen. Ob das schon greift, prüft Task 51.
+- Der PWA-Service-Worker legt `/symbols/qet/` (211 SVGs und Katalog, rund 120 KB) **vorab** in
+  den Cache (`vite.config.ts`, `globIgnores` nur noch für `/symbols/bhe/`). So zeigt auch der
+  Auswahldialog offline alle Symbole, nicht nur schon benutzte. BHE bleibt beim Cachen nach
+  Gebrauch, weil es eine Anmeldung braucht (Task 51).
 - Am Deploy-Workflow ändert sich nichts.
 
 ## Oberfläche
@@ -229,7 +231,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
   Symbole prüfen.
 - [x] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix, Laden, Suche, Name),
   Regeln für EN 60617-11, Tests.
-- [ ] Task 51: Auswahldialog, Beschriftungen „Plansymbol…“, Quellenangabe. nginx-Block ohne
+- [x] Task 51: Auswahldialog, Beschriftungen „Plansymbol…“, Quellenangabe. nginx-Block ohne
   Anmeldung, PWA-Cache, E2E.
 - [ ] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`,
   Leitfaden, Weg über `schaltplan_befehl` prüfen.

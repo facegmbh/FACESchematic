@@ -45,10 +45,12 @@ export default defineConfig({
         // (docker/nginx.conf) — it must not be answered with the app shell either.
         navigateFallbackDenylist: [/^\/face\//, /^\/handbuch(\/|$)/],
         globPatterns: ['**/*.{js,css,html,svg,png,ttf,json}'],
-        // FACE: /symbols/ (BHE) and /projection/ (Epson) are only served to a signed-in
+        // FACE: /symbols/bhe/ (BHE) and /projection/ (Epson) are only served to a signed-in
         // browser (docker/nginx.conf). Precached, one 401 among them would fail the whole
         // service-worker install for everybody who is not signed in yet. So they are cached
         // as they are used instead: what a plan has shown once still shows offline.
+        // /symbols/qet/ (EN 60617-11, CC-BY, ~120 KB) is open to everybody and IS precached,
+        // so the picker offers all of it offline too (SPEC-plansymbole-elektro.md).
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) =>
@@ -58,7 +60,7 @@ export default defineConfig({
           },
         ],
         globIgnores: [
-          '**/symbols/**',
+          '**/symbols/bhe/**',
           '**/projection/**',
           '**/deviceLibrary.fallback.json',
           '**/og-image.png',

@@ -47,7 +47,7 @@ test("floorplan: a BHE symbol can be picked for a group and is what gets drawn",
   // The picker sits in the group's own editor, behind the ▸ on the group row.
   // The e2e build runs in English; the German wording is covered by i18n-de.spec.
   await page.getByTitle("Edit group").first().click();
-  await page.locator('button[title*="BHE symbol"]').first().click();
+  await page.locator('button[title*="plan symbol"]').first().click();
   await expect(page.getByPlaceholder(/Search all \d+ symbols/)).toBeVisible();
 
   // Search finds the fixed dome, and picking it writes the id onto the group.

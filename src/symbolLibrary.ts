@@ -32,12 +32,23 @@ export interface SymbolLibraryDef {
   /** What every id of this library starts with. Empty for BHE, which came first. */
   prefix: string;
   label: string;
+  /** For the picker's switch. */
+  short: string;
+  /** Where the source and its licence are stated, if anywhere public. */
+  licenseUrl?: string;
 }
 
 /** In the order the picker lists them. */
 export const SYMBOL_LIBRARIES: readonly SymbolLibraryDef[] = [
-  { key: "bhe", base: "/symbols/bhe/", prefix: "", label: "BHE Sicherheitstechnik" },
-  { key: "qet", base: "/symbols/qet/", prefix: "qet:", label: "EN 60617-11 Installation" },
+  { key: "bhe", base: "/symbols/bhe/", prefix: "", label: "BHE Sicherheitstechnik", short: "BHE" },
+  {
+    key: "qet",
+    base: "/symbols/qet/",
+    prefix: "qet:",
+    label: "EN 60617-11 Installation",
+    short: "EN 60617-11",
+    licenseUrl: "/symbols/qet/LICENSE.md",
+  },
 ];
 
 export interface SymbolLibrarySymbol {

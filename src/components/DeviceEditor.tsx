@@ -1384,8 +1384,8 @@ export default function DeviceEditor() {
                   onChange={(e) => { void handlePlanSymbolPicked(e.target.files?.[0]); e.target.value = ""; }}
                 />
               </div>
-              {/* The BHE symbol is what a German security plan is read against, so it is
-                  chosen on the model: every plan that uses this device then draws it. */}
+              {/* The library symbol (BHE, EN 60617-11) is what a German plan is read against, so it
+                  is chosen on the model: every plan that uses this device then draws it. */}
               <div className="flex items-center gap-1.5 mt-1.5">
                 {planLibraryId && (
                   <span className="flex w-7 h-7 items-center justify-center border border-[var(--color-border)] rounded bg-white">
@@ -1396,9 +1396,9 @@ export default function DeviceEditor() {
                   type="button"
                   className="px-2 py-1 rounded border border-[var(--color-border)] text-xs text-[var(--color-text)] hover:border-blue-500"
                   onClick={() => setPlanLibraryOpen(true)}
-                  title={t("Pick the BHE symbol for this model — the drawn standard for German security engineering. An uploaded picture wins over it.")}
+                  title={t("Pick the plan symbol for this model — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.")}
                 >
-                  {planLibraryId ? symbolLibraryName(planLibraryId) : t("BHE symbol…")}
+                  {planLibraryId ? symbolLibraryName(planLibraryId) : t("Plan symbol…")}
                 </button>
                 {planLibraryId && (
                   <button

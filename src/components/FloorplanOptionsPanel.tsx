@@ -1076,15 +1076,15 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     <button
                       className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
                       onClick={() => setLibraryPickerGroupId(group.id)}
-                      title={t("Pick the BHE symbol for this group — the drawn standard for German security engineering. An uploaded picture wins over it.")}
+                      title={t("Pick the plan symbol for this group — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.")}
                     >
-                      {group.symbolLibraryId ? symbolLibraryName(group.symbolLibraryId) : t("BHE symbol…")}
+                      {group.symbolLibraryId ? symbolLibraryName(group.symbolLibraryId) : t("Plan symbol…")}
                     </button>
                     {group.symbolLibraryId && (
                       <>
                         <label
                           className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
-                          title={t("Draw the BHE symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.")}
+                          title={t("Draw the library symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.")}
                         >
                           <input
                             type="checkbox"
