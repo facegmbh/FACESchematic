@@ -1931,7 +1931,140 @@ export const DEFAULT_FLOORPLAN_LABEL_SIZE_MM = 3.5;
 export const DEFAULT_FLOORPLAN_NOTE_FONT_MM = 2.8;
 export const DEFAULT_FLOORPLAN_NOTE_WIDTH_MM = 60;
 
-export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage;
+// ── FACE: Verteiler (SPEC-verteilerplan.md) ─────────────────────────────────────────────
+// The Verteilerdokumentation of a distribution board: generated from this data, adjusted
+// by hand through `layout` and `notizen`. Kennzeichen without a hand-set value are derived
+// (src/verteiler/model.ts), never stored, so the plan always numbers in panel order.
+
+export type VerteilerLeiter = "L1" | "L2" | "L3" | "N" | "PE";
+export type VerteilerPole = "1P" | "1P+N" | "2P" | "3P" | "3P+N" | "4P";
+export type VerteilerElementArt =
+  | "sicherung" | "ls" | "fi" | "fils" | "sls" | "hauptschalter" | "spd" | "zaehler"
+  | "schuetz" | "aktor" | "schalter" | "stromstoss" | "zeitschalter" | "netzteil" | "sonstiges";
+/** How far a value is certain: read off (A), plausibly derived (P), open (?). */
+export type VerteilerStufe = "A" | "P" | "?";
+
+export interface VerteilerLeitung {
+  typ?: string;                       // "NYM-J"
+  adern?: number;                     // 3
+  querschnittMm2?: number;            // 1.5
+  laengeM?: number;
+  nummer?: string;
+}
+
+export interface VerteilerKlemme {
+  /** As printed on the terminal strip ("24"); empty for N and PE without a number. */
+  nr: string;
+  leiter: VerteilerLeiter;
+  /** Core colour as the plan writes it ("br", "sw", "gr", "bl", "gnge"). */
+  farbe?: string;
+}
+
+export interface VerteilerAbgang {
+  id: string;
+  /** Where the cable goes ("Herren WC") — written along the cable. */
+  ziel: string;
+  /** "-X3" */
+  klemmleiste?: string;
+  klemmen: VerteilerKlemme[];
+  leitung?: VerteilerLeitung;
+  stufe?: VerteilerStufe;
+}
+
+export interface VerteilerAktorKanal {
+  nr: string;
+  bezeichnung?: string;
+  abgaenge: VerteilerAbgang[];
+  /** KNX group address, documentation only. */
+  ga?: string;
+}
+
+export interface VerteilerElement {
+  id: string;
+  /** "einspeisung" or the id of the element feeding this one. */
+  parentId: string;
+  art: VerteilerElementArt;
+  system?: "knx" | "shelly" | "sonstiges";
+  /** Set by hand ("-F1.3"); empty = derived. A hand-set Kennzeichen is never renumbered. */
+  kennzeichen?: string;
+  bezeichnung?: string;
+  pole: VerteilerPole;
+  /** For a single-phase element; empty = derived (inherited or cyclic). */
+  phase?: "L1" | "L2" | "L3";
+  kennwerte: {
+    charakteristik?: "B" | "C" | "D" | "K" | "Z" | "E" | "gL" | "gG";
+    nennstromA?: number;
+    differenzstromMa?: number;
+    fiTyp?: "A" | "F" | "B" | "B+" | "AC";
+    text?: string;
+  };
+  kanaele?: VerteilerAktorKanal[];
+  abgaenge: VerteilerAbgang[];
+  /** Device template (REG device with its terminal layout), SPEC-verteilerplan.md. */
+  templateId?: string;
+  hersteller?: string;
+  artikel?: string;
+  teBreite?: number;
+  stufe?: VerteilerStufe;
+  /** Where it came from (a stromlaufplan.de node, a photo survey). */
+  externalId?: string;
+}
+
+export interface VerteilerEinspeisung {
+  netzform: "TN-S" | "TN-C-S" | "TN-C" | "TT";
+  leiter: "L1L2L3NPE" | "L1L2L3PEN" | "L1NPE";
+  zuleitung?: VerteilerLeitung;
+  /** Free text: "3×35 A gL in HV". */
+  vorsicherung?: string;
+}
+
+export interface KnxLinie {
+  id: string;
+  adresse: string;
+  geraete: { id: string; art: "netzteil" | "ip-router" | "linienkoppler" | "sonstiges"; kennzeichen?: string; bezeichnung?: string; pa?: string }[];
+}
+
+export interface VerteilerNotiz {
+  id: string;
+  /** Sheet number, 1-based, counted without the cover sheet. */
+  blatt: number;
+  xMm: number;
+  yMm: number;
+  text: string;
+  rahmen?: boolean;
+}
+
+/** Hand changes to the picture, kept as data so they survive every re-layout. */
+export interface VerteilerLayoutOverrides {
+  abstandVorMm?: Record<string, number>;
+  umbruchVor?: string[];
+  textVersatzMm?: Record<string, { x: number; y: number }>;
+}
+
+export interface VerteilerPage {
+  id: string;
+  label: string;
+  type: "verteiler";
+  /** Title-block title. */
+  titel: string;
+  zeichnungsnummer?: string;
+  erstelltVon?: string;
+  genehmigtVon?: string;
+  /** ISO date; empty = the day of the export. */
+  letzteAenderung?: string;
+  deckblatt: boolean;
+  darstellung: "allpolig" | "einpolig";
+  paperId: string;
+  orientation: "landscape" | "portrait";
+  einspeisung: VerteilerEinspeisung;
+  /** Flat; the tree is parentId, the order of siblings is the order here. */
+  elemente: VerteilerElement[];
+  knxLinien: KnxLinie[];
+  notizen: VerteilerNotiz[];
+  layout: VerteilerLayoutOverrides;
+}
+
+export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage | VerteilerPage;
 
 /** Per-bundle metadata. Membership is on each connection's `data.bundleId`; this holds
  *  the label, an optional user-dragged trunk override, and collapse state. */

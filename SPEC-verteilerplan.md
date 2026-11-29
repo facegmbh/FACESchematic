@@ -143,6 +143,11 @@ Regeln:
 
   Ein von Hand gesetztes Kennzeichen gewinnt und wird nie umnummeriert. Neue Elemente zählen um
   von Hand gesetzte herum weiter.
+
+  Abgeleitete Kennzeichen werden nicht gespeichert. Der Plan zählt deshalb immer in der
+  Reihenfolge der Verteilung. Ist die Verteilung beschriftet, schreibt **„Kennzeichen
+  festschreiben“** alle abgeleiteten Kennzeichen als von Hand gesetzte ein (Task 57). Danach
+  verschiebt ein neuer Stromkreis keine Nummer mehr.
 - **Klemmen:** Die Klemmleiste wird je Abgang eingetragen. Ein Vorschlag nimmt die nächste
   freie Nummer der Leiste. Doppelte Klemmennummern auf derselben Leiste sind ein Fehler und
   werden markiert.
@@ -276,12 +281,15 @@ Prüfprotokoll (Benning-Prüfgeräte in „FACE Wartung“) kommt später als ei
 
 ## Projektdatei und Migration
 
-- `CURRENT_SCHEMA_VERSION` 49 → 50 in `src/migrations.ts`, `package.json` auf `0.50.0`, wie im
-  Kopf der Datei beschrieben. Die Migration selbst ist leer, alte Dateien haben keine
-  Verteiler-Seiten.
+- **Kein Schema-Sprung** (geändert in Task 57): Die neue Seitenart ist additiv. Alte Dateien
+  laden unverändert, und eine leere Migration 49 → 50 würde nur mit der nächsten
+  Schemanummer von Upstream kollidieren. `package.json` folgt bei FACE der Upstream-Version.
+  Ein Sprung kommt erst mit der ersten echten Migration einer Verteiler-Seite.
 - Alle Stellen, die nach `page.type` unterscheiden, kennen `"verteiler"`: `App.tsx`,
-  `PageTabs.tsx`, `store.ts` (Geräte löschen, Zähler, Duplizieren), `DeviceLibrary.tsx`.
-- Ein Zähler `verteilerPageIdCounter` in `syncRackCounters`, wie beim Grundriss.
+  `PageTabs.tsx`, `store.ts` (`syncRackCounters`), `DeviceLibrary.tsx`.
+- Ids von Elementen, Abgängen und Notizen gelten je Seite (`el-1`, `ab-1`, `no-1`). Ein
+  Duplikat braucht deshalb keine neuen Ids. Nur die Seiten-Id hat einen Zähler
+  (`verteiler-N`).
 
 ## Commands
 

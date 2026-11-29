@@ -270,7 +270,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [ ] Jean-Luc sieht den Kontaktbogen durch
 
 ### Phase 12b: verteilerplan (SPEC-verteilerplan.md, freigegeben 29.11.)
-- [ ] Task 57: Typen, Modell (Kennzeichen hierarchisch, Phasen, Klemmen, Potentiale, Prüfung), Schema 50, Store-Aktionen mit Undo
+- [x] Task 57: Typen, Modell (Kennzeichen hierarchisch, Phasen, Klemmen, Potentiale, Prüfung, Festschreiben), Store-Aktionen mit Undo; kein Schema-Sprung (Spec geändert)
 - [ ] Task 58: Prüfstein-Fixture (1002 anonymisiert) und Layout allpolig: Schienen, Strompfade, Klemmleisten, ein Blatt
 - [ ] Task 59: Seite, Tab „Verteiler +“, Seitenleiste mit Baum, Renderer (anzeigen und auswählen)
 
