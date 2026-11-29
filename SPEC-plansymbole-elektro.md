@@ -54,7 +54,8 @@ User Stories:
 | `…/500_home_installation/25_V.D.I` | 67 | nein (29.11.) |
 | Stromlaufplan-Symbole (`10_allpole`, übrige EN 60617), Herstellerartikel | ~6.100 | nein (siehe Ausblick) |
 
-Zusammen **213 Symbole**. Alle haben deutsche Namen.
+Zusammen **211 Symbole**. Zwei „Schutzkontaktsteckdose mit Abdeckung“ unter Architektur
+(`pc10`, `pc11`) zeichnen das Innenleben statt des Plansymbols und sind ausgenommen (Task 50). Alle haben deutsche Namen.
 
 Kapitel und Namen kommen aus den `qet_directory`- und `<names>`-Einträgen mit `lang="de"`,
 ersatzweise `en`. Die Kapitelnummer bleibt erhalten, zum Beispiel „11-13 Steckdosen“, damit
@@ -100,7 +101,7 @@ zentriert das Bild ohnehin (`preserveAspectRatio="xMidYMid meet"`).
 Strenge:
 - Nur die Elemente der Tabelle werden übersetzt, keine Attribute werden durchgereicht.
 - Ein unbekanntes Element oder ein ungültiger Wert lässt das Symbol aus und meldet es. Am
-  Ende steht eine Zusammenfassung: „213 umgewandelt, n übersprungen (Grund)“.
+  Ende steht eine Zusammenfassung: „211 umgewandelt, n übersprungen (Grund)“.
 - Ein Symbol ohne sichtbare Form wird ebenfalls ausgelassen.
 - Der Umwandler liest fremdes XML. Er parst ohne externe Entitäten und schreibt ausschließlich
   selbst erzeugtes SVG. So kommt nichts Ausführbares (Skripte, Links, `foreignObject`) in die
@@ -132,7 +133,7 @@ deutschen Namen. Der Name steht im Katalog.
 ## Auslieferung
 
 - `public/symbols/qet/` liegt im Repo und damit in jedem Build, auch im öffentlichen und in der
-  PWA. 213 SVGs, geschätzt unter 0,5 MB.
+  PWA. 211 SVGs, geschätzt unter 0,5 MB.
 - `.gitignore` bleibt bei `public/symbols/bhe/`. `docker/nginx.conf` bekommt **vor** dem
   geschützten `^~ /symbols/` einen eigenen Block `location ^~ /symbols/qet/` ohne
   `auth_request`, mit `expires 1h` und `Cache-Control: public, must-revalidate`. Die Ansicht,
@@ -226,7 +227,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 - [x] Task 49: `tools/qetSymbols.mjs` mit Tests. Den Commit festhalten und
   `public/symbols/qet/` samt `catalog.json` und `LICENSE.md` erzeugen. Übersprungene
   Symbole prüfen.
-- [ ] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix, Laden, Suche, Name),
+- [x] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix, Laden, Suche, Name),
   Regeln für EN 60617-11, Tests.
 - [ ] Task 51: Auswahldialog, Beschriftungen „Plansymbol…“, Quellenangabe. nginx-Block ohne
   Anmeldung, PWA-Cache, E2E.
@@ -244,7 +245,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 
 | Risiko | Auswirkung | Abhilfe |
 |---|---|---|
-| Bögen falsch herum (Qt-Winkel, y nach unten) | Mittel | Tests je Quadrant; Sichtprüfung einer Kontaktseite mit allen 213 Symbolen, die der Umwandler auf Wunsch als HTML ausgibt |
+| Bögen falsch herum (Qt-Winkel, y nach unten) | Mittel | Tests je Quadrant; Sichtprüfung einer Kontaktseite mit allen 211 Symbolen, die der Umwandler auf Wunsch als HTML ausgibt |
 | `nginx`-Reihenfolge: `/symbols/qet/` landet doch hinter der Anmeldung | Mittel | eigener `^~`-Block vor dem allgemeinen; E2E ohne Anmeldung |
 | Regel „switch“ macht aus dem Netzwerk-Switch einen Lichtschalter | Hoch | verankerte Muster, Test gegen alle Gerätetypen der Bibliothek |
 | Upstream benennt Dateien um | Niedrig | Neuer Stand nur bewusst (`--update`, festgehaltener Commit), der Diff zeigt verschwundene Ids; dann Umleitung im Katalog |

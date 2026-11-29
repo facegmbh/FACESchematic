@@ -233,14 +233,6 @@
           "name": "Schutzkontaktsteckdose"
         },
         {
-          "id": "qet:architektur/pc10",
-          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
-        },
-        {
-          "id": "qet:architektur/pc11",
-          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
-        },
-        {
           "id": "qet:architektur/pc2",
           "name": "Steckdose"
         },
@@ -374,19 +366,19 @@
       "symbols": [
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-01",
-          "name": "Leiter im Erdreich,\nErdkabel"
+          "name": "Leiter im Erdreich, Erdkabel"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-02",
-          "name": "Leiter im Gewässer,\nSeekabe"
+          "name": "Leiter im Gewässer, Seekabe"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-03",
-          "name": "Leiter, oberirdisch,\nFreileitung"
+          "name": "Leiter, oberirdisch, Freileitung"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-04",
-          "name": "Leiter in einem Kabelkanal,\nLeiter in einer Trasse"
+          "name": "Leiter in einem Kabelkanal, Leiter in einer Trasse"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-05",
@@ -410,15 +402,15 @@
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-10",
-          "name": "Leiter mit Umgehung der Abschottung von Gas\noder Öl"
+          "name": "Leiter mit Umgehung der Abschottung von Gas oder Öl"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-11",
-          "name": "Fernmeldeleitung mit Wechselstrom-\nFernspeisung"
+          "name": "Fernmeldeleitung mit Wechselstrom- Fernspeisung"
         },
         {
           "id": "qet:11-03-leiter-leitungen/en-60617-11-03-12",
-          "name": "Fernmeldeleitung mit Gleichstrom-\nFernspeisung"
+          "name": "Fernmeldeleitung mit Gleichstrom- Fernspeisung"
         }
       ]
     },
@@ -454,7 +446,7 @@
         },
         {
           "id": "qet:11-04-verschiedenes/en-60617-11-04-07",
-          "name": "Einstiegschacht mit einem Kabel mit\nKriechstromkompensator"
+          "name": "Einstiegschacht mit einem Kabel mit Kriechstromkompensator"
         },
         {
           "id": "qet:11-04-verschiedenes/en-60617-11-04-08",
@@ -558,7 +550,7 @@
         },
         {
           "id": "qet:11-09-entzerrer-und-daempfungsglied/en-60617-11-09-03",
-          "name": "Dämpfungsglied (zur Darstellung auf einem\ntopographischen Plan)"
+          "name": "Dämpfungsglied (zur Darstellung auf einem topographischen Plan)"
         }
       ]
     },
@@ -590,7 +582,7 @@
       "symbols": [
         {
           "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-01",
-          "name": "Neutralleiter (N),\nMittelleite"
+          "name": "Neutralleiter (N), Mittelleite"
         },
         {
           "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-02",
@@ -626,15 +618,15 @@
         },
         {
           "id": "qet:11-12-einspeisungen/en-60617-11-12-04",
-          "name": "Dose,\nLeerdose, allgemein"
+          "name": "Dose, Leerdose, allgemein"
         },
         {
           "id": "qet:11-12-einspeisungen/en-60617-11-12-05",
-          "name": "Anschlußdose,\nVerbindungsdose"
+          "name": "Anschlußdose, Verbindungsdose"
         },
         {
           "id": "qet:11-12-einspeisungen/en-60617-11-12-06",
-          "name": "Hausanschlußkasten, allgemein, dargestellt mit\nLeitung"
+          "name": "Hausanschlußkasten, allgemein, dargestellt mit Leitung"
         },
         {
           "id": "qet:11-12-einspeisungen/en-60617-11-12-07",
@@ -754,7 +746,7 @@
         },
         {
           "id": "qet:11-14-schalter/en-60617-11-14-15",
-          "name": "Schlüsselschalter,\nWächtermelder"
+          "name": "Schlüsselschalter, Wächtermelder"
         }
       ]
     },
@@ -806,11 +798,11 @@
         },
         {
           "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-11",
-          "name": "Sicherheitsleuchte,\nNotleuchte mit getrenntem Stromkreis,\nRettungszeichenleuchte"
+          "name": "Sicherheitsleuchte, Notleuchte mit getrenntem Stromkreis, Rettungszeichenleuchte"
         },
         {
           "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-12",
-          "name": "Sicherheitsleuchte mit eingebauter\nStromversorgung"
+          "name": "Sicherheitsleuchte mit eingebauter Stromversorgung"
         }
       ]
     },
@@ -838,7 +830,7 @@
         },
         {
           "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-05",
-          "name": "Wechselsprechstelle, z.B. Haus- oder\nTorsprechstelle"
+          "name": "Wechselsprechstelle, z.B. Haus- oder Torsprechstelle"
         }
       ]
     },
@@ -874,7 +866,7 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-07",
-          "name": "Kreuzung von zwei Verteilsystemen ohne\nVerbindung"
+          "name": "Kreuzung von zwei Verteilsystemen ohne Verbindung"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-08",
@@ -886,7 +878,7 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-10",
-          "name": "Elktro-Installationskanal mit interner\nBlockierung"
+          "name": "Elktro-Installationskanal mit interner Blockierung"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-11",
@@ -910,7 +902,7 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-16",
-          "name": "Gerader Elektro-Installationskanal mit innerer\nDrucktrennwand"
+          "name": "Gerader Elektro-Installationskanal mit innerer Drucktrennwand"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-17",
@@ -922,7 +914,7 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-19",
-          "name": "Gerader Elektro-Installationskanal mit\nBrandabschottung"
+          "name": "Gerader Elektro-Installationskanal mit Brandabschottung"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-20",
@@ -942,19 +934,19 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-24",
-          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig"
+          "name": "Gerader Elektro-Installationskanal mit festem Abzweig"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-25",
-          "name": "Gerader Elektro-Installationskanal mit\nmehreren Abzweigen"
+          "name": "Gerader Elektro-Installationskanal mit mehreren Abzweigen"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-26",
-          "name": "Gerader Elektro-Installationskanal mit\nbeweglichem Abzweig"
+          "name": "Gerader Elektro-Installationskanal mit beweglichem Abzweig"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-27",
-          "name": "Gerader Elektro-Installationskanal mit stufig (1\nm) einstellbarem Abzweig"
+          "name": "Gerader Elektro-Installationskanal mit stufig (1 m) einstellbarem Abzweig"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-28",
@@ -962,31 +954,31 @@
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-29",
-          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig und Geräte-Einbaukasten"
+          "name": "Gerader Elektro-Installationskanal mit festem Abzweig und Geräte-Einbaukasten"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-30",
-          "name": "Gerader Elektro-Installationskanal mit\nverstellbarem Abzweig und Geräte-\nEinbaukasten"
+          "name": "Gerader Elektro-Installationskanal mit verstellbarem Abzweig und Geräte- Einbaukasten"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-31",
-          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig und Geräte-Steckdose mit\nSchutzkontakt"
+          "name": "Gerader Elektro-Installationskanal mit festem Abzweig und Geräte-Steckdose mit Schutzkontakt"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-32",
-          "name": "Gerader Elektro-Installationskanal, bestehend\naus zwei Verdrahtungskanal-Systemen, A und\nB"
+          "name": "Gerader Elektro-Installationskanal, bestehend aus zwei Verdrahtungskanal-Systemen, A und B"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-33",
-          "name": "Gerader Elektro-Installationskanal, bestehend\naus zwei Verdrahtungskanal-Systemen, A und\nB"
+          "name": "Gerader Elektro-Installationskanal, bestehend aus zwei Verdrahtungskanal-Systemen, A und B"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-34",
-          "name": "Gerader Elektro-Installationskanal, bestehend\naus drei getrennten Kammern"
+          "name": "Gerader Elektro-Installationskanal, bestehend aus drei getrennten Kammern"
         },
         {
           "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-35",
-          "name": "Gerader Elektro-Installationskanal, bestehend\naus drei getrennten Kammern"
+          "name": "Gerader Elektro-Installationskanal, bestehend aus drei getrennten Kammern"
         }
       ]
     }

@@ -1,35 +1,62 @@
 /**
- * The BHE symbol library — the drawn symbols of German security engineering.
+ * The plan symbol libraries: BHE for security engineering, EN 60617-11 for electrical and
+ * telecom installation.
  *
  * The BHE (Bundesverband Sicherheitstechnik) publishes one symbol per component, and plans
  * handed to an installer, an insurer or a Sachverständiger are read against them. Drawing a
  * camera as a triangle is fine for a workshop sketch and wrong for a Anlagenbeschreibung.
+ * The same holds for sockets, switches and luminaires: an electrician reads EN 60617-11.
  *
- * What ships is the index, not the artwork: every symbol is an SVG under public/symbols/bhe/
- * fetched by id, so a plan file carries the id — nothing about the drawing itself travels
- * through a project file, and re-drawn artwork reaches old plans.
+ * What ships is the index, not the artwork: every symbol is an SVG fetched by id, so a plan
+ * file carries the id — nothing about the drawing itself travels through a project file, and
+ * re-drawn artwork reaches old plans.
  *
- * The whole library, index included, is that one served directory: nothing of it is in the
- * source tree, because the drawings are BHE member material and this repository is public
- * (see BHE_SYMBOLS.md). It is loaded once at startup; until it answers — and forever, on a
- * build that does not carry it — every lookup here says "nothing" and the app draws the
- * shapes it always drew.
+ * Each library is one served directory with a catalog.json:
+ *  - bhe — public/symbols/bhe/, not in the source tree: the drawings are BHE member material
+ *    and this repository is public (see BHE_SYMBOLS.md). Ids carry no prefix, as they always
+ *    have, so every plan drawn so far stays valid.
+ *  - qet — public/symbols/qet/, committed: converted from the QElectroTech collection, CC-BY
+ *    (tools/qetSymbols.mjs, SPEC-plansymbole-elektro.md). Ids start with "qet:".
+ * Both are loaded at startup and independently of each other; until one answers — and
+ * forever, on a build that does not carry it — its lookups say "nothing" and the app draws
+ * the shapes it always drew.
  */
 
+export type SymbolLibraryKey = "bhe" | "qet";
+
+export interface SymbolLibraryDef {
+  key: SymbolLibraryKey;
+  /** Where the artwork is served from. Same origin, so a canvas drawn from it stays clean
+   *  and the PDF export can rasterize it. */
+  base: string;
+  /** What every id of this library starts with. Empty for BHE, which came first. */
+  prefix: string;
+  label: string;
+}
+
+/** In the order the picker lists them. */
+export const SYMBOL_LIBRARIES: readonly SymbolLibraryDef[] = [
+  { key: "bhe", base: "/symbols/bhe/", prefix: "", label: "BHE Sicherheitstechnik" },
+  { key: "qet", base: "/symbols/qet/", prefix: "qet:", label: "EN 60617-11 Installation" },
+];
+
 export interface SymbolLibrarySymbol {
-  /** "<category>/<name>", e.g. "9-1-kameras/fix-dome". Stable: it is what a plan stores. */
+  /** "<category>/<name>", e.g. "9-1-kameras/fix-dome" or "qet:11-13-steckdosen/en-60617-11-13-04".
+   *  Stable: it is what a plan stores. */
   id: string;
-  /** As the CD names it, e.g. "Schwenk-Neige Kamera". */
+  /** As the source names it, e.g. "Schwenk-Neige Kamera". */
   name: string;
 }
 
 export interface SymbolLibraryCategory {
   id: string;
-  /** BHE's own numbering, e.g. "9.1" — the order plans and the prospectus are in. */
+  /** The source's own numbering, e.g. "9.1" (BHE) or "11-13" (EN 60617-11). May be empty. */
   no: string;
   label: string;
   /** The top-level chapter, e.g. "Video-Überwachungstechnik". */
   section: string;
+  /** Which library it belongs to. Set by the loader; absent means BHE. */
+  library?: SymbolLibraryKey;
   symbols: SymbolLibrarySymbol[];
 }
 
@@ -39,59 +66,87 @@ export interface SymbolLibraryHit {
   category: SymbolLibraryCategory;
 }
 
-/** Where the artwork is served from. Same origin, so a canvas drawn from it stays clean
- *  and the PDF export can rasterize it. */
+/** The BHE directory. Kept for callers that predate the second library. */
 export const SYMBOL_LIBRARY_BASE = "/symbols/bhe/";
 
+const byLibrary: Record<SymbolLibraryKey, SymbolLibraryCategory[]> = { bhe: [], qet: [] };
+const loadingByLibrary: Record<SymbolLibraryKey, Promise<SymbolLibraryCategory[]> | null> = { bhe: null, qet: null };
 let loaded: SymbolLibraryCategory[] = [];
-let loading: Promise<SymbolLibraryCategory[]> | null = null;
+
+function rebuild(): void {
+  loaded = SYMBOL_LIBRARIES.flatMap((lib) => byLibrary[lib.key]);
+}
 
 export function symbolLibraryCategories(): SymbolLibraryCategory[] {
   return loaded;
 }
 
-/** Fetch the catalogue once. Safe to call from anywhere and as often as you like: the
- *  second caller gets the first one's promise, and a build without the library resolves
- *  to nothing rather than failing.
- *
- *  A refusal is not kept: the FACE server only hands the library to a signed-in browser
- *  (docker/nginx.conf), and the first call comes before anyone has signed in. The next
- *  call — after the sign-in — asks again. */
-export function loadSymbolLibrary(): Promise<SymbolLibraryCategory[]> {
-  if (loading) return loading;
-  const attempt: Promise<SymbolLibraryCategory[]> = fetch(`${SYMBOL_LIBRARY_BASE}catalog.json`)
+/** The library an id belongs to — by prefix, BHE when there is none. */
+export function symbolLibraryOf(id: string): SymbolLibraryDef {
+  return SYMBOL_LIBRARIES.find((lib) => lib.prefix && id.startsWith(lib.prefix)) ?? SYMBOL_LIBRARIES[0];
+}
+
+export function categoryLibrary(category: SymbolLibraryCategory): SymbolLibraryKey {
+  return category.library ?? "bhe";
+}
+
+/** Fetch one catalogue. A refusal is not kept: the FACE server only hands the BHE library
+ *  to a signed-in browser (docker/nginx.conf), and the first call comes before anyone has
+ *  signed in. The next call — after the sign-in — asks again. */
+function loadOne(lib: SymbolLibraryDef): Promise<SymbolLibraryCategory[]> {
+  const running = loadingByLibrary[lib.key];
+  if (running) return running;
+  const attempt: Promise<SymbolLibraryCategory[]> = fetch(`${lib.base}catalog.json`)
     .then((res) => {
       if (res.status === 401 || res.status === 403 || res.status >= 500) {
-        if (loading === attempt) loading = null;
+        if (loadingByLibrary[lib.key] === attempt) loadingByLibrary[lib.key] = null;
         return { categories: [] };
       }
       return res.ok ? res.json() : { categories: [] };
     })
     .then((data: { categories?: SymbolLibraryCategory[] }) => {
-      loaded = Array.isArray(data.categories) ? data.categories : [];
-      return loaded;
+      const categories = Array.isArray(data.categories) ? data.categories : [];
+      byLibrary[lib.key] = categories.map((c) => ({ ...c, library: lib.key }));
+      rebuild();
+      return byLibrary[lib.key];
     })
     .catch(() => {
-      loaded = [];
-      return loaded;
+      byLibrary[lib.key] = [];
+      rebuild();
+      return byLibrary[lib.key];
     });
-  loading = attempt;
+  loadingByLibrary[lib.key] = attempt;
   return attempt;
 }
 
-/** Tests drive the catalogue directly rather than over the network. */
-export function __setSymbolLibraryForTests(categories: SymbolLibraryCategory[]): void {
-  loaded = categories;
-  loading = Promise.resolve(categories);
+/** Fetch every catalogue once. Safe to call from anywhere and as often as you like: a
+ *  library already loaded or loading is not asked again, and a build without one resolves
+ *  to the others rather than failing. */
+export function loadSymbolLibrary(): Promise<SymbolLibraryCategory[]> {
+  return Promise.all(SYMBOL_LIBRARIES.map(loadOne)).then(() => loaded);
 }
 
-/** Is the artwork installed on this build? Empty means the CD was never converted. */
-export function symbolLibraryInstalled(categories: SymbolLibraryCategory[] = loaded): boolean {
-  return categories.length > 0;
+/** Tests drive the catalogue directly rather than over the network. Categories without a
+ *  `library` count as BHE. */
+export function __setSymbolLibraryForTests(categories: SymbolLibraryCategory[]): void {
+  for (const lib of SYMBOL_LIBRARIES) {
+    byLibrary[lib.key] = categories.filter((c) => categoryLibrary(c) === lib.key);
+    loadingByLibrary[lib.key] = Promise.resolve(byLibrary[lib.key]);
+  }
+  rebuild();
+}
+
+/** Is any artwork installed on this build — or, with `library`, that library's? */
+export function symbolLibraryInstalled(
+  categories: SymbolLibraryCategory[] = loaded,
+  library?: SymbolLibraryKey,
+): boolean {
+  return library ? categories.some((c) => categoryLibrary(c) === library) : categories.length > 0;
 }
 
 export function symbolLibraryUrl(id: string): string {
-  return `${SYMBOL_LIBRARY_BASE}${id}.svg`;
+  const lib = symbolLibraryOf(id);
+  return `${lib.base}${id.slice(lib.prefix.length)}.svg`;
 }
 
 export function findSymbolLibraryEntry(
@@ -152,7 +207,7 @@ function escapeRegExp(s: string): string {
 }
 
 /**
- * Which BHE symbol a device type asks for.
+ * Which library symbol a device type asks for — BHE first, then EN 60617-11.
  *
  * Short abbreviations are anchored (\bpir\b, not /pir/): unanchored they hide inside
  * ordinary words — "aspirating" carries a pir, "patch-panel" an atc — and a switch then
@@ -164,9 +219,12 @@ function escapeRegExp(s: string): string {
  * has always had. That is why every rule may list several names, narrowest first.
  */
 interface AssignmentRule {
+  /** Which library the rule draws from. Absent = BHE. */
+  library?: SymbolLibraryKey;
   /** Matched against the device type, lower-cased. */
   device: RegExp;
-  /** Matched against the category number ("9.1") — the BHE chapter. */
+  /** Matched against the category number ("9.1", "11-13") — the chapter. A category without
+   *  a number ("Architektur") is matched by its label. */
   chapter: RegExp;
   /** Candidate names inside that chapter, best first. */
   names: RegExp[];
@@ -218,6 +276,68 @@ const ASSIGNMENT_RULES: AssignmentRule[] = [
   { device: /water|wasser/, chapter: /^3$/, names: [/wassermelder/] },
   { device: /co.?detector|kohlenmonoxid/, chapter: /^3$/, names: [/gasmelder kohlenmonoxid/] },
   { device: /gas/, chapter: /^3$/, names: [/gasmelder brennbare/, /gasmelder/] },
+
+  // ── EN 60617-11 (QElectroTech) — only after every BHE rule ──
+  // Security devices keep their BHE symbol; these cover what the BHE does not draw. Device
+  // types are kebab-case ("network-switch", "moving-light"), so every pattern is anchored
+  // on "-" or the ends: a bare /switch/ would turn a network switch into a light switch,
+  // and a bare /light/ a moving head into a ceiling luminaire. Loudspeakers, microphones,
+  // wall plates and stage lighting keep the shapes the AV plans have always used.
+  // The data socket before the power socket: "data-socket" also ends in "-socket".
+  {
+    library: "qet",
+    device: /(^|-)(data-socket|data-outlet|network-outlet|rj45-outlet|datendose|netzwerkdose|telecom-outlet|fernmeldesteckdose)($|-)/,
+    chapter: /^11-13$/,
+    names: [/^fernmeldesteckdose/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(socket|outlet|schuko|steckdose)($|-)/,
+    chapter: /^11-13$/,
+    names: [/^schutzkontaktsteckdose$/, /^steckdose, allgemein$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(light-switch|wall-switch|lichtschalter|serienschalter|wechselschalter|kreuzschalter)($|-)/,
+    chapter: /^11-14$/,
+    names: [/^schalter, allgemein$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(push-?button|taster|klingeltaster|doorbell-button)($|-)/,
+    chapter: /^11-14$/,
+    names: [/^taster$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(emergency-light|exit-sign|notleuchte|sicherheitsleuchte|rettungszeichenleuchte)($|-)/,
+    chapter: /^11-15$/,
+    names: [/^sicherheitsleuchte, notleuchte/, /^sicherheitsleuchte/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(downlight|spotlight|spot-light)($|-)/,
+    chapter: /^11-15$/,
+    names: [/^punktleuchte$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(luminaire|leuchte|ceiling-light|wall-light|light-fixture|lamp)($|-)/,
+    chapter: /^11-15$/,
+    names: [/^leuchte, allgemein$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(energy-meter|electricity-meter|power-meter|zaehler|zähler|stromzaehler|stromzähler)($|-)/,
+    chapter: /^Zähler$/,
+    names: [/^wattstundenzähler \(en 60617\)$/, /^wattstundenzähler$/, /^energiezähler$/],
+  },
+  {
+    library: "qet",
+    device: /(^|-)(door-opener|door-strike|tueroeffner|türöffner)($|-)/,
+    chapter: /^11-16$/,
+    names: [/^türöffner$/],
+  },
 ];
 
 export function defaultSymbolLibraryIdFor(
@@ -228,7 +348,8 @@ export function defaultSymbolLibraryIdFor(
   if (!type) return undefined;
   for (const rule of ASSIGNMENT_RULES) {
     if (!rule.device.test(type)) continue;
-    const chapters = categories.filter((c) => rule.chapter.test(c.no));
+    const library = rule.library ?? "bhe";
+    const chapters = categories.filter((c) => categoryLibrary(c) === library && rule.chapter.test(c.no || c.label));
     for (const name of rule.names) {
       for (const category of chapters) {
         const symbol = category.symbols.find((s) => name.test(s.name.toLowerCase()));

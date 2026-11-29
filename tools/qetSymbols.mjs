@@ -43,6 +43,13 @@ const SCOPE = [
   }),
 ];
 
+/** Files in scope that are not plan symbols: these two "Schutzkontaktsteckdose mit
+ *  Abdeckung" draw the socket's inside wiring instead (checked on the contact sheet). */
+const EXCLUDE = new Set([
+  `${HOME}/30_architectural/pc10.elmt`,
+  `${HOME}/30_architectural/pc11.elmt`,
+]);
+
 function slug(s) {
   return s
     .normalize("NFC")
@@ -107,6 +114,7 @@ for (const scope of SCOPE) {
   const files = readdirSync(dir).filter((f) => f.endsWith(".elmt") && statSync(join(dir, f)).isFile()).sort();
   for (const file of files) {
     const rel = `${scope.dir}/${file}`;
+    if (EXCLUDE.has(rel)) continue;
     let result;
     try {
       result = elmtToSvg(readFileSync(join(dir, file), "utf8"));

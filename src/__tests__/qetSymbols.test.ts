@@ -197,7 +197,7 @@ describe("the generated library", () => {
   const symbols = catalog.categories.flatMap((c) => c.symbols);
 
   it("holds the agreed scope: Architektur, Zähler and EN 60617-11 groups 03–17", () => {
-    expect(symbols.length).toBe(213);
+    expect(symbols.length).toBe(211);
     expect(catalog.categories.map((c) => c.no).filter(Boolean)).toEqual(
       Array.from({ length: 15 }, (_, i) => `11-${String(i + 3).padStart(2, "0")}`),
     );

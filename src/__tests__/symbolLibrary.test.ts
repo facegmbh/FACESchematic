@@ -6,6 +6,8 @@
  * rules would otherwise be untested. The stub keeps the CD's real shape: BHE chapter
  * numbers and the German names the files carry.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi } from "vitest";
 import {
   defaultSymbolLibraryIdFor,
@@ -13,6 +15,7 @@ import {
   searchSymbolLibrary,
   symbolLibraryInstalled,
   symbolLibraryName,
+  symbolLibraryOf,
   symbolLibraryUrl,
   type SymbolLibraryCategory,
 } from "../symbolLibrary";
@@ -146,31 +149,123 @@ describe("assigning a symbol to a device type", () => {
   });
 });
 
+/** A fetch stub that answers per catalogue URL, in order. */
+function catalogFetch(answers: Record<string, (() => Response)[]>) {
+  const calls: Record<string, number> = {};
+  return vi.fn(async (url: string) => {
+    const key = Object.keys(answers).find((k) => url.startsWith(k));
+    if (!key) throw new Error(`unexpected fetch ${url}`);
+    const i = calls[key] ?? 0;
+    calls[key] = i + 1;
+    const list = answers[key];
+    return list[Math.min(i, list.length - 1)]();
+  });
+}
+
+const json = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200 });
+const status = (code: number) => () => new Response("", { status: code });
+
 describe("loading from a server that wants a sign-in first", () => {
   it("asks again after a refusal, and keeps the answer once it has one", async () => {
     vi.resetModules();
     const lib = await import("../symbolLibrary");
     const catalog = { categories: [{ id: "c", no: "9.1", label: "Kameras", section: "Video", symbols: [{ id: "c/dome", name: "Fix-Dome" }] }] };
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response("", { status: 401 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(catalog), { status: 200 }));
+    const fetchMock = catalogFetch({
+      "/symbols/bhe/": [status(401), json(catalog)],
+      "/symbols/qet/": [status(404)],
+    });
     vi.stubGlobal("fetch", fetchMock);
     expect(await lib.loadSymbolLibrary()).toEqual([]);
     expect(await lib.loadSymbolLibrary()).toHaveLength(1);
     expect(await lib.loadSymbolLibrary()).toHaveLength(1);
+    // BHE twice (refused, then answered), EN 60617-11 once (404 is an answer).
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    vi.unstubAllGlobals();
+  });
+
+  it("a build without the libraries (404) is asked only once each", async () => {
+    vi.resetModules();
+    const lib = await import("../symbolLibrary");
+    const fetchMock = catalogFetch({ "/symbols/bhe/": [status(404)], "/symbols/qet/": [status(404)] });
+    vi.stubGlobal("fetch", fetchMock);
+    await lib.loadSymbolLibrary();
+    await lib.loadSymbolLibrary();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 
-  it("a build without the library (404) is asked only once", async () => {
+  it("loads EN 60617-11 even while BHE is refused, and tags every category", async () => {
     vi.resetModules();
     const lib = await import("../symbolLibrary");
-    const fetchMock = vi.fn().mockResolvedValue(new Response("", { status: 404 }));
-    vi.stubGlobal("fetch", fetchMock);
-    await lib.loadSymbolLibrary();
-    await lib.loadSymbolLibrary();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const qet = { categories: [{ id: "qet:11-13-steckdosen", no: "11-13", label: "Steckdosen", section: "EN 60617-11", symbols: [{ id: "qet:11-13-steckdosen/en-60617-11-13-04", name: "Schutzkontaktsteckdose" }] }] };
+    vi.stubGlobal("fetch", catalogFetch({ "/symbols/bhe/": [status(401)], "/symbols/qet/": [json(qet)] }));
+    const all = await lib.loadSymbolLibrary();
+    expect(all.map((c) => [c.id, c.library])).toEqual([["qet:11-13-steckdosen", "qet"]]);
+    expect(lib.symbolLibraryInstalled(all, "qet")).toBe(true);
+    expect(lib.symbolLibraryInstalled(all, "bhe")).toBe(false);
+    expect(lib.symbolLibraryName("qet:11-13-steckdosen/en-60617-11-13-04")).toBe("Schutzkontaktsteckdose");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("EN 60617-11 next to BHE", () => {
+  // The real generated catalogue: it is committed, unlike the BHE drawings.
+  const qetCatalog = JSON.parse(
+    readFileSync(join(__dirname, "../../public/symbols/qet/catalog.json"), "utf8"),
+  ) as { categories: SymbolLibraryCategory[] };
+  const QET: SymbolLibraryCategory[] = qetCatalog.categories.map((c) => ({ ...c, library: "qet" as const }));
+  const BOTH = [...CATALOG, ...QET];
+
+  it("serves each id from its own directory, old BHE ids unchanged", () => {
+    expect(symbolLibraryUrl("qet:11-13-steckdosen/en-60617-11-13-04")).toBe("/symbols/qet/11-13-steckdosen/en-60617-11-13-04.svg");
+    expect(symbolLibraryUrl("9-1-kameras/fix-dome")).toBe("/symbols/bhe/9-1-kameras/fix-dome.svg");
+    expect(symbolLibraryOf("qet:x/y").key).toBe("qet");
+    expect(symbolLibraryOf("9-1-kameras/fix-dome").key).toBe("bhe");
+  });
+
+  it("finds and searches across both", () => {
+    expect(findSymbolLibraryEntry("qet:11-14-schalter/en-60617-11-14-01", BOTH)?.category.no).toBe("11-14");
+    expect(searchSymbolLibrary("schutzkontakt", BOTH)[0].name).toBe("Schutzkontaktsteckdose");
+    const kamera = searchSymbolLibrary("kamera", BOTH).map((h) => h.category.library ?? "bhe");
+    expect(kamera).toContain("bhe");
+    expect(kamera).toContain("qet");
+    expect(symbolLibraryInstalled(BOTH, "qet")).toBe(true);
+    expect(symbolLibraryInstalled(CATALOG, "qet")).toBe(false);
+  });
+
+  it("gives installation devices their EN 60617-11 symbol", () => {
+    const idFor = (type: string) => defaultSymbolLibraryIdFor(type, BOTH);
+    expect(idFor("socket")).toBe("qet:11-13-steckdosen/en-60617-11-13-04");
+    expect(idFor("schuko-outlet")).toBe("qet:11-13-steckdosen/en-60617-11-13-04");
+    expect(idFor("data-socket")).toBe("qet:11-13-steckdosen/en-60617-11-13-09");
+    expect(idFor("light-switch")).toBe("qet:11-14-schalter/en-60617-11-14-01");
+    expect(idFor("push-button")).toBe("qet:11-14-schalter/en-60617-11-14-10");
+    expect(idFor("ceiling-light")).toBe("qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-03");
+    expect(idFor("downlight")).toBe("qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-08");
+    expect(idFor("emergency-light")).toBe("qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-11");
+    expect(idFor("energy-meter")).toBe("qet:zaehler/wattheuremetre-08-04-03-en60617");
+    expect(idFor("door-opener")).toBe("qet:11-16-verschiedene-geraete/en-60617-11-16-04");
+  });
+
+  it("keeps BHE first for security devices, even where EN 60617-11 has a drawing", () => {
+    expect(defaultSymbolLibraryIdFor("motion-detector", BOTH)).toBe("1-einbruchmeldetechnik/infrarot-bewegungsmelder");
+    expect(defaultSymbolLibraryIdFor("ip-camera", BOTH)).toBe("9-1-kameras/fix-dome");
+  });
+
+  it("gives no device type the library knows today an EN 60617-11 symbol", () => {
+    // Every type in the bundled library and the built-in devices: none is an installation
+    // device, so none may change. This is the trap the anchoring is for — network-switch,
+    // company-switch, moving-light, led-fixture, knx-dimmer, wall-plate, speaker.
+    const fallback = JSON.parse(readFileSync(join(__dirname, "../deviceLibrary.fallback.json"), "utf8")) as unknown;
+    const list: { deviceType?: string }[] = Array.isArray(fallback) ? fallback : Object.values(fallback as object).flat();
+    const builtIn = readdirSync(join(__dirname, "../devices"))
+      .filter((f) => f.endsWith(".ts"))
+      .flatMap((f) => [...readFileSync(join(__dirname, "../devices", f), "utf8").matchAll(/deviceType: "([^"]+)"/g)].map((m) => m[1]));
+    const types = new Set([...list.map((t) => t.deviceType ?? ""), ...builtIn].filter(Boolean));
+    expect(types.size).toBeGreaterThan(50);
+    for (const type of types) {
+      const id = defaultSymbolLibraryIdFor(type, QET);
+      expect(id, type).toBeUndefined();
+    }
   });
 });

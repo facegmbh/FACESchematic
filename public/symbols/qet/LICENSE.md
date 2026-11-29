@@ -18,5 +18,5 @@ verwenden.
 
 Änderungen gegenüber dem Original (tools/qetSymbols.mjs): aus dem .elmt-Format in SVG
 umgewandelt, auf die gezeichnete Fläche beschnitten, Bezeichnungsfelder (dynamic_text)
-und Anschlusspunkte entfernt. Aufgenommen sind 213 Symbole aus „Haustechnik
+und Anschlusspunkte entfernt. Aufgenommen sind 211 Symbole aus „Haustechnik
 Installation“ (Architektur, Zähler) und EN 60617-11, Gruppen 03–17.

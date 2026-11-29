@@ -438,7 +438,8 @@ export function elmtToSvg(xml) {
   const def = root.children.find((c) => c.tag === "definition");
   if (!def) throw new QetSkip("no <definition>");
   if (def.attrs.type !== "element") throw new QetSkip(`definition type ${def.attrs.type}`);
-  const name = germanName(def);
+  // Some names are broken over lines for QElectroTech's tree view.
+  const name = germanName(def)?.replace(/\s+/g, " ");
   if (!name) throw new QetSkip("no German or English name");
   const description = def.children.find((c) => c.tag === "description");
   if (!description) throw new QetSkip("no <description>");
