@@ -1264,6 +1264,10 @@ export const TOOLS: ToolDef[] = [
           type: ["object", "null"],
           description: "Ceiling microphone: areaM { w, d } (0.5–30 m), minSideM, fixed, maxAreas, dedicatedAreaM, maxTalkerDistanceM, maxMountHeightM.",
         },
+        verteiler: {
+          type: ["object", "null"],
+          description: "DIN-rail device as the Verteilerplan (distribution board diagram) draws it: teBreite (width in TE/SU, 0.5–48) and klemmen [{ name as printed (\"A\", \"A'\", \"L\", \"Bus+\"), seite oben | unten, pos (place from the left, 1-based), funktion L | N | PE | kanal-ein | kanal-aus | bus+ | bus- | eingang | sonstiges, kanal for channel terminals }], kanaele [{ nr, art schliesser | wechsler | dimmer | jalousie | eingang }]. From the datasheet's terminal diagram or the manufacturer's CAD front view; every channel terminal names a channel in kanaele.",
+        },
         productId: { type: "number", description: "Odoo product (product.product id) to link the template to — find it with the Odoo connector's search_records; only when maker and model match or the user says so." },
         allowDuplicate: { type: "boolean", description: "Create even though a template with this maker and model exists — only when the user wants a second one." },
       },
@@ -1320,6 +1324,10 @@ export const TOOLS: ToolDef[] = [
         micCoverage: {
           type: ["object", "null"],
           description: "Ceiling microphone: areaM { w, d } (0.5–30 m), minSideM, fixed, maxAreas, dedicatedAreaM, maxTalkerDistanceM, maxMountHeightM.",
+        },
+        verteiler: {
+          type: ["object", "null"],
+          description: "DIN-rail device as the Verteilerplan (distribution board diagram) draws it: teBreite (width in TE/SU, 0.5–48) and klemmen [{ name as printed (\"A\", \"A'\", \"L\", \"Bus+\"), seite oben | unten, pos (place from the left, 1-based), funktion L | N | PE | kanal-ein | kanal-aus | bus+ | bus- | eingang | sonstiges, kanal for channel terminals }], kanaele [{ nr, art schliesser | wechsler | dimmer | jalousie | eingang }]. From the datasheet's terminal diagram or the manufacturer's CAD front view; every channel terminal names a channel in kanaele.",
         },
         productId: { type: ["number", "null"], description: "Odoo product (product.product id) to link the template to — find it with the Odoo connector's search_records; only when maker and model match or the user says so." },
       },

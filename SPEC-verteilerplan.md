@@ -192,6 +192,29 @@ Zeichnungen. Die gehören zu DDS-CAD.
 - Gilt genauso für Netzteile, IP-Router, Binäreingänge, Dimm- und Jalousieaktoren, Shellys
   und Zeitschaltuhren.
 
+**Gebaut (Task 60b, 29.11.):**
+- **Klemmenbild aus der CAD-Datei des Herstellers.** Jean-Luc: „MDT bietet doch die CADs an.“
+  MDT veröffentlicht je Gerät eine DXF-Frontansicht (Pakete wie `MDT_CAD_AKS.zip`). Auf der
+  Ebene „Klemmen“ stehen die Klemmennamen mit ihrer Lage, die Breite als „4 SU“, im
+  Gerätetext Typ und Name. `src/verteiler/klemmenDxf.ts` liest daraus Breite, Klemmen, Seite,
+  Platz und Kanäle: „A“/„A′“ ergeben Kanal A mit Eingang und Ausgang, ▲/▼ einen
+  Jalousie-Kanal. Geprüft an AKS-0416, AKS-2416, AKU-0416 und AKU-1616. Die Busklemme steht
+  bei MDT nicht als Text in der Datei. Der Import sagt das und nennt alles, was er nur rät.
+  MDT-Dateien kommen nicht ins Repo, der Test baut eine eigene DXF im selben Aufbau.
+- **Darstellung im Plan: logisch, nicht physisch.** Je Kanal ein Kontakt, oben der Eingang,
+  unten der Ausgang, beide mit dem Namen vom Gerät. L, N und PE stehen oben, Bus und Rest
+  unten. So zeigen es EPLAN und DDS-CAD im Stromlaufplan. Wo die Klemmen auf dem Gerät sitzen
+  (beim AKS alle oben), zeigt der Aufbauplan (`verteiler-aufbau`). Die Abgänge beginnen rechts
+  neben dem Kasten.
+- Der Geräte-Editor hat den Abschnitt „Verteiler (Hutschiene)“: „Aus CAD-Datei (DXF)…“,
+  „Standard-Aktor“ mit n Kanälen, Klemmentabelle und eine Vorschau, die mit derselben
+  Layout-Funktion gezeichnet ist wie der Plan.
+- In den Eigenschaften eines Aktors, Netzteils oder ähnlichen Geräts lässt sich ein „Gerät
+  aus der Bibliothek“ wählen, mit Produktbild. Die Kanäle kommen aus dem Klemmenbild,
+  vorhandene Abgänge bleiben am gleichnamigen Kanal.
+- Claude prüft das Feld streng (`templateValidation.ts`) und kennt es aus der
+  Werkzeugbeschreibung und dem Leitfaden.
+
 ## Plan: Layout
 
 `src/verteiler/layout.ts` ist eine reine Funktion `layoutVerteiler(page): VerteilerLayout`. Sie

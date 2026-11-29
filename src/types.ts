@@ -316,6 +316,8 @@ export interface DeviceData {
   speakerLoad?: SpeakerLoadSpec;
   /** Output capability of an amplifier, inherited from the template (see DeviceTemplate.ampLoad). */
   ampLoad?: AmplifierLoadSpec;
+  /** FACE: DIN-rail terminal layout, from the template (Verteilerplan). */
+  verteiler?: VerteilerGeraetSpec;
   /** Device category (e.g. "video", "audio") — meaningful for custom templates and community submissions */
   category?: string;
   showAllPorts?: boolean;
@@ -631,6 +633,28 @@ export interface ConnectionData {
 
 export type ConnectionEdge = Edge<ConnectionData>;
 
+/** FACE: a DIN-rail device as the Verteilerplan draws it (SPEC-verteilerplan.md, „REG-Geräte“):
+ *  its width in TE and its terminals where the device has them, from the datasheet. A KNX
+ *  actuator's channels switch between a channel input and output terminal. */
+export type VerteilerKlemmenFunktion = "L" | "N" | "PE" | "kanal-ein" | "kanal-aus" | "bus+" | "bus-" | "eingang" | "sonstiges";
+
+export interface VerteilerGeraetKlemme {
+  /** As printed on the device: "1", "L", "Bus+", "A1". */
+  name: string;
+  seite: "oben" | "unten";
+  /** Place from the left, 1-based, as on the device. */
+  pos: number;
+  funktion: VerteilerKlemmenFunktion;
+  /** The channel a channel terminal belongs to: "A", "1". */
+  kanal?: string;
+}
+
+export interface VerteilerGeraetSpec {
+  teBreite: number;
+  klemmen: VerteilerGeraetKlemme[];
+  kanaele?: { nr: string; art: "schliesser" | "wechsler" | "dimmer" | "jalousie" | "eingang" }[];
+}
+
 export interface DeviceTemplate {
   id?: string;
   version?: number;
@@ -675,6 +699,8 @@ export interface DeviceTemplate {
   micCoverage?: MicCoverageSpec;
   /** What a detector reaches, off its datasheet. A coverage area on a floorplan starts from it. */
   detection?: DetectionSpec;
+  /** FACE: as a DIN-rail device in the Verteilerplan — TE width and terminal layout. */
+  verteiler?: VerteilerGeraetSpec;
   slots?: SlotDefinition[];
   slotFamily?: string;           // only set on expansion card templates
   powerDrawW?: number;           // Max power consumption in watts

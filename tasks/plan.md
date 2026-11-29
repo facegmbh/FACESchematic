@@ -278,7 +278,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [x] Jean-Luc vergleicht Blatt 2–4 mit dem Vorbild (29.11.: passt; Symbole nicht 1:1 → neu gezeichnet, mehrere Blätter → Task 60)
 
 - [x] Task 60: Blätter A4/A3 mit Spaltenraster 1–8 und Schriftfeld, Schnitt nur zwischen Spalten, Querverweise `/Blatt.Spalte` (Blattrand und fortgesetzte Schienen), Deckblatt, Aktor-Kanäle wie im Vorbild, KNX-Linien; vorher Schaltzeichen im Normstil (Jean-Luc: „nicht 1:1 richtig“)
-- [ ] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild, Geräte-Editor, Prüfung für Claude)
+- [x] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild aus Hersteller-DXF wie MDT, Geräte-Editor mit Vorschau, Auswahl in den Eigenschaften, Prüfung für Claude)
 - [ ] Task 61: einpolig
 - [ ] Task 62: Hand-Änderungen (Ziehen, Abstände, Umbruch, Notizen), Klärpunkte
 - [ ] Task 63: PDF mit Schriftfeld und Deckblatt

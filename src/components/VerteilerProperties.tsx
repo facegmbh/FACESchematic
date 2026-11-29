@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useVorlagen } from "./VerteilerRenderer";
+import { getKnownLibraryTemplates } from "../templateApi";
 import { useSchematicStore } from "../store";
 import type {
   VerteilerAbgang,
@@ -204,6 +206,8 @@ function ElementForm({ page, e, apply, onSelect }: {
           <option value="?">{t("[?] open, to be checked")}</option>
         </select>
       </Zeile>
+
+      {["aktor", "netzteil", "zeitschalter", "stromstoss", "schuetz", "sonstiges"].includes(e.art) && <GeraetAusBibliothek e={e} apply={apply} />}
 
       {e.art === "aktor" ? (
         <Kanaele page={page} e={e} apply={apply} />
@@ -428,6 +432,86 @@ function KnxLinien({ page }: { page: VerteilerPage }) {
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A DIN-rail device from the library — KNX actuator, power supply, Shelly — drawn with its
+ * real terminals once its template carries a terminal layout (Geräte-Editor → Verteiler).
+ * Choosing one takes over its channels; cables already entered stay with the channel of the
+ * same name.
+ */
+function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void }) {
+  const t = useT();
+  const custom = useSchematicStore((s) => s.customTemplates);
+  const vorlage = useVorlagen();
+  const [suche, setSuche] = useState("");
+  const kandidaten = useMemo(() => {
+    const all = [...getKnownLibraryTemplates(), ...custom].filter((x) => x.id && x.verteiler);
+    const q = suche.trim().toLowerCase();
+    return all
+      .filter((x) => !q || `${x.manufacturer ?? ""} ${x.modelNumber ?? ""} ${x.label}`.toLowerCase().includes(q))
+      .slice(0, 50);
+  }, [custom, suche]);
+  const gewaehlt = e.templateId ? vorlage(e.templateId) : undefined;
+
+  const waehle = (id: string) => {
+    if (!id) {
+      apply({ templateId: undefined });
+      return;
+    }
+    const tpl = vorlage(id);
+    const spec = tpl?.verteiler;
+    const patch: Partial<VerteilerElement> = { templateId: id, hersteller: tpl?.manufacturer, artikel: tpl?.modelNumber, teBreite: spec?.teBreite };
+    if (e.art === "aktor" && spec?.kanaele?.length) {
+      const alt = e.kanaele ?? [];
+      patch.kanaele = spec.kanaele.map((k, i) => alt.find((a) => a.nr === k.nr) ?? (alt[i] ? { ...alt[i], nr: k.nr } : { nr: k.nr, abgaenge: [] }));
+    }
+    apply(patch);
+  };
+
+  return (
+    <div className="mt-2 p-1.5 rounded border border-[var(--color-border)]">
+      <div className="font-semibold text-[var(--color-text-heading)]">{t("Device from the library")}</div>
+      {gewaehlt ? (
+        <div className="flex items-start gap-2 mt-1">
+          {gewaehlt.imageUrl && <img src={gewaehlt.imageUrl} alt="" className="w-16 h-16 object-contain bg-white rounded border border-[var(--color-border)]" />}
+          <div className="flex-1 min-w-0">
+            <div className="truncate">{[gewaehlt.manufacturer, gewaehlt.modelNumber].filter(Boolean).join(" ") || gewaehlt.label}</div>
+            <div className="text-[var(--color-text-muted)]">
+              {gewaehlt.verteiler ? t("{n} TE, {k} terminals", { n: gewaehlt.verteiler.teBreite, k: gewaehlt.verteiler.klemmen.length }) : t("no terminal layout in this template")}
+            </div>
+            <button type="button" className="underline text-[var(--color-text-muted)]" onClick={() => waehle("")}>{t("Draw as a symbol again")}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <input
+            className="w-full mt-1 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)]"
+            placeholder={t("Search maker, model …")}
+            value={suche}
+            onChange={(ev) => setSuche(ev.target.value)}
+            aria-label={t("Search device templates")}
+          />
+          {kandidaten.length === 0 ? (
+            <p className="mt-1 text-[var(--color-text-muted)]">
+              {t("No template with a terminal layout yet. Add one in the device editor under “Distribution board”, from the manufacturer's CAD file.")}
+            </p>
+          ) : (
+            <ul className="mt-1 max-h-40 overflow-y-auto">
+              {kandidaten.map((x) => (
+                <li key={x.id}>
+                  <button type="button" className="w-full text-left px-1 py-0.5 hover:bg-[var(--color-surface-hover)] truncate" onClick={() => waehle(x.id!)}>
+                    {[x.manufacturer, x.modelNumber].filter(Boolean).join(" ") || x.label}
+                    <span className="text-[var(--color-text-muted)]"> · {x.verteiler!.teBreite} TE</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -202,3 +202,68 @@ describe("small cases", () => {
     expect(ueberlagerungen(band)).toEqual([]);
   });
 });
+
+describe("REG devices from the library", () => {
+  // Like MDT's AKS-0416.03: channels A … D, "A" in, "A'" out; plus a bus.
+  const spec = {
+    teBreite: 4,
+    klemmen: [
+      ...["A", "B", "C", "D"].flatMap((k, i) => [
+        { name: k, seite: "oben" as const, pos: 2 * i + 1, funktion: "kanal-ein" as const, kanal: k },
+        { name: `${k}'`, seite: "oben" as const, pos: 2 * i + 2, funktion: "kanal-aus" as const, kanal: k },
+      ]),
+      { name: "Bus+", seite: "unten" as const, pos: 1, funktion: "bus+" as const },
+      { name: "Bus-", seite: "unten" as const, pos: 2, funktion: "bus-" as const },
+    ],
+    kanaele: ["A", "B", "C", "D"].map((nr) => ({ nr, art: "schliesser" as const })),
+  };
+  const vorlage = (id: string) => (id === "mdt-aks-0416" ? { id, label: "Schaltaktor 4-fach", deviceType: "knx-actuator", ports: [], modelNumber: "AKS-0416.03", verteiler: spec } : undefined);
+
+  function seite() {
+    const { page, q1 } = klein();
+    const r = elementeHinzufuegen(page, q1, [B16("Licht Halle")]);
+    const kanaele = ["A", "B", "C", "D"].map((nr, i) => ({ nr, abgaenge: i < 2 ? [{ ...lampe(`Halle ${nr}`, String(20 + i)), id: `ab-k${i}` }] : [] }));
+    const r2 = elementeHinzufuegen(r.page, r.ids[0], [{ art: "aktor", system: "knx", pole: "1P", kennwerte: {}, templateId: "mdt-aks-0416", kanaele }]);
+    return { page: r2.page, aktor: r2.ids[0] };
+  }
+
+  it("draws the device as a box with its terminals named as on the device", () => {
+    const { page, aktor } = seite();
+    const band = layoutVerteiler(page, { vorlage });
+    const box = band.kaesten.find((k) => k.elementId === aktor)!;
+    expect(box).toBeTruthy();
+    expect(box.w).toBeCloseTo((4 + 2) * BOX_W);
+    const names = band.texte.filter((t) => t.elementId === aktor).map((t) => t.text);
+    for (const n of ["A", "A'", "D", "D'", "Bus+", "KNX", "AKS-0416.03"]) expect(names, n).toContain(n);
+    // No contact symbol for it: the box replaces the Schaltzeichen.
+    expect(band.symbole.some((s) => s.elementId === aktor)).toBe(false);
+  });
+
+  it("feeds every channel from the circuit breaker and takes each cable from its channel's output", () => {
+    const { page, aktor } = seite();
+    const band = layoutVerteiler(page, { vorlage });
+    const box = band.kaesten.find((k) => k.elementId === aktor)!;
+    const inputs = band.leiter.filter((l) => l.pts.at(-1)!.y === box.y && l.pts.at(-1)!.x > box.x && l.pts.at(-1)!.x < box.x + box.w);
+    expect(inputs.length).toBe(4);
+    const outA = box.x + BOX_W / 2;
+    const fromA = band.leiter.filter((l) => near(l.pts[0].x, outA) && near(l.pts[0].y, box.y + box.h));
+    expect(fromA.length).toBeGreaterThan(0);
+    expect(fromA.every((l) => l.pts.at(-1)!.y === KL_Y)).toBe(true);
+    expect(ueberlagerungen(band)).toEqual([]);
+  });
+
+  it("starts the cables right of the box", () => {
+    const { page, aktor } = seite();
+    const band = layoutVerteiler(page, { vorlage });
+    const box = band.kaesten.find((k) => k.elementId === aktor)!;
+    const cables = band.kaesten.filter((k) => k.abgangId?.startsWith("ab-k"));
+    expect(Math.min(...cables.map((c) => c.x))).toBeGreaterThan(box.x + box.w);
+  });
+
+  it("falls back to the Schaltzeichen without the template", () => {
+    const { page, aktor } = seite();
+    const band = layoutVerteiler(page);
+    expect(band.kaesten.some((k) => k.elementId === aktor && !k.abgangId)).toBe(false);
+    expect(band.symbole.some((s) => s.elementId === aktor)).toBe(true);
+  });
+});

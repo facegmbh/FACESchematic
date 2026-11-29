@@ -128,7 +128,7 @@ const SHORT_TEXT = ["manufacturer", "modelNumber", "shortName"] as const;
 const LONG_TEXT = ["voltage", "installCable", "installNotes"] as const;
 const NUMBERS = ["powerDrawW", "poeBudgetW", "poeDrawW", "unitCost", "heightMm", "widthMm", "depthMm", "weightKg"] as const;
 const LINKS = ["referenceUrl", "imageUrl"] as const;
-const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage"] as const;
+const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage", "verteiler"] as const;
 const FROM_BASE_ONLY = new Set(["slots", "wifi", "planSymbol", "auxiliaryData", "slotFamily", "category", "color", "headerColor", "id", "version"]);
 const PORT_FIELDS = new Set(["id", "label", "signalType", "direction", "connectorType", "section", "multiConnect", "poeDrawW", "notes"]);
 
@@ -235,7 +235,72 @@ function micCoverage(value: unknown): Rec {
   return m;
 }
 
-const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage };
+const KLEMMEN_FUNKTIONEN = ["L", "N", "PE", "kanal-ein", "kanal-aus", "bus+", "bus-", "eingang", "sonstiges"] as const;
+const KANAL_ARTEN = ["schliesser", "wechsler", "dimmer", "jalousie", "eingang"] as const;
+
+/** A DIN-rail device for the Verteilerplan (SPEC-verteilerplan.md, „REG-Geräte“): TE width,
+ *  terminals with side, place and function, channels. Every channel terminal must name a
+ *  channel that exists, and no two terminals share a name or a place. */
+function verteiler(value: unknown): Rec {
+  const v = block(value, "verteiler", {
+    teBreite: (x, f) => num(x, f, 0.5, 48),
+    klemmen: (x, f) => {
+      if (!Array.isArray(x) || x.length === 0 || x.length > 96) fail(`${f} muss eine Liste mit 1 bis 96 Klemmen sein.`);
+      return (x as unknown[]).map((k, i) =>
+        block(k, `${f}[${i}]`, {
+          name: (y, g) => {
+            const t = text(y, g, 12);
+            if (!t) fail(`${g} darf nicht leer sein.`);
+            return t;
+          },
+          seite: (y, g) => {
+            if (y !== "oben" && y !== "unten") fail(`${g} muss oben oder unten sein.`);
+            return y;
+          },
+          pos: (y, g) => num(y, g, 1, 96, true),
+          funktion: (y, g) => {
+            if (!(KLEMMEN_FUNKTIONEN as readonly unknown[]).includes(y)) fail(`${g} muss einer von ${KLEMMEN_FUNKTIONEN.join(", ")} sein.`);
+            return y;
+          },
+          kanal: (y, g) => text(y, g, 8),
+        }),
+      );
+    },
+    kanaele: (x, f) => {
+      if (!Array.isArray(x) || x.length > 64) fail(`${f} muss eine Liste mit höchstens 64 Kanälen sein.`);
+      return (x as unknown[]).map((k, i) =>
+        block(k, `${f}[${i}]`, {
+          nr: (y, g) => text(y, g, 8),
+          art: (y, g) => {
+            if (!(KANAL_ARTEN as readonly unknown[]).includes(y)) fail(`${g} muss einer von ${KANAL_ARTEN.join(", ")} sein.`);
+            return y;
+          },
+        }),
+      );
+    },
+  });
+  if (v.teBreite === undefined || v.klemmen === undefined) fail("verteiler braucht teBreite und klemmen.");
+  const klemmen = v.klemmen as Rec[];
+  const kanaele = new Set(((v.kanaele as Rec[] | undefined) ?? []).map((k) => k.nr));
+  const names = new Set<string>();
+  const places = new Set<string>();
+  for (const k of klemmen) {
+    if (k.name === undefined || k.seite === undefined || k.pos === undefined || k.funktion === undefined) {
+      fail("Jede Klemme braucht name, seite, pos und funktion.");
+    }
+    if (names.has(k.name as string)) fail(`Klemme „${k.name}“ ist doppelt.`);
+    names.add(k.name as string);
+    const place = `${k.seite}:${k.pos}`;
+    if (places.has(place)) fail(`Auf ${k.seite} Platz ${k.pos} sitzen zwei Klemmen.`);
+    places.add(place);
+    const kanalKlemme = k.funktion === "kanal-ein" || k.funktion === "kanal-aus";
+    if (kanalKlemme && !k.kanal) fail(`Klemme „${k.name}“ ist ${k.funktion} und braucht kanal.`);
+    if (k.kanal && !kanaele.has(k.kanal)) fail(`Klemme „${k.name}“ nennt Kanal „${k.kanal}“, den es unter kanaele nicht gibt.`);
+  }
+  return v;
+}
+
+const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage, verteiler };
 
 /** Port fields as given; `full` demands label, signalType and direction (a new port). */
 function portFields(port: Rec, n: number, full: boolean): Rec {

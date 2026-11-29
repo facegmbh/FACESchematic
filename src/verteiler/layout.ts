@@ -14,7 +14,7 @@
  *    terminal, PE from the PE busbar.
  */
 
-import type { VerteilerAbgang, VerteilerElement, VerteilerLeiter, VerteilerPage } from "../types";
+import type { DeviceTemplate, VerteilerAbgang, VerteilerElement, VerteilerGeraetKlemme, VerteilerGeraetSpec, VerteilerLeiter, VerteilerPage } from "../types";
 import {
   EINSPEISUNG,
   findElement,
@@ -330,6 +330,13 @@ function reiheMass(page: VerteilerPage, kids: Kind[], self: Mass, start = 0): Ma
 }
 
 function elementMass(page: VerteilerPage, e: VerteilerElement): Mass {
+  const spec = regSpec(e);
+  if (spec) {
+    const plan = regPlan(spec);
+    const kids = regKinder(e, spec);
+    const right = plan.slots * BOX_W - BOX_W / 2;
+    return reiheMass(page, kids, { left: -LABEL_W, right: right + 1 }, regStart(kids, right));
+  }
   const z = schaltzeichen(rolleFuer(e), "allpolig");
   const kids = kinderVon(page, e);
   return reiheMass(page, kids, symbolMass(z), ersterAnker(e, kids));
@@ -432,6 +439,13 @@ function texteFuerElement(ctx: Ctx, e: VerteilerElement, symX: number, symY: num
     ctx.band.texte.push({ x, y, text: werte, size: TEXT, anchor: "end", elementId: e.id });
     y += TEXT * 1.15;
   }
+  // A device from the library names its model, as the Vorbild names "Shelly".
+  const vorlage = e.templateId ? vorlageFn?.(e.templateId) : undefined;
+  const modell = e.artikel || vorlage?.modelNumber || (vorlage ? vorlage.label : "");
+  if (modell && modell !== e.bezeichnung) {
+    ctx.band.texte.push({ x, y, text: modell, size: TEXT, anchor: "end", elementId: e.id });
+    y += TEXT * 1.15;
+  }
   for (const l of wrap(e.bezeichnung ?? "", 16)) {
     ctx.band.texte.push({ x, y, text: l, size: TEXT, anchor: "end", elementId: e.id });
     y += TEXT * 1.15;
@@ -494,6 +508,11 @@ function setzeAbgang(ctx: Ctx, a: VerteilerAbgang, ax: number, quellen: Quellen,
  * picture goes into ctx.band.
  */
 function setzeElement(ctx: Ctx, e: VerteilerElement, ax: number, y: number, quellen: Quellen, mitKindern = true) {
+  const spec = regSpec(e);
+  if (spec) {
+    setzeReg(ctx, e, spec, ax, y, quellen);
+    return;
+  }
   if (e.art === "aktor" && e.kanaele?.length) {
     setzeAktor(ctx, e, ax, y, quellen);
     return;
@@ -688,6 +707,126 @@ function gruppenLeiter(ctx: Ctx, g: VerteilerElement, parentLeiter: VerteilerLei
   return out;
 }
 
+// ── REG devices from the library (SPEC-verteilerplan.md, „REG-Geräte“) ─────────────────
+// A device whose template carries a terminal layout is drawn as a box with its real
+// terminals, logically as a circuit diagram shows it: per channel a make contact, the
+// channel's input terminal on top and its output underneath, named as on the device; supply
+// terminals (L, N, PE) on top after the channels, bus and other terminals underneath. Where
+// the terminals sit on the device itself belongs to the DIN-rail layout (verteiler-aufbau).
+
+type VorlageFn = (id: string) => DeviceTemplate | undefined;
+/** The template lookup of the running layout; set by layoutVerteiler, synchronous only. */
+let vorlageFn: VorlageFn | undefined;
+
+function regSpec(e: VerteilerElement): VerteilerGeraetSpec | undefined {
+  const spec = e.templateId ? vorlageFn?.(e.templateId)?.verteiler : undefined;
+  return spec && spec.klemmen.length ? spec : undefined;
+}
+
+interface RegSpalte {
+  kanal?: string;
+  oben?: VerteilerGeraetKlemme;
+  unten?: VerteilerGeraetKlemme;
+}
+
+/** Slots of the box: one per channel, then the remaining terminals on their side. */
+function regPlan(spec: VerteilerGeraetSpec): { spalten: RegSpalte[]; obenRest: VerteilerGeraetKlemme[]; untenRest: VerteilerGeraetKlemme[]; slots: number } {
+  const byPos = (a: VerteilerGeraetKlemme, b: VerteilerGeraetKlemme) => (a.seite === b.seite ? 0 : a.seite === "oben" ? -1 : 1) || a.pos - b.pos;
+  const kanaele = spec.kanaele?.map((k) => k.nr) ?? [...new Set(spec.klemmen.map((k) => k.kanal).filter((v): v is string => !!v))];
+  const spalten: RegSpalte[] = kanaele.map((nr) => ({
+    kanal: nr,
+    oben: spec.klemmen.find((k) => k.kanal === nr && k.funktion === "kanal-ein"),
+    unten: spec.klemmen.find((k) => k.kanal === nr && k.funktion === "kanal-aus"),
+  }));
+  const rest = spec.klemmen.filter((k) => !(k.kanal && (k.funktion === "kanal-ein" || k.funktion === "kanal-aus"))).sort(byPos);
+  const obenRest = rest.filter((k) => k.funktion === "L" || k.funktion === "N" || k.funktion === "PE");
+  const untenRest = rest.filter((k) => !obenRest.includes(k));
+  return { spalten, obenRest, untenRest, slots: Math.max(1, spalten.length + Math.max(obenRest.length, untenRest.length)) };
+}
+
+/** The cables of a REG device, in channel order, then its own. */
+function regKinder(e: VerteilerElement, spec: VerteilerGeraetSpec): Kind[] {
+  const out: Kind[] = [];
+  for (const s of regPlan(spec).spalten) {
+    const k = e.kanaele?.find((x) => x.nr === s.kanal);
+    for (const a of k?.abgaenge ?? []) out.push({ typ: "abgang", a });
+  }
+  for (const a of e.abgaenge) out.push({ typ: "abgang", a });
+  return out;
+}
+
+/** The cables start right of the box, so none of their N or PE lines runs through it. */
+function regStart(kids: Kind[], boxRight: number): number {
+  const first = kids[0];
+  return first && first.typ === "abgang" ? boxRight + GAP + 2 - abgangMass(first.a).left : 0;
+}
+
+const REG_H = 16;
+const KNX_STUB = "#2e7d32";
+
+function setzeReg(ctx: Ctx, e: VerteilerElement, spec: VerteilerGeraetSpec, ax: number, y: number, quellen: Quellen) {
+  const plan = regPlan(spec);
+  const x0 = ax - BOX_W / 2;
+  const w = plan.slots * BOX_W;
+  const xAt = (slot: number) => ax + slot * BOX_W;
+  const phase = geschalteteLeiter(ctx.page, e, ctx.ph).find(isPhase) ?? "L1";
+  ctx.band.kaesten.push({ x: x0, y, w, h: REG_H, elementId: e.id, leer: true });
+  texteFuerElement(ctx, e, x0, y);
+  const name = (x: number, yy: number, t: string) =>
+    ctx.band.texte.push({ x, y: yy, text: t, size: 1.4, anchor: "middle", elementId: e.id });
+  const strich = (x1: number, y1: number, x2: number, y2: number, farbe?: string) =>
+    ctx.band.striche.push({ x1, y1, x2, y2, durchgezogen: true, elementId: e.id, farbe });
+
+  // Channels: a make contact each, fed from the element's phase, output underneath.
+  const outs: Pt[] = [];
+  plan.spalten.forEach((s, i) => {
+    const x = xAt(i);
+    strich(x, y, x, y + 5);
+    strich(x - 1.25, y + 6, x, y + 10.5);
+    strich(x, y + 10.5, x, y + REG_H);
+    if (s.oben) name(x + 1.6, y + 2.2, s.oben.name);
+    if (s.unten) name(x + 1.6, y + REG_H - 0.8, s.unten.name);
+    verbinde(ctx, phase, quellen[phase], { x, y }, y - 4);
+    outs.push({ x, y: y + REG_H });
+  });
+  // Supply terminals on top.
+  plan.obenRest.forEach((k, j) => {
+    const x = xAt(plan.spalten.length + j);
+    name(x, y + 2.2, k.name);
+    if (k.funktion === "L") verbinde(ctx, phase, quellen[phase], { x, y }, y - 4);
+    else if (k.funktion === "N") verbinde(ctx, "N", quellen.N, { x, y }, y - 2);
+  });
+  // Bus and the rest underneath; the bus marked as KNX.
+  let knx = false;
+  plan.untenRest.forEach((k, j) => {
+    const x = xAt(plan.spalten.length + j);
+    name(x, y + REG_H - 0.8, k.name);
+    if (k.funktion === "bus+" || k.funktion === "bus-") {
+      strich(x, y + REG_H, x, y + REG_H + 3, KNX_STUB);
+      if (!knx) ctx.band.texte.push({ x: x + 1, y: y + REG_H + 4.6, text: "KNX", size: 1.5, anchor: "start", elementId: e.id });
+      knx = true;
+    }
+  });
+
+  // Cables: each channel's from its output terminal, on a turning row of its own.
+  const kids = regKinder(e, spec);
+  const right = w - BOX_W / 2;
+  const anker = reiheAnker(ctx.page, kids, regStart(kids, right));
+  let n = 0;
+  plan.spalten.forEach((s, i) => {
+    const k = e.kanaele?.find((x) => x.nr === s.kanal);
+    for (const a of k?.abgaenge ?? []) {
+      const q: Quellen = { ...quellen, [phase]: { bus: false, p: outs[i] } };
+      setzeAbgang(ctx, a, ax + anker[n], q, [phase], y + REG_H + 3 + i * 1.8);
+      n++;
+    }
+  });
+  for (const a of e.abgaenge) {
+    setzeAbgang(ctx, a, ax + anker[n], quellen, [phase], y + REG_H + 3);
+    n++;
+  }
+}
+
 // ── KNX ───────────────────────────────────────────────────────────────────────────────
 
 const KNX_GRUEN = "#2e7d32";
@@ -717,7 +856,22 @@ function setzeKnxLinie(ctx: Ctx, linie: VerteilerPage["knxLinien"][number]) {
 
 // ── The whole band ────────────────────────────────────────────────────────────────────
 
-export function layoutVerteiler(page: VerteilerPage): VerteilerBand {
+export interface LayoutOptionen {
+  /** Looks up a device template (REG devices with a terminal layout). Without it, every
+   *  element is drawn with its Schaltzeichen. */
+  vorlage?: (id: string) => DeviceTemplate | undefined;
+}
+
+export function layoutVerteiler(page: VerteilerPage, opts: LayoutOptionen = {}): VerteilerBand {
+  vorlageFn = opts.vorlage;
+  try {
+    return layoutBand(page);
+  } finally {
+    vorlageFn = undefined;
+  }
+}
+
+function layoutBand(page: VerteilerPage): VerteilerBand {
   const ctx: Ctx = {
     page,
     kz: deriveKennzeichen(page),

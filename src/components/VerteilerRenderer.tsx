@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import type { VerteilerPage } from "../types";
 import { useSchematicStore } from "../store";
 import { verteilerBlaetter, type BlattInfo } from "../verteiler/blaetter";
+import { layoutVerteiler } from "../verteiler/layout";
+import { getKnownLibraryTemplates } from "../templateApi";
+import type { DeviceTemplate } from "../types";
 import { verteilerBandSvg } from "../verteiler/svg";
 import { useT } from "../i18n";
 
@@ -30,6 +33,16 @@ export function useBlattInfo(): BlattInfo {
   );
 }
 
+/** Device templates by id — the library and the user's own — for REG devices. */
+export function useVorlagen(): (id: string) => DeviceTemplate | undefined {
+  const custom = useSchematicStore((s) => s.customTemplates);
+  return useMemo(() => {
+    const byId = new Map<string, DeviceTemplate>();
+    for (const t of [...getKnownLibraryTemplates(), ...custom]) if (t.id) byId.set(t.id, t);
+    return (id: string) => byId.get(id);
+  }, [custom]);
+}
+
 /**
  * The generated plan, sheet by sheet as it will print. The layout is a pure function of the
  * page, so this only draws it; a click on a symbol, its text or one of its terminal strips
@@ -38,13 +51,14 @@ export function useBlattInfo(): BlattInfo {
 export default function VerteilerRenderer({ page, selected, onSelect, zoom }: Props) {
   const t = useT();
   const info = useBlattInfo();
+  const vorlage = useVorlagen();
   const result = useMemo(() => {
     try {
-      return { blaetter: verteilerBlaetter(page, info), error: null as string | null };
+      return { blaetter: verteilerBlaetter(page, info, layoutVerteiler(page, { vorlage })), error: null as string | null };
     } catch (e) {
       return { blaetter: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [page, info]);
+  }, [page, info, vorlage]);
   const abgangZuElement = useMemo(() => {
     const m = new Map<string, string>();
     for (const e of page.elemente) {
