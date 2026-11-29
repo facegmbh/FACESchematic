@@ -317,7 +317,8 @@ src/store.ts                         addVerteilerPage, updateVerteilerPage, addV
 src/components/VerteilerPage.tsx     Seite, Toolbar, Sidebar, Renderer, Eigenschaften
 src/migrations.ts                    Schema 50
 src/__tests__/verteilerModel.test.ts, verteilerLayout.test.ts, verteilerStore.test.ts, verteilerPdf.test.ts
-src/__tests__/fixtures/verteiler-beispiel.json   Prüfstein, anonymisiert
+src/__tests__/fixtures/verteilerBeispiel.ts      Prüfstein, anonymisiert (mit den Modell-Funktionen gebaut, Task 58)
+src/verteiler/svg.ts                 Band als SVG (Bildschirm, Sichtprüfung)
 e2e/verteiler.spec.ts
 docs/src/pages(-de)/Verteiler.tsx    Handbuch
 ```
