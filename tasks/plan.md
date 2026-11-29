@@ -256,7 +256,7 @@ Entscheidungen beim Planen:
 - [x] Task 53: Handbuch (Grundriss, de/en: „Normsymbol“, `search_plan_symbols`), `CAPABILITY-MAP.md`
 
 ### Checkpoint L (Freigabe, Push)
-- [ ] Alle Tests grün; Symbole sichtbar ohne Anmeldung und offline
+- [x] Alle Tests grün; Symbole sichtbar ohne Anmeldung und offline (29.11. live: qet 200 ohne Anmeldung, bhe 401, 212 Dateien im Vorab-Cache)
 - [ ] Jean-Luc: echten Grundriss mit Steckdosen, Schaltern, Datendosen belegen, PDF; Claude belegt eine Gruppe über den Connector
 - [ ] Freigabe, Push
 
