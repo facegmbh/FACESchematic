@@ -311,3 +311,36 @@ describe("single-line (einpolig, DIN 18015-1 Bild C.2)", () => {
     expect(ein.length).toBeLessThanOrEqual(all.length);
   });
 });
+
+describe("review fixes", () => {
+  const dreiphasig = () => createVerteilerPage("verteiler-1", "UV");
+
+  it("draws a 2-pole contactor and switch on two phases, not on L and N", () => {
+    const r = elementeHinzufuegen(dreiphasig(), EINSPEISUNG, [
+      { art: "schuetz", pole: "2P", kennwerte: {} },
+      { art: "schalter", pole: "2P", kennwerte: {} },
+      { art: "schuetz", pole: "1P+N", kennwerte: {} },
+    ]);
+    const rolle = (id: string) => layoutVerteiler(r.page).symbole.find((s) => s.elementId === id)?.rolle;
+    expect(r.ids.map(rolle)).toEqual(["schuetz-2pp", "schalter-hand-2pp", "schuetz-2p"]);
+  });
+
+  it("keeps a group's Schaltzeichen and busbar when it carries a library template", () => {
+    const vorlage = () => ({ label: "", deviceType: "knx-actuator", ports: [], verteiler: { teBreite: 4, klemmen: [], kanaele: [] } }) as never;
+    const fi = elementeHinzufuegen(dreiphasig(), EINSPEISUNG, [{ art: "fi", pole: "3P+N", kennwerte: {}, templateId: "irgendwas" }]);
+    const r = elementeHinzufuegen(fi.page, fi.ids[0], [{ art: "ls", pole: "1P", kennwerte: {} }]);
+    const band = layoutVerteiler(r.page, { vorlage });
+    expect(band.symbole.find((s) => s.elementId === fi.ids[0])?.rolle).toBe("fi-4p");
+    expect(band.kaesten.some((k) => k.elementId === fi.ids[0] && !k.gestrichelt)).toBe(false);
+  });
+
+  it("escapes quotes in ids written into attributes", () => {
+    const r = elementeHinzufuegen(dreiphasig(), EINSPEISUNG, [{ art: "ls", pole: "1P", kennwerte: {} }]);
+    const band = layoutVerteiler(r.page);
+    const s = band.symbole.find((x) => x.elementId === r.ids[0])!;
+    s.elementId = `x" onmouseover="alert(1)`;
+    const svg = verteilerBandSvg(band);
+    expect(svg).not.toContain(`" onmouseover="`);
+    expect(svg).toContain("x&quot; onmouseover=&quot;alert(1)");
+  });
+});

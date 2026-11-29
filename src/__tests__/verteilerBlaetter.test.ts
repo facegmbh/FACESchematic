@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { VerteilerPage } from "../types";
 import { blattMasse, RAND, spalteBei, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
 import { layoutVerteiler } from "../verteiler/layout";
-import { kennzeichen } from "../verteiler/model";
+import { kennzeichen, planOrdnung } from "../verteiler/model";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 
 const INFO: BlattInfo = { firma: "FACE Communication Equipment GmbH", projekt: "Beispiel UV", adresse: "Musterstraße 1\n12345 Musterstadt", datum: "2026-11-29" };
@@ -160,5 +160,15 @@ describe("notes and open points on the sheets", () => {
     };
     const marks = plan(verteilerBlaetter(page, INFO)).flatMap((b) => b.inhalt.texte.filter((t) => t.klaerung));
     expect(marks.map((m) => m.text).sort()).toEqual(["[?]", "[P]"]);
+  });
+});
+
+describe("space before the first element (review)", () => {
+  it("does not push the supply off the first sheet", () => {
+    const page = verteilerBeispiel();
+    const first = planOrdnung(page)[0];
+    const weit: VerteilerPage = { ...page, layout: { ...page.layout, abstandVorMm: { [first.id]: 200 } } };
+    const erstes = plan(verteilerBlaetter(weit, INFO))[0];
+    expect(erstes.inhalt.symbole.some((s) => s.rolle === "einspeisung-pfeil")).toBe(true);
   });
 });

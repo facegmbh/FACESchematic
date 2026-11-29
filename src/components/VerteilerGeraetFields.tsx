@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { VerteilerGeraetKlemme, VerteilerGeraetSpec, VerteilerPage } from "../types";
 import { useT } from "../i18n";
 import { FUNKTIONEN, klemmenbildAusDxf, standardAktor } from "../verteiler/klemmenDxf";
@@ -67,6 +67,22 @@ export default function VerteilerGeraetFields({ spec, onChange, onModel }: Props
     onChange({ ...spec, klemmen: spec.klemmen.map((k, j) => (j === i ? { ...k, ...patch } : k)) });
   };
   const kanalNr = spec?.kanaele?.map((k) => k.nr) ?? [];
+  // The channel list is typed as text ("A, B, C") and taken over on Enter or leaving the
+  // field — parsed per keystroke, the separator just typed would vanish.
+  const kanalText = kanalNr.join(", ");
+  const [kanaeleRoh, setKanaeleRoh] = useState(kanalText);
+  useEffect(() => setKanaeleRoh(kanalText), [kanalText]);
+  const kanaeleUebernehmen = () => {
+    if (!spec) return;
+    const nrs = [...new Set(kanaeleRoh.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean))];
+    if (nrs.join(", ") === kanalText) return setKanaeleRoh(kanalText);
+    onChange({
+      ...spec,
+      kanaele: nrs.map((nr) => spec.kanaele?.find((k) => k.nr === nr) ?? { nr, art: "schliesser" }),
+      // A terminal of a channel that is gone belongs to no channel.
+      klemmen: spec.klemmen.map((k) => (k.kanal && !nrs.includes(k.kanal) ? { ...k, kanal: undefined } : k)),
+    });
+  };
 
   return (
     <div className="mt-3 text-xs" data-testid="verteiler-geraet">
@@ -103,10 +119,11 @@ export default function VerteilerGeraetFields({ spec, onChange, onModel }: Props
             <span className="text-[var(--color-text-muted)] ml-2">{t("Channels")}</span>
             <input
               className={`${inp} flex-1`}
-              value={kanalNr.join(", ")}
-              onChange={(e) => {
-                const nrs = e.target.value.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
-                onChange({ ...spec, kanaele: nrs.map((nr) => spec.kanaele?.find((k) => k.nr === nr) ?? { nr, art: "schliesser" }) });
+              value={kanaeleRoh}
+              onChange={(e) => setKanaeleRoh(e.target.value)}
+              onBlur={kanaeleUebernehmen}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") kanaeleUebernehmen();
               }}
               aria-label={t("Channels, e.g. A, B, C, D")}
               placeholder="A, B, C, D"

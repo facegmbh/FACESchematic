@@ -149,3 +149,30 @@ test("hand changes in the plan: drag a circuit, drag its label, put and move a n
   expect(n1.xMm).toBeGreaterThan(n0.xMm + 10);
   expect(n1.yMm).toBeCloseTo(n0.yMm, 0);
 });
+
+test("space and a sheet break only for elements on a busbar", async ({ page }) => {
+  await page.getByRole("button", { name: "⚡+" }).click();
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();
+  await sidebar.getByRole("button", { name: /^\+ (MCB|LS)$/ }).click();
+  const props = page.getByTestId("verteiler-properties");
+  await expect(props.getByLabel(/Space before|Abstand davor/)).toBeVisible();
+  await sidebar.getByRole("button", { name: /^\+ (Contactor|Schütz)$/ }).click();
+  await expect(sidebar.getByRole("treeitem")).toHaveCount(4);
+  await expect(props.getByText(/In the plan|Im Plan/)).toBeVisible();
+  await expect(props.getByLabel(/Space before|Abstand davor/)).toHaveCount(0);
+});
+
+test("the device editor takes a channel list typed key by key", async ({ page }) => {
+  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
+  await page.locator(".react-flow__node").first().dblclick({ force: true });
+  await page.locator("summary").filter({ hasText: /Distribution board \(DIN rail\)|Verteiler \(Hutschiene\)/ }).click();
+  const geraet = page.getByTestId("verteiler-geraet");
+  await geraet.getByRole("button", { name: /Standard actuator|Standard-Aktor/ }).click();
+  const feld = geraet.getByLabel(/Channels, e\.g\.|Kanäle, z\. B\./);
+  await feld.fill("");
+  await feld.pressSequentially("A, B, C");
+  await feld.press("Tab");
+  await expect(feld).toHaveValue("A, B, C");
+  await expect(geraet.getByLabel(/^(Channel|Kanal)$/).first().locator("option")).toHaveCount(4);
+});

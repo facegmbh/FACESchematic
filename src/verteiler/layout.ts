@@ -17,8 +17,8 @@
 import type { DeviceTemplate, VerteilerAbgang, VerteilerElement, VerteilerGeraetKlemme, VerteilerGeraetSpec, VerteilerLeiter, VerteilerPage } from "../types";
 import {
   EINSPEISUNG,
-  findElement,
   geschalteteLeiter,
+  isGruppe,
   kennzeichen as deriveKennzeichen,
   kinder,
   phasen as derivePhasen,
@@ -26,6 +26,7 @@ import {
   phasenZahl,
   potentiale as derivePotentiale,
   type Potentiale,
+  REG_ARTEN,
   schaltetN,
 } from "./model";
 import { anschluesse, hatSchaltzeichen, schaltzeichen, type Schaltzeichen, type SchaltzeichenTerminal } from "./schaltzeichen";
@@ -191,9 +192,9 @@ export function rolleFuer(e: VerteilerElement): string {
     case "zaehler":
       return phasenZahl(p) === 3 ? "zaehler-3pn" : "zaehler";
     case "schuetz":
-      return p === "1P" ? "schuetz-1p" : phasenZahl(p) === 1 || p === "2P" ? "schuetz-2p" : schaltetN(p) ? "schuetz-4p" : "schuetz-3p";
+      return p === "1P" ? "schuetz-1p" : p === "1P+N" ? "schuetz-2p" : p === "2P" ? "schuetz-2pp" : schaltetN(p) ? "schuetz-4p" : "schuetz-3p";
     case "schalter":
-      return phasenZahl(p) === 1 ? (p === "1P" ? "schalter-hand-1p" : "schalter-hand-2p") : "hs-3p";
+      return p === "1P" ? "schalter-hand-1p" : p === "1P+N" ? "schalter-hand-2p" : p === "2P" ? "schalter-hand-2pp" : schaltetN(p) ? "hs-4p" : "hs-3p";
     case "stromstoss":
       return "kontakt-no";
     case "zeitschalter":
@@ -272,13 +273,6 @@ function leiterFuer(page: VerteilerPage, e: VerteilerElement, ph: Map<string, Ph
   return undefined;
 }
 
-function isGruppe(page: VerteilerPage, e: VerteilerElement): boolean {
-  const verteilend = ["sicherung", "fi", "sls", "hauptschalter", "zaehler"].includes(e.art);
-  if (!verteilend || kinder(page, e.id).length === 0) return false;
-  if (e.parentId === EINSPEISUNG) return true;
-  const parent = findElement(page, e.parentId);
-  return !!parent && isGruppe(page, parent);
-}
 
 // ── Text ──────────────────────────────────────────────────────────────────────────────
 
@@ -792,6 +786,8 @@ type VorlageFn = (id: string) => DeviceTemplate | undefined;
 let vorlageFn: VorlageFn | undefined;
 
 function regSpec(e: VerteilerElement): VerteilerGeraetSpec | undefined {
+  // Only devices in a column: a group (FI, fuse …) keeps its Schaltzeichen and its busbar.
+  if (!REG_ARTEN.has(e.art)) return undefined;
   const spec = e.templateId ? vorlageFn?.(e.templateId)?.verteiler : undefined;
   return spec && spec.klemmen.length ? spec : undefined;
 }

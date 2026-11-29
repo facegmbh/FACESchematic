@@ -11,6 +11,7 @@
 
 import type {
   VerteilerAbgang,
+  VerteilerAktorKanal,
   VerteilerElement,
   VerteilerElementArt,
   VerteilerLeiter,
@@ -138,6 +139,25 @@ export function unterbaum(page: VerteilerPage, id: string): Set<string> {
   return out;
 }
 
+/** Does the element feed a busbar of its own (a Vorsicherung or FI with circuits behind it)? */
+export function isGruppe(page: VerteilerPage, e: VerteilerElement): boolean {
+  const verteilend = ["sicherung", "fi", "sls", "hauptschalter", "zaehler"].includes(e.art);
+  if (!verteilend || kinder(page, e.id).length === 0) return false;
+  if (e.parentId === EINSPEISUNG) return true;
+  const parent = findElement(page, e.parentId);
+  return !!parent && isGruppe(page, parent);
+}
+
+/** Does it hang from a busbar — a column of the plan, which can get space or a sheet break before it? */
+export function aufSchiene(page: VerteilerPage, e: VerteilerElement): boolean {
+  if (e.parentId === EINSPEISUNG) return true;
+  const parent = findElement(page, e.parentId);
+  return !!parent && isGruppe(page, parent);
+}
+
+/** The kinds of element that can be a library device with a terminal layout. */
+export const REG_ARTEN: ReadonlySet<VerteilerElementArt> = new Set<VerteilerElementArt>(["aktor", "netzteil", "zeitschalter", "stromstoss", "schuetz", "sonstiges"]);
+
 // ── Poles and phases ──────────────────────────────────────────────────────────────────
 
 /** How many phase conductors an element with these poles switches. */
@@ -150,6 +170,12 @@ export function phasenZahl(pole: VerteilerPole): 1 | 2 | 3 {
 /** Does it switch the neutral too? */
 export function schaltetN(pole: VerteilerPole): boolean {
   return pole === "1P+N" || pole === "3P+N" || pole === "4P";
+}
+
+/** Fed by a single-phase element (a switch behind an LS): it takes that element's phase. */
+function einphasigGespeist(page: VerteilerPage, e: VerteilerElement): boolean {
+  const parent = e.parentId === EINSPEISUNG ? undefined : findElement(page, e.parentId);
+  return !!parent && phasenZahl(parent.pole) === 1;
 }
 
 /** How many phases are available behind `parentId`. */
@@ -183,10 +209,11 @@ export function phasen(page: VerteilerPage): Map<string, Phase> {
       out.set(e.id, out.get(parent.id) ?? "L1");
       continue;
     }
+    // In turn over the phases the feeder really carries: behind a 2-pole element L1 and L2.
     const key = parent?.id ?? EINSPEISUNG;
     const n = turn.get(key) ?? 0;
     turn.set(key, n + 1);
-    out.set(e.id, PHASEN[n % 3]);
+    out.set(e.id, PHASEN[n % phasenHinter(page, key)]);
   }
   return out;
 }
@@ -369,6 +396,9 @@ export function pruefen(page: VerteilerPage): Befund[] {
     }
     const why = parentFehler(page, e.parentId, e.pole, e.id);
     if (why) out.push({ elementId: e.id, text: why });
+    else if (e.phase && phasenZahl(e.pole) === 1 && !einphasigGespeist(page, e) && PHASEN.indexOf(e.phase) >= phasenHinter(page, e.parentId)) {
+      out.push({ elementId: e.id, text: `${e.phase} kommt hier nicht an: davor stehen nur ${phasenHinter(page, e.parentId)} Phasen.` });
+    }
   }
   const seenKz = new Map<string, string>();
   for (const e of page.elemente) {
@@ -390,6 +420,37 @@ export function pruefen(page: VerteilerPage): Befund[] {
     }
   }
   return out;
+}
+
+/**
+ * The patch for another kind of element: an actuator's channel cables become the element's
+ * own when it stops being an actuator, and a library device goes when the new kind cannot be one.
+ */
+export function artWechsel(e: VerteilerElement, art: VerteilerElementArt): Partial<VerteilerElement> {
+  const patch: Partial<VerteilerElement> = { art };
+  if (art !== "aktor" && e.kanaele?.length) {
+    patch.abgaenge = [...e.abgaenge, ...e.kanaele.flatMap((k) => k.abgaenge)];
+    patch.kanaele = undefined;
+  }
+  if (e.templateId && !REG_ARTEN.has(art)) {
+    patch.templateId = undefined;
+    patch.teBreite = undefined;
+    patch.hersteller = undefined;
+    patch.artikel = undefined;
+  }
+  return patch;
+}
+
+/**
+ * The channels of a library device, keeping what the element had: a channel of the same
+ * name, else the next one not taken (positions as on the old device). Cables of channels
+ * the device does not have are given back, for the element to keep.
+ */
+export function kanaeleUebernehmen(alt: VerteilerAktorKanal[], nrs: string[]): { kanaele: VerteilerAktorKanal[]; uebrig: VerteilerAbgang[] } {
+  const frei = alt.filter((a) => !nrs.includes(a.nr));
+  let i = 0;
+  const kanaele = nrs.map((nr) => alt.find((a) => a.nr === nr) ?? (i < frei.length ? { ...frei[i++], nr } : { nr, abgaenge: [] }));
+  return { kanaele, uebrig: frei.slice(i).flatMap((k) => k.abgaenge) };
 }
 
 // ── Edits ─────────────────────────────────────────────────────────────────────────────

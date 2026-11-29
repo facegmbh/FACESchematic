@@ -53,9 +53,9 @@ keinen gespeicherten Plan.
 | `sich-1p`, `sich-3p`, `sich-3pn` | Schmelzsicherung, Sicherungstrenner (NH, Neozed) | ja | ja | `…/10_fuses` |
 | `spd-3pn`, `spd-1pn` | Überspannungsschutz | ja | ja | `…/90_overvoltage_protections` |
 | `zaehler` | Wattstundenzähler | ja | ja | `500_home_installation/40_meters` (EN 60617) |
-| `schuetz-1p` … `schuetz-4p`, `schuetz-spule` | Schütz, Hauptkontakte und Spule | ja | ja | `310_relays_contactors_contacts` |
+| `schuetz-1p` … `schuetz-4p`, `schuetz-2pp`, `schuetz-spule` | Schütz, Hauptkontakte und Spule (`-2p` schaltet L und N, `-2pp` zwei Außenleiter) | ja | ja | `310_relays_contactors_contacts` |
 | `kontakt-no`, `kontakt-nc`, `kontakt-wechsler` | Schließer, Öffner, Wechsler (Kanal eines Aktors, Shelly, Relais) | ja | — | ebenda |
-| `schalter-hand-1p`, `schalter-hand-2p`, `schalter-hand-3p` | Schalter mit Handbetätigung (`-S1`, `-S4` im Vorbild) | ja | ja | `380_signaling_operating/25_lever_switches` |
+| `schalter-hand-1p`, `schalter-hand-2p`, `schalter-hand-2pp`, `schalter-hand-3p` | Schalter mit Handbetätigung (`-S1`, `-S4` im Vorbild; `-2p` L und N, `-2pp` zwei Außenleiter) | ja | ja | `380_signaling_operating/25_lever_switches` |
 | `einspeisung-pfeil` | Anschlusspfeil der Zuleitung (L1 … PE im Vorbild) | ja | ja | eigene Zeichnung |
 | `stromstoss` | Stromstoßschalter | ja | — | ebenda |
 | `zeitschalter` | Zeitschaltuhr | ja | — | `390_sensors_instruments/60_timers` |

@@ -285,6 +285,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [x] Task 64: Handbuch „Verteiler“ (de/en, Navigation, Suchindex), Capability-Map; E2E (3 Tests: anlegen, Prüfstein mit PDF-Download, Hand-Änderungen)
 
 ### Checkpoint M (Freigabe, Push)
+- [x] Code-Review vor der Freigabe (29.11.): 10 Befunde, alle behoben mit Tests — erstes Blatt unabhängig vom Abstand der ersten Spalte, Phasen hinter 2P nur L1/L2 (Prüfung meldet L3), Kanalliste im Geräte-Editor erst bei Enter/Verlassen, Gruppen bleiben Schaltzeichen auch mit Vorlage, Kanal-Übernahme ohne Doppelbelegung (übrige Abgänge ans Element), 2P-Schütz und -Schalter auf zwei Außenleitern (`schuetz-2pp`, `schalter-hand-2pp`), Attribut-Escaping im SVG, Art-Wechsel räumt Kanäle und Vorlage auf, Plan zieht die Bibliothek nach dem Laden nach, Abstand/Blattumbruch nur für Spalten an der Schiene
 - [ ] Alle Tests und `tsc -b` grün; Prüfstein komplett, PDF neben dem Vorbild ohne fehlende Information
 - [ ] Jean-Luc legt einen echten Verteiler an und speichert ihn in Odoo
 - [ ] Freigabe, Push auf master

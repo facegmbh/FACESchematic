@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DeviceTemplate, VerteilerPage } from "../types";
 import { useSchematicStore } from "../store";
 import { verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
 import { layoutVerteiler } from "../verteiler/layout";
 import { findElement, kinder, VerteilerFehler } from "../verteiler/model";
-import { getKnownLibraryTemplates } from "../templateApi";
+import { fetchTemplates, getKnownLibraryTemplates } from "../templateApi";
 import { verteilerBandSvg } from "../verteiler/svg";
 import { useT } from "../i18n";
 
@@ -43,13 +43,32 @@ export function useBlattInfo(): BlattInfo {
 }
 
 /** Device templates by id — the library and the user's own — for REG devices. */
+/** Counts up once the central library has loaded: a plan opened first (a project from a
+ *  file, offline start) is drawn again with the library's terminal layouts then. */
+export function useBibliothekStand(): number {
+  const [stand, setStand] = useState(0);
+  useEffect(() => {
+    let aktiv = true;
+    fetchTemplates()
+      .then(() => aktiv && setStand((n) => n + 1))
+      .catch(() => {});
+    return () => {
+      aktiv = false;
+    };
+  }, []);
+  return stand;
+}
+
 export function useVorlagen(): (id: string) => DeviceTemplate | undefined {
   const custom = useSchematicStore((s) => s.customTemplates);
+  const stand = useBibliothekStand();
   return useMemo(() => {
     const byId = new Map<string, DeviceTemplate>();
     for (const t of [...getKnownLibraryTemplates(), ...custom]) if (t.id) byId.set(t.id, t);
     return (id: string) => byId.get(id);
-  }, [custom]);
+    // `stand` counts up when the central library has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [custom, stand]);
 }
 
 type Zug =

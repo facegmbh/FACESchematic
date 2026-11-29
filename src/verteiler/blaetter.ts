@@ -78,7 +78,8 @@ export function spalteBei(x: number, w: number): number {
 
 /** Where the band is cut: sheet start offsets in band x. */
 function schnitte(band: VerteilerBand, page: VerteilerPage, nutzbar: number): number[] {
-  const starts = [Math.max(0, (band.spalten[0]?.x1 ?? 0) - 30)];
+  // The first sheet starts left of the supply, whatever space the first column was given.
+  const starts = [8];
   const umbruch = new Set(page.layout.umbruchVor ?? []);
   let firstOnSheet = true;
   for (const c of band.spalten) {

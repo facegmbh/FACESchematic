@@ -136,6 +136,7 @@ export const DE_VERTEILER: Record<string, string> = {
   "Space before (mm)": "Abstand davor (mm)",
   "New sheet before this element": "Neues Blatt vor diesem Element",
   "Put the label back": "Beschriftung zurücksetzen",
+  "{n} cables of channels the device does not have are now the element's own cables.": "{n} Abgänge von Kanälen, die das Gerät nicht hat, hängen jetzt direkt am Element.",
   "Drag a symbol in the plan to move the circuit, drag its text to move the label.":
     "Im Plan ein Zeichen ziehen, um den Stromkreis zu verschieben; den Text ziehen, um die Beschriftung zu verschieben.",
   "Note on sheet {n}": "Notiz auf Blatt {n}",

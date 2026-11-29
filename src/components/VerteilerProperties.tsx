@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useVorlagen } from "./VerteilerRenderer";
+import { useBibliothekStand, useVorlagen } from "./VerteilerRenderer";
 import { getKnownLibraryTemplates } from "../templateApi";
 import { useSchematicStore } from "../store";
 import type {
@@ -11,7 +11,20 @@ import type {
   VerteilerPole,
 } from "../types";
 import { useT } from "../i18n";
-import { findElement, kennzeichen, nextId, phasen, phasenSummen, phasenZahl, pruefen, VerteilerFehler } from "../verteiler/model";
+import {
+  artWechsel,
+  aufSchiene,
+  findElement,
+  kanaeleUebernehmen,
+  kennzeichen,
+  nextId,
+  phasen,
+  phasenSummen,
+  phasenZahl,
+  pruefen,
+  REG_ARTEN,
+  VerteilerFehler,
+} from "../verteiler/model";
 import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
 
 interface Props {
@@ -149,7 +162,7 @@ function ElementForm({ page, e, apply, onSelect }: {
         </span>
       </div>
       <Zeile label={t("Kind")}>
-        <select className={sel} value={e.art} onChange={(ev) => apply({ art: ev.target.value as VerteilerElementArt })}>
+        <select className={sel} value={e.art} onChange={(ev) => apply(artWechsel(e, ev.target.value as VerteilerElementArt))}>
           {ARTEN.map((a) => <option key={a} value={a}>{artName(t, a)}</option>)}
         </select>
         <select className={sel} value={e.pole} onChange={(ev) => apply({ pole: ev.target.value as VerteilerPole })} aria-label={t("Poles")}>
@@ -218,7 +231,7 @@ function ElementForm({ page, e, apply, onSelect }: {
         </select>
       </Zeile>
 
-      {["aktor", "netzteil", "zeitschalter", "stromstoss", "schuetz", "sonstiges"].includes(e.art) && <GeraetAusBibliothek e={e} apply={apply} />}
+      {REG_ARTEN.has(e.art) && <GeraetAusBibliothek e={e} apply={apply} />}
 
       {e.art === "aktor" ? (
         <Kanaele page={page} e={e} apply={apply} />
@@ -456,7 +469,9 @@ function KnxLinien({ page }: { page: VerteilerPage }) {
 function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void }) {
   const t = useT();
   const custom = useSchematicStore((s) => s.customTemplates);
+  const addToast = useSchematicStore((s) => s.addToast);
   const vorlage = useVorlagen();
+  const stand = useBibliothekStand();
   const [suche, setSuche] = useState("");
   const kandidaten = useMemo(() => {
     const all = [...getKnownLibraryTemplates(), ...custom].filter((x) => x.id && x.verteiler);
@@ -464,7 +479,9 @@ function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch:
     return all
       .filter((x) => !q || `${x.manufacturer ?? ""} ${x.modelNumber ?? ""} ${x.label}`.toLowerCase().includes(q))
       .slice(0, 50);
-  }, [custom, suche]);
+    // `stand` counts up when the central library has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [custom, suche, stand]);
   const gewaehlt = e.templateId ? vorlage(e.templateId) : undefined;
 
   const waehle = (id: string) => {
@@ -476,8 +493,12 @@ function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch:
     const spec = tpl?.verteiler;
     const patch: Partial<VerteilerElement> = { templateId: id, hersteller: tpl?.manufacturer, artikel: tpl?.modelNumber, teBreite: spec?.teBreite };
     if (e.art === "aktor" && spec?.kanaele?.length) {
-      const alt = e.kanaele ?? [];
-      patch.kanaele = spec.kanaele.map((k, i) => alt.find((a) => a.nr === k.nr) ?? (alt[i] ? { ...alt[i], nr: k.nr } : { nr: k.nr, abgaenge: [] }));
+      const { kanaele, uebrig } = kanaeleUebernehmen(e.kanaele ?? [], spec.kanaele.map((k) => k.nr));
+      patch.kanaele = kanaele;
+      if (uebrig.length) {
+        patch.abgaenge = [...e.abgaenge, ...uebrig];
+        addToast(t("{n} cables of channels the device does not have are now the element's own cables.", { n: uebrig.length }), "info");
+      }
     }
     apply(patch);
   };
@@ -531,6 +552,7 @@ function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch:
  *  its label moved (SPEC-verteilerplan.md, „Hand-Änderungen“). */
 function Darstellung({ page, e }: { page: VerteilerPage; e: VerteilerElement }) {
   const t = useT();
+  const spalte = aufSchiene(page, e);
   const setLayout = useSchematicStore((s) => s.setVerteilerLayout);
   const abstand = page.layout.abstandVorMm?.[e.id] ?? 0;
   const umbruch = page.layout.umbruchVor?.includes(e.id) ?? false;
@@ -544,21 +566,25 @@ function Darstellung({ page, e }: { page: VerteilerPage; e: VerteilerElement }) 
   return (
     <div className="mt-3 pt-2 border-t border-[var(--color-border)]">
       <div className="font-semibold text-[var(--color-text-heading)]">{t("In the plan")}</div>
-      <Zeile label={t("Space before")}>
-        <Feld label={t("Space before (mm)")} type="number" value={abstand ? String(abstand) : ""} placeholder="0" onCommit={(v) => setAbstand(Math.max(0, Math.min(200, Number(v.replace(",", ".")) || 0)))} className="w-16" />
-        <span className="self-center">mm</span>
-      </Zeile>
-      <label className="flex items-center gap-2 py-0.5">
-        <input
-          type="checkbox"
-          checked={umbruch}
-          onChange={(ev) => {
-            const cur = page.layout.umbruchVor ?? [];
-            setLayout(page.id, { umbruchVor: ev.target.checked ? [...cur, e.id] : cur.filter((x) => x !== e.id) });
-          }}
-        />
-        {t("New sheet before this element")}
-      </label>
+      {spalte && (
+        <>
+          <Zeile label={t("Space before")}>
+            <Feld label={t("Space before (mm)")} type="number" value={abstand ? String(abstand) : ""} placeholder="0" onCommit={(v) => setAbstand(Math.max(0, Math.min(200, Number(v.replace(",", ".")) || 0)))} className="w-16" />
+            <span className="self-center">mm</span>
+          </Zeile>
+          <label className="flex items-center gap-2 py-0.5">
+            <input
+              type="checkbox"
+              checked={umbruch}
+              onChange={(ev) => {
+                const cur = page.layout.umbruchVor ?? [];
+                setLayout(page.id, { umbruchVor: ev.target.checked ? [...cur, e.id] : cur.filter((x) => x !== e.id) });
+              }}
+            />
+            {t("New sheet before this element")}
+          </label>
+        </>
+      )}
       {versatz && (
         <button
           type="button"

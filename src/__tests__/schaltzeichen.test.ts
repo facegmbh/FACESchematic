@@ -19,9 +19,9 @@ const ROLLEN: Record<string, boolean> = {
   "ls-1p": true, "ls-1pn": true, "ls-2p": true, "ls-3p": true, "ls-3pn": true, "sls-3p": true,
   "fi-2p": true, "fi-4p": true, "fils-1pn": true, "hs-3p": true, "hs-4p": true,
   "sich-1p": true, "sich-3p": true, "sich-3pn": true, "spd-1pn": true, "spd-3pn": true, zaehler: true, "zaehler-3pn": true,
-  "schuetz-1p": true, "schuetz-2p": true, "schuetz-3p": true, "schuetz-4p": true, "schuetz-spule": false,
+  "schuetz-1p": true, "schuetz-2p": true, "schuetz-2pp": true, "schuetz-3p": true, "schuetz-4p": true, "schuetz-spule": false,
   stromstoss: false, "kontakt-no": false, "kontakt-relais": false, "kontakt-nc": false, "kontakt-wechsler": false, zeitschalter: false,
-  netzteil: false, "schalter-hand-1p": true, "schalter-hand-2p": true, "einspeisung-pfeil": true, erde: true,
+  netzteil: false, "schalter-hand-1p": true, "schalter-hand-2p": true, "schalter-hand-2pp": true, "einspeisung-pfeil": true, erde: true,
 };
 
 /** Roles whose terminals are one in and one out per pole, with the poles in drawing order. */
@@ -31,9 +31,9 @@ const POLE: Record<string, string[]> = {
   "fi-4p": ["L1", "L2", "L3", "N"], "fils-1pn": ["L1", "N"], "hs-3p": ["L1", "L2", "L3"],
   "hs-4p": ["L1", "L2", "L3", "N"], "sich-1p": ["L1"], "sich-3p": ["L1", "L2", "L3"],
   "sich-3pn": ["L1", "L2", "L3", "N"], zaehler: ["L1", "N"], "zaehler-3pn": ["L1", "L2", "L3", "N"], "schuetz-1p": ["L1"],
-  "schuetz-2p": ["L1", "N"], "schuetz-3p": ["L1", "L2", "L3"], "schuetz-4p": ["L1", "L2", "L3", "N"],
+  "schuetz-2p": ["L1", "N"], "schuetz-2pp": ["L1", "L2"], "schuetz-3p": ["L1", "L2", "L3"], "schuetz-4p": ["L1", "L2", "L3", "N"],
   "kontakt-no": ["L"], "kontakt-relais": ["L"], "kontakt-nc": ["L"], zeitschalter: ["L"], "schalter-hand-1p": ["L1"],
-  "schalter-hand-2p": ["L1", "N"],
+  "schalter-hand-2p": ["L1", "N"], "schalter-hand-2pp": ["L1", "L2"],
 };
 
 const all = Object.entries(SCHALTZEICHEN) as [string, Schaltzeichen][];

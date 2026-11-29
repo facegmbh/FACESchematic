@@ -73,6 +73,7 @@ const ROLES = [
   { rolle: "zaehler-3pn", name: "Zähler 3-phasig", allpolig: e("zaehler-4", ["L1", "L2", "L3", "N"]), einpolig: e("zaehler-1") },
   { rolle: "schuetz-1p", name: "Schütz 1P", allpolig: e("kontakt-1p", ["L1"]), einpolig: e("kontakt-1p") },
   { rolle: "schuetz-2p", name: "Schütz 2P", allpolig: e("kontakt-2p", ["L1", "N"]), einpolig: e("kontakt-1p") },
+  { rolle: "schuetz-2pp", name: "Schütz 2P (zwei Außenleiter)", allpolig: e("kontakt-2p", ["L1", "L2"]), einpolig: e("kontakt-1p") },
   { rolle: "schuetz-3p", name: "Schütz 3P", allpolig: e("kontakt-3p", ["L1", "L2", "L3"]), einpolig: e("kontakt-1p") },
   { rolle: "schuetz-4p", name: "Schütz 4P", allpolig: e("kontakt-4p", ["L1", "L2", "L3", "N"]), einpolig: e("kontakt-1p") },
   { rolle: "schuetz-spule", name: "Schützspule", allpolig: { qet: `${COIL}/bobine3.elmt`, map: { A1: "A1", A2: "A2" } } },
@@ -85,6 +86,7 @@ const ROLES = [
   { rolle: "netzteil", name: "Netzteil AC/DC", allpolig: { qet: `${AP}/330_transformers_power_supplies/30_power_supplies/ac2_dc.elmt`, map: { L: "L1", N: "N", "L+": "+", "L-": "-" } } },
   { rolle: "schalter-hand-1p", name: "Schalter mit Handbetätigung 1P", allpolig: e("schalter-1p", ["L1"]), einpolig: e("schalter-1p") },
   { rolle: "schalter-hand-2p", name: "Schalter mit Handbetätigung 2P", allpolig: e("schalter-2p", ["L1", "N"]), einpolig: e("schalter-1p") },
+  { rolle: "schalter-hand-2pp", name: "Schalter mit Handbetätigung 2P (zwei Außenleiter)", allpolig: e("schalter-2p", ["L1", "L2"]), einpolig: e("schalter-1p") },
   { rolle: "einspeisung-pfeil", name: "Anschlusspfeil der Einspeisung", allpolig: { eigen: "einspeisung-pfeil.elmt", map: { 1: "L" } }, einpolig: { eigen: "einspeisung-pfeil.elmt", map: { 1: "L" } } },
   { rolle: "erde", name: "Erde, Schutzleiteranschluss", allpolig: { eigen: "erde.elmt", map: { PE: "PE" } }, einpolig: { eigen: "erde.elmt", map: { PE: "PE" } } },
 ];

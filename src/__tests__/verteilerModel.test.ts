@@ -7,6 +7,8 @@
 import { describe, expect, it } from "vitest";
 import type { VerteilerPage } from "../types";
 import {
+  artWechsel,
+  aufSchiene,
   createVerteilerPage,
   EINSPEISUNG,
   elementAendern,
@@ -15,6 +17,7 @@ import {
   elementVerschieben,
   kennzeichen,
   kennzeichenFestschreiben,
+  kanaeleUebernehmen,
   kinder,
   naechsteKlemme,
   type NeuesElement,
@@ -260,5 +263,59 @@ describe("edits", () => {
 
   it("finds nothing wrong with the Vorbild's tree", () => {
     expect(pruefen(vorbild().page)).toEqual([]);
+  });
+});
+
+describe("phases behind a two-pole element (review)", () => {
+  function zweipolig() {
+    const page = createVerteilerPage("verteiler-1", "UV");
+    const hs = add(page, EINSPEISUNG, { art: "hauptschalter", pole: "2P", kennwerte: {} });
+    return add(hs.page, hs.ids[0], ls("a"), ls("b"), ls("c"));
+  }
+
+  it("go round L1 and L2 only — L3 does not get through", () => {
+    const r = zweipolig();
+    expect(r.ids.map((id) => phasen(r.page).get(id))).toEqual(["L1", "L2", "L1"]);
+  });
+
+  it("flag a hand-set phase the feeder does not carry", () => {
+    const r = zweipolig();
+    const page = elementAendern(r.page, r.ids[0], { phase: "L3" });
+    expect(pruefen(page).map((p) => p.elementId)).toEqual([r.ids[0]]);
+    expect(pruefen(elementAendern(r.page, r.ids[0], { phase: "L2" }))).toEqual([]);
+  });
+});
+
+describe("changing an element (review)", () => {
+  const kabel = (id: string) => ({ id, ziel: id, klemmen: [] }) as unknown as VerteilerPage["elemente"][number]["abgaenge"][number];
+
+  it("an actuator turned into a contactor keeps its channels' cables as its own", () => {
+    const e = { id: "e1", parentId: EINSPEISUNG, art: "aktor", pole: "1P", kennwerte: {}, abgaenge: [kabel("x")], kanaele: [{ nr: "A", abgaenge: [kabel("a")] }, { nr: "B", abgaenge: [kabel("b")] }] } as unknown as VerteilerPage["elemente"][number];
+    const p = artWechsel(e, "schuetz");
+    expect(p.abgaenge?.map((a) => a.id)).toEqual(["x", "a", "b"]);
+    expect("kanaele" in p && p.kanaele === undefined).toBe(true);
+    expect(artWechsel(e, "aktor")).toEqual({ art: "aktor" });
+  });
+
+  it("a library device goes when the new kind cannot be one", () => {
+    const e = { id: "e1", parentId: EINSPEISUNG, art: "aktor", pole: "1P", kennwerte: {}, abgaenge: [], templateId: "mdt", artikel: "AKS-0416", hersteller: "MDT", teBreite: 4 } as unknown as VerteilerPage["elemente"][number];
+    expect(artWechsel(e, "fi")).toMatchObject({ templateId: undefined, artikel: undefined, hersteller: undefined, teBreite: undefined });
+    expect(artWechsel(e, "netzteil")).not.toHaveProperty("templateId");
+  });
+
+  it("takes channels over by name, else by the next free one, and gives back the rest", () => {
+    const alt = [{ nr: "A", abgaenge: [kabel("a")] }, { nr: "1", abgaenge: [kabel("1")] }, { nr: "2", abgaenge: [kabel("2")] }, { nr: "3", abgaenge: [kabel("3")] }];
+    const r = kanaeleUebernehmen(alt, ["A", "B", "C"]);
+    expect(r.kanaele.map((k) => [k.nr, k.abgaenge.map((a) => a.id)])).toEqual([["A", ["a"]], ["B", ["1"]], ["C", ["2"]]]);
+    expect(r.uebrig.map((a) => a.id)).toEqual(["3"]);
+  });
+
+  it("offers space and a sheet break only for elements on a busbar", () => {
+    const v = vorbild();
+    const r = add(v.page, v.q1ls[0], { art: "schuetz", pole: "1P", kennwerte: {} });
+    const el = (id: string) => r.page.elemente.find((e) => e.id === id)!;
+    expect(aufSchiene(r.page, el(v.f1))).toBe(true);
+    expect(aufSchiene(r.page, el(v.q1ls[0]))).toBe(true);
+    expect(aufSchiene(r.page, el(r.ids[0]))).toBe(false);
   });
 });
