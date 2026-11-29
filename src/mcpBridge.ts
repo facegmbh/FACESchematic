@@ -93,6 +93,7 @@ import {
   type UpdateFloorplanParams,
   type AddFloorplanGroupParams,
   type UpdateFloorplanGroupParams,
+  type SearchPlanSymbolsParams,
   type PlaceFloorplanSymbolsParams,
   type FloorplanSymbolSpec,
   type UpdateFloorplanSymbolParams,
@@ -159,6 +160,16 @@ import type {
   SchematicNode,
 } from "./types";
 import { PAPER_SIZES } from "./printConfig";
+import {
+  categoryLibrary,
+  findSymbolLibraryEntry,
+  loadSymbolLibrary,
+  searchSymbolLibrary,
+  SYMBOL_LIBRARIES,
+  symbolLibraryCategories,
+  symbolLibraryInstalled,
+  symbolLibraryOf,
+} from "./symbolLibrary";
 import { defaultDisplayFor, pictureSize, resizeSurface, resolveProjection } from "./projection";
 import { AUDIENCE_MIN_SIDE_M, DEFAULT_VIEWING, audienceInFront, viewingOnSheet } from "./projectionViewing";
 import {
@@ -543,7 +554,39 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omi
   }
   if (spec.hiddenInLegend !== undefined) patch.hiddenInLegend = Boolean(spec.hiddenInLegend) || undefined;
   if (spec.hidden !== undefined) patch.hidden = Boolean(spec.hidden) || undefined;
+  if (spec.symbolLibraryId !== undefined) {
+    const id = String(spec.symbolLibraryId).trim();
+    patch.symbolLibraryId = id ? requirePlanSymbol(id) : undefined;
+    if (!id) patch.tintSymbol = undefined;
+  }
+  if (spec.tintSymbol !== undefined) patch.tintSymbol = Boolean(spec.tintSymbol) || undefined;
   return patch;
+}
+
+/** A library symbol id that this tab can draw. The catalogues are loaded at startup; an id
+ *  that is not in them is refused with the closest names, so Claude does not store an id
+ *  that draws nothing. */
+function requirePlanSymbol(id: string): string {
+  const categories = symbolLibraryCategories();
+  if (findSymbolLibraryEntry(id, categories)) return id;
+  const lib = symbolLibraryOf(id);
+  if (!symbolLibraryInstalled(categories, lib.key)) {
+    throw new CommandError(
+      lib.key === "bhe"
+        ? `The BHE symbol library is not loaded in this tab (it needs a signed-in FACE session, and a build that carries it), so "${id}" cannot be checked or drawn. Use an EN 60617-11 symbol (search_plan_symbols with library "qet") or leave symbolLibraryId out.`
+        : `The ${lib.label} library is not loaded in this tab, so "${id}" cannot be checked. Try again in a moment.`,
+    );
+  }
+  const words = (id.split("/").pop() ?? id).replace(/^qet:/, "").replace(/[-_]+/g, " ");
+  const near = searchSymbolLibrary(words, categories.filter((c) => categoryLibrary(c) === lib.key), 3);
+  const hint = near.length ? ` Closest: ${near.map((h) => `${h.id} (${h.name})`).join(", ")}.` : "";
+  throw new CommandError(`No plan symbol "${id}". Find ids with search_plan_symbols.${hint}`);
+}
+
+/** The symbol a group draws, by id and name, for the tools' answers. */
+function planSymbolSummary(id: string | undefined) {
+  if (!id) return { symbolLibraryId: undefined, symbolName: undefined };
+  return { symbolLibraryId: id, symbolName: findSymbolLibraryEntry(id)?.name };
 }
 
 /** One coverage area as the tools report it. */
@@ -603,7 +646,8 @@ function floorplanSummary(page: FloorplanPage) {
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,
       labelPrefix: g.labelPrefix, templateId: g.templateId, hiddenInLegend: g.hiddenInLegend ?? false,
       imageUrl: g.imageUrl, hasUploadedImage: Boolean(g.imageSrc), imageCaption: g.imageCaption, glyph: g.glyph,
-      hasUploadedSymbol: Boolean(g.symbolImageSrc), symbolLibraryId: g.symbolLibraryId, rotationDeg: g.rotationDeg, hidden: g.hidden ?? false,
+      hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), tintSymbol: g.tintSymbol ?? false,
+      rotationDeg: g.rotationDeg, hidden: g.hidden ?? false,
       outlineColor: g.outlineColor, outlineWidthMm: g.outlineWidthMm,
       trueSize: g.trueSize ?? false, footprint: g.footprint ?? "depth",
       /** With trueSize: symbols whose device lacks the two dimensions and so stay a pictogram. */
@@ -1937,7 +1981,8 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       if (patch.color === undefined) patch.color = symbol.color;
       if (patch.glyph === undefined && symbol.glyph) patch.glyph = symbol.glyph;
       if (patch.symbolImageSrc === undefined && symbol.imageSrc) patch.symbolImageSrc = symbol.imageSrc;
-      if (patch.symbolLibraryId === undefined && symbol.libraryId) patch.symbolLibraryId = symbol.libraryId;
+      // An explicit symbolLibraryId — "" included, which means "none" — beats the model's.
+      if (!("symbolLibraryId" in patch) && symbol.libraryId) patch.symbolLibraryId = symbol.libraryId;
       if (patch.outlineColor === undefined && symbol.outlineColor) patch.outlineColor = symbol.outlineColor;
       if (patch.outlineWidthMm === undefined && symbol.outlineWidthMm !== undefined) patch.outlineWidthMm = symbol.outlineWidthMm;
     }
@@ -1945,7 +1990,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const note = template ? legendInstallNoteFor(template) : undefined;
     if (note) st().updateFloorplanLegend(page.id, { notes: appendLegendNote(requireFloorplan(page.id).legend.notes, note) });
     const group = requireGroup(requireFloorplan(page.id), groupId);
-    return { groupId, label: group.label, color: group.color, shape: group.shape, description: group.description, labelPrefix: group.labelPrefix, imageUrl: group.imageUrl, installNoteAdded: note ?? null };
+    return { groupId, label: group.label, color: group.color, shape: group.shape, description: group.description, labelPrefix: group.labelPrefix, imageUrl: group.imageUrl, ...planSymbolSummary(group.symbolLibraryId), installNoteAdded: note ?? null };
   },
 
   update_floorplan_group: (params) => {
@@ -1957,7 +2002,31 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one group property.");
     st().updateFloorplanGroup(page.id, group.id, patch);
     const updated = requireGroup(requireFloorplan(page.id), group.id);
-    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, labelPrefix: updated.labelPrefix };
+    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false };
+  },
+
+  search_plan_symbols: async (params) => {
+    const p = (params ?? {}) as unknown as SearchPlanSymbolsParams;
+    const query = typeof p.query === "string" ? p.query.trim() : "";
+    if (!query) throw new CommandError("query is required — a name or chapter, e.g. \"Schutzkontakt\", \"Kamera\", \"11-14\".");
+    if (p.library !== undefined && p.library !== "bhe" && p.library !== "qet") throw new CommandError('library must be "bhe" or "qet".');
+    const limit = p.limit === undefined ? 20 : Math.trunc(Number(p.limit));
+    if (!Number.isFinite(limit) || limit < 1 || limit > 80) throw new CommandError("limit must be a whole number from 1 to 80.");
+    // Startup loads the catalogues; asking again costs nothing and covers a fresh tab.
+    const categories = await loadSymbolLibrary();
+    const pool = p.library ? categories.filter((c) => categoryLibrary(c) === p.library) : categories;
+    const results = searchSymbolLibrary(query, pool, limit).map((hit) => ({
+      id: hit.id,
+      name: hit.name,
+      chapter: `${hit.category.no} ${hit.category.label}`.trim(),
+      library: categoryLibrary(hit.category),
+    }));
+    return {
+      results,
+      libraries: Object.fromEntries(
+        SYMBOL_LIBRARIES.map((lib) => [lib.key, { label: lib.label, installed: symbolLibraryInstalled(categories, lib.key) }]),
+      ),
+    };
   },
 
   place_floorplan_symbols: (params) => {

@@ -208,7 +208,13 @@ export function searchSymbolLibrary(
     }
   }
   return hits
-    .sort((a, b) => b.score - a.score || a.hit.name.localeCompare(b.hit.name, "de"))
+    // Same name in two places — EN 60617-11 has "Schutzkontaktsteckdose" both in its 11-13
+    // chapter and among the unnumbered Architektur drawings: the numbered chapter is the
+    // standard's own, so it comes first.
+    .sort((a, b) =>
+      b.score - a.score ||
+      a.hit.name.localeCompare(b.hit.name, "de") ||
+      Number(!a.hit.category.no) - Number(!b.hit.category.no))
     .slice(0, limit)
     .map((h) => h.hit);
 }

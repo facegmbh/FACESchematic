@@ -525,6 +525,8 @@ export const TOOLS: ToolDef[] = [
         footprint: { type: "string", enum: ["depth", "height"], description: "Sides seen from above with trueSize: depth = width × depth (standing, hanging, on a wall; default), height = width × height (lying flat in the ceiling, like a ceiling loudspeaker)." },
         hiddenInLegend: { type: "boolean", description: "Keep the group off the legend box." },
         hidden: { type: "boolean", description: "Switch the group off as a layer: its symbols leave the sheet, the export and the legend but stay in the project. Lets one drawing yield a sheet per trade." },
+        symbolLibraryId: { type: "string", description: "Plan symbol from a library, by id from search_plan_symbols — drawn instead of shape/color/glyph. BHE ids for security devices (\"9-1-kameras/fix-dome\"), EN 60617-11 ids for electrical and telecom installation (\"qet:11-13-steckdosen/en-60617-11-13-04\"). An unknown id is refused with the closest matches. Empty string removes it. With templateId, the model's own plan symbol is taken unless you pass this." },
+        tintSymbol: { type: "boolean", description: "Draw the library symbol in the group's color instead of black. Off by default: a plan handed over is read in black." },
       },
       required: ["pageId", "label"],
       additionalProperties: false,
@@ -532,7 +534,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "update_floorplan_group",
-    description: "Change a symbol group's label, color, shape, description, numbering prefix, template binding, image caption or legend visibility. Only the properties you pass change.",
+    description: "Change a symbol group's label, color, shape, description, numbering prefix, template binding, image caption, plan symbol or legend visibility. Only the properties you pass change.",
     inputSchema: {
       type: "object",
       properties: {
@@ -554,8 +556,25 @@ export const TOOLS: ToolDef[] = [
         footprint: { type: "string", enum: ["depth", "height"], description: "Sides seen from above with trueSize: depth = width × depth (standing, hanging, on a wall; default), height = width × height (lying flat in the ceiling, like a ceiling loudspeaker)." },
         hiddenInLegend: { type: "boolean" },
         hidden: { type: "boolean", description: "Switch the group off as a layer." },
+        symbolLibraryId: { type: "string", description: "Plan symbol from a library, by id from search_plan_symbols — drawn instead of shape/color/glyph. BHE ids for security devices (\"9-1-kameras/fix-dome\"), EN 60617-11 ids for electrical and telecom installation (\"qet:11-13-steckdosen/en-60617-11-13-04\"). An unknown id is refused with the closest matches. Empty string removes it." },
+        tintSymbol: { type: "boolean", description: "Draw the library symbol in the group's color instead of black. Off by default: a plan handed over is read in black." },
       },
       required: ["pageId", "groupId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_plan_symbols",
+    description:
+      "Find plan symbols for floorplan groups by name or chapter. Two libraries: BHE (German security engineering — cameras, detectors, sirens, panels, access control; only where the FACE server hands it to a signed-in tab) and EN 60617-11 (electrical and telecom installation — sockets 11-13, switches and push-buttons 11-14, luminaires 11-15, meters, door openers; always there). Returns ids for add_floorplan_group / update_floorplan_group's symbolLibraryId, each with its name, chapter and library, plus which libraries this tab has. Search in German, the libraries' language: \"Schutzkontakt\", \"Serienschalter\", \"Leuchte\", \"Rauchmelder\".",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Name or chapter, e.g. \"Steckdose\", \"Kamera\", \"11-14\"." },
+        library: { type: "string", enum: ["bhe", "qet"], description: "Only this library: bhe = BHE security engineering, qet = EN 60617-11 installation. Default both." },
+        limit: { type: "integer", minimum: 1, maximum: 80, description: "Most hits to return. Default 20." },
+      },
+      required: ["query"],
       additionalProperties: false,
     },
   },

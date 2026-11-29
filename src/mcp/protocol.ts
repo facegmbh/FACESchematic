@@ -81,6 +81,8 @@ export type CommandType =
   | "sync_floorplan_lines"
   | "update_floorplan_line"
   | "speaker_load_report"
+  // FACE: plan symbols (SPEC-plansymbole-elektro.md)
+  | "search_plan_symbols"
   // FACE: drawings stored on Odoo projects (SPEC-cloud-bridge.md)
   | "get_editor_status"
   | "open_odoo_drawing"
@@ -529,6 +531,19 @@ export interface FloorplanGroupSpec {
   hiddenInLegend?: boolean;
   /** Switch the group off as a layer: off the sheet, out of the export and the legend. */
   hidden?: boolean;
+  /** Plan symbol from a library, by id (search_plan_symbols): a BHE id ("9-1-kameras/fix-dome")
+   *  or an EN 60617-11 id ("qet:11-13-steckdosen/en-60617-11-13-04"). Empty string removes it. */
+  symbolLibraryId?: string;
+  /** Draw the library symbol in the group's colour instead of black. */
+  tintSymbol?: boolean;
+}
+
+export interface SearchPlanSymbolsParams {
+  query: string;
+  /** Only one library. Default both. */
+  library?: "bhe" | "qet";
+  /** At most this many hits, 1–80. Default 20. */
+  limit?: number;
 }
 
 export interface AddFloorplanGroupParams extends FloorplanPageRef, FloorplanGroupSpec {}

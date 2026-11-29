@@ -850,3 +850,86 @@ describe("symbol groups in true size", () => {
     expect(() => handlers.update_floorplan_group({ pageId, groupId, footprint: "side" })).toThrow(/footprint/);
   });
 });
+
+describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => {
+  type Hit = { id: string; name: string; chapter: string; library: string };
+  type Search = { results: Hit[]; libraries: Record<string, { label: string; installed: boolean }> };
+  type GroupResult = { groupId: string; symbolLibraryId?: string; symbolName?: string; tintSymbol?: boolean };
+  const SOCKET = "qet:11-13-steckdosen/en-60617-11-13-04";
+
+  let lib: typeof import("../symbolLibrary");
+  let qet: import("../symbolLibrary").SymbolLibraryCategory[];
+  const BHE = [
+    {
+      id: "9-1-kameras", no: "9.1", label: "Kameras", section: "Video-Überwachungstechnik",
+      symbols: [{ id: "9-1-kameras/fix-dome", name: "Fix-Dome" }],
+    },
+  ];
+
+  beforeAll(async () => {
+    lib = await import("../symbolLibrary");
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const catalog = JSON.parse(readFileSync(join(__dirname, "../../public/symbols/qet/catalog.json"), "utf8")) as { categories: typeof qet };
+    qet = catalog.categories.map((c) => ({ ...c, library: "qet" as const }));
+  });
+  beforeEach(() => lib.__setSymbolLibraryForTests([...BHE, ...qet]));
+
+  const newPage = () => (handlers.create_floorplan({ label: "EG" }) as Summary).pageId;
+
+  it("search_plan_symbols finds by German name, narrows to a library and says what is loaded", async () => {
+    const res = (await handlers.search_plan_symbols({ query: "Schutzkontakt" })) as Search;
+    expect(res.results[0]).toEqual({ id: SOCKET, name: "Schutzkontaktsteckdose", chapter: "11-13 Steckdosen", library: "qet" });
+    expect(res.libraries.bhe.installed).toBe(true);
+    expect(res.libraries.qet.installed).toBe(true);
+
+    const cams = (await handlers.search_plan_symbols({ query: "Kamera", library: "bhe" })) as Search;
+    expect(cams.results.map((h) => h.library)).toEqual(["bhe"]);
+    const chapter = (await handlers.search_plan_symbols({ query: "11-14", library: "qet", limit: 5 })) as Search;
+    expect(chapter.results).toHaveLength(5);
+    expect(chapter.results.every((h) => h.chapter === "11-14 Schalter")).toBe(true);
+  });
+
+  it("search_plan_symbols refuses an empty query, an unknown library and a silly limit", async () => {
+    await expect(handlers.search_plan_symbols({ query: " " })).rejects.toThrow(/query is required/);
+    await expect(handlers.search_plan_symbols({ query: "x", library: "din" })).rejects.toThrow(/library must be/);
+    await expect(handlers.search_plan_symbols({ query: "x", limit: 500 })).rejects.toThrow(/limit/);
+  });
+
+  it("add_floorplan_group stores a symbol id and names it; list_floorplans shows it", () => {
+    const pageId = newPage();
+    const res = handlers.add_floorplan_group({ pageId, label: "Steckdosen", symbolLibraryId: SOCKET, tintSymbol: true }) as GroupResult;
+    expect(res.symbolLibraryId).toBe(SOCKET);
+    expect(res.symbolName).toBe("Schutzkontaktsteckdose");
+    const group = floorplans()[0].groups[0];
+    expect(group.symbolLibraryId).toBe(SOCKET);
+    expect(group.tintSymbol).toBe(true);
+    const list = handlers.list_floorplans({}) as { pages: { groups: GroupResult[] }[] };
+    expect(list.pages[0].groups[0]).toMatchObject({ symbolLibraryId: SOCKET, symbolName: "Schutzkontaktsteckdose", tintSymbol: true });
+  });
+
+  it("refuses an id that draws nothing, with the closest names", () => {
+    const pageId = newPage();
+    expect(() => handlers.add_floorplan_group({ pageId, label: "X", symbolLibraryId: "qet:11-13-steckdosen/schutzkontakt" }))
+      .toThrow(/No plan symbol .*Closest: qet:11-13-steckdosen\/en-60617-11-13-04 \(Schutzkontaktsteckdose\)/);
+    expect(floorplans()[0].groups).toHaveLength(0);
+  });
+
+  it("says so when BHE is not loaded in the tab, instead of storing a BHE id blind", () => {
+    lib.__setSymbolLibraryForTests(qet);
+    const pageId = newPage();
+    expect(() => handlers.add_floorplan_group({ pageId, label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome" }))
+      .toThrow(/BHE symbol library is not loaded/);
+  });
+
+  it("update_floorplan_group changes the symbol, and an empty id removes it with its colouring", () => {
+    const pageId = newPage();
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome", tintSymbol: true }) as GroupResult;
+    const changed = handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: "qet:11-14-schalter/en-60617-11-14-01" }) as GroupResult;
+    expect(changed.symbolName).toBe("Schalter, allgemein");
+    const removed = handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: "" }) as GroupResult;
+    expect(removed.symbolLibraryId).toBeUndefined();
+    expect(removed.tintSymbol).toBe(false);
+    expect(floorplans()[0].groups[0].symbolLibraryId).toBeUndefined();
+  });
+});

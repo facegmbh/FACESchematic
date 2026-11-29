@@ -191,17 +191,22 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 - `list_floorplans` liefert zur Gruppe neben `symbolLibraryId` auch den Namen.
 - Der Leitfaden (`schaltplan_leitfaden`) bekommt einen Absatz: Sicherheitstechnik → BHE,
   Elektro und Fernmeldetechnik → EN 60617-11, sonst Grundform.
-- Odoo-Seite: Die Befehle laufen über das vorhandene `schaltplan_befehl`. Ob der Katalog dort
-  ohne Änderung durchgereicht wird, prüft Task 52. Wenn nicht, gibt es eine eigene kleine
-  Änderung im Repo `facegmbh/Odoo`.
+- Odoo-Seite: Die Befehle laufen über das vorhandene `schaltplan_befehl`, und
+  `schaltplan_leitfaden` holt Befehlsliste und Playbooks vom Backend (`/face/service/catalog`).
+  Das Backend führt keine eigene Freigabeliste. Im Repo `facegmbh/Odoo` ändert sich also nichts
+  (geprüft in Task 52).
+- Zusätzlich zur ursprünglichen Planung: `tintSymbol` an den Gruppenbefehlen (farbig zeichnen),
+  und die Suche stellt bei gleichem Namen das Symbol mit Normnummer (11-13) vor die
+  Architektur-Kopie.
 
 ## Was gleich bleibt
 
 - PDF: `floorplanPdf.ts` rastert Bibliothekssymbole schon heute über `symbolLibraryUrl`.
   Mit der Präfix-Auflösung funktioniert das für beide Bibliotheken. Ein Test sichert es ab.
-- Drehung: Die Installationssymbole sind mit der Wandseite **oben** gezeichnet, etwa die
-  Steckdose mit dem Strich nach oben. Die Drehung der Gruppe (`rotationDeg`) und des Symbols
-  gilt wie bisher. Die Hilfe zum Gerätesymbol sagt das in einem Satz.
+- Drehung: Die Symbole kommen in einer festen Ausrichtung (die Steckdose etwa mit dem Strich
+  nach oben). Welche Seite an die Wand gehört, wird am ersten echten Plan mit Jean-Luc geprüft
+  (Checkpoint L). Die Drehung der Gruppe (`rotationDeg`) und des Symbols gilt wie bisher; das
+  Playbook sagt Claude, die Ausrichtung einmal zu erfragen.
 - Projektdateien tragen nur die Id, nie die Zeichnung, wie bei BHE.
 
 ## Tests
@@ -233,7 +238,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
   Regeln für EN 60617-11, Tests.
 - [x] Task 51: Auswahldialog, Beschriftungen „Plansymbol…“, Quellenangabe. nginx-Block ohne
   Anmeldung, PWA-Cache, E2E.
-- [ ] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`,
+- [x] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`,
   Leitfaden, Weg über `schaltplan_befehl` prüfen.
 - [ ] Task 53: Handbuch (deutsche Ausgabe, Kapitel Grundriss), `CAPABILITY-MAP.md`.
 

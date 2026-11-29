@@ -252,7 +252,7 @@ Entscheidungen beim Planen:
 - [x] Task 49: `tools/qetSymbols.mjs` + `tools/qetElement.mjs`, 213 Symbole unter `public/symbols/qet/` (Commit 661f5e9), Kontaktbogen geprüft, Tests `qetSymbols.test.ts`
 - [x] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix `qet:`, Laden je Bibliothek, Suche, Name), Regeln EN 60617-11 nach BHE, Test gegen alle bekannten Gerätetypen; pc10/pc11 ausgenommen (211 Symbole)
 - [x] Task 51: Auswahldialog mit Umschalter „Alle · BHE · EN 60617-11“, „Plansymbol…“, Quellenangabe, nginx `/symbols/qet/` ohne Anmeldung (lokal mit nginx 1.24 geprüft), Vorab-Cache in der PWA, E2E `plan-symbols-qet.spec.ts`
-- [ ] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`, Leitfaden
+- [x] Task 52: Connector: `symbolLibraryId`/`tintSymbol` in den Gruppenbefehlen (geprüft, mit Vorschlägen), `search_plan_symbols`, `symbolName` in `list_floorplans`, Playbook „floorplan“ Schritt 3a; Odoo unverändert
 - [ ] Task 53: Handbuch, `CAPABILITY-MAP.md`
 
 ### Checkpoint L (Freigabe, Push)
