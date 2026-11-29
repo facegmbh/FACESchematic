@@ -260,6 +260,35 @@ Entscheidungen beim Planen:
 - [ ] Jean-Luc: echten Grundriss mit Steckdosen, Schaltern, Datendosen belegen, PDF; Claude belegt eine Gruppe über den Connector
 - [ ] Freigabe, Push
 
+### Phase 12a: stromlaufplan-symbole (SPEC-stromlaufplan-symbole.md, freigegeben 29.11.)
+Gebaut im Branch `feat/stromlaufplan`.
+- [ ] Task 54: `qetElement.mjs` liefert Anschlusspunkte (Option `terminals`, Ausschnitt schließt sie ein) und Grundformen; die 211 Plansymbole bleiben byte-gleich
+- [ ] Task 55: `tools/schaltzeichen.mjs`: Rollentabelle mit Pol-Zuordnung, Rasterprüfung, eigene Zeichnungen, Kontaktbogen; Auswahl am Kontaktbogen festlegen
+- [ ] Task 56: `src/verteiler/schaltzeichen.generated.ts` + `schaltzeichen.ts` (Zugriff, SVG aus Grundformen), Tests, LICENSE-Abschnitt „Schaltzeichen“
+
+### Checkpoint M1 (Zwischenstand, kein Push auf master)
+- [ ] Jean-Luc sieht den Kontaktbogen durch
+
+### Phase 12b: verteilerplan (SPEC-verteilerplan.md, freigegeben 29.11.)
+- [ ] Task 57: Typen, Modell (Kennzeichen hierarchisch, Phasen, Klemmen, Potentiale, Prüfung), Schema 50, Store-Aktionen mit Undo
+- [ ] Task 58: Prüfstein-Fixture (1002 anonymisiert) und Layout allpolig: Schienen, Strompfade, Klemmleisten, ein Blatt
+- [ ] Task 59: Seite, Tab „Verteiler +“, Seitenleiste mit Baum, Renderer (anzeigen und auswählen)
+
+### Checkpoint M2 (Zwischenstand am Prüfstein neben dem Vorbild, kein Push)
+- [ ] Jean-Luc vergleicht Blatt 2–4 mit dem Vorbild
+
+- [ ] Task 60: Blattumbruch, Querverweise `/Blatt.Spalte`, Deckblatt, Aktoren mit Kanälen, KNX-Abschnitt
+- [ ] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild, Geräte-Editor, Prüfung für Claude)
+- [ ] Task 61: einpolig
+- [ ] Task 62: Hand-Änderungen (Ziehen, Abstände, Umbruch, Notizen), Klärpunkte
+- [ ] Task 63: PDF mit Schriftfeld und Deckblatt
+- [ ] Task 64: Handbuch, E2E
+
+### Checkpoint M (Freigabe, Push)
+- [ ] Alle Tests und `tsc -b` grün; Prüfstein komplett, PDF neben dem Vorbild ohne fehlende Information
+- [ ] Jean-Luc legt einen echten Verteiler an und speichert ihn in Odoo
+- [ ] Freigabe, Push auf master
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |

@@ -1,6 +1,6 @@
 # Capability Map: Odoo-Speicher und Cloud-Connector
 
-Stand: 2026-10-19 · freigegeben von Jean-Luc Doijen · geändert 2026-11-10 (Claude über den Odoo-Connector statt eigenem Connector; Gerätedatenbank vorgemerkt) · geändert 2026-11-27 (Gerätedatenbank zentral für alle eigenen Geräte, neues Modul `device-template`)
+Stand: 2026-10-19 · freigegeben von Jean-Luc Doijen · geändert 2026-11-10 (Claude über den Odoo-Connector statt eigenem Connector; Gerätedatenbank vorgemerkt) · geändert 2026-11-27 (Gerätedatenbank zentral für alle eigenen Geräte, neues Modul `device-template`) · geändert 2026-11-29 (Stromlaufplan für Verteiler, ersetzt stromlaufplan.de: sechs neue Module, freigegeben)
 
 Ziel: Zeichnungen liegen zentral an Odoo-Projekten, jeder mit Projektzugriff kann sie
 öffnen; Claude (claude.ai, Desktop, Handy, Jarvis) bearbeitet den offenen Schaltplan über den
@@ -21,9 +21,15 @@ FACE-Odoo-Connector, den alle schon verbunden haben. Ersetzt in diesem Punkt die
 | `schaltplan-leitungen` | Keine Linien außerhalb der Zeichnung und über Text: Port-Seiten wählen, Ortsnamen/Notizen als Hindernisse, Ränder und Abstände, eigene Stützpunkte (21.11.) | schaltplan-layout |
 | `schaltplan-rahmen` | Keine Linien auf Rahmen oder durch fremde Orte/Bereiche (Router, für alle Zeichnungen), Geräte leicht verschieben für gerade Leitungen (22.11.) | schaltplan-leitungen |
 | `plansymbole-elektro` | Symbole der Elektro- und Fernmeldeinstallation (EN 60617-11) im Grundriss: 211 Symbole aus der QElectroTech-Bibliothek in SVG umgewandelt (CC-BY), neben BHE im Dialog „Plansymbol“, automatisch für Steckdose, Schalter, Leuchte & Co., ohne Anmeldung und offline, über den Connector mit `search_plan_symbols` (29.11.) — **gebaut, Freigabe offen (Checkpoint L)** | — |
+| `stromlaufplan-symbole` | Rund 40 Schaltzeichen nach EN 60617 aus der QElectroTech-Sammlung, allpolig und einpolig, mit Anschlusspunkten und Pol-Zuordnung, als erzeugtes Modul für Bildschirm und Vektor-PDF (29.11.) — **freigegeben, im Bau** | — |
+| `verteilerplan` | Seitenart „Verteiler“: Verteilerdokumentation aus Daten (Einspeisung → Vorsicherung → FI → LS → Schütz/Aktor/Schalter → Abgang mit Klemmleiste und Leitung), KNX- und REG-Geräte mit echtem Klemmenbild aus der Gerätebibliothek, allpolig/einpolig, Hand-Änderungen bleiben, A4-PDF mit Deckblatt und Schriftfeld; Vorbild Verteilerdoku 1002; ersetzt stromlaufplan.de (29.11.) — **freigegeben, im Bau** | stromlaufplan-symbole, odoo-device-library |
+| `verteiler-aufbau` | Aufbauplan der Hutschienen (Reihen, TE-Breiten, Reserve) aus denselben Daten — **vorgemerkt** | verteilerplan |
+| `verteiler-grundriss` | Steckdose/Leuchte im Grundriss trägt ihren Stromkreis, beide Seiten zeigen dasselbe — **vorgemerkt** | verteilerplan |
+| `stromlaufplan-import` | Bestehende Projekte von stromlaufplan.de über deren offizielle API (`export/json`) übernehmen — **vorgemerkt** | verteilerplan |
+| `verteiler-pruefung` | Verteiler ↔ Anlage und Prüfprotokoll (Benning-Prüfgeräte) in „FACE Wartung“ — **vorgemerkt, später** | verteilerplan |
 | `schaltplan-lebenszyklus` | Zeichnung durch Kalkulation → Angebot → Auftrag → Montage/Abnahme → Wartung: Abgleich Zeichnung ↔ Positionen, Seriennummern/Asset-IDs, Verknüpfung mit der Anlage (`face.installation`) — **vorgemerkt, Spec folgt** | odoo-mcp-schaltplan, odoo-device-library |
 
-Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → plansymbole-elektro → schaltplan-lebenszyklus
+Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → plansymbole-elektro → stromlaufplan-symbole → verteilerplan → (verteiler-aufbau, verteiler-grundriss, stromlaufplan-import, verteiler-pruefung) → schaltplan-lebenszyklus
 
 ## Übergreifende Entscheidungen
 
