@@ -300,6 +300,18 @@ function verteiler(value: unknown): Rec {
   return v;
 }
 
+/** Why a terminal layout would not draw, as a German sentence — or null. For imports, which
+ *  keep a layout only when Claude could have stored it too. */
+export function verteilerProblem(value: unknown): string | null {
+  try {
+    verteiler(value);
+    return null;
+  } catch (e) {
+    if (e instanceof InputError) return e.message;
+    throw e;
+  }
+}
+
 const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage, verteiler };
 
 /** Port fields as given; `full` demands label, signalType and direction (a new port). */

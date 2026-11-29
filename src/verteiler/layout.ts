@@ -796,18 +796,29 @@ interface RegSpalte {
   kanal?: string;
   oben?: VerteilerGeraetKlemme;
   unten?: VerteilerGeraetKlemme;
+  /** Every output of the channel, a blind's ▲ and ▼ both. */
+  ausgaenge: VerteilerGeraetKlemme[];
+  /** An input (binary input): no contact, nothing fed from the phase. */
+  eingang: boolean;
 }
+
+const KANAL_KLEMME = new Set<VerteilerGeraetKlemme["funktion"]>(["kanal-ein", "kanal-aus", "eingang"]);
 
 /** Slots of the box: one per channel, then the remaining terminals on their side. */
 function regPlan(spec: VerteilerGeraetSpec): { spalten: RegSpalte[]; obenRest: VerteilerGeraetKlemme[]; untenRest: VerteilerGeraetKlemme[]; slots: number } {
   const byPos = (a: VerteilerGeraetKlemme, b: VerteilerGeraetKlemme) => (a.seite === b.seite ? 0 : a.seite === "oben" ? -1 : 1) || a.pos - b.pos;
   const kanaele = spec.kanaele?.map((k) => k.nr) ?? [...new Set(spec.klemmen.map((k) => k.kanal).filter((v): v is string => !!v))];
-  const spalten: RegSpalte[] = kanaele.map((nr) => ({
-    kanal: nr,
-    oben: spec.klemmen.find((k) => k.kanal === nr && k.funktion === "kanal-ein"),
-    unten: spec.klemmen.find((k) => k.kanal === nr && k.funktion === "kanal-aus"),
-  }));
-  const rest = spec.klemmen.filter((k) => !(k.kanal && (k.funktion === "kanal-ein" || k.funktion === "kanal-aus"))).sort(byPos);
+  const spalten: RegSpalte[] = kanaele.map((nr) => {
+    const ausgaenge = spec.klemmen.filter((k) => k.kanal === nr && (k.funktion === "kanal-aus" || k.funktion === "eingang"));
+    return {
+      kanal: nr,
+      oben: spec.klemmen.find((k) => k.kanal === nr && k.funktion === "kanal-ein"),
+      unten: ausgaenge[0],
+      ausgaenge,
+      eingang: spec.kanaele?.find((k) => k.nr === nr)?.art === "eingang" || ausgaenge.some((k) => k.funktion === "eingang"),
+    };
+  });
+  const rest = spec.klemmen.filter((k) => !(k.kanal && KANAL_KLEMME.has(k.funktion))).sort(byPos);
   const obenRest = rest.filter((k) => k.funktion === "L" || k.funktion === "N" || k.funktion === "PE");
   const untenRest = rest.filter((k) => !obenRest.includes(k));
   return { spalten, obenRest, untenRest, slots: Math.max(1, spalten.length + Math.max(obenRest.length, untenRest.length)) };
@@ -850,12 +861,19 @@ function setzeReg(ctx: Ctx, e: VerteilerElement, spec: VerteilerGeraetSpec, ax: 
   const outs: Pt[] = [];
   plan.spalten.forEach((s, i) => {
     const x = xAt(i);
-    strich(x, y, x, y + 5);
-    strich(x - 1.25, y + 6, x, y + 10.5);
-    strich(x, y + 10.5, x, y + REG_H);
-    if (s.oben) name(x + 1.6, y + 2.2, s.oben.name);
-    if (s.unten) name(x + 1.6, y + REG_H - 0.8, s.unten.name);
-    verbinde(ctx, phase, quellen[phase], { x, y }, y - 4);
+    const unten = s.ausgaenge.map((k) => k.name).join("/");
+    if (s.eingang) {
+      // An input: its terminal underneath, the sensor's cable from there.
+      strich(x, y + REG_H - 3, x, y + REG_H);
+      if (unten) name(x + 1.6, y + REG_H - 3.6, unten);
+    } else {
+      strich(x, y, x, y + 5);
+      strich(x - 1.25, y + 6, x, y + 10.5);
+      strich(x, y + 10.5, x, y + REG_H);
+      if (s.oben) name(x + 1.6, y + 2.2, s.oben.name);
+      if (unten) name(x + 1.6, y + REG_H - 0.8, unten);
+      verbinde(ctx, phase, quellen[phase], { x, y }, y - 4);
+    }
     outs.push({ x, y: y + REG_H });
   });
   // Supply terminals on top.

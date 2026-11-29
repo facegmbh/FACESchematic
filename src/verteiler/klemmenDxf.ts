@@ -12,6 +12,11 @@
  *  - the type and name from the label text ("AKS-0416.03\PSwitch Actuator 4x…").
  * What a terminal does is guessed from its name — "A" and "A'" are channel A's input and
  * output, L/N/PE as written, "+"/"−"/Bus as the bus — and is for the user to correct.
+ * MDT's own conventions besides: "←" is the common supply of the channels next to it (on a
+ * binary input their common reference), and then a bare "A", "B" … is a channel's output (an
+ * input on a binary input); "A ▲"/"A ▼" are a blind channel's two outputs; "L (A)"/"N (A)"
+ * are a dimmer channel's supply, its output the unlabelled place right after; N1/N2 are
+ * neutrals, "---" is no terminal. MDT skips L and N as channel letters.
  *
  * Only the group codes needed are read; nothing in the file is interpreted beyond numbers
  * and strings.
@@ -81,18 +86,59 @@ export function mtextKlar(s: string): string {
 
 const BUS = /^(bus\s*)?([+]|-|−|knx\s*[+-]?|bus[+-]?)$/i;
 
-function funktionFuer(name: string, primes: Set<string>): { funktion: VerteilerGeraetKlemme["funktion"]; kanal?: string } {
-  const n = name.replace(/\s*\(.*\)\s*$/, "").trim();
+interface Kontext {
+  /** Channels marked A' … : their unprimed partner is the input. */
+  primes: Set<string>;
+  /** The device has a common terminal "←": bare letters are channel terminals. */
+  gemeinsam: boolean;
+  /** A binary input: channel terminals are inputs, "←" their reference. */
+  eingaenge: boolean;
+}
+
+const KANAL = /^[A-Z]{1,2}\d{0,2}$/;
+
+function funktionFuer(name: string, ctx: Kontext): { funktion: VerteilerGeraetKlemme["funktion"]; kanal?: string } {
+  const roh = name.trim();
+  const dim = /^(L|N)\s*\(([A-Z]{1,2}\d{0,2})\)$/.exec(roh);
+  if (dim) return dim[1] === "L" ? { funktion: "kanal-ein", kanal: dim[2] } : { funktion: "N" };
+  const n = roh.replace(/\s*\(.*\)\s*$/, "").trim();
   // A channel first: on a 24-fold actuator the channels run A … X, and "L"/"N" with their
   // primed partners are channels 12 and 14, not a phase and a neutral.
   const aus = /^([A-Z]{1,2}\d{0,2})['’′]$/.exec(n);
   if (aus) return { funktion: "kanal-aus", kanal: aus[1] };
-  if (primes.has(n)) return { funktion: "kanal-ein", kanal: n };
+  if (ctx.primes.has(n)) return { funktion: "kanal-ein", kanal: n };
+  if (n === "←") return { funktion: ctx.eingaenge ? "eingang" : "L" };
+  // On a binary input every letter is an input, L and N included.
+  if (ctx.eingaenge && ctx.gemeinsam && KANAL.test(n)) return { funktion: "eingang", kanal: n };
+  const jal = /^([A-Z]{1,2}\d{0,2})\s*[▲▼]$/.exec(n);
+  if (jal) return { funktion: "kanal-aus", kanal: jal[1] };
   if (/^PE$/i.test(n)) return { funktion: "PE" };
-  if (/^N$/i.test(n)) return { funktion: "N" };
-  if (/^L\d?$/i.test(n)) return { funktion: "L" };
+  if (/^N\d?$/i.test(n)) return { funktion: "N" };
+  if (/^(←\s*)?L\d?$/i.test(n)) return { funktion: "L" };
+  if (ctx.gemeinsam && KANAL.test(n)) return ctx.eingaenge ? { funktion: "eingang", kanal: n } : { funktion: "kanal-aus", kanal: n };
   if (BUS.test(n)) return { funktion: /[-−]/.test(n) ? "bus-" : "bus+" };
   return { funktion: "sonstiges" };
+}
+
+/** "MDT_CAD_SCN-DA64104.dxf" → "SCN-DA641.04": the type, when the drawing does not print it. */
+export function typAusDateiname(datei: string): string | undefined {
+  const m = /([A-Z]{2,5}-[A-Z0-9]+?)(\d{2}[A-Z]?)\.dxf$/i.exec(datei.replace(/^.*[\\/]/, "").replace(/^MDT_CAD_/i, ""));
+  return m ? `${m[1]}.${m[2]}`.toUpperCase() : undefined;
+}
+
+/** "AKK-0416.03  230V AC / 16A" → the type and what follows it on the line. */
+const TYP = /^([A-Z]{2,5}-[A-Z0-9]+\.\d{2}[A-Z]?)\s*(.*)$/;
+
+const BREITE = /(\d+(?:[.,]\d+)?)\s*(SU|TE|TEs|Teilungseinheiten)\b/i;
+
+/** The width in TE ("4 SU", "2 TE") printed anywhere in a front view — also of a device whose
+ *  file has no terminal layer. */
+export function teAusDxf(dxf: string): number | undefined {
+  for (const e of entitaeten(dxf)) {
+    const m = BREITE.exec(mtextKlar(e.text));
+    if (m) return Number(m[1].replace(",", "."));
+  }
+  return undefined;
 }
 
 export interface DxfKlemmenbild {
@@ -105,8 +151,9 @@ export interface DxfKlemmenbild {
   hinweise: string[];
 }
 
-/** Read a manufacturer's front view. Throws when the file has no terminal layer. */
-export function klemmenbildAusDxf(dxf: string): DxfKlemmenbild {
+/** Read a manufacturer's front view. Throws when the file has no terminal layer. The file
+ *  name, when known, gives the type where the drawing does not print it. */
+export function klemmenbildAusDxf(dxf: string, opts: { datei?: string } = {}): DxfKlemmenbild {
   const all = entitaeten(dxf);
   const hinweise: string[] = [];
   const klemmTexte = all.filter((e) => /klemm|terminal/i.test(e.layer));
@@ -119,47 +166,71 @@ export function klemmenbildAusDxf(dxf: string): DxfKlemmenbild {
   if (rows.length > 2) hinweise.push(`${rows.length} Klemmenreihen gefunden; die oberste gilt als „oben“, alle weiteren als „unten“.`);
   const seiteVon = (y: number): "oben" | "unten" => (Math.abs(y - rows[0]) < 3 ? "oben" : "unten");
 
-  const roh = klemmTexte.map((e) => ({ name: mtextKlar(e.text), x: e.x, seite: seiteVon(e.y) }));
-  const primes = new Set(roh.map((r) => /^([A-Z]{1,2}\d{0,2})['’′]/.exec(r.name.trim())?.[1]).filter((v): v is string => !!v));
+  // Type and name from the label, the type from the file name where the label has none.
+  const beschriftung = all
+    .filter((e) => !/klemm|terminal/i.test(e.layer))
+    .map((e) => mtextKlar(e.text))
+    .find((t) => /^[A-Z]{2,5}-[A-Z0-9]{3,}/.test(t) && TYP.test(t.split("\n")[0].trim()));
+  const [kopf = "", ...zeilen] = (beschriftung ?? "").split("\n");
+  const tm = TYP.exec(kopf.trim());
+  const typ = tm?.[1] ?? (kopf.trim() || typAusDateiname(opts.datei ?? ""));
+  const bezeichnung = [...zeilen, tm?.[2] ?? ""].map((z) => z.trim()).filter(Boolean).join(" · ") || undefined;
+
+  const roh = klemmTexte
+    .map((e) => ({ name: mtextKlar(e.text), x: e.x, seite: seiteVon(e.y) }))
+    .map((r) => (/^-{2,}$/.test(r.name) ? { ...r, name: "" } : r));
+  const ctx: Kontext = {
+    primes: new Set(roh.map((r) => /^([A-Z]{1,2}\d{0,2})['’′]/.exec(r.name.trim())?.[1]).filter((v): v is string => !!v)),
+    gemeinsam: roh.some((r) => r.name.trim() === "←"),
+    eingaenge: /^BE-/.test(typ ?? "") || /binary input|binäreingang/i.test(bezeichnung ?? ""),
+  };
 
   const klemmen: VerteilerGeraetKlemme[] = [];
+  const leer = new Set<string>();
   for (const seite of ["oben", "unten"] as const) {
     const row = roh.filter((r) => r.seite === seite).sort((a, b) => a.x - b.x);
     row.forEach((r, i) => {
-      if (!r.name) return; // an empty place keeps its number
-      const f = funktionFuer(r.name, primes);
+      if (!r.name) {
+        leer.add(`${seite}:${i + 1}`); // an empty place keeps its number
+        return;
+      }
+      const f = funktionFuer(r.name, ctx);
       klemmen.push({ name: r.name, seite, pos: i + 1, funktion: f.funktion, ...(f.kanal ? { kanal: f.kanal } : {}) });
     });
   }
-  // Names must be unique in a template; a repeated one gets its side and place.
+  // A dimmer channel's output is the unlabelled place right after its "L (A)".
+  const dimmer = new Set<string>();
+  for (const k of [...klemmen]) {
+    if (k.funktion !== "kanal-ein" || !/^L\s*\(/.test(k.name) || !k.kanal) continue;
+    dimmer.add(k.kanal);
+    if (leer.has(`${k.seite}:${k.pos + 1}`)) {
+      klemmen.push({ name: k.kanal, seite: k.seite, pos: k.pos + 1, funktion: "kanal-aus", kanal: k.kanal });
+      hinweise.push(`Der Ausgang von Kanal ${k.kanal} hat in der Datei keinen Text; er heißt hier „${k.kanal}“.`);
+    }
+  }
+  klemmen.sort((a, b) => (a.seite === b.seite ? a.pos - b.pos : a.seite === "oben" ? -1 : 1));
+  // Names must be unique in a template (at most 12 characters); a repeated one gets its place.
   const seen = new Set<string>();
   for (const k of klemmen) {
-    if (seen.has(k.name)) k.name = `${k.name} (${k.seite} ${k.pos})`.slice(0, 12);
+    if (seen.has(k.name)) {
+      const zusatz = seen.has(`${k.name} (${k.pos})`) ? ` (${k.seite === "oben" ? "o" : "u"}${k.pos})` : ` (${k.pos})`;
+      k.name = `${k.name.slice(0, 12 - zusatz.length)}${zusatz}`;
+    }
     seen.add(k.name);
   }
 
   const kanalNr = [...new Set(klemmen.map((k) => k.kanal).filter((v): v is string => !!v))];
   const jalousie = (nr: string) => klemmen.some((k) => k.kanal === nr && /[▲▼]/.test(k.name));
-  const kanaele = kanalNr.map((nr) => ({ nr, art: jalousie(nr) ? ("jalousie" as const) : ("schliesser" as const) }));
+  const art = (nr: string) =>
+    ctx.eingaenge ? ("eingang" as const) : jalousie(nr) ? ("jalousie" as const) : dimmer.has(nr) ? ("dimmer" as const) : ("schliesser" as const);
+  const kanaele = kanalNr.map((nr) => ({ nr, art: art(nr) }));
 
-  let teBreite: number | undefined;
-  for (const e of all) {
-    const m = /(\d+(?:[.,]\d+)?)\s*(SU|TE|TEs|Teilungseinheiten)\b/i.exec(mtextKlar(e.text));
-    if (m) {
-      teBreite = Number(m[1].replace(",", "."));
-      break;
-    }
-  }
+  let teBreite = teAusDxf(dxf);
   if (teBreite === undefined) {
     hinweise.push("Die Breite in TE steht nicht in der Datei — bitte eintragen.");
     teBreite = Math.max(1, Math.ceil(Math.max(...roh.map((r) => r.x)) / 18));
   }
 
-  const beschriftung = all
-    .filter((e) => !/klemm|terminal/i.test(e.layer))
-    .map((e) => mtextKlar(e.text))
-    .find((t) => /^[A-Z]{2,5}-\d{3,5}/.test(t));
-  const [typ, ...rest] = (beschriftung ?? "").split("\n");
   const sonstige = klemmen.filter((k) => k.funktion === "sonstiges").map((k) => k.name);
   if (sonstige.length) hinweise.push(`Klemmen ohne erkannte Funktion: ${sonstige.join(", ")} — bitte prüfen.`);
   if (!klemmen.some((k) => k.funktion === "bus+" || k.funktion === "bus-")) {
@@ -169,7 +240,7 @@ export function klemmenbildAusDxf(dxf: string): DxfKlemmenbild {
   return {
     spec: { teBreite, klemmen, ...(kanaele.length ? { kanaele } : {}) },
     typ: typ || undefined,
-    bezeichnung: rest.join(" · ") || undefined,
+    bezeichnung,
     hinweise,
   };
 }

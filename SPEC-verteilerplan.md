@@ -216,6 +216,17 @@ Zeichnungen. Die gehören zu DDS-CAD.
 - Claude prüft das Feld streng (`templateValidation.ts`) und kennt es aus der
   Werkzeugbeschreibung und dem Leitfaden.
 
+**Task 65 (MDT-Bibliothek, 29.11.):** Alle 19 CAD-Pakete von MDT gelesen, 74 Geräte. Dafür kennt
+der Leser MDTs weitere Schreibweisen: „←“ ist die gemeinsame Einspeisung der Kanäle daneben
+(beim Binäreingang ihr Bezug), dann sind einzelne Buchstaben Kanalausgänge bzw. Eingänge, auch L
+und N; „A ▲“/„A ▼“ sind die zwei Ausgänge eines Jalousiekanals, „L (A)“/„N (A)“ die Einspeisung
+eines Dimmkanals mit dem unbeschrifteten Platz dahinter als Ausgang; N1/N2 sind N, „---“ ist keine
+Klemme. Der Typ kommt notfalls aus dem Dateinamen, die Breite auch aus Dateien ohne Klemmenebene.
+Im Plan hat ein Eingangskanal keinen Kontakt und keine Einspeisung. Der JSON-Import im Geräte-
+Editor behält das Klemmenbild, wenn es die Prüfung besteht. `tools/mdtBibliothek.ts` erzeugt
+Importdatei und Freigabeliste; die Busklemme ergänzt er (MDT zeichnet sie nicht). AMI/AMS gibt
+MDT nur als DWG heraus.
+
 ## Plan: Layout
 
 `src/verteiler/layout.ts` ist eine reine Funktion `layoutVerteiler(page): VerteilerLayout`. Sie

@@ -53,7 +53,7 @@ export default function VerteilerGeraetFields({ spec, onChange, onModel }: Props
     if (!file) return;
     setFehler("");
     try {
-      const r = klemmenbildAusDxf(await file.text());
+      const r = klemmenbildAusDxf(await file.text(), { datei: file.name });
       onChange(r.spec);
       onModel?.(r.typ, r.bezeichnung);
       setHinweise(r.hinweise);

@@ -2,6 +2,7 @@ import type { DeviceTemplate, FloorplanSymbolShape, Port } from "../types";
 import { FLOORPLAN_SYMBOL_SHAPES } from "../types";
 import { DEVICE_TYPE_TO_CATEGORY } from "../deviceTypeCategories";
 import { validateTemplate } from "./validate";
+import { verteilerProblem } from "../mcp/templateValidation";
 import { generatePortId, generateTemplateId, type ParseResult, type ParsedTemplate } from "./types";
 
 /** Parse a JSON string into one or more device templates.
@@ -33,6 +34,15 @@ export function parseJsonImport(raw: string): ParseResult {
     }
     const normalized = normalizeTemplate(item as Record<string, unknown>);
     const validation = validateTemplate(normalized);
+    // The DIN-rail terminal layout (Verteilerplan) comes along when it would draw.
+    const verteiler = (item as Record<string, unknown>).verteiler;
+    if (verteiler !== undefined) {
+      const problem = verteilerProblem(verteiler);
+      if (problem) {
+        validation.errors.push(`verteiler: ${problem}`);
+        validation.ok = false;
+      } else normalized.verteiler = structuredClone(verteiler) as DeviceTemplate["verteiler"];
+    }
     templates.push({
       template: normalized as DeviceTemplate,
       validation,

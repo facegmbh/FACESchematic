@@ -293,7 +293,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [ ] Freigabe, Push auf master
 
 ### Vorgemerkt: Bibliothek füllen (Jean-Luc, 29.11.: „später“)
-- [ ] Task 65: Alle MDT-Komponenten in die zentrale Bibliothek (Odoo): je Gerät eine Vorlage mit Klemmenbild aus den MDT-CAD-Paketen (`MDT_CAD_*.zip`, DXF je Gerät, `klemmenDxf.ts`), Typ, Bezeichnung, TE; Produktdaten und Bild von MDT; Odoo-Artikel verknüpfen, wo vorhanden. Vor dem Schreiben in die Produktions-Bibliothek: Liste zeigen, Freigabe.
+- [ ] Task 65: Alle MDT-Komponenten in die zentrale Bibliothek (Odoo). Stand 29.11.: Leser kennt MDTs Schreibweisen, JSON-Import behält das Klemmenbild, 74 Vorlagen erzeugt und geprüft, Freigabeliste als Seite; offen: Freigabe, Live-Gang, Import in Odoo, AMI/AMS (nur DWG), Produktbilder. Ursprünglich: je Gerät eine Vorlage mit Klemmenbild aus den MDT-CAD-Paketen (`MDT_CAD_*.zip`, DXF je Gerät, `klemmenDxf.ts`), Typ, Bezeichnung, TE; Produktdaten und Bild von MDT; Odoo-Artikel verknüpfen, wo vorhanden. Vor dem Schreiben in die Produktions-Bibliothek: Liste zeigen, Freigabe.
 - [ ] Task 66: Phoenix Contact Catan C1 Building Controller (1886438, 6 TE, 3× Ethernet, 2× RS-485, KNX-TP) mit allen Erweiterungen (E/A-Module über Single Pair Ethernet, Catan Control Panel) als Vorlagen mit Klemmenbild; Klemmen aus den CAD-/Datenblattangaben von Phoenix Contact. Vorher prüfen, welche CAD-Formate Phoenix liefert.
 
 ## Risks and Mitigations
