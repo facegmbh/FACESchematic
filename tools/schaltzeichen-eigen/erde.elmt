@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definition version="0.100.0" type="element" link_type="simple" width="20" height="20" hotspot_x="0" hotspot_y="0">
+  <names><name lang="de">Erde, Schutzleiteranschluss</name><name lang="en">Earth</name></names>
+  <informations>FACE GmbH, eigene Zeichnung für den Verteilerplan (SPEC-stromlaufplan-symbole.md)</informations>
+  <description>
+    <line x1="0" y1="0" x2="0" y2="10" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+    <line x1="-8" y1="10" x2="8" y2="10" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+    <line x1="-5" y1="13" x2="5" y2="13" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+    <line x1="-2" y1="16" x2="2" y2="16" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+    <terminal name="PE" x="0" y="0" orientation="n"/>
+  </description>
+</definition>

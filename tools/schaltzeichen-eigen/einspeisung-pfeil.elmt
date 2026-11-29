@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definition version="0.100.0" type="element" link_type="simple" width="20" height="10" hotspot_x="0" hotspot_y="0">
+  <names><name lang="de">Einspeisung, Anschlusspfeil</name><name lang="en">Supply terminal arrow</name></names>
+  <informations>FACE GmbH, eigene Zeichnung für den Verteilerplan (SPEC-stromlaufplan-symbole.md)</informations>
+  <description>
+    <polygon x1="-4" y1="8" x2="4" y2="8" x3="0" y3="0" closed="true" style="line-style:normal;line-weight:normal;filling:none;color:black"/>
+    <terminal name="1" x="0" y="0" orientation="n"/>
+  </description>
+</definition>
