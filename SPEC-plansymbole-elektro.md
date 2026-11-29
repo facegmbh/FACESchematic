@@ -50,11 +50,11 @@ User Stories:
 | davon 01, 02 (Kraftwerke), 18 (Flugplatzbefeuerung) | 44 | nein |
 | `10_electric/11_singlepole/500_home_installation/30_architectural` | 77 | ja |
 | `…/500_home_installation/40_meters` | 10 | ja |
-| `…/500_home_installation/20_home_appliances` | 115 | ja |
-| `…/500_home_installation/25_V.D.I` | 67 | ja |
+| `…/500_home_installation/20_home_appliances` (Haushaltsgeräte) | 115 | nein (29.11.) |
+| `…/500_home_installation/25_V.D.I` | 67 | nein (29.11.) |
 | Stromlaufplan-Symbole (`10_allpole`, übrige EN 60617), Herstellerartikel | ~6.100 | nein (siehe Ausblick) |
 
-Zusammen rund **395 Symbole**. Alle haben deutsche Namen.
+Zusammen **213 Symbole**. Alle haben deutsche Namen.
 
 Kapitel und Namen kommen aus den `qet_directory`- und `<names>`-Einträgen mit `lang="de"`,
 ersatzweise `en`. Die Kapitelnummer bleibt erhalten, zum Beispiel „11-13 Steckdosen“, damit
@@ -90,8 +90,8 @@ Stil (`style="line-style:…;line-weight:…;filling:…;color:…"`):
 - `filling` und `color`: Die QET-Namen (black, white, red, green, blue, gray, brun, orange,
   yellow, lightgray …) werden in Hexwerte übersetzt. `bdiag` und ähnliche Schraffuren werden
   als Muster gezeichnet oder, falls zu selten, als `none`, mit Meldung.
-- Farben bleiben, wie gezeichnet. Fast alles ist schwarz. Farbige Symbole stehen vor allem
-  unter „Haushaltsgeräte“. Die vorhandene Einfärbung (`tintSymbol`) wirkt auf alle gleich.
+- Farben bleiben, wie gezeichnet. Im gewählten Umfang ist fast alles schwarz. Die vorhandene
+  Einfärbung (`tintSymbol`) wirkt auf alle gleich.
 
 Zuschnitt: `viewBox` auf die Hülle aller gezeichneten Formen plus halbe Strichbreite plus 1
 Einheit Rand. Bezugspunkt (`hotspot`) und Raster von QET spielen keine Rolle, denn der Plan
@@ -100,7 +100,7 @@ zentriert das Bild ohnehin (`preserveAspectRatio="xMidYMid meet"`).
 Strenge:
 - Nur die Elemente der Tabelle werden übersetzt, keine Attribute werden durchgereicht.
 - Ein unbekanntes Element oder ein ungültiger Wert lässt das Symbol aus und meldet es. Am
-  Ende steht eine Zusammenfassung: „395 umgewandelt, n übersprungen (Grund)“.
+  Ende steht eine Zusammenfassung: „213 umgewandelt, n übersprungen (Grund)“.
 - Ein Symbol ohne sichtbare Form wird ebenfalls ausgelassen.
 - Der Umwandler liest fremdes XML. Er parst ohne externe Entitäten und schreibt ausschließlich
   selbst erzeugtes SVG. So kommt nichts Ausführbares (Skripte, Links, `foreignObject`) in die
@@ -131,7 +131,7 @@ Namen bekommen eine Nummer, und die Zuordnung ist über den Commit stabil.
 ## Auslieferung
 
 - `public/symbols/qet/` liegt im Repo und damit in jedem Build, auch im öffentlichen und in der
-  PWA. Rund 395 SVGs, geschätzt unter 1 MB.
+  PWA. 213 SVGs, geschätzt unter 0,5 MB.
 - `.gitignore` bleibt bei `public/symbols/bhe/`. `docker/nginx.conf` bekommt **vor** dem
   geschützten `^~ /symbols/` einen eigenen Block `location ^~ /symbols/qet/` ohne
   `auth_request`, mit `expires 1h` und `Cache-Control: public, must-revalidate`. Die Ansicht,
@@ -243,7 +243,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 
 | Risiko | Auswirkung | Abhilfe |
 |---|---|---|
-| Bögen falsch herum (Qt-Winkel, y nach unten) | Mittel | Tests je Quadrant; Sichtprüfung einer Kontaktseite mit allen 395 Symbolen, die der Umwandler auf Wunsch als HTML ausgibt |
+| Bögen falsch herum (Qt-Winkel, y nach unten) | Mittel | Tests je Quadrant; Sichtprüfung einer Kontaktseite mit allen 213 Symbolen, die der Umwandler auf Wunsch als HTML ausgibt |
 | `nginx`-Reihenfolge: `/symbols/qet/` landet doch hinter der Anmeldung | Mittel | eigener `^~`-Block vor dem allgemeinen; E2E ohne Anmeldung |
 | Regel „switch“ macht aus dem Netzwerk-Switch einen Lichtschalter | Hoch | verankerte Muster, Test gegen alle Gerätetypen der Bibliothek |
 | Upstream benennt Dateien um | Niedrig | Ids aus deutschem Namen und Kapitel, nicht aus dem Dateinamen; neuer Stand nur bewusst, Diff wird gelesen |
@@ -268,10 +268,11 @@ nach.
 
 ## Offene Fragen
 
-1. Haushaltsgeräte (115) und VDI-Symbole (67): mit aufnehmen, wie oben vorgesehen, oder nur
-   EN 60617-11 plus Architektur und Zähler (rund 210)? Weniger ist übersichtlicher im Dialog.
+Keine.
 
-Geklärt: Die automatische Zuordnung greift nur, wenn eine Gruppe angelegt wird
-(`planSymbolFor` beim Ablegen in `FloorplanRenderer.tsx` und in `add_floorplan_group`). Die Id
-wird dann in der Gruppe gespeichert. Bestehende Pläne sehen nach dem Update also aus wie
-vorher.
+Geklärt am 29.11.:
+- Haushaltsgeräte (115) und VDI-Symbole (67) bleiben draußen. Der Dialog soll übersichtlich
+  bleiben. Der Umwandler kann sie später mit einer Zeile mehr aufnehmen.
+- Die automatische Zuordnung greift nur, wenn eine Gruppe angelegt wird (`planSymbolFor`
+  beim Ablegen in `FloorplanRenderer.tsx` und in `add_floorplan_group`). Die Id wird dann in
+  der Gruppe gespeichert. Bestehende Pläne sehen nach dem Update also aus wie vorher.
