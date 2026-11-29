@@ -25,6 +25,10 @@ export default function PageTabs() {
   const removeFloorplanPage = useSchematicStore((s) => s.removeFloorplanPage);
   const renameFloorplanPage = useSchematicStore((s) => s.renameFloorplanPage);
   const duplicateFloorplanPage = useSchematicStore((s) => s.duplicateFloorplanPage);
+  const addVerteilerPage = useSchematicStore((s) => s.addVerteilerPage);
+  const removeVerteilerPage = useSchematicStore((s) => s.removeVerteilerPage);
+  const renameVerteilerPage = useSchematicStore((s) => s.renameVerteilerPage);
+  const duplicateVerteilerPage = useSchematicStore((s) => s.duplicateVerteilerPage);
   const removePatchPanelPage = useSchematicStore((s) => s.removePatchPanelPage);
   const renamePatchPanelPage = useSchematicStore((s) => s.renamePatchPanelPage);
 
@@ -65,9 +69,10 @@ export default function PageTabs() {
     if (page.type === "print-sheet") renamePrintSheetPage(editingId, editValue.trim());
     else if (page.type === "patch-panel") renamePatchPanelPage(editingId, editValue.trim());
     else if (page.type === "floorplan") renameFloorplanPage(editingId, editValue.trim());
+    else if (page.type === "verteiler") renameVerteilerPage(editingId, editValue.trim());
     else renameRackPage(editingId, editValue.trim());
     setEditingId(null);
-  }, [editingId, editValue, pages, renameRackPage, renamePrintSheetPage, renamePatchPanelPage, renameFloorplanPage]);
+  }, [editingId, editValue, pages, renameRackPage, renamePrintSheetPage, renamePatchPanelPage, renameFloorplanPage, renameVerteilerPage]);
 
   const handleContextMenu = useCallback((e: React.MouseEvent, pageId: string) => {
     e.preventDefault();
@@ -79,6 +84,7 @@ export default function PageTabs() {
   const isPrintSheet = menuPage?.type === "print-sheet";
   const isPatchBay = menuPage?.type === "patch-panel";
   const isFloorplan = menuPage?.type === "floorplan";
+  const isVerteiler = menuPage?.type === "verteiler";
 
   const handleRename = () => {
     if (!menuPage) return;
@@ -90,6 +96,7 @@ export default function PageTabs() {
     setContextMenu(null);
     if (menuPage.type === "print-sheet") duplicatePrintSheetPage(menuPage.id);
     else if (menuPage.type === "floorplan") duplicateFloorplanPage(menuPage.id);
+    else if (menuPage.type === "verteiler") duplicateVerteilerPage(menuPage.id);
     else duplicateRackPage(menuPage.id);
   };
 
@@ -102,6 +109,10 @@ export default function PageTabs() {
       if (confirm(t('Delete floorplan "{name}"? The underlay and every symbol on it are removed; devices stay on the schematic.', { name: menuPage.label }))) {
         removeFloorplanPage(menuPage.id);
       }
+    } else if (menuPage.type === "verteiler") {
+      if (confirm(t('Delete distribution board "{name}"? Its plan and every circuit on it are removed.', { name: menuPage.label }))) {
+        removeVerteilerPage(menuPage.id);
+      }
     } else if (menuPage.type === "patch-panel") {
       if (confirm(t('Delete patch bay page "{name}"? Panels and patch assignments are kept — only the tab is removed.', { name: menuPage.label }))) {
         removePatchPanelPage(menuPage.id);
@@ -113,7 +124,7 @@ export default function PageTabs() {
     }
   };
 
-  type TabVariant = "rack" | "print" | "patch" | "floorplan";
+  type TabVariant = "rack" | "print" | "patch" | "floorplan" | "verteiler";
   const tabClass = (isActive: boolean, variant: TabVariant = "rack") =>
     `px-3 py-1 rounded-t border border-b-0 whitespace-nowrap transition-colors ${
       isActive
@@ -123,14 +134,18 @@ export default function PageTabs() {
             ? "bg-white border-sky-400 font-semibold text-sky-900"
             : variant === "floorplan"
               ? "bg-white border-emerald-400 font-semibold text-emerald-900"
-              : "bg-white border-neutral-300 font-semibold text-neutral-900"
+              : variant === "verteiler"
+                ? "bg-white border-amber-400 font-semibold text-amber-900"
+                : "bg-white border-neutral-300 font-semibold text-neutral-900"
         : variant === "print"
           ? "bg-violet-50 border-transparent text-violet-600 hover:bg-violet-100"
           : variant === "patch"
             ? "bg-sky-50 border-transparent text-sky-600 hover:bg-sky-100"
             : variant === "floorplan"
               ? "bg-emerald-50 border-transparent text-emerald-600 hover:bg-emerald-100"
-              : "bg-neutral-200 border-transparent text-neutral-600 hover:bg-neutral-50"
+              : variant === "verteiler"
+                ? "bg-amber-50 border-transparent text-amber-700 hover:bg-amber-100"
+                : "bg-neutral-200 border-transparent text-neutral-600 hover:bg-neutral-50"
     }`;
 
   return (
@@ -151,7 +166,8 @@ export default function PageTabs() {
             page.type === "print-sheet" ? "print"
               : page.type === "patch-panel" ? "patch"
                 : page.type === "floorplan" ? "floorplan"
-                  : "rack";
+                  : page.type === "verteiler" ? "verteiler"
+                    : "rack";
           const isPrint = page.type === "print-sheet";
           return (
             <button
@@ -177,7 +193,7 @@ export default function PageTabs() {
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
-                <>{isPrint ? "📄 " : page.type === "patch-panel" ? "🔌 " : page.type === "floorplan" ? "🗺 " : ""}{page.label}</>
+                <>{isPrint ? "📄 " : page.type === "patch-panel" ? "🔌 " : page.type === "floorplan" ? "🗺 " : page.type === "verteiler" ? "⚡ " : ""}{page.label}</>
               )}
             </button>
           );
@@ -214,6 +230,15 @@ export default function PageTabs() {
           🗺+
         </button>
 
+        {/* FACE: add distribution board (SPEC-verteilerplan.md) */}
+        <button
+          className="px-2 py-1 text-amber-500 hover:text-amber-700 hover:bg-amber-100 rounded"
+          onClick={() => addVerteilerPage()}
+          title={t("Add distribution board — the circuit diagram of a sub-distribution")}
+        >
+          ⚡+
+        </button>
+
         {/* Add patch bay page (single instance — hidden once it exists) */}
         {!pages.some((p) => p.type === "patch-panel") && (
           <button
@@ -235,7 +260,7 @@ export default function PageTabs() {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-neutral-400 border-b border-neutral-100 mb-1 truncate">
-            {isPrintSheet ? "📄 " : isPatchBay ? "🔌 " : isFloorplan ? "🗺 " : ""}{menuPage.label}
+            {isPrintSheet ? "📄 " : isPatchBay ? "🔌 " : isFloorplan ? "🗺 " : isVerteiler ? "⚡ " : ""}{menuPage.label}
           </div>
           <button
             className="w-full text-left px-3 py-1.5 text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"

@@ -272,7 +272,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 ### Phase 12b: verteilerplan (SPEC-verteilerplan.md, freigegeben 29.11.)
 - [x] Task 57: Typen, Modell (Kennzeichen hierarchisch, Phasen, Klemmen, Potentiale, Prüfung, Festschreiben), Store-Aktionen mit Undo; kein Schema-Sprung (Spec geändert)
 - [x] Task 58: Prüfstein-Fixture (1002 anonymisiert) und Layout allpolig auf einem durchgehenden Band: Schienen, Gruppen-Schleifen, Strompfade, Ketten (Schütz, Shelly, Schalter), Klemmleisten; SVG-Ausgabe
-- [ ] Task 59: Seite, Tab „Verteiler +“, Seitenleiste mit Baum, Renderer (anzeigen und auswählen)
+- [x] Task 59: Seite, Tab „⚡+“, Seitenleiste mit Baum (Anlegen auch mehrfach, Verschieben, Entfernen), Plan mit Auswahl, Eigenschaften mit Abgängen und Kanälen, Einspeisung, Schriftfeld, Prüfung; E2E
 
 ### Checkpoint M2 (Zwischenstand am Prüfstein neben dem Vorbild, kein Push)
 - [ ] Jean-Luc vergleicht Blatt 2–4 mit dem Vorbild

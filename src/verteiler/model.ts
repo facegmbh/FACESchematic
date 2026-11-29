@@ -444,16 +444,17 @@ export function elementAendern(page: VerteilerPage, id: string, patch: Partial<O
     const tooWide = kinder(page, id).find((k) => phasenZahl(k.pole) > phasenZahl(next.pole));
     if (tooWide) throw new VerteilerFehler(`Dahinter hängt ${tooWide.bezeichnung || "ein Element"} mit ${phasenZahl(tooWide.pole)} Phasen.`);
   }
-  // Give new Abgänge (from the editor, without id) their ids.
-  if (patch.abgaenge) {
-    const taken: string[] = [];
-    next.abgaenge = patch.abgaenge.map((a) => {
-      if (a.id) return a;
-      const nid = nextId(page, "ab", taken);
-      taken.push(nid);
-      return { ...a, id: nid };
-    });
-  }
+  // Give new Abgänge (from the editor, without id) their ids — on the element and in an
+  // Aktor's channels alike.
+  const taken: string[] = [];
+  const withId = (a: VerteilerAbgang): VerteilerAbgang => {
+    if (a.id) return a;
+    const nid = nextId(page, "ab", taken);
+    taken.push(nid);
+    return { ...a, id: nid };
+  };
+  if (patch.abgaenge) next.abgaenge = patch.abgaenge.map(withId);
+  if (patch.kanaele) next.kanaele = patch.kanaele.map((k) => ({ ...k, abgaenge: k.abgaenge.map(withId) }));
   return { ...page, elemente: page.elemente.map((x) => (x.id === id ? next : x)) };
 }
 

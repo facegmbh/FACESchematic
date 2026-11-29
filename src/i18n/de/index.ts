@@ -12,6 +12,7 @@ import { DE_SETTINGS } from "./settings";
 import { DE_DEVICES } from "./devices";
 import { DE_REPORTS } from "./reports";
 import { DE_FLOORPLAN } from "./floorplan";
+import { DE_VERTEILER } from "./verteiler";
 import { DE_RACK } from "./rack";
 import { DE_CANVAS } from "./canvas";
 import { DE_SYSTEM } from "./system";
@@ -24,6 +25,7 @@ export const DE: Readonly<Record<string, string>> = {
   ...DE_DEVICES,
   ...DE_REPORTS,
   ...DE_FLOORPLAN,
+  ...DE_VERTEILER,
   ...DE_RACK,
   ...DE_CANVAS,
   ...DE_SYSTEM,

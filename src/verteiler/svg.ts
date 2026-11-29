@@ -45,7 +45,9 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
   }
   for (const p of band.punkte) out.push(`<circle cx="${n(p.x)}" cy="${n(p.y)}" r="0.55" fill="${LEITER_STIL[p.leiter].color}"/>`);
   for (const k of band.kaesten) {
-    out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="none" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}/>`);
+    const data = k.abgangId ? ` data-abgang="${esc(k.abgangId)}"` : k.elementId ? ` data-element="${esc(k.elementId)}"` : "";
+    // Filled white (not "none") so a click inside a box hits it.
+    out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="${k.gestrichelt ? "none" : "#ffffff"}" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}${data}/>`);
   }
   for (const s of band.symbole) {
     const z = schaltzeichen(s.rolle, s.darstellung);
@@ -56,7 +58,8 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
     const anchor = t.anchor === "start" ? "" : ` text-anchor="${t.anchor}"`;
     const rot = t.rot ? ` transform="rotate(${t.rot} ${n(t.x)} ${n(t.y)})"` : "";
     const color = opts.selected && t.elementId === opts.selected ? "#2563eb" : "#000000";
-    out.push(`<text x="${n(t.x)}" y="${n(t.y)}" font-size="${n(t.size)}"${t.bold ? ' font-weight="bold"' : ""} fill="${color}" font-family="Liberation Sans, Arial, sans-serif"${anchor}${rot}>${esc(t.text)}</text>`);
+    const data = t.elementId ? ` data-element="${esc(t.elementId)}"` : "";
+    out.push(`<text x="${n(t.x)}" y="${n(t.y)}" font-size="${n(t.size)}"${t.bold ? ' font-weight="bold"' : ""} fill="${color}" font-family="Liberation Sans, Arial, sans-serif"${anchor}${rot}${data}>${esc(t.text)}</text>`);
   }
   return out.join("\n");
 }

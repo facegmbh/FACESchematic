@@ -1,0 +1,370 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSchematicStore } from "../store";
+import type {
+  VerteilerAbgang,
+  VerteilerElement,
+  VerteilerElementArt,
+  VerteilerEinspeisung,
+  VerteilerPage,
+  VerteilerPole,
+} from "../types";
+import { useT } from "../i18n";
+import { findElement, kennzeichen, phasen, phasenSummen, phasenZahl, pruefen, VerteilerFehler } from "../verteiler/model";
+import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
+
+interface Props {
+  page: VerteilerPage;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}
+
+/** A text field that writes on Enter or when it loses focus — one undo step per change,
+ *  not one per keystroke. */
+function Feld({ value, onCommit, placeholder, className = "", type = "text", label }: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+  type?: "text" | "number";
+  label: string;
+}) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  const commit = () => {
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <input
+      type={type}
+      aria-label={label}
+      title={label}
+      className={`border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] min-w-0 ${className}`}
+      value={v}
+      placeholder={placeholder}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setV(value);
+      }}
+    />
+  );
+}
+
+function Zeile({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex items-center gap-2 py-0.5">
+      <span className="w-24 shrink-0 text-[var(--color-text-muted)]">{label}</span>
+      <span className="flex flex-1 gap-1 min-w-0">{children}</span>
+    </label>
+  );
+}
+
+const sel = "border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)]";
+const num = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
+
+const ARTEN: VerteilerElementArt[] = ["ls", "fi", "fils", "sicherung", "sls", "hauptschalter", "spd", "zaehler", "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"];
+const POLE: VerteilerPole[] = ["1P", "1P+N", "2P", "3P", "3P+N", "4P"];
+
+/** The kinds of element as the editor names them. */
+export function artName(t: (k: string) => string, art: VerteilerElementArt): string {
+  switch (art) {
+    case "ls": return t("MCB");
+    case "fi": return t("RCD");
+    case "fils": return t("RCBO");
+    case "sicherung": return t("Fuse");
+    case "sls": return t("Selective main circuit breaker (SLS)");
+    case "hauptschalter": return t("Main switch");
+    case "spd": return t("Surge protection");
+    case "zaehler": return t("Meter");
+    case "schuetz": return t("Contactor");
+    case "aktor": return t("Actuator (KNX, Shelly)");
+    case "schalter": return t("Switch");
+    case "stromstoss": return t("Impulse relay");
+    case "zeitschalter": return t("Time switch");
+    case "netzteil": return t("Power supply");
+    case "sonstiges": return t("Other");
+  }
+}
+
+export default function VerteilerProperties({ page, selected, onSelect }: Props) {
+  const t = useT();
+  const update = useSchematicStore((s) => s.updateVerteilerElement);
+  const addToast = useSchematicStore((s) => s.addToast);
+  const e = selected ? findElement(page, selected) : undefined;
+
+  const apply = (patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => {
+    if (!e) return;
+    try {
+      update(page.id, e.id, patch);
+    } catch (err) {
+      if (err instanceof VerteilerFehler) addToast(err.message, "error");
+      else throw err;
+    }
+  };
+
+  return (
+    <div className="w-[320px] shrink-0 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs" data-testid="verteiler-properties">
+      {e ? <ElementForm page={page} e={e} apply={apply} onSelect={onSelect} /> : <SeitenForm page={page} />}
+      <p className="mt-4 text-[10px] text-[var(--color-text-muted)]">
+        {t("Schaltzeichen: EN 60617 from the QElectroTech collection (CC-BY 3.0) and FACE's own drawings.")}
+      </p>
+    </div>
+  );
+}
+
+function ElementForm({ page, e, apply, onSelect }: {
+  page: VerteilerPage;
+  e: VerteilerElement;
+  apply: (patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void;
+  onSelect: (id: string | null) => void;
+}) {
+  const t = useT();
+  const kz = useMemo(() => kennzeichen(page), [page]);
+  const ph = useMemo(() => phasen(page), [page]);
+  const k = e.kennwerte;
+  const kw = (patch: Partial<VerteilerElement["kennwerte"]>) => apply({ kennwerte: { ...k, ...patch } });
+  const parent = e.parentId === "einspeisung" ? null : findElement(page, e.parentId);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline gap-2 mb-1">
+        <span className="font-mono font-semibold text-sm text-[var(--color-text-heading)]">{kz.get(e.id)}</span>
+        <span className="text-[var(--color-text-muted)] truncate">
+          {t("behind")} {parent ? <button type="button" className="underline" onClick={() => onSelect(parent.id)}>{kz.get(parent.id)}</button> : t("the supply")}
+        </span>
+      </div>
+      <Zeile label={t("Kind")}>
+        <select className={sel} value={e.art} onChange={(ev) => apply({ art: ev.target.value as VerteilerElementArt })}>
+          {ARTEN.map((a) => <option key={a} value={a}>{artName(t, a)}</option>)}
+        </select>
+        <select className={sel} value={e.pole} onChange={(ev) => apply({ pole: ev.target.value as VerteilerPole })} aria-label={t("Poles")}>
+          {POLE.map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </Zeile>
+      <Zeile label={t("Kennzeichen")}>
+        <Feld label={t("Kennzeichen")} value={e.kennzeichen ?? ""} placeholder={`${kz.get(e.id)} (${t("automatic")})`} onCommit={(v) => apply({ kennzeichen: v.trim() || undefined })} className="flex-1" />
+      </Zeile>
+      <Zeile label={t("Designation")}>
+        <Feld label={t("Designation")} value={e.bezeichnung ?? ""} onCommit={(v) => apply({ bezeichnung: v })} className="flex-1" />
+      </Zeile>
+      {phasenZahl(e.pole) === 1 && (
+        <Zeile label={t("Phase")}>
+          <select className={sel} value={e.phase ?? ""} onChange={(ev) => apply({ phase: (ev.target.value || undefined) as VerteilerElement["phase"] })}>
+            <option value="">{t("automatic")} ({ph.get(e.id)})</option>
+            {(["L1", "L2", "L3"] as const).map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </Zeile>
+      )}
+      {(e.art === "ls" || e.art === "fils" || e.art === "sicherung" || e.art === "sls") && (
+        <Zeile label={t("Rating")}>
+          <select className={sel} value={k.charakteristik ?? ""} onChange={(ev) => kw({ charakteristik: (ev.target.value || undefined) as typeof k.charakteristik })} aria-label={t("Characteristic")}>
+            <option value="">–</option>
+            {(["B", "C", "D", "K", "Z", "E", "gL", "gG"] as const).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <Feld label={t("Rated current (A)")} type="number" value={k.nennstromA?.toString() ?? ""} onCommit={(v) => kw({ nennstromA: num(v) })} className="w-14" />
+          <span className="self-center">A</span>
+        </Zeile>
+      )}
+      {(e.art === "fi" || e.art === "fils") && (
+        <Zeile label={t("RCD")}>
+          {e.art === "fi" && <Feld label={t("Rated current (A)")} type="number" value={k.nennstromA?.toString() ?? ""} onCommit={(v) => kw({ nennstromA: num(v) })} className="w-12" />}
+          <Feld label={t("Residual current (mA)")} type="number" value={k.differenzstromMa?.toString() ?? ""} onCommit={(v) => kw({ differenzstromMa: num(v) })} className="w-12" />
+          <span className="self-center">mA</span>
+          <select className={sel} value={k.fiTyp ?? ""} onChange={(ev) => kw({ fiTyp: (ev.target.value || undefined) as typeof k.fiTyp })} aria-label={t("RCD type")}>
+            <option value="">{t("Type")}</option>
+            {(["A", "F", "B", "B+", "AC"] as const).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Zeile>
+      )}
+      {!["ls", "fils", "fi", "sicherung", "sls"].includes(e.art) && (
+        <Zeile label={t("Rated current")}>
+          <Feld label={t("Rated current (A)")} type="number" value={k.nennstromA?.toString() ?? ""} onCommit={(v) => kw({ nennstromA: num(v) })} className="w-14" />
+          <span className="self-center">A</span>
+        </Zeile>
+      )}
+      <Zeile label={t("Remark")}>
+        <Feld label={t("Remark")} value={k.text ?? ""} onCommit={(v) => kw({ text: v || undefined })} className="flex-1" />
+      </Zeile>
+      {e.art === "aktor" && (
+        <Zeile label={t("System")}>
+          <select className={sel} value={e.system ?? ""} onChange={(ev) => apply({ system: (ev.target.value || undefined) as VerteilerElement["system"] })}>
+            <option value="">–</option>
+            <option value="knx">KNX</option>
+            <option value="shelly">Shelly</option>
+            <option value="sonstiges">{t("other")}</option>
+          </select>
+        </Zeile>
+      )}
+      <Zeile label={t("Certainty")}>
+        <select className={sel} value={e.stufe ?? "A"} onChange={(ev) => apply({ stufe: ev.target.value === "A" ? undefined : (ev.target.value as "P" | "?") })}>
+          <option value="A">{t("read off / known")}</option>
+          <option value="P">{t("[P] plausibly derived")}</option>
+          <option value="?">{t("[?] open, to be checked")}</option>
+        </select>
+      </Zeile>
+
+      {e.art === "aktor" ? (
+        <Kanaele page={page} e={e} apply={apply} />
+      ) : (
+        <Abgaenge page={page} e={e} abgaenge={e.abgaenge} onChange={(abgaenge) => apply({ abgaenge })} />
+      )}
+    </div>
+  );
+}
+
+function Kanaele({ page, e, apply }: { page: VerteilerPage; e: VerteilerElement; apply: (patch: Partial<VerteilerElement>) => void }) {
+  const t = useT();
+  const kanaele = e.kanaele ?? [];
+  const setKanaele = (next: NonNullable<VerteilerElement["kanaele"]>) => apply({ kanaele: next });
+  return (
+    <div className="mt-2">
+      <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
+        {t("Channels")}
+        <button
+          type="button"
+          className="ml-auto px-1.5 rounded border border-[var(--color-border)]"
+          onClick={() => setKanaele([...kanaele, { nr: String(kanaele.length + 1), abgaenge: [] }])}
+        >
+          {t("+ Channel")}
+        </button>
+      </div>
+      {kanaele.map((k, i) => (
+        <div key={i} className="mt-1 pl-2 border-l-2 border-amber-500/40">
+          <Zeile label={t("Channel")}>
+            <Feld label={t("Channel")} value={k.nr} onCommit={(v) => setKanaele(kanaele.map((x, j) => (j === i ? { ...x, nr: v } : x)))} className="w-12" />
+            <Feld label={t("Designation")} value={k.bezeichnung ?? ""} onCommit={(v) => setKanaele(kanaele.map((x, j) => (j === i ? { ...x, bezeichnung: v || undefined } : x)))} className="flex-1" />
+            <button type="button" className="text-red-700 px-1" aria-label={t("Remove channel")} onClick={() => setKanaele(kanaele.filter((_, j) => j !== i))}>×</button>
+          </Zeile>
+          <Abgaenge page={page} e={e} abgaenge={k.abgaenge} onChange={(abgaenge) => setKanaele(kanaele.map((x, j) => (j === i ? { ...x, abgaenge } : x)))} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Abgaenge({ page, e, abgaenge, onChange }: {
+  page: VerteilerPage;
+  e: VerteilerElement;
+  abgaenge: VerteilerAbgang[];
+  onChange: (next: VerteilerAbgang[]) => void;
+}) {
+  const t = useT();
+  const drei = phasenZahl(e.pole) === 3;
+  const set = (i: number, patch: Partial<VerteilerAbgang>) => onChange(abgaenge.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  return (
+    <div className="mt-2">
+      <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
+        {t("Outgoing cables")}
+        <button
+          type="button"
+          className="ml-auto px-1.5 rounded border border-[var(--color-border)]"
+          onClick={() => onChange([...abgaenge, neuerAbgang(page, e) as VerteilerAbgang])}
+        >
+          {t("+ Cable")}
+        </button>
+      </div>
+      {abgaenge.map((a, i) => {
+        const hatN = a.klemmen.some((k) => k.leiter === "N");
+        const hatPE = a.klemmen.some((k) => k.leiter === "PE");
+        return (
+          <div key={a.id || i} className="mt-1 p-1.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)]">
+            <Zeile label={t("Goes to")}>
+              <Feld label={t("Goes to")} value={a.ziel} onCommit={(v) => set(i, { ziel: v })} className="flex-1" />
+              <button type="button" className="text-red-700 px-1" aria-label={t("Remove cable")} onClick={() => onChange(abgaenge.filter((_, j) => j !== i))}>×</button>
+            </Zeile>
+            <Zeile label={t("Terminals")}>
+              <Feld label={t("Terminal strip")} value={a.klemmleiste ?? ""} placeholder="-X1" onCommit={(v) => set(i, { klemmleiste: v.trim() || undefined })} className="w-12" />
+              <Feld
+                label={t("Terminal numbers, e.g. 6, 8, 11")}
+                value={klemmenText(a)}
+                placeholder="6, 8, 11"
+                onCommit={(v) => set(i, { klemmen: klemmenAusText(v, drei, { n: hatN, pe: hatPE }) })}
+                className="flex-1"
+              />
+            </Zeile>
+            <Zeile label={t("Wiring")}>
+              <Feld label={t("Cable type")} value={a.leitung?.typ ?? ""} placeholder="NYM-J" onCommit={(v) => set(i, { leitung: { ...a.leitung, typ: v || undefined } })} className="w-16" />
+              <Feld label={t("Cores")} type="number" value={a.leitung?.adern?.toString() ?? ""} onCommit={(v) => set(i, { leitung: { ...a.leitung, adern: num(v) } })} className="w-10" />
+              <span className="self-center">×</span>
+              <Feld label={t("Cross-section (mm²)")} value={a.leitung?.querschnittMm2?.toString().replace(".", ",") ?? ""} onCommit={(v) => set(i, { leitung: { ...a.leitung, querschnittMm2: num(v) } })} className="w-12" />
+              <span className="self-center">mm²</span>
+            </Zeile>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SeitenForm({ page }: { page: VerteilerPage }) {
+  const t = useT();
+  const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
+  const festschreiben = useSchematicStore((s) => s.festschreibenVerteilerKennzeichen);
+  const set = (patch: Parameters<typeof updatePage>[1]) => updatePage(page.id, patch);
+  const ein = page.einspeisung;
+  const setEin = (patch: Partial<VerteilerEinspeisung>) => set({ einspeisung: { ...ein, ...patch } });
+  const befunde = useMemo(() => pruefen(page), [page]);
+  const summen = useMemo(() => phasenSummen(page), [page]);
+  const kz = useMemo(() => kennzeichen(page), [page]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="font-semibold text-sm text-[var(--color-text-heading)]">{t("Supply")}</div>
+      <Zeile label={t("Earthing system")}>
+        <select className={sel} value={ein.netzform} onChange={(e) => setEin({ netzform: e.target.value as VerteilerEinspeisung["netzform"] })}>
+          {(["TN-S", "TN-C-S", "TN-C", "TT"] as const).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <select className={sel} value={ein.leiter} onChange={(e) => setEin({ leiter: e.target.value as VerteilerEinspeisung["leiter"] })} aria-label={t("Conductors")}>
+          <option value="L1L2L3NPE">L1 L2 L3 N PE</option>
+          <option value="L1L2L3PEN">L1 L2 L3 PEN</option>
+          <option value="L1NPE">L1 N PE</option>
+        </select>
+      </Zeile>
+      <Zeile label={t("Supply cable")}>
+        <Feld label={t("Cable type")} value={ein.zuleitung?.typ ?? ""} placeholder="NYM-J" onCommit={(v) => setEin({ zuleitung: { ...ein.zuleitung, typ: v || undefined } })} className="w-16" />
+        <Feld label={t("Cores")} type="number" value={ein.zuleitung?.adern?.toString() ?? ""} onCommit={(v) => setEin({ zuleitung: { ...ein.zuleitung, adern: num(v) } })} className="w-10" />
+        <span className="self-center">×</span>
+        <Feld label={t("Cross-section (mm²)")} value={ein.zuleitung?.querschnittMm2?.toString().replace(".", ",") ?? ""} onCommit={(v) => setEin({ zuleitung: { ...ein.zuleitung, querschnittMm2: num(v) } })} className="w-12" />
+      </Zeile>
+      <Zeile label={t("Upstream fuse")}>
+        <Feld label={t("Upstream fuse")} value={ein.vorsicherung ?? ""} placeholder="3×35 A gL in HV" onCommit={(v) => setEin({ vorsicherung: v || undefined })} className="flex-1" />
+      </Zeile>
+
+      <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Title block")}</div>
+      <Zeile label={t("Title")}><Feld label={t("Title")} value={page.titel} onCommit={(v) => set({ titel: v })} className="flex-1" /></Zeile>
+      <Zeile label={t("Drawing no.")}><Feld label={t("Drawing no.")} value={page.zeichnungsnummer ?? ""} onCommit={(v) => set({ zeichnungsnummer: v || undefined })} className="flex-1" /></Zeile>
+      <Zeile label={t("Drawn by")}><Feld label={t("Drawn by")} value={page.erstelltVon ?? ""} onCommit={(v) => set({ erstelltVon: v || undefined })} className="flex-1" /></Zeile>
+      <Zeile label={t("Approved by")}><Feld label={t("Approved by")} value={page.genehmigtVon ?? ""} onCommit={(v) => set({ genehmigtVon: v || undefined })} className="flex-1" /></Zeile>
+      <Zeile label={t("Last change")}><Feld label={t("Last change")} value={page.letzteAenderung ?? ""} placeholder={t("day of export")} onCommit={(v) => set({ letzteAenderung: v || undefined })} className="flex-1" /></Zeile>
+
+      <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Load per phase")}</div>
+      <div className="flex gap-3">
+        {(["L1", "L2", "L3"] as const).map((p) => <span key={p}>{p}: {summen[p]} A</span>)}
+      </div>
+
+      <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Kennzeichen")}</div>
+      <p className="text-[var(--color-text-muted)]">
+        {t("Kennzeichen count in panel order. Once the panel is labelled, write them in so a new circuit renumbers nothing.")}
+      </p>
+      <button
+        type="button"
+        className="self-start px-2 py-0.5 rounded border border-[var(--color-border)] hover:border-amber-500"
+        disabled={page.elemente.every((e) => e.kennzeichen)}
+        onClick={() => festschreiben(page.id)}
+      >
+        {t("Write in Kennzeichen")}
+      </button>
+
+      <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Checks")}</div>
+      {befunde.length === 0 ? (
+        <p className="text-emerald-700">{t("Nothing found.")}</p>
+      ) : (
+        <ul className="list-disc pl-4 text-red-700">
+          {befunde.map((b, i) => <li key={i}>{b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}

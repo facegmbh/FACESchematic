@@ -206,6 +206,13 @@ describe("terminals", () => {
     const ids = page.elemente.find((e) => e.id === v.q1ls[0])!.abgaenge.map((a) => a.id);
     expect(new Set(ids).size).toBe(2);
     expect(ids.every((id) => /^ab-\d+$/.test(id))).toBe(true);
+    // In an Aktor's channels too, never reusing an id of the element's own Abgänge.
+    const r = elementeHinzufuegen(page, v.q1ls[4], [{ art: "aktor", pole: "1P", kennwerte: {}, kanaele: [] }]);
+    const withKanal = elementAendern(r.page, r.ids[0], {
+      kanaele: [{ nr: "1", abgaenge: [{ id: "", ziel: "c", klemmen: [] }] }, { nr: "2", abgaenge: [{ id: "", ziel: "d", klemmen: [] }] }],
+    });
+    const kIds = withKanal.elemente.find((e) => e.id === r.ids[0])!.kanaele!.map((k) => k.abgaenge[0].id);
+    expect(new Set([...kIds, ...ids]).size).toBe(4);
   });
 });
 
