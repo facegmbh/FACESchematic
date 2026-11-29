@@ -263,8 +263,8 @@ Entscheidungen beim Planen:
 ### Phase 12a: stromlaufplan-symbole (SPEC-stromlaufplan-symbole.md, freigegeben 29.11.)
 Gebaut im Branch `feat/stromlaufplan`.
 - [x] Task 54: `qetElement.mjs` liefert Anschlusspunkte (Option `terminals`, Ausschnitt schließt sie ein) und Grundformen; die 211 Plansymbole bleiben byte-gleich
-- [ ] Task 55: `tools/schaltzeichen.mjs`: Rollentabelle mit Pol-Zuordnung, Rasterprüfung, eigene Zeichnungen, Kontaktbogen; Auswahl am Kontaktbogen festlegen
-- [ ] Task 56: `src/verteiler/schaltzeichen.generated.ts` + `schaltzeichen.ts` (Zugriff, SVG aus Grundformen), Tests, LICENSE-Abschnitt „Schaltzeichen“
+- [x] Task 55: `tools/schaltzeichen.mjs`: Rollentabelle mit Pol-Zuordnung, Rasterprüfung, eigene Zeichnungen, Kontaktbogen; Auswahl am Kontaktbogen festlegen
+- [x] Task 56: `src/verteiler/schaltzeichen.generated.ts` + `schaltzeichen.ts` (Zugriff, SVG aus Grundformen), Tests, LICENSE-Abschnitt „Schaltzeichen“
 
 ### Checkpoint M1 (Zwischenstand, kein Push auf master)
 - [ ] Jean-Luc sieht den Kontaktbogen durch

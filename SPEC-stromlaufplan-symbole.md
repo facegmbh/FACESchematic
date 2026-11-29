@@ -63,8 +63,8 @@ keinen gespeicherten Plan.
 | `klemme`, `klemme-pe`, `klemme-n` | Reihenklemme | ja | ja | `130_terminals_terminal_strips` |
 | `erde` | Schutzleiter- und Erdanschluss | ja | ja | `114_connections` oder eigene Zeichnung |
 
-Rund 40 Rollen allpolig und 25 einpolig. Die endgültige Auswahl entsteht in Task 1 am
-Kontaktbogen. Fehlt ein Zeichen in der Sammlung oder ist es falsch gezeichnet, gibt es zwei
+Gebaut (Task 55): 32 Rollen, 57 Zeichen (32 allpolig, 25 einpolig), ausgewählt am
+Kontaktbogen. Die genaue Zuordnung Rolle → Datei steht in `tools/schaltzeichen.mjs`. Fehlt ein Zeichen in der Sammlung oder ist es falsch gezeichnet, gibt es zwei
 Wege: eine andere QET-Datei, oder eine **eigene Zeichnung** im selben Format unter
 `tools/schaltzeichen-eigen/`. Eigene Zeichnungen bekommen eine eigene Quellenangabe.
 
@@ -130,9 +130,16 @@ Sammlung, nimmt die Rollentabelle und die eigenen Zeichnungen und schreibt:
   Punkte mit Namen, darunter Rolle, Quelle und Pol-Zuordnung.
 
 Die **Pol-Zuordnung** (`pole: "L1" | "L2" | "L3" | "N" | "PE"`) steht nicht in der
-QET-Datei. Sie kommt aus der Rollentabelle, je Anschlussname. Der Umwandler bricht ab, wenn
-ein Anschluss ohne Pol bleibt oder die Rolle mehr Pole verlangt, als die Zeichnung Anschlüsse
-hat.
+QET-Datei. Sie kommt aus der Rollentabelle, und zwar auf zwei Arten:
+- **nach Lage:** Die Rolle nennt die Pole von links nach rechts, so wie die Zeichnung sie
+  zeigt. Anschlüsse nach oben sind Eingänge, nach unten Ausgänge. Jede Seite braucht genau
+  einen Anschluss je Pol.
+- **nach Name:** für Spulen (A1/A2), den Wechsler (11/12/14), das Netzteil und den PE des
+  Überspannungsschutzes.
+
+Am Kontaktbogen fiel auf: In LS 1P+N, LS 3P+N, FI und Sicherungstrenner 3P+N der Sammlung ist
+der N-Pol der **linke**. Diese Zeilen beginnen deshalb mit „N“. Der Umwandler bricht ab, wenn
+ein Anschluss ohne Pol bleibt oder Anschlüsse und Pole nicht zusammenpassen.
 
 Lage auf dem Raster: Alle Anschlusspunkte müssen auf dem 10er-Raster liegen, nach dem
 Verschieben des Ursprungs nach oben links. Sonst bricht der Umwandler mit Datei und Punkt ab.
