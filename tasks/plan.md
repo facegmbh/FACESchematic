@@ -296,6 +296,50 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [ ] Task 65: Alle MDT-Komponenten in die zentrale Bibliothek (Odoo). Stand 29.11.: Leser kennt MDTs Schreibweisen, JSON-Import behält das Klemmenbild, Freigabeliste als Seite. Nachgebessert: Geräte im Plan als CAD-Frontansicht ohne Schaltzeichen, Leiter an den echten Klemmenplätzen; AMI/AMS und SCN-MBGRTU01 per LibreDWG umgewandelt, jetzt 87 Vorlagen. Offen: Freigabe, Live-Gang, Import in Odoo, Produktbilder. Ursprünglich: je Gerät eine Vorlage mit Klemmenbild aus den MDT-CAD-Paketen (`MDT_CAD_*.zip`, DXF je Gerät, `klemmenDxf.ts`), Typ, Bezeichnung, TE; Produktdaten und Bild von MDT; Odoo-Artikel verknüpfen, wo vorhanden. Vor dem Schreiben in die Produktions-Bibliothek: Liste zeigen, Freigabe.
 - [ ] Task 66: Phoenix Contact Catan C1 Building Controller (1886438, 6 TE, 3× Ethernet, 2× RS-485, KNX-TP) mit allen Erweiterungen (E/A-Module über Single Pair Ethernet, Catan Control Panel) als Vorlagen mit Klemmenbild; Klemmen aus den CAD-/Datenblattangaben von Phoenix Contact. Vorher prüfen, welche CAD-Formate Phoenix liefert.
 
+### Phase 13: verteiler-aufbau (SPEC-verteiler-aufbau.md, Entwurf 29.11.)
+Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist für sich testbar; Task 69 und 70 brauchen 68.
+
+- [ ] Task 67: Weidmüller AITB in die Bibliothek. `DeviceTemplate.klemme` (Breite, Etagen, Querschnitt, Sammelschiene, Art, Pole, Abschlussplatte) mit strenger Prüfung in `templateValidation.ts`, und `tools/weidmuellerBibliothek.ts` erzeugt die Vorlagen und eine Freigabeliste. Abgedeckt sind AITB 2.5/4 (NDT-L-PE, N-L-PE, L-L-PE, L-L), Einspeiseklemmen, Abschlussplatte, Halteplatte, Endwinkel, Sammelschiene, ZQV und DEK.
+  - Akzeptanz: Die Maße stammen aus den Weidmüller-Datenblättern, was fehlt, ist als Klärpunkt markiert. Der JSON-Import behält `klemme`. Vor dem Schreiben nach Odoo zeige ich die Liste und warte auf deine Freigabe.
+  - Prüfen: Unit-Tests für Prüfung und Import; Generator-Lauf.
+  - Dateien: `types.ts`, `templateValidation.ts`, `parseJson.ts`, `tools/weidmuellerBibliothek.ts`, Test.
+- [ ] Task 68: Klemmen aus den Abgängen (`src/verteiler/klemmenAusAbgaengen.ts`). Regeln:
+  - die Regel der Spec: NDT-L-PE, je zwei weitere Phasen L-L, ab 4 mm² AITB 4;
+  - je FI-Gruppe eine N-Sammelschiene mit Einspeiseklemme, dazu Einspeiseklemmen der Hauptleitung;
+  - Reserve in Prozent je Leiste;
+  - `VerteilerAbgang.klemmenWahl` von Hand hat Vorrang;
+  - Zubehör: Abschlussplatte, Halteplatte alle 20 cm, Endwinkel, Sammelschienenlänge, ZQV;
+  - Ergebnis: je Leiste die Klemmenfolge mit Breite in mm, dazu die Stückliste.
+  - Akzeptanz: Am Prüfstein 1002 stimmt die Klemmenzahl mit dem Nachzählen von Hand überein.
+  - Prüfen: Unit-Tests, je Zeile der Regel einer.
+  - Dateien: `klemmenAusAbgaengen.ts`, `types.ts`, Test.
+- [ ] Task 69: Gehäuse, Reihen, Platz (`src/verteiler/aufbau.ts`).
+  - `VerteilerPage.aufbau` mit Gehäuse, Reihen (Geräte oder Klemmen, TE), Reserve und Hand-Platz.
+  - Geräte füllen die Reihen in Plan-Reihenfolge; Breite aus der Vorlage, sonst aus der TE-Tabelle.
+  - Klemmleisten kommen in die Klemmenreihen und laufen bei Überlauf in der nächsten weiter.
+  - Die Prüfung meldet Überlauf und zu wenig Reserve mit Reihe und mm.
+  - Eigenschaften: Abschnitt „Gehäuse und Reihen“.
+  - Akzeptanz: 4 × 12 TE ohne Überlappung, freie TE und mm je Reihe.
+  - Prüfen: Unit-Tests.
+  - Dateien: `aufbau.ts`, `types.ts`, `VerteilerProperties.tsx`, Test.
+- [ ] Task 70: Aufbauplan zeichnen.
+  - Umschalter Stromlaufplan | Aufbauplan.
+  - Je Reihe die Hutschiene, die Geräte als CAD-Frontansicht oder schlichtes Gehäuse, die Klemmleisten in echter Breite mit Nummer, Ziel und Markierer, Maße und freie Stellen.
+  - Ein Gerät lässt sich in eine andere Reihe oder an einen anderen Platz ziehen.
+  - Je Abgang wählst du die Klemmen von Hand.
+  - Prüfen: E2E und ein Bild am Prüfstein.
+  - Dateien: `aufbauSvg.ts`, `VerteilerRenderer.tsx`, `VerteilerAbgangFields`.
+- [ ] Task 71: PDF und Stückliste. Aufbaublätter mit Schriftfeld kommen hinter die Stromlaufplan-Blätter, dazu ein Blatt Stückliste mit Artikelnummer, Typ, Menge und Odoo-Artikel, wo verknüpft.
+  - Prüfen: PDF-Test.
+  - Dateien: `verteilerPdf.ts`, `blaetter.ts`, Test.
+- [ ] Task 72: Handbuch „Aufbauplan“ (de/en), Capability-Map, E2E.
+
+### Checkpoint N1 (Zwischenstand nach Task 68, kein Push)
+- [ ] Klemmenliste und Stückliste am Prüfstein 1002 zeigen; Jean-Luc prüft die Regel.
+
+### Checkpoint N (Freigabe, Push)
+- [ ] Aufbauplan an einem echten Verteiler, PDF, Weidmüller-Vorlagen in Odoo nach Freigabe der Liste.
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
