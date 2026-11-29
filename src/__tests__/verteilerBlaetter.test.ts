@@ -1,0 +1,131 @@
+/**
+ * The Verteilerplan on sheets (SPEC-verteilerplan.md, Task 60), on the Prüfstein — the
+ * anonymised Verteilerdokumentation 1002 — and on small cases.
+ */
+import { describe, expect, it } from "vitest";
+import type { VerteilerPage } from "../types";
+import { blattMasse, RAND, spalteBei, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
+import { layoutVerteiler } from "../verteiler/layout";
+import { kennzeichen } from "../verteiler/model";
+import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
+
+const INFO: BlattInfo = { firma: "FACE Communication Equipment GmbH", projekt: "Beispiel UV", adresse: "Musterstraße 1\n12345 Musterstadt", datum: "2026-11-29" };
+const plan = (b: VerteilerBlatt[]) => b.filter((x) => x.art === "plan");
+const refs = (b: VerteilerBlatt) => b.inhalt.texte.filter((t) => /^\/\d+\.\d$/.test(t.text));
+
+function blattVon(blaetter: VerteilerBlatt[], page: VerteilerPage, kz: string): number {
+  const id = [...kennzeichen(page)].find(([, v]) => v === kz)![0];
+  return blaetter.find((b) => b.inhalt.symbole.some((s) => s.elementId === id))!.nr;
+}
+
+describe("the Prüfstein on sheets", () => {
+  const page = verteilerBeispiel();
+  const blaetter = verteilerBlaetter(page, INFO);
+
+  it("starts with the cover sheet and numbers every sheet x / n", () => {
+    expect(blaetter[0].art).toBe("deckblatt");
+    expect(blaetter.map((b) => b.nr)).toEqual(blaetter.map((_, i) => i + 1));
+    for (const b of blaetter) expect(b.gesamt).toBe(blaetter.length);
+    for (const b of plan(blaetter)) expect(b.inhalt.texte.some((t) => t.text === `${b.nr} / ${b.gesamt}`)).toBe(true);
+  });
+
+  it("needs about as many sheets as the Vorbild (9 plan sheets, A4 landscape)", () => {
+    expect(blattMasse(page)).toEqual({ w: 297, h: 210 });
+    expect(plan(blaetter).length).toBeGreaterThanOrEqual(8);
+    expect(plan(blaetter).length).toBeLessThanOrEqual(10);
+  });
+
+  it("puts every symbol on exactly one sheet, inside the frame", () => {
+    const band = layoutVerteiler(page);
+    const placed = plan(blaetter).flatMap((b) => b.inhalt.symbole);
+    expect(placed.length).toBe(band.symbole.length);
+    for (const b of plan(blaetter)) {
+      for (const s of b.inhalt.symbole) {
+        expect(s.x).toBeGreaterThan(RAND.links);
+        expect(s.x).toBeLessThan(b.breite - RAND.rechts);
+      }
+      for (const l of b.inhalt.leiter) for (const p of l.pts) {
+        expect(p.x).toBeGreaterThanOrEqual(RAND.links);
+        expect(p.x).toBeLessThanOrEqual(b.breite - RAND.rechts);
+      }
+    }
+  });
+
+  it("never cuts through a circuit: each element's symbols stay on one sheet", () => {
+    for (const e of page.elemente) {
+      const sheets = new Set(plan(blaetter).filter((b) => b.inhalt.symbole.some((s) => s.elementId === e.id)).map((b) => b.nr));
+      expect(sheets.size, e.bezeichnung).toBe(1);
+    }
+  });
+
+  it("references every busbar leaving a sheet, and the reference points back", () => {
+    for (const b of plan(blaetter)) {
+      for (const r of refs(b)) {
+        const [ziel] = r.text.slice(1).split(".").map(Number);
+        const other = blaetter.find((x) => x.nr === ziel);
+        expect(other, `${r.text} on sheet ${b.nr}`).toBeTruthy();
+        expect(refs(other!).some((x) => x.text.startsWith(`/${b.nr}.`)), `${r.text} on sheet ${b.nr}`).toBe(true);
+      }
+    }
+  });
+
+  it("sends the main busbar from -F1 to the sheet of -F2, as the Vorbild does (/8.2)", () => {
+    const f1 = blattVon(blaetter, page, "-F1");
+    const f2 = blattVon(blaetter, page, "-F2");
+    expect(f2).toBeGreaterThan(f1);
+    const sheet = blaetter.find((b) => b.nr === f1)!;
+    expect(refs(sheet).some((r) => r.text.startsWith(`/${f2}.`))).toBe(true);
+  });
+
+  it("writes the title block: company, project, title, drawing number, date", () => {
+    const texts = plan(blaetter)[0].inhalt.texte.map((t) => t.text);
+    for (const want of ["FACE Communication Equipment GmbH", "Beispiel UV", "Musterstraße 1", page.titel, "1002", "29.11.2026"]) expect(texts).toContain(want);
+  });
+
+  it("is deterministic", () => {
+    expect(verteilerBlaetter(verteilerBeispiel(), INFO)).toEqual(blaetter);
+  });
+});
+
+describe("hand-set breaks, paper and cover", () => {
+  it("starts a new sheet before an element when asked", () => {
+    const page = verteilerBeispiel();
+    const q2 = [...kennzeichen(page)].find(([, v]) => v === "-Q2")![0];
+    const before = verteilerBlaetter(page, INFO);
+    const after = verteilerBlaetter({ ...page, layout: { umbruchVor: [q2] } }, INFO);
+    const sheet = after.find((b) => b.inhalt.symbole.some((s) => s.elementId === q2))!;
+    const first = [...sheet.inhalt.spalten].sort((a, b) => a.x1 - b.x1)[0];
+    expect(first.elementId).toBe(q2);
+    expect(after.length).toBeGreaterThanOrEqual(before.length);
+  });
+
+  it("needs fewer sheets on A3", () => {
+    const page = verteilerBeispiel();
+    expect(plan(verteilerBlaetter({ ...page, paperId: "iso-a3" }, INFO)).length).toBeLessThan(plan(verteilerBlaetter(page, INFO)).length);
+  });
+
+  it("numbers from 1 without a cover sheet", () => {
+    const b = verteilerBlaetter({ ...verteilerBeispiel(), deckblatt: false }, INFO);
+    expect(b[0].art).toBe("plan");
+    expect(b[0].nr).toBe(1);
+    expect(b[0].gesamt).toBe(b.length);
+  });
+
+  it("counts the column grid 1–8 across the frame", () => {
+    expect(spalteBei(RAND.links + 0.1, 297)).toBe(1);
+    expect(spalteBei(297 - RAND.rechts - 0.1, 297)).toBe(8);
+  });
+
+  it("draws a KNX line with its devices after the groups", () => {
+    const page = {
+      ...verteilerBeispiel(),
+      knxLinien: [{ id: "knx-1", adresse: "1.1", geraete: [{ id: "knx-1-g-1", art: "netzteil" as const, kennzeichen: "-T1", pa: "1.1.0" }, { id: "knx-1-g-2", art: "ip-router" as const, pa: "1.1.1" }] }],
+    };
+    const blaetter = verteilerBlaetter(page, INFO);
+    const last = blaetter[blaetter.length - 1];
+    const texts = last.inhalt.texte.map((t) => t.text);
+    expect(texts).toContain("KNX-Linie 1.1");
+    expect(texts).toContain("-T1");
+    expect(texts).toContain("PA 1.1.1");
+  });
+});

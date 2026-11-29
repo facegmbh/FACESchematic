@@ -275,9 +275,9 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [x] Task 59: Seite, Tab „⚡+“, Seitenleiste mit Baum (Anlegen auch mehrfach, Verschieben, Entfernen), Plan mit Auswahl, Eigenschaften mit Abgängen und Kanälen, Einspeisung, Schriftfeld, Prüfung; E2E
 
 ### Checkpoint M2 (Zwischenstand am Prüfstein neben dem Vorbild, kein Push)
-- [ ] Jean-Luc vergleicht Blatt 2–4 mit dem Vorbild
+- [x] Jean-Luc vergleicht Blatt 2–4 mit dem Vorbild (29.11.: passt; Symbole nicht 1:1 → neu gezeichnet, mehrere Blätter → Task 60)
 
-- [ ] Task 60: Blattumbruch, Querverweise `/Blatt.Spalte`, Deckblatt, Aktoren mit Kanälen, KNX-Abschnitt
+- [x] Task 60: Blätter A4/A3 mit Spaltenraster 1–8 und Schriftfeld, Schnitt nur zwischen Spalten, Querverweise `/Blatt.Spalte` (Blattrand und fortgesetzte Schienen), Deckblatt, Aktor-Kanäle wie im Vorbild, KNX-Linien; vorher Schaltzeichen im Normstil (Jean-Luc: „nicht 1:1 richtig“)
 - [ ] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild, Geräte-Editor, Prüfung für Claude)
 - [ ] Task 61: einpolig
 - [ ] Task 62: Hand-Änderungen (Ziehen, Abstände, Umbruch, Notizen), Klärpunkte

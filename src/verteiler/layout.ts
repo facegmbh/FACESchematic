@@ -48,7 +48,7 @@ export const BOX_H = 7;
 const KABEL_W = 4;
 const KABEL_H = 42;
 /** Room for the cable text left of the cable box. */
-const KABEL_TEXT_W = 13;
+const KABEL_TEXT_W = 9.5;
 /** Room for Kennzeichen, values and name left of a symbol. */
 const LABEL_W = 17;
 const GAP = 3;
@@ -111,6 +111,8 @@ export interface LKasten {
   elementId?: string;
   /** A dashed frame around the contacts of one device (an Aktor's channels). */
   gestrichelt?: boolean;
+  /** Not filled — a sheet frame or title-block cell, drawn over nothing. */
+  leer?: boolean;
 }
 
 /** A line that is not a conductor: the dashed operating link between the contacts of one
@@ -121,6 +123,19 @@ export interface LStrich {
   x2: number;
   y2: number;
   elementId?: string;
+  /** Solid instead of dashed (sheet frame, KNX bus). */
+  durchgezogen?: boolean;
+  farbe?: string;
+  breite?: number;
+}
+
+export interface LBild {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** A data: URL (the project logo). */
+  src: string;
 }
 
 export interface LSpalte {
@@ -139,6 +154,7 @@ export interface VerteilerBand {
   texte: LText[];
   kaesten: LKasten[];
   striche: LStrich[];
+  bilder?: LBild[];
   /** The columns hanging from a busbar, left to right — where sheets may be cut. */
   spalten: LSpalte[];
 }
@@ -618,7 +634,9 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
       return;
     }
     // ── A group: loop its outputs into a busbar segment of its own ──
-    ctx.band.spalten.push({ elementId: c.id, x1, x2: ax + m.right });
+    // Its column reaches over the loops, so a sheet is never cut through them.
+    const spalte: LSpalte = { elementId: c.id, x1, x2: ax + m.right };
+    ctx.band.spalten.push(spalte);
     const gLeiter = gruppenLeiter(ctx, c, leiter);
     const z = schaltzeichen(rolleFuer(c), "allpolig");
     const sym = ctx.band.symbole.filter((s) => s.elementId === c.id).at(-1)!;
@@ -643,12 +661,15 @@ function setzeBus(ctx: Ctx, parentId: string, leiter: VerteilerLeiter[], pot: Po
       }
       line(ctx, l, [from, { x: from.x, y: loopY }, { x: upX, y: loopY }, { x: upX, y: BUS_Y[l as keyof typeof BUS_Y] }]);
     });
+    spalte.x2 = segStart + gLeiter.length * BUS_DY;
     ctx.x = segStart + gLeiter.length * BUS_DY + GAP;
     const potG = ctx.pot.get(c.id)!;
     const gSegs = openSegments(ctx, gLeiter, potG, ups);
     setzeBus(ctx, c.id, gLeiter, potG, gSegs);
     // The parent's busbar resumes for the siblings still to come.
     if (i < children.length - 1) {
+      // Room for the cross reference in front of the resumed busbar (blaetter.ts).
+      ctx.x += 8;
       const von: Record<string, string> = {};
       for (const [l, s] of Object.entries(current)) von[l] = s.id;
       const xs: Partial<Record<VerteilerLeiter, number>> = {};
@@ -665,6 +686,33 @@ function gruppenLeiter(ctx: Ctx, g: VerteilerElement, parentLeiter: VerteilerLei
   const out: VerteilerLeiter[] = [...phases];
   if (parentLeiter.includes("N")) out.push("N");
   return out;
+}
+
+// ── KNX ───────────────────────────────────────────────────────────────────────────────
+
+const KNX_GRUEN = "#2e7d32";
+
+/** A KNX line after the groups: the bus as a green line, its devices hanging from it with
+ *  Kennzeichen, name and physical address. */
+function setzeKnxLinie(ctx: Ctx, linie: VerteilerPage["knxLinien"][number]) {
+  const x1 = ctx.x + 4;
+  const geraetW = 20;
+  const width = Math.max(40, linie.geraete.length * (geraetW + 4) + 8);
+  const busY = 60;
+  ctx.band.texte.push({ x: x1, y: busY - 4, text: `KNX-Linie ${linie.adresse}`.trim(), size: TEXT_KZ, anchor: "start", bold: true, elementId: linie.id });
+  ctx.band.striche.push({ x1, y1: busY, x2: x1 + width, y2: busY, durchgezogen: true, farbe: KNX_GRUEN, breite: 0.5, elementId: linie.id });
+  linie.geraete.forEach((g, i) => {
+    const gx = x1 + 6 + i * (geraetW + 4);
+    const cx = gx + geraetW / 2;
+    ctx.band.striche.push({ x1: cx, y1: busY, x2: cx, y2: busY + 8, durchgezogen: true, farbe: KNX_GRUEN, breite: 0.5, elementId: linie.id });
+    ctx.band.punkte.push({ x: cx, y: busY, leiter: "PE" });
+    ctx.band.kaesten.push({ x: gx, y: busY + 8, w: geraetW, h: 16, elementId: linie.id, leer: true });
+    const art = { netzteil: "Spannungsversorgung", "ip-router": "IP-Router", linienkoppler: "Linienkoppler", sonstiges: "" }[g.art];
+    const lines = [g.kennzeichen ?? "", ...wrap(g.bezeichnung || art, 12), g.pa ? `PA ${g.pa}` : ""].filter(Boolean);
+    lines.forEach((t, j) => ctx.band.texte.push({ x: cx, y: busY + 12 + j * 2.3, text: t, size: j === 0 && g.kennzeichen ? TEXT_KZ * 0.9 : TEXT * 0.95, anchor: "middle", bold: j === 0 && !!g.kennzeichen, elementId: linie.id }));
+  });
+  ctx.band.spalten.push({ elementId: linie.id, x1: ctx.x, x2: x1 + width });
+  ctx.x = x1 + width + GAP;
 }
 
 // ── The whole band ────────────────────────────────────────────────────────────────────
@@ -707,6 +755,7 @@ export function layoutVerteiler(page: VerteilerPage): VerteilerBand {
   const segs = openSegments(ctx, mainLeiter, root, xs);
   setzeBus(ctx, EINSPEISUNG, mainLeiter, root, segs);
 
+  for (const linie of page.knxLinien) setzeKnxLinie(ctx, linie);
   abzweigPunkte(ctx);
   const end = ctx.x + 4;
   ctx.band.schienen.push({ id: `s${++ctx.seg}`, leiter: "PE", y: PE_Y, x1: xs.PE!, x2: end, name: "PE" });

@@ -9,7 +9,7 @@ import type {
   VerteilerPole,
 } from "../types";
 import { useT } from "../i18n";
-import { findElement, kennzeichen, phasen, phasenSummen, phasenZahl, pruefen, VerteilerFehler } from "../verteiler/model";
+import { findElement, kennzeichen, nextId, phasen, phasenSummen, phasenZahl, pruefen, VerteilerFehler } from "../verteiler/model";
 import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
 
 interface Props {
@@ -339,6 +339,8 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
       <Zeile label={t("Approved by")}><Feld label={t("Approved by")} value={page.genehmigtVon ?? ""} onCommit={(v) => set({ genehmigtVon: v || undefined })} className="flex-1" /></Zeile>
       <Zeile label={t("Last change")}><Feld label={t("Last change")} value={page.letzteAenderung ?? ""} placeholder={t("day of export")} onCommit={(v) => set({ letzteAenderung: v || undefined })} className="flex-1" /></Zeile>
 
+      <KnxLinien page={page} />
+
       <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Load per phase")}</div>
       <div className="flex gap-3">
         {(["L1", "L2", "L3"] as const).map((p) => <span key={p}>{p}: {summen[p]} A</span>)}
@@ -365,6 +367,67 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
           {befunde.map((b, i) => <li key={i}>{b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}</li>)}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** KNX lines with their system devices (power supply, IP router, line coupler). Actuators
+ *  are elements in the tree, behind the circuit breaker that feeds them. */
+function KnxLinien({ page }: { page: VerteilerPage }) {
+  const t = useT();
+  const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
+  const linien = page.knxLinien;
+  const set = (next: VerteilerPage["knxLinien"]) => updatePage(page.id, { knxLinien: next });
+  const id = (prefix: string) => nextId(page, prefix);
+  type Geraet = VerteilerPage["knxLinien"][number]["geraete"][number];
+  const setGeraet = (li: number, gi: number, patch: Partial<Geraet>) =>
+    set(linien.map((l, i) => (i === li ? { ...l, geraete: l.geraete.map((g, j) => (j === gi ? { ...g, ...patch } : g)) } : l)));
+  return (
+    <div className="mt-3">
+      <div className="flex items-center gap-2 font-semibold text-sm text-[var(--color-text-heading)]">
+        {t("KNX lines")}
+        <button
+          type="button"
+          className="ml-auto px-1.5 rounded border border-[var(--color-border)] text-xs font-normal"
+          onClick={() => {
+            const lid = id("knx");
+            set([...linien, { id: lid, adresse: `1.${linien.length + 1}`, geraete: [
+              { id: `${lid}-g-1`, art: "netzteil" },
+              { id: `${lid}-g-2`, art: "ip-router" },
+            ] }]);
+          }}
+        >
+          {t("+ KNX line")}
+        </button>
+      </div>
+      {linien.map((l, li) => (
+        <div key={l.id} className="mt-1 p-1.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)]">
+          <Zeile label={t("Line")}>
+            <Feld label={t("Line")} value={l.adresse} onCommit={(v) => set(linien.map((x, i) => (i === li ? { ...x, adresse: v } : x)))} className="w-16" />
+            <button type="button" className="ml-auto text-red-700 px-1" aria-label={t("Remove KNX line")} onClick={() => set(linien.filter((_, i) => i !== li))}>×</button>
+          </Zeile>
+          {l.geraete.map((g, gi) => (
+            <div key={g.id} className="flex gap-1 py-0.5">
+              <select className={sel} value={g.art} onChange={(e) => setGeraet(li, gi, { art: e.target.value as Geraet["art"] })} aria-label={t("Device")}>
+                <option value="netzteil">{t("Power supply")}</option>
+                <option value="ip-router">{t("IP router")}</option>
+                <option value="linienkoppler">{t("Line coupler")}</option>
+                <option value="sonstiges">{t("Other")}</option>
+              </select>
+              <Feld label={t("Kennzeichen")} value={g.kennzeichen ?? ""} placeholder="-T1" onCommit={(v) => setGeraet(li, gi, { kennzeichen: v || undefined })} className="w-12" />
+              <Feld label={t("Physical address")} value={g.pa ?? ""} placeholder="1.1.0" onCommit={(v) => setGeraet(li, gi, { pa: v || undefined })} className="w-14" />
+              <button type="button" className="text-red-700 px-1" aria-label={t("Remove device")} onClick={() => set(linien.map((x, i) => (i === li ? { ...x, geraete: x.geraete.filter((_, j) => j !== gi) } : x)))}>×</button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="mt-0.5 px-1.5 rounded border border-[var(--color-border)]"
+            onClick={() => set(linien.map((x, i) => (i === li ? { ...x, geraete: [...x.geraete, { id: id(`${l.id}-g`), art: "sonstiges" as const }] } : x)))}
+          >
+            {t("+ Device")}
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

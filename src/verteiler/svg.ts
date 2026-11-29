@@ -47,11 +47,14 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
   for (const k of band.kaesten) {
     const data = k.abgangId ? ` data-abgang="${esc(k.abgangId)}"` : k.elementId ? ` data-element="${esc(k.elementId)}"` : "";
     // Filled white (not "none") so a click inside a box hits it.
-    out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="${k.gestrichelt ? "none" : "#ffffff"}" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}${data}/>`);
+    out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="${k.gestrichelt || k.leer ? "none" : "#ffffff"}" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}${data}/>`);
   }
   for (const l of band.striche) {
     const data = l.elementId ? ` data-element="${esc(l.elementId)}"` : "";
-    out.push(`<line x1="${n(l.x1)}" y1="${n(l.y1)}" x2="${n(l.x2)}" y2="${n(l.y2)}" stroke="#000000" stroke-width="${STROKE}" stroke-dasharray="1 0.8"${data}/>`);
+    out.push(`<line x1="${n(l.x1)}" y1="${n(l.y1)}" x2="${n(l.x2)}" y2="${n(l.y2)}" stroke="${l.farbe ?? "#000000"}" stroke-width="${n(l.breite ?? STROKE)}"${l.durchgezogen ? "" : ' stroke-dasharray="1 0.8"'}${data}/>`);
+  }
+  for (const b of band.bilder ?? []) {
+    out.push(`<image x="${n(b.x)}" y="${n(b.y)}" width="${n(b.w)}" height="${n(b.h)}" href="${esc(b.src).replace(/"/g, "&quot;")}" preserveAspectRatio="xMidYMid meet"/>`);
   }
   for (const s of band.symbole) {
     const z = schaltzeichen(s.rolle, s.darstellung);

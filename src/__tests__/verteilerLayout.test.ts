@@ -118,7 +118,7 @@ describe("the Prüfstein (Verteilerdokumentation 1002, anonymised)", () => {
 
   it("puts the busbars at the top, PE above the terminal strips, all strips on one row", () => {
     for (const s of band.schienen) expect(s.y).toBe(s.leiter === "PE" ? PE_Y : BUS_Y[s.leiter as keyof typeof BUS_Y]);
-    const boxes = band.kaesten.filter((k) => !k.gestrichelt);
+    const boxes = band.kaesten.filter((k) => k.abgangId);
     for (const k of boxes) expect(k.y).toBe(KL_Y);
   });
 

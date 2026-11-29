@@ -65,6 +65,10 @@ test("the Prüfstein draws as one band and every element can be selected", async
   await expect(sidebar.getByRole("treeitem")).toHaveCount(1 + 50);
   const plan = page.getByTestId("verteiler-plan");
   await expect(plan.locator("text=-K1.1.1").first()).toBeVisible();
+  // Sheets as they print: the cover, then the plan sheets numbered x / n.
+  const sheets = plan.locator("svg[data-blatt]");
+  expect(await sheets.count()).toBeGreaterThanOrEqual(9);
+  await expect(sheets.nth(1)).toContainText(/2 \/ \d+/);
   if (process.env.VERTEILER_SHOT) await page.screenshot({ path: process.env.VERTEILER_SHOT, fullPage: false });
   await sidebar.getByRole("treeitem").filter({ hasText: "-Q3" }).click();
   await expect(page.getByTestId("verteiler-properties")).toContainText("-Q3");

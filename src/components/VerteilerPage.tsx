@@ -42,6 +42,19 @@ export default function VerteilerPage() {
             </button>
           ))}
         </div>
+        <select
+          className="border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)]"
+          value={page.paperId}
+          onChange={(e) => updateVerteilerPage(page.id, { paperId: e.target.value })}
+          aria-label={t("Paper")}
+        >
+          <option value="iso-a4">A4</option>
+          <option value="iso-a3">A3</option>
+        </select>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={page.deckblatt} onChange={(e) => updateVerteilerPage(page.id, { deckblatt: e.target.checked })} />
+          {t("Cover sheet")}
+        </label>
         <div className="flex items-center gap-1 ml-auto">
           <button type="button" className="px-1.5 rounded hover:bg-[var(--color-surface-hover)]" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label={t("Zoom out")}>−</button>
           <span className="w-10 text-center text-[var(--color-text-muted)]">{Math.round((zoom / 3) * 100)}%</span>
