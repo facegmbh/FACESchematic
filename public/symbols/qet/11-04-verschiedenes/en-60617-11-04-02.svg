@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-51.5 -51.5 63 53" width="63" height="53" stroke-linecap="square" stroke-linejoin="bevel">
+<path d="M10 -40A30 10 0 0 0 -50 -40" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-40" y1="0" x2="-40" y2="-47" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="0" y1="0" x2="0" y2="-47" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-40" y1="0" x2="0" y2="0" fill="none" stroke="#000000" stroke-width="1"/>
+<polygon points="-25,-20 -25,-30 -15,-25" fill="none" stroke="#000000" stroke-width="1"/>
+</svg>

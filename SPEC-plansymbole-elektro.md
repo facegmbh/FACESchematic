@@ -105,12 +105,13 @@ Strenge:
 - Der Umwandler liest fremdes XML. Er parst ohne externe Entitäten und schreibt ausschließlich
   selbst erzeugtes SVG. So kommt nichts Ausführbares (Skripte, Links, `foreignObject`) in die
   App.
-- XML-Parser: `fast-xml-parser` als devDependency oder ein kleiner eigener Leser. Die
-  `.elmt`-Dateien sind flach und regelmäßig. Entscheidung in Task 49.
+- XML-Parser: ein kleiner eigener Leser in `tools/qetElement.mjs`, keine neue Abhängigkeit
+  (Task 49). Die `.elmt`-Dateien sind flach und regelmäßig.
 
-Ids: `qet:<kapitel>/<name>`, etwa `qet:11-13-steckdosen/schutzkontaktsteckdose`. Der Name wird
-aus dem deutschen Namen gebildet (klein, Umlaute ausgeschrieben, Bindestriche). Doppelte
-Namen bekommen eine Nummer, und die Zuordnung ist über den Commit stabil.
+Ids: `qet:<kapitel>/<datei>`, etwa `qet:11-13-steckdosen/en-60617-11-13-04`. Gebildet aus
+dem **Dateinamen**, nicht aus dem deutschen Namen (geändert in Task 49): Übersetzungen werden
+upstream viel öfter überarbeitet als Dateien umbenannt, und mehrere Symbole tragen denselben
+deutschen Namen. Der Name steht im Katalog.
 
 ## Mehrere Bibliotheken in `src/symbolLibrary.ts`
 
@@ -222,7 +223,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 
 ## Tasks (Fortsetzung `tasks/plan.md`, Phase 11)
 
-- [ ] Task 49: `tools/qetSymbols.mjs` mit Tests. Den Commit festhalten und
+- [x] Task 49: `tools/qetSymbols.mjs` mit Tests. Den Commit festhalten und
   `public/symbols/qet/` samt `catalog.json` und `LICENSE.md` erzeugen. Übersprungene
   Symbole prüfen.
 - [ ] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix, Laden, Suche, Name),
@@ -246,7 +247,7 @@ heutigen Formen, denn die Beschallungspläne sollen nicht umspringen.
 | Bögen falsch herum (Qt-Winkel, y nach unten) | Mittel | Tests je Quadrant; Sichtprüfung einer Kontaktseite mit allen 213 Symbolen, die der Umwandler auf Wunsch als HTML ausgibt |
 | `nginx`-Reihenfolge: `/symbols/qet/` landet doch hinter der Anmeldung | Mittel | eigener `^~`-Block vor dem allgemeinen; E2E ohne Anmeldung |
 | Regel „switch“ macht aus dem Netzwerk-Switch einen Lichtschalter | Hoch | verankerte Muster, Test gegen alle Gerätetypen der Bibliothek |
-| Upstream benennt Dateien um | Niedrig | Ids aus deutschem Namen und Kapitel, nicht aus dem Dateinamen; neuer Stand nur bewusst, Diff wird gelesen |
+| Upstream benennt Dateien um | Niedrig | Neuer Stand nur bewusst (`--update`, festgehaltener Commit), der Diff zeigt verschwundene Ids; dann Umleitung im Katalog |
 | Uneinheitliche Strichstärken zwischen BHE und QET auf einem Plan | Niedrig | Sichtprüfung im Checkpoint; notfalls Faktor im Umwandler |
 
 ## Ausblick: Stromlaufplan im Editor (eigene Spec)

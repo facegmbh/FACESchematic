@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-81.5 -23.5 85 26" width="85" height="26" stroke-linecap="square" stroke-linejoin="bevel">
+<line x1="-80" y1="-20" x2="0" y2="-20" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="0" y1="-20" x2="-20" y2="0" fill="none" stroke="#000000" stroke-width="1"/>
+<ellipse cx="0" cy="-20" rx="2" ry="2" fill="#000000" stroke="#000000" stroke-width="1"/>
+<polygon points="-19,-3 -17,-1 -21,1" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

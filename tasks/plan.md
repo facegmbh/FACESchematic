@@ -248,6 +248,18 @@ Entscheidungen beim Planen:
 - [ ] Jean-Luc in claude.ai: fehlende Endstufe anlegen, Melderreichweite nachtragen, Artikel verknüpfen
 - [ ] Freigabe, FACESchematic master (Odoo unverändert)
 
+### Phase 11: plansymbole-elektro (SPEC-plansymbole-elektro.md)
+- [x] Task 49: `tools/qetSymbols.mjs` + `tools/qetElement.mjs`, 213 Symbole unter `public/symbols/qet/` (Commit 661f5e9), Kontaktbogen geprüft, Tests `qetSymbols.test.ts`
+- [ ] Task 50: `symbolLibrary.ts` für mehrere Bibliotheken (Präfix `qet:`, Laden, Suche, Name), Regeln EN 60617-11, Tests
+- [ ] Task 51: Auswahldialog, „Plansymbol…“, Quellenangabe, nginx ohne Anmeldung, PWA-Cache, E2E
+- [ ] Task 52: Connector: `symbolLibraryId` in den Gruppenbefehlen, `search_plan_symbols`, Leitfaden
+- [ ] Task 53: Handbuch, `CAPABILITY-MAP.md`
+
+### Checkpoint L (Freigabe, Push)
+- [ ] Alle Tests grün; Symbole sichtbar ohne Anmeldung und offline
+- [ ] Jean-Luc: echten Grundriss mit Steckdosen, Schaltern, Datendosen belegen, PDF; Claude belegt eine Gruppe über den Connector
+- [ ] Freigabe, Push
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-41.5 -46.5 45.94 50.02" width="45.94" height="50.02" stroke-linecap="square" stroke-linejoin="bevel">
+<line x1="-25" y1="-15" x2="-15" y2="-15" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-30" y1="-20" x2="-10" y2="-20" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-35" y1="-25" x2="-5" y2="-25" fill="none" stroke="#000000" stroke-width="1"/>
+<polygon points="-40,-30 0,-30 -20,0" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-20" y1="-45" x2="-20" y2="-30" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="-10" y="0" font-family="Liberation Sans, Arial, Helvetica, sans-serif" font-size="12" fill="#000000">Mg</text>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-41.5 -2.5 103 23" width="103" height="23" stroke-linecap="square" stroke-linejoin="bevel">
+<line x1="-40" y1="9" x2="-10" y2="9" fill="none" stroke="#000000" stroke-width="1"/>
+<polygon points="-10,9 10,-1 30,9 10,19" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="30" y1="9" x2="60" y2="9" fill="none" stroke="#000000" stroke-width="1"/>
+</svg>

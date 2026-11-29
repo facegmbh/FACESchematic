@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-31.5 -11.5 73 23" width="73" height="23" stroke-linecap="square" stroke-linejoin="bevel">
+<rect x="-30" y="-10" width="50" height="20" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="-21" y="5" font-family="Liberation Sans, Arial, Helvetica, sans-serif" font-size="12" fill="#000000">CCTV</text>
+<rect x="21" y="-4" width="2" height="8" fill="#000000" stroke="#000000" stroke-width="1"/>
+<rect x="24" y="-6" width="16" height="12" fill="#000000" stroke="#000000" stroke-width="1"/>
+</svg>

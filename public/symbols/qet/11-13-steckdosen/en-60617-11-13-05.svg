@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-31.5 -31.5 43 33" width="43" height="33" stroke-linecap="square" stroke-linejoin="bevel">
+<path d="M0 0A10 10 0 0 0 -20 0" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-10" y1="-30" x2="-10" y2="-10" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="-20" y1="0" x2="-30" y2="0" fill="none" stroke="#000000" stroke-width="1"/>
+<line x1="0" y1="0" x2="10" y2="0" fill="none" stroke="#000000" stroke-width="1"/>
+</svg>

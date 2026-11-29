@@ -1,0 +1,994 @@
+{
+  "source": "qelectrotech-elements",
+  "commit": "661f5e9ce5caa76277cafd3ebf0e0320fc4af229",
+  "categories": [
+    {
+      "id": "qet:architektur",
+      "no": "",
+      "label": "Architektur",
+      "section": "Haustechnik Installation",
+      "symbols": [
+        {
+          "id": "qet:architektur/2-electrical-sockets-11-13-02-en60617",
+          "name": "Mehrfachsteckdose (2) (EN 60617 11-13-01)"
+        },
+        {
+          "id": "qet:architektur/3-electrical-sockets-11-13-02-en60617",
+          "name": "Mehrfachsteckdose (3) (EN 60617 11-13-02)"
+        },
+        {
+          "id": "qet:architektur/alimentation",
+          "name": "Versorgung"
+        },
+        {
+          "id": "qet:architektur/bouton-poussoir",
+          "name": "Drucktaster"
+        },
+        {
+          "id": "qet:architektur/bouton-poussoir-lumineux",
+          "name": "Drucktaster beleuchtet"
+        },
+        {
+          "id": "qet:architektur/bouton-poussoir-protege",
+          "name": "Drucktaster geschützt"
+        },
+        {
+          "id": "qet:architektur/brisvitre",
+          "name": "Glasbruchdetektor"
+        },
+        {
+          "id": "qet:architektur/camera",
+          "name": "Kamera"
+        },
+        {
+          "id": "qet:architektur/centrale",
+          "name": "Zentrales System"
+        },
+        {
+          "id": "qet:architektur/clavier",
+          "name": "Tastatur"
+        },
+        {
+          "id": "qet:architektur/cm",
+          "name": "Magnetkontakt"
+        },
+        {
+          "id": "qet:architektur/coffret-de-repartition1",
+          "name": "Verteiler mit 4 Strängen"
+        },
+        {
+          "id": "qet:architektur/coffret-de-repartition2",
+          "name": "Verteiler mit 4 Strängen"
+        },
+        {
+          "id": "qet:architektur/commutateur-pour-va-et-vient",
+          "name": "Kreuzschalter"
+        },
+        {
+          "id": "qet:architektur/commutateur-unipolaire",
+          "name": "Serienschalter einpolig"
+        },
+        {
+          "id": "qet:architektur/connecteur",
+          "name": "Stecker"
+        },
+        {
+          "id": "qet:architektur/covered-isolated-ground-receptacle-11-13-0x-en60617",
+          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
+        },
+        {
+          "id": "qet:architektur/det-vibration",
+          "name": "Schwingungsdetektor"
+        },
+        {
+          "id": "qet:architektur/detecteurdemouvement",
+          "name": "Bewegungsmelder"
+        },
+        {
+          "id": "qet:architektur/dm-mo",
+          "name": "Mikrowellendetektor"
+        },
+        {
+          "id": "qet:architektur/dm-pir",
+          "name": "PIR-Melder"
+        },
+        {
+          "id": "qet:architektur/dm-pir-mo",
+          "name": "PIR-Bewegungsmelder"
+        },
+        {
+          "id": "qet:architektur/dm-pir-us",
+          "name": "PIR-Ulltraschallmelder"
+        },
+        {
+          "id": "qet:architektur/dm-us",
+          "name": "Ultraschalldetektor"
+        },
+        {
+          "id": "qet:architektur/eclairage1",
+          "name": "Leuchtenauslaß auf Putz"
+        },
+        {
+          "id": "qet:architektur/eclairage2",
+          "name": "Leuchtenauslaß"
+        },
+        {
+          "id": "qet:architektur/electrical-socket-11-13-01-en60617",
+          "name": "Steckdose allgemein (EN 60617 11-13-01)"
+        },
+        {
+          "id": "qet:architektur/gache-electrique",
+          "name": "Türöffner"
+        },
+        {
+          "id": "qet:architektur/horloge-pointage",
+          "name": "Zeiterfassungsgerät"
+        },
+        {
+          "id": "qet:architektur/interphone",
+          "name": "Gegensprechanlage"
+        },
+        {
+          "id": "qet:architektur/interrupteur",
+          "name": "Schalter"
+        },
+        {
+          "id": "qet:architektur/interrupteur-a-lampe-temoin",
+          "name": "Schalter mit Kontrolleuchte"
+        },
+        {
+          "id": "qet:architektur/interrupteur-a-temps-de-fermeture-limite",
+          "name": "Zeitschalter einpolig"
+        },
+        {
+          "id": "qet:architektur/interrupteur-bipolaire",
+          "name": "Schalter 2-polig"
+        },
+        {
+          "id": "qet:architektur/interrupteur-fin-de-course",
+          "name": "Endschalter"
+        },
+        {
+          "id": "qet:architektur/interrupteur-gradateur",
+          "name": "Dimmer"
+        },
+        {
+          "id": "qet:architektur/interrupteur-horaire",
+          "name": "Schaltuhr"
+        },
+        {
+          "id": "qet:architektur/interrupteur-tripolaire",
+          "name": "Schalter 3-polig"
+        },
+        {
+          "id": "qet:architektur/interrupteur-unipolaire",
+          "name": "Schalter 1-polig"
+        },
+        {
+          "id": "qet:architektur/interrupteur-unipolaire-a-tirette",
+          "name": "Schalter 1-polig mit Zugschnur"
+        },
+        {
+          "id": "qet:architektur/interrupteur-unipolaire-va-et-vient",
+          "name": "Serienschalter 1-polig"
+        },
+        {
+          "id": "qet:architektur/interrupteurdeuxallumages",
+          "name": "Serienschalter"
+        },
+        {
+          "id": "qet:architektur/isolated-ground-receptacle-11-13-04-en60617",
+          "name": "Schutzkontaktsteckdose allgemein (EN 60617 11-13-04)"
+        },
+        {
+          "id": "qet:architektur/lampe",
+          "name": "Leuchte"
+        },
+        {
+          "id": "qet:architektur/lampe-1",
+          "name": "Lampe"
+        },
+        {
+          "id": "qet:architektur/lampe-a-fluorescence",
+          "name": "Leuchtstofflampe"
+        },
+        {
+          "id": "qet:architektur/luminaire3",
+          "name": "Leuchte mit drei Leuchtstofflampen"
+        },
+        {
+          "id": "qet:architektur/luminaire5",
+          "name": "Leuchte mit 5 Leuchtstofflampen"
+        },
+        {
+          "id": "qet:architektur/masa",
+          "name": "Masse, f"
+        },
+        {
+          "id": "qet:architektur/micro",
+          "name": "Selektives Mikrofon"
+        },
+        {
+          "id": "qet:architektur/microphone",
+          "name": "Mikrofon"
+        },
+        {
+          "id": "qet:architektur/minuterie",
+          "name": "Zeitrelais"
+        },
+        {
+          "id": "qet:architektur/moteur",
+          "name": "Motor"
+        },
+        {
+          "id": "qet:architektur/moteur-pas-a-pas",
+          "name": "Schrittmotor"
+        },
+        {
+          "id": "qet:architektur/pc",
+          "name": "Steckdose"
+        },
+        {
+          "id": "qet:architektur/pc1",
+          "name": "Schutzkontaktsteckdose"
+        },
+        {
+          "id": "qet:architektur/pc10",
+          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
+        },
+        {
+          "id": "qet:architektur/pc11",
+          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
+        },
+        {
+          "id": "qet:architektur/pc2",
+          "name": "Steckdose"
+        },
+        {
+          "id": "qet:architektur/pc3",
+          "name": "Mehrfachsteckdose"
+        },
+        {
+          "id": "qet:architektur/pc4",
+          "name": "Fernmeldesteckdose allgemein"
+        },
+        {
+          "id": "qet:architektur/pc5",
+          "name": "Steckdose schaltbar"
+        },
+        {
+          "id": "qet:architektur/pc6",
+          "name": "Steckdose mit Abdeckung"
+        },
+        {
+          "id": "qet:architektur/pc7",
+          "name": "Steckdose mit Trenntrafo"
+        },
+        {
+          "id": "qet:architektur/pc8",
+          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
+        },
+        {
+          "id": "qet:architektur/pc9",
+          "name": "Schutzkontaktsteckdose mit Abdeckung (EN 60617 11-13-0x)"
+        },
+        {
+          "id": "qet:architektur/point-eclairage-1",
+          "name": "Vorschaltgerät für Notbeleuchtung"
+        },
+        {
+          "id": "qet:architektur/point-eclairage-2",
+          "name": "Sicherheitsleuchte mit eingebauter Stromversorgung"
+        },
+        {
+          "id": "qet:architektur/printer",
+          "name": "Drucker"
+        },
+        {
+          "id": "qet:architektur/projecteur-1",
+          "name": "Scheinwerfer"
+        },
+        {
+          "id": "qet:architektur/projecteur-2",
+          "name": "Punktleuchte"
+        },
+        {
+          "id": "qet:architektur/projecteur-3",
+          "name": "Punktleuchte"
+        },
+        {
+          "id": "qet:architektur/protege-par-cle",
+          "name": "Schlüsselbetätigung"
+        },
+        {
+          "id": "qet:architektur/sir-ext",
+          "name": "Hupe Aussenbereich"
+        },
+        {
+          "id": "qet:architektur/sir-ext-flash",
+          "name": "Hupe Aussenbereich mit Blitzlicht"
+        },
+        {
+          "id": "qet:architektur/sir-int",
+          "name": "Hupe Innenbereich"
+        },
+        {
+          "id": "qet:architektur/transmetteur",
+          "name": "Übertrager"
+        }
+      ]
+    },
+    {
+      "id": "qet:zaehler",
+      "no": "",
+      "label": "Zähler",
+      "section": "Haustechnik Installation",
+      "symbols": [
+        {
+          "id": "qet:zaehler/ampereheuremetre",
+          "name": "Amperestundenzähler"
+        },
+        {
+          "id": "qet:zaehler/compteur-220v-monophase",
+          "name": "Zähler einphasig"
+        },
+        {
+          "id": "qet:zaehler/compteur-energie",
+          "name": "Energiezähler"
+        },
+        {
+          "id": "qet:zaehler/compteur-energie-active-a-depassement-de-puissance",
+          "name": "Überverbrauchszähler, Spitzenzähler"
+        },
+        {
+          "id": "qet:zaehler/compteur-horaire",
+          "name": "Betriebsstundenzähler"
+        },
+        {
+          "id": "qet:zaehler/compteur-horaire-08-04-03-en60617",
+          "name": "Betriebsstundenzähler (en_60617)"
+        },
+        {
+          "id": "qet:zaehler/varh-08-04-15-en60617",
+          "name": "Blindverbrauchszähler"
+        },
+        {
+          "id": "qet:zaehler/varheuremetre",
+          "name": "Blindverbrauchszähler"
+        },
+        {
+          "id": "qet:zaehler/wattheuremetre",
+          "name": "Wattstundenzähler"
+        },
+        {
+          "id": "qet:zaehler/wattheuremetre-08-04-03-en60617",
+          "name": "Wattstundenzähler (EN 60617)"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-03-leiter-leitungen",
+      "no": "11-03",
+      "label": "Leiter, Leitungen",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-01",
+          "name": "Leiter im Erdreich,\nErdkabel"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-02",
+          "name": "Leiter im Gewässer,\nSeekabe"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-03",
+          "name": "Leiter, oberirdisch,\nFreileitung"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-04",
+          "name": "Leiter in einem Kabelkanal,\nLeiter in einer Trasse"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-05",
+          "name": "Leiter in einem sechsfachen Kabelkanal"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-06",
+          "name": "Leiter der einen Einstiegschacht kreuzt"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-07",
+          "name": "Erdkabel mit Verbindungsstelle"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-08",
+          "name": "Leiter gegen Gas oder Öl abgeschottet"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-09",
+          "name": "Leiter mi Absperrventil für Öl oder Gas"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-10",
+          "name": "Leiter mit Umgehung der Abschottung von Gas\noder Öl"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-11",
+          "name": "Fernmeldeleitung mit Wechselstrom-\nFernspeisung"
+        },
+        {
+          "id": "qet:11-03-leiter-leitungen/en-60617-11-03-12",
+          "name": "Fernmeldeleitung mit Gleichstrom-\nFernspeisung"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-04-verschiedenes",
+      "no": "11-04",
+      "label": "Verschiedenes",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-01",
+          "name": "Gehäuse, oberirdisch, wetterfest, allgemein"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-02",
+          "name": "Verstärkerpunkt in wetterfestem Gehäuse"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-03",
+          "name": "Querverbindungspunkt"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-04",
+          "name": "Leitungskonzentrator"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-05",
+          "name": "Leitungskonzentrator an einem Mast"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-06",
+          "name": "Anti-Kriechstromgerät für Kabel"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-07",
+          "name": "Einstiegschacht mit einem Kabel mit\nKriechstromkompensator"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-08",
+          "name": "Schutzanode"
+        },
+        {
+          "id": "qet:11-04-verschiedenes/en-60617-11-04-09",
+          "name": "Magnesium-Schutzanode"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-05-kabelkoepfe",
+      "no": "11-05",
+      "label": "Kabelköpfe",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-05-kabelkoepfe/en-60617-11-05-01",
+          "name": "Kabelkopf (Empfangsstelle) mit Ortsantenne"
+        },
+        {
+          "id": "qet:11-05-kabelkoepfe/en-60617-11-05-02",
+          "name": "Kabelkopf (Empfangsstelle) ohne Ortsantenne"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-06-verstaerker",
+      "no": "11-06",
+      "label": "Verstärker",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-06-verstaerker/en-60617-11-06-01",
+          "name": "Abzweigverstärker"
+        },
+        {
+          "id": "qet:11-06-verstaerker/en-60617-11-06-02",
+          "name": "Durchgangs- und Abzweigverstärker"
+        },
+        {
+          "id": "qet:11-06-verstaerker/en-60617-11-06-03",
+          "name": "Endverstärker"
+        },
+        {
+          "id": "qet:11-06-verstaerker/en-60617-11-06-04",
+          "name": "Verstärker mit Rückwärtskanal"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-07-verteiler-und-richtungskoppler",
+      "no": "11-07",
+      "label": "Verteiler und Richtungskoppler",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-07-verteiler-und-richtungskoppler/en-60617-11-07-01",
+          "name": "Zweiwegverteiler"
+        },
+        {
+          "id": "qet:11-07-verteiler-und-richtungskoppler/en-60617-11-07-02",
+          "name": "Dreiwegverteiler"
+        },
+        {
+          "id": "qet:11-07-verteiler-und-richtungskoppler/en-60617-11-07-03",
+          "name": "Richtungskoppler"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-08-dosen",
+      "no": "11-08",
+      "label": "Dosen",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-08-dosen/en-60617-11-08-02",
+          "name": "Stichdose"
+        },
+        {
+          "id": "qet:11-08-dosen/en-60617-11-08-03",
+          "name": "Durchschleifdose"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-09-entzerrer-und-daempfungsglied",
+      "no": "11-09",
+      "label": "Entzerrer und Dämpfungsglied",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-09-entzerrer-und-daempfungsglied/en-60617-11-09-01",
+          "name": "Entzerrer"
+        },
+        {
+          "id": "qet:11-09-entzerrer-und-daempfungsglied/en-60617-11-09-02",
+          "name": "Entzerrer, veränderbar"
+        },
+        {
+          "id": "qet:11-09-entzerrer-und-daempfungsglied/en-60617-11-09-03",
+          "name": "Dämpfungsglied (zur Darstellung auf einem\ntopographischen Plan)"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-10-fern-stromversorgungen",
+      "no": "11-10",
+      "label": "Fern-Stromversorgungen",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-10-fern-stromversorgungen/en-60617-11-10-01",
+          "name": "Fernspeise-Netzgerät"
+        },
+        {
+          "id": "qet:11-10-fern-stromversorgungen/en-60617-11-10-02",
+          "name": "Trennstelle"
+        },
+        {
+          "id": "qet:11-10-fern-stromversorgungen/en-60617-11-10-03",
+          "name": "Einspeisepunkt"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter",
+      "no": "11-11",
+      "label": "Kennzeichnung für besondere Leiter",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-01",
+          "name": "Neutralleiter (N),\nMittelleite"
+        },
+        {
+          "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-02",
+          "name": "Schutzleiter (PE)"
+        },
+        {
+          "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-03",
+          "name": "Neutralleiter mit Schutzfunktion (PEN)"
+        },
+        {
+          "id": "qet:11-11-kennzeichnung-fuer-besondere-leiter/en-60617-11-11-04",
+          "name": "Drei Leiter, ein Neutralleiter, ein Schutzleiter"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-12-einspeisungen",
+      "no": "11-12",
+      "label": "Einspeisungen",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-01",
+          "name": "Leitung, nach oben führend"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-02",
+          "name": "Leitung, nach unten führend"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-03",
+          "name": "Leitung, nach unten und oben durchführend"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-04",
+          "name": "Dose,\nLeerdose, allgemein"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-05",
+          "name": "Anschlußdose,\nVerbindungsdose"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-06",
+          "name": "Hausanschlußkasten, allgemein, dargestellt mit\nLeitung"
+        },
+        {
+          "id": "qet:11-12-einspeisungen/en-60617-11-12-07",
+          "name": "Verteiler"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-13-steckdosen",
+      "no": "11-13",
+      "label": "Steckdosen",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-01",
+          "name": "Steckdose, allgemein"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-02",
+          "name": "Mehrfachsteckdose"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-03",
+          "name": "Mehrfachsteckdose"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-04",
+          "name": "Schutzkontaktsteckdose"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-05",
+          "name": "Steckdose mit Abdeckung"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-06",
+          "name": "Steckdose, abschaltbar"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-07",
+          "name": "Steckdose mit verriegeltem Schalter"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-08",
+          "name": "Steckdose mit Trenntrafo"
+        },
+        {
+          "id": "qet:11-13-steckdosen/en-60617-11-13-09",
+          "name": "Fernmeldesteckdose, allgemein"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-14-schalter",
+      "no": "11-14",
+      "label": "Schalter",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-01",
+          "name": "Schalter, allgemein"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-02",
+          "name": "Schalter mit Kontrolleuchte"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-03",
+          "name": "Zeitschalter, einpolig"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-04",
+          "name": "Schalter, zweipolig"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-05",
+          "name": "Serienschalter, einpolig"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-06",
+          "name": "Wechselschalter, einpolig"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-07",
+          "name": "Kreuzschalter"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-07ex",
+          "name": "Kreuzschalter"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-08",
+          "name": "Dimmer"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-09",
+          "name": "Schalter mit Zugschnur"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-10",
+          "name": "Taster"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-11",
+          "name": "Taster mit Leuchte"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-12",
+          "name": "Schalter, allgemein"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-13",
+          "name": "Schalter, allgemein"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-14",
+          "name": "Schaltuhr"
+        },
+        {
+          "id": "qet:11-14-schalter/en-60617-11-14-15",
+          "name": "Schlüsselschalter,\nWächtermelder"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten",
+      "no": "11-15",
+      "label": "Auslässe und Installationen für Leuchten",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-01",
+          "name": "Leuchtenauslaß"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-02",
+          "name": "Leuchtenauslaß auf Putz"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-03",
+          "name": "Leuchte, allgemein"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-04",
+          "name": "Leuchte für Leuchtstofflampe, allgemein"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-05",
+          "name": "Leuchte mit drei Leuchtstofflampen"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-06",
+          "name": "Leuchte mit fünf Leuchtstofflampen"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-07",
+          "name": "Scheinwerfer, allgemein"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-08",
+          "name": "Punktleuchte"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-09",
+          "name": "Flutlichtleuchte"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-10",
+          "name": "Vorschaltgerät für Entladungslampen"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-11",
+          "name": "Sicherheitsleuchte,\nNotleuchte mit getrenntem Stromkreis,\nRettungszeichenleuchte"
+        },
+        {
+          "id": "qet:11-15-auslaesse-und-installationen-fuer-leuchten/en-60617-11-15-12",
+          "name": "Sicherheitsleuchte mit eingebauter\nStromversorgung"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-16-verschiedene-geraete",
+      "no": "11-16",
+      "label": "Verschiedene Geräte",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-01",
+          "name": "Heißwassergerät"
+        },
+        {
+          "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-02",
+          "name": "Ventilator"
+        },
+        {
+          "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-03",
+          "name": "Zeiterfassungsgerät"
+        },
+        {
+          "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-04",
+          "name": "Türöffner"
+        },
+        {
+          "id": "qet:11-16-verschiedene-geraete/en-60617-11-16-05",
+          "name": "Wechselsprechstelle, z.B. Haus- oder\nTorsprechstelle"
+        }
+      ]
+    },
+    {
+      "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme",
+      "no": "11-17",
+      "label": "Fertigteile für Kabel-Verteilsysteme",
+      "section": "EN 60617-11 Installationspläne",
+      "symbols": [
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-01",
+          "name": "Elektro-Installationskanal, allgemein"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-02",
+          "name": "Elektro-Installationskanäle, zusammengesetzt"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-03",
+          "name": "Endabdeckung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-04",
+          "name": "Winkelabzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-05",
+          "name": "T-Abzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-06",
+          "name": "Kreuzabzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-07",
+          "name": "Kreuzung von zwei Verteilsystemen ohne\nVerbindung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-08",
+          "name": "Kreuzung zweier unabhängiger Verteilsysteme"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-09",
+          "name": "Ausgleichsstück, Länge einstellbar"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-10",
+          "name": "Elktro-Installationskanal mit interner\nBlockierung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-11",
+          "name": "Ausdehnungsstück für Gehäuse"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-12",
+          "name": "Ausdehnungsstück für Leiter"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-13",
+          "name": "Ausdehnungsstück für Gehäuse und Leiter"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-14",
+          "name": "Flexibler Elektro-Installationskanal"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-15",
+          "name": "Reduzierstück"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-16",
+          "name": "Gerader Elektro-Installationskanal mit innerer\nDrucktrennwand"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-17",
+          "name": "Phasenwender"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-18",
+          "name": "Geräte-Einbaukasten"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-19",
+          "name": "Gerader Elektro-Installationskanal mit\nBrandabschottung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-20",
+          "name": "Endeinspeisung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-21",
+          "name": "Mitteneinspeisung"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-22",
+          "name": "Endeispeisung mit Geräte-Einbaukasten"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-23",
+          "name": "Mitteneinspeisung mit Gräte-Einbaukasten"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-24",
+          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-25",
+          "name": "Gerader Elektro-Installationskanal mit\nmehreren Abzweigen"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-26",
+          "name": "Gerader Elektro-Installationskanal mit\nbeweglichem Abzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-27",
+          "name": "Gerader Elektro-Installationskanal mit stufig (1\nm) einstellbarem Abzweig"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-28",
+          "name": "Reduzierstück"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-29",
+          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig und Geräte-Einbaukasten"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-30",
+          "name": "Gerader Elektro-Installationskanal mit\nverstellbarem Abzweig und Geräte-\nEinbaukasten"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-31",
+          "name": "Gerader Elektro-Installationskanal mit festem\nAbzweig und Geräte-Steckdose mit\nSchutzkontakt"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-32",
+          "name": "Gerader Elektro-Installationskanal, bestehend\naus zwei Verdrahtungskanal-Systemen, A und\nB"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-33",
+          "name": "Gerader Elektro-Installationskanal, bestehend\naus zwei Verdrahtungskanal-Systemen, A und\nB"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-34",
+          "name": "Gerader Elektro-Installationskanal, bestehend\naus drei getrennten Kammern"
+        },
+        {
+          "id": "qet:11-17-fertigteile-fuer-kabel-verteilsysteme/en-60617-11-17-35",
+          "name": "Gerader Elektro-Installationskanal, bestehend\naus drei getrennten Kammern"
+        }
+      ]
+    }
+  ]
+}
