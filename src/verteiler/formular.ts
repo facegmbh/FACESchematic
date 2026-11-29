@@ -8,10 +8,16 @@ import type { VerteilerAbgang, VerteilerElement, VerteilerElementArt, VerteilerK
 import { alleAbgaenge, EINSPEISUNG, findElement, naechsteKlemme, type NeuesElement, phasenZahl } from "./model";
 
 /** What the "+" buttons create — the common case of a German sub-distribution. */
-export const VORLAGEN: Record<"vorsicherung" | "fi" | "ls" | "schuetz" | "shelly" | "knx" | "schalter", NeuesElement> = {
+export const VORLAGEN = {
+  hauptschalter: { art: "hauptschalter", pole: "3P", bezeichnung: "Hauptschalter", kennwerte: { nennstromA: 63 } },
+  sls: { art: "sls", pole: "3P", bezeichnung: "SLS", kennwerte: { charakteristik: "E", nennstromA: 35 } },
+  zaehler: { art: "zaehler", pole: "3P+N", bezeichnung: "Zähler", kennwerte: {} },
+  spd: { art: "spd", pole: "3P+N", bezeichnung: "Überspannungsschutz", kennwerte: {} },
   vorsicherung: { art: "sicherung", pole: "3P", bezeichnung: "Vorsicherung", kennwerte: { charakteristik: "gL", nennstromA: 40 } },
   fi: { art: "fi", pole: "3P+N", bezeichnung: "RCD", kennwerte: { nennstromA: 40, differenzstromMa: 30, fiTyp: "A" } },
   ls: { art: "ls", pole: "1P", bezeichnung: "", kennwerte: { charakteristik: "B", nennstromA: 16 } },
+  ls3: { art: "ls", pole: "3P", bezeichnung: "", kennwerte: { charakteristik: "B", nennstromA: 16 } },
+  fils: { art: "fils", pole: "1P+N", bezeichnung: "", kennwerte: { charakteristik: "B", nennstromA: 16, differenzstromMa: 30, fiTyp: "A" } },
   schuetz: { art: "schuetz", pole: "1P", bezeichnung: "Schütz", kennwerte: { nennstromA: 25 } },
   shelly: { art: "aktor", system: "shelly", pole: "1P", bezeichnung: "Shelly", kennwerte: {}, kanaele: [{ nr: "1", abgaenge: [] }] },
   knx: {
@@ -19,7 +25,14 @@ export const VORLAGEN: Record<"vorsicherung" | "fi" | "ls" | "schuetz" | "shelly
     kanaele: ["A", "B", "C", "D"].map((nr) => ({ nr, abgaenge: [] })),
   },
   schalter: { art: "schalter", pole: "1P", bezeichnung: "Schalter", kennwerte: {} },
-};
+  stromstoss: { art: "stromstoss", pole: "1P", bezeichnung: "Stromstoßschalter", kennwerte: { nennstromA: 16 } },
+  zeitschalter: { art: "zeitschalter", pole: "1P", bezeichnung: "Zeitschaltuhr", kennwerte: {} },
+  netzteil: { art: "netzteil", pole: "1P", bezeichnung: "Netzteil", kennwerte: {} },
+  sonstiges: { art: "sonstiges", pole: "1P", bezeichnung: "", kennwerte: {} },
+} satisfies Record<string, NeuesElement>;
+
+/** Elements that go behind the selected one, in series: what a circuit's breaker feeds. */
+export const IN_SERIE: VerteilerElementArt[] = ["schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"];
 
 /** Elements that feed a busbar of their own: circuits hang behind them, not in series. */
 const VERTEILEND: VerteilerElementArt[] = ["sicherung", "fi", "sls", "hauptschalter", "zaehler"];
@@ -34,7 +47,7 @@ const VERTEILEND: VerteilerElementArt[] = ["sicherung", "fi", "sls", "hauptschal
 export function zielFuer(page: VerteilerPage, selectedId: string | null, art: VerteilerElementArt): { parentId: string; index?: number } {
   const sel = selectedId ? findElement(page, selectedId) : undefined;
   if (!sel) return { parentId: EINSPEISUNG };
-  const inSerie = art === "schuetz" || art === "aktor" || art === "schalter" || art === "stromstoss" || art === "zeitschalter";
+  const inSerie = IN_SERIE.includes(art);
   if (inSerie) return { parentId: sel.id };
   if (VERTEILEND.includes(sel.art) && !(sel.art === art && art !== "fi" && art !== "sicherung")) {
     // A circuit behind an FI; an FI behind a Vorsicherung; a second Vorsicherung next to the first.

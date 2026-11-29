@@ -21,14 +21,21 @@ export default function DistributionBoardsPage() {
         Click <strong>⚡+</strong> in the page-tab bar. With nothing selected, the right panel holds the{" "}
         <strong>supply</strong> (earthing system, conductors, supply cable, upstream fuse), the{" "}
         <strong>title block</strong> fields, the <strong>load per phase</strong> and the{" "}
-        <strong>checks</strong>. Company, project, address and logo come from the project's title block.
+        <strong>checks</strong>.
+      </p>
+      <p>
+        The title block fills itself: company, address and logo from the company profile, the project
+        from the Odoo project the drawing is saved to (else the project's title block), “drawn by” from
+        who is signed in. A value typed in wins. <strong>+ Revision</strong> adds the next issue (index,
+        date, change, by, checked); the cover sheet lists the newest five, every title block shows the
+        newest index.
       </p>
 
       <h2>Groups and circuits</h2>
       <ul>
-        <li><strong>+ Fuse</strong> and <strong>+ RCD</strong> add a group with its own busbar behind it.</li>
-        <li><strong>+ MCB</strong>, or several at once: enter a number and click <strong>× MCB B16</strong>.</li>
-        <li><strong>+ Contactor</strong>, <strong>+ Shelly</strong>, <strong>+ KNX actuator</strong>, <strong>+ Switch</strong> go in series behind the selection.</li>
+        <li><strong>Supply and groups:</strong> main switch, SLS, meter, SPD, fuse, RCD — anything feeding a busbar of its own.</li>
+        <li><strong>Circuits:</strong> MCB, MCB 3P, RCBO, or several at once: enter a number and click <strong>× MCB B16</strong>.</li>
+        <li><strong>Behind the selection:</strong> contactor, impulse relay, time switch, switch, Shelly, KNX actuator, power supply, other — in series.</li>
       </ul>
       <p>
         Equipment identifiers follow EN 81346-2 hierarchically (<code>-Q1</code>, <code>-F1.1</code> …{" "}

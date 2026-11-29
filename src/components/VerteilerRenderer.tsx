@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DeviceTemplate, VerteilerPage } from "../types";
 import { useSchematicStore } from "../store";
-import { verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
+import { blattInfoAus, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
+import { useFaceSession } from "../faceBackend";
 import { layoutVerteiler } from "../verteiler/layout";
 import { findElement, kinder, VerteilerFehler } from "../verteiler/model";
 import { fetchTemplates, getKnownLibraryTemplates } from "../templateApi";
@@ -25,20 +26,17 @@ interface Props {
   zoom: number;
 }
 
-/** The project's title block feeds the Verteiler's: company, project, address, logo. */
+/** The Verteiler's title block fills itself: project title block, company profile, the Odoo
+ *  project, who is signed in (blattInfoAus). */
 export function useBlattInfo(): BlattInfo {
   const tb = useSchematicStore((s) => s.titleBlock);
+  const firma = useSchematicStore((s) => s.companyProfile);
+  const odoo = useSchematicStore((s) => s.odooDrawing);
+  const zeichnung = useSchematicStore((s) => s.schematicName);
+  const user = useFaceSession((s) => s.user);
   return useMemo(
-    () => ({
-      firma: tb.company || undefined,
-      projekt: tb.showName || undefined,
-      adresse: tb.venue || undefined,
-      logo: tb.logo || undefined,
-      erstelltVon: tb.designer || undefined,
-      genehmigtVon: tb.engineer || undefined,
-      datum: tb.date || new Date().toISOString().slice(0, 10),
-    }),
-    [tb],
+    () => blattInfoAus({ titleBlock: tb, firma, odooProjekt: odoo?.projectName || undefined, zeichnung, angemeldet: user?.name, heute: new Date().toISOString().slice(0, 10) }),
+    [tb, firma, odoo?.projectName, zeichnung, user?.name],
   );
 }
 

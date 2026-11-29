@@ -121,6 +121,7 @@ test("hand changes in the plan: drag a circuit, drag its label, put and move a n
 
   // Drag a label: the circuit stays, its text moves and that is stored.
   const text = plan.locator("text", { hasText: "-F1.2" }).first();
+  await expect(text).toBeVisible();
   const tb = await text.boundingBox();
   await page.mouse.move(tb!.x + tb!.width / 2, tb!.y + tb!.height / 2);
   await page.mouse.down();
@@ -175,4 +176,27 @@ test("the device editor takes a channel list typed key by key", async ({ page })
   await feld.press("Tab");
   await expect(feld).toHaveValue("A, B, C");
   await expect(geraet.getByLabel(/^(Channel|Kanal)$/).first().locator("option")).toHaveCount(4);
+});
+
+test("every kind can be added, and a revision shows on the cover sheet and in the title block", async ({ page }) => {
+  await page.getByRole("button", { name: "⚡+" }).click();
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  await sidebar.getByRole("button", { name: /^\+ (Main switch|Hauptschalter)$/ }).click();
+  await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();
+  await sidebar.getByRole("button", { name: /^\+ (MCB 3P|LS 3P)$/ }).click();
+  await sidebar.getByRole("button", { name: /^\+ (Power supply|Netzteil)$/ }).click();
+  const items = sidebar.getByRole("treeitem");
+  await expect(items).toHaveCount(5);
+  await expect(items.nth(3)).toContainText("3P");
+
+  await items.first().click();
+  const props = page.getByTestId("verteiler-properties");
+  await props.getByRole("button", { name: /^\+ Revision$/ }).click();
+  const rev = props.getByTestId("verteiler-revisionen");
+  await rev.getByLabel(/^(Change|Änderung)$/).fill("Erstausgabe");
+  await rev.getByLabel(/^(Change|Änderung)$/).press("Enter");
+  const plan = page.getByTestId("verteiler-plan");
+  await expect(plan.getByText("Erstausgabe")).toBeVisible();
+  await expect(plan.getByText("Geprüft")).toBeVisible();
+  if (process.env.VERTEILER_SHOT) await page.screenshot({ path: process.env.VERTEILER_SHOT, fullPage: true });
 });

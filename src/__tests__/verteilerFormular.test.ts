@@ -75,3 +75,25 @@ describe("a new cable", () => {
     expect(a.leitung?.adern).toBe(5);
   });
 });
+
+describe("every kind of element from the sidebar", () => {
+  it("has a template for every kind, and each one draws", async () => {
+    const { layoutVerteiler } = await import("../verteiler/layout");
+    const arten = new Set(Object.values(VORLAGEN).map((v) => v.art));
+    for (const art of ["sicherung", "ls", "fi", "fils", "sls", "hauptschalter", "spd", "zaehler", "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"] as const) {
+      expect(arten.has(art), art).toBe(true);
+    }
+    const { page, ls } = aufbau();
+    for (const [name, v] of Object.entries(VORLAGEN)) {
+      const ziel = zielFuer(page, ["schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"].includes(v.art) ? ls[0] : null, v.art);
+      const r = elementeHinzufuegen(page, ziel.parentId, [v], ziel.index);
+      expect(layoutVerteiler(r.page).symbole.some((s) => s.elementId === r.ids[0]), name).toBe(true);
+    }
+  });
+
+  it("an MCB 3P is three-pole, and a power supply goes behind the selected MCB", () => {
+    expect(VORLAGEN.ls3).toMatchObject({ art: "ls", pole: "3P" });
+    const { page, ls } = aufbau();
+    expect(zielFuer(page, ls[0], "netzteil")).toEqual({ parentId: ls[0] });
+  });
+});

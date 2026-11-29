@@ -13,7 +13,7 @@
  * Pure, like the layout: screen and PDF draw the same sheets.
  */
 
-import type { VerteilerPage } from "../types";
+import type { CompanyProfile, TitleBlock, VerteilerPage } from "../types";
 import {
   layoutVerteiler,
   type LLeiter,
@@ -33,6 +33,34 @@ export interface BlattInfo {
   genehmigtVon?: string;
   /** Fallback for the page's own date, e.g. today. */
   datum: string;
+}
+
+/**
+ * What the title block shows without anyone typing it: the project's own title block first,
+ * then what the app knows — the company profile (name, address, logo), the Odoo project the
+ * drawing is saved to, the drawing's name, who is signed in. A value set on the page wins
+ * over all of it (blaetter.ts reads page fields first).
+ */
+export function blattInfoAus(q: {
+  titleBlock: Pick<TitleBlock, "company" | "showName" | "venue" | "logo" | "designer" | "engineer" | "date">;
+  firma?: CompanyProfile;
+  odooProjekt?: string;
+  zeichnung?: string;
+  angemeldet?: string;
+  heute: string;
+}): BlattInfo {
+  const tb = q.titleBlock;
+  const firma = q.firma?.name ? [q.firma.name, ...q.firma.addressLines].filter(Boolean).join("\n") : undefined;
+  const zeichnung = q.zeichnung && q.zeichnung !== "Untitled Schematic" ? q.zeichnung : undefined;
+  return {
+    firma: tb.company || firma,
+    projekt: tb.showName || q.odooProjekt || zeichnung,
+    adresse: tb.venue || undefined,
+    logo: tb.logo || q.firma?.logo || undefined,
+    erstelltVon: tb.designer || q.angemeldet || undefined,
+    genehmigtVon: tb.engineer || undefined,
+    datum: tb.date || q.heute,
+  };
 }
 
 export interface VerteilerBlatt {
@@ -130,6 +158,17 @@ function textFeld(inhalt: VerteilerBand, x: number, y: number, text: string, siz
   if (text) inhalt.texte.push({ x, y, text, size, anchor, bold: bold || undefined });
 }
 
+/** The newest issue of the plan, if it has any. */
+function letzteRevision(page: VerteilerPage) {
+  const r = page.revisionen ?? [];
+  return r.length ? r[r.length - 1] : undefined;
+}
+
+/** "Letzte Änderung": set by hand, else the newest revision's date, else the export day. */
+export function letzteAenderung(page: VerteilerPage, info: BlattInfo): string {
+  return datumText(page.letzteAenderung || letzteRevision(page)?.date || info.datum);
+}
+
 /** Frame, column grid and title block. */
 function rahmen(inhalt: VerteilerBand, w: number, h: number, page: VerteilerPage, info: BlattInfo, nr: number, gesamt: number, schriftfeld: boolean) {
   const x1 = RAND.links;
@@ -170,7 +209,9 @@ function rahmen(inhalt: VerteilerBand, w: number, h: number, page: VerteilerPage
   box(rx, ty + 6, f1, 7);
   box(rx + f1, ty + 6, f2, 7);
   box(rx + f1 + f2, ty + 6, f3, 7);
-  box(rx, ty + 13, f1 + f2, 7);
+  const nrW = f1 + f2 * 0.55;
+  box(rx, ty + 13, nrW, 7);
+  box(rx + nrW, ty + 13, f1 + f2 - nrW, 7);
   box(rx + f1 + f2, ty + 13, f3, 7);
   const feld = (x: number, y: number, label: string, value: string) => {
     textFeld(inhalt, x + 1, y + 1.9, label, 1.3, "start", true);
@@ -178,8 +219,9 @@ function rahmen(inhalt: VerteilerBand, w: number, h: number, page: VerteilerPage
   };
   feld(rx, ty + 6, "Erstellt durch", page.erstelltVon ?? info.erstelltVon ?? "");
   feld(rx + f1, ty + 6, "Genehmigt von", page.genehmigtVon ?? info.genehmigtVon ?? "");
-  feld(rx + f1 + f2, ty + 6, "Letzte Änderung", datumText(page.letzteAenderung ?? info.datum));
+  feld(rx + f1 + f2, ty + 6, "Letzte Änderung", letzteAenderung(page, info));
   feld(rx, ty + 13, "Zeichnungsnummer", page.zeichnungsnummer ?? "");
+  feld(rx + nrW, ty + 13, "Index", letzteRevision(page)?.index ?? "");
   feld(rx + f1 + f2, ty + 13, "Blatt", `${nr} / ${gesamt}`);
 }
 
@@ -197,24 +239,51 @@ function deckblatt(page: VerteilerPage, info: BlattInfo, w: number, h: number, g
   const mid = w / 2;
   const x1 = RAND.links;
   const x2 = w - RAND.rechts;
-  textFeld(inhalt, mid, 45, "Verteilerdokumentation", 9, "middle", true);
-  if (info.logo) inhalt.bilder!.push({ x: mid - 30, y: 55, w: 60, h: 28, src: info.logo });
-  inhalt.striche.push({ x1, y1: 100, x2, y2: 100, durchgezogen: true });
+  textFeld(inhalt, mid, 40, "Verteilerdokumentation", 9, "middle", true);
+  if (info.logo) inhalt.bilder!.push({ x: mid - 30, y: 50, w: 60, h: 28, src: info.logo });
+  inhalt.striche.push({ x1, y1: 90, x2, y2: 90, durchgezogen: true });
   const rows: [string, string][] = [
     ["Projektbezeichnung", [info.projekt, page.label].filter(Boolean).join("\n")],
     ["Projektadresse", info.adresse ?? ""],
     ["Zeichnungsnummer", page.zeichnungsnummer ?? ""],
-    ["Letzte Änderung", datumText(page.letzteAenderung ?? info.datum)],
+    ["Index", letzteRevision(page)?.index ?? ""],
+    ["Letzte Änderung", letzteAenderung(page, info)],
     ["Firma", info.firma ?? ""],
   ];
-  let y = 118;
+  let y = 102;
   for (const [label, value] of rows) {
-    textFeld(inhalt, mid - 3, y, label, 4.2, "end");
-    const lines = value.split("\n").filter(Boolean);
-    (lines.length ? lines : [""]).forEach((l, i) => textFeld(inhalt, mid + 3, y + i * 6, l, 4.2));
-    y += Math.max(1, lines.length) * 6 + 4;
+    const lines = value.split("\n").filter(Boolean).slice(0, 3);
+    if (label === "Index" && !lines.length) continue;
+    textFeld(inhalt, mid - 3, y, label, 3.6, "end");
+    (lines.length ? lines : [""]).forEach((l, i) => textFeld(inhalt, mid + 3, y + i * 5, l, 3.6));
+    y += Math.max(1, lines.length) * 5 + 3;
   }
+  revisionsTabelle(inhalt, page, x1 + 8, x2 - 8, h - RAND.unten - 3);
   return { nr: 1, gesamt, art: "deckblatt", breite: w, hoehe: h, inhalt, bandVon: 0, bandBis: 0 };
+}
+
+/** The issues of the plan, as every handed-over plan lists them: a table at the foot of the
+ *  cover sheet, newest at the bottom; only the newest that fit. */
+export const REVISIONEN_DECKBLATT = 5;
+function revisionsTabelle(inhalt: VerteilerBand, page: VerteilerPage, x1: number, x2: number, unten: number) {
+  const alle = page.revisionen ?? [];
+  if (!alle.length) return;
+  const rows = alle.slice(-REVISIONEN_DECKBLATT);
+  const rh = 5;
+  const top = unten - (rows.length + 1) * rh;
+  const breiten = [16, 22, 0, 32, 32];
+  breiten[2] = x2 - x1 - breiten.reduce((a, b) => a + b, 0);
+  const box = (x: number, y: number, w: number) => inhalt.kaesten.push({ x, y, w, h: rh, leer: true });
+  const zeile = (y: number, werte: string[], bold: boolean) => {
+    let x = x1;
+    werte.forEach((v, i) => {
+      box(x, y, breiten[i]);
+      textFeld(inhalt, x + 1.2, y + rh - 1.4, v, bold ? 2.2 : 2.6, "start", bold);
+      x += breiten[i];
+    });
+  };
+  zeile(top, ["Index", "Datum", "Änderung", "Name", "Geprüft"], true);
+  rows.forEach((r, i) => zeile(top + (i + 1) * rh, [r.index, datumText(r.date), r.description, r.author ?? "", r.checkedBy ?? ""], false));
 }
 
 export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: VerteilerBand = layoutVerteiler(page)): VerteilerBlatt[] {

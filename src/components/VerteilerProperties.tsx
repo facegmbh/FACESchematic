@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useBibliothekStand, useVorlagen } from "./VerteilerRenderer";
+import { useBibliothekStand, useBlattInfo, useVorlagen } from "./VerteilerRenderer";
 import { getKnownLibraryTemplates } from "../templateApi";
 import { useSchematicStore } from "../store";
 import type {
@@ -26,6 +26,8 @@ import {
   VerteilerFehler,
 } from "../verteiler/model";
 import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
+import { REVISIONEN_DECKBLATT } from "../verteiler/blaetter";
+import { nextRevisionIndex } from "../floorplan";
 
 interface Props {
   page: VerteilerPage;
@@ -336,6 +338,8 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
   const befunde = useMemo(() => pruefen(page), [page]);
   const summen = useMemo(() => phasenSummen(page), [page]);
   const kz = useMemo(() => kennzeichen(page), [page]);
+  const info = useBlattInfo();
+  const auto = (v: string | undefined) => (v ? `${v} (${t("automatic")})` : undefined);
 
   return (
     <div className="flex flex-col gap-1">
@@ -363,9 +367,18 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
       <div className="font-semibold text-sm text-[var(--color-text-heading)] mt-3">{t("Title block")}</div>
       <Zeile label={t("Title")}><Feld label={t("Title")} value={page.titel} onCommit={(v) => set({ titel: v })} className="flex-1" /></Zeile>
       <Zeile label={t("Drawing no.")}><Feld label={t("Drawing no.")} value={page.zeichnungsnummer ?? ""} onCommit={(v) => set({ zeichnungsnummer: v || undefined })} className="flex-1" /></Zeile>
-      <Zeile label={t("Drawn by")}><Feld label={t("Drawn by")} value={page.erstelltVon ?? ""} onCommit={(v) => set({ erstelltVon: v || undefined })} className="flex-1" /></Zeile>
-      <Zeile label={t("Approved by")}><Feld label={t("Approved by")} value={page.genehmigtVon ?? ""} onCommit={(v) => set({ genehmigtVon: v || undefined })} className="flex-1" /></Zeile>
+      <Zeile label={t("Drawn by")}><Feld label={t("Drawn by")} value={page.erstelltVon ?? ""} placeholder={auto(info.erstelltVon)} onCommit={(v) => set({ erstelltVon: v || undefined })} className="flex-1" /></Zeile>
+      <Zeile label={t("Approved by")}><Feld label={t("Approved by")} value={page.genehmigtVon ?? ""} placeholder={auto(info.genehmigtVon)} onCommit={(v) => set({ genehmigtVon: v || undefined })} className="flex-1" /></Zeile>
       <Zeile label={t("Last change")}><Feld label={t("Last change")} value={page.letzteAenderung ?? ""} placeholder={t("day of export")} onCommit={(v) => set({ letzteAenderung: v || undefined })} className="flex-1" /></Zeile>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-[var(--color-text-muted)] mt-0.5" data-testid="schriftfeld-auto">
+        <dt>{t("Company")}</dt><dd className="truncate" title={info.firma}>{info.firma?.split("\n")[0] || "–"}</dd>
+        <dt>{t("Project")}</dt><dd className="truncate">{info.projekt || "–"}</dd>
+        <dt>{t("Address")}</dt><dd className="truncate">{info.adresse?.split("\n")[0] || "–"}</dd>
+      </dl>
+      <p className="text-[10px] text-[var(--color-text-muted)]">
+        {t("Filled in by itself: company and logo from the company profile, project from Odoo or the project title block, drawn by from who is signed in. A value typed here wins.")}
+      </p>
+      <Revisionen page={page} kuerzel={kuerzel(page.erstelltVon || info.erstelltVon)} />
 
       <KnxLinien page={page} />
 
@@ -599,6 +612,48 @@ function Darstellung({ page, e }: { page: VerteilerPage; e: VerteilerElement }) 
         </button>
       )}
       <p className="text-[var(--color-text-muted)] mt-1">{t("Drag a symbol in the plan to move the circuit, drag its text to move the label.")}</p>
+    </div>
+  );
+}
+
+/** "Jean-Luc Dremovic" → "JLD": the initials a revision row carries. */
+function kuerzel(name: string | undefined): string {
+  return (name ?? "").split(/[\s-]+/).filter(Boolean).map((w) => w[0]!.toUpperCase()).join("");
+}
+
+/** The issues of the plan (Index, Datum, Änderung, Name, Geprüft): on the cover sheet, the
+ *  newest index and date in every title block. */
+function Revisionen({ page, kuerzel: wer }: { page: VerteilerPage; kuerzel: string }) {
+  const t = useT();
+  const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
+  const revs = page.revisionen ?? [];
+  const set = (revisionen: NonNullable<VerteilerPage["revisionen"]>) => updatePage(page.id, { revisionen: revisionen.length ? revisionen : undefined });
+  const patch = (i: number, p: Partial<(typeof revs)[number]>) => set(revs.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  return (
+    <div className="mt-2" data-testid="verteiler-revisionen">
+      <div className="flex items-center justify-between">
+        <span className="font-semibold text-[var(--color-text-heading)]">{t("Revisions")}</span>
+        <button
+          type="button"
+          className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-amber-500"
+          onClick={() => set([...revs, { index: nextRevisionIndex(revs), date: new Date().toISOString().slice(0, 10), description: "", author: wer, checkedBy: "" }])}
+        >
+          {t("+ Revision")}
+        </button>
+      </div>
+      {revs.map((r, i) => (
+        <div key={i} className="flex gap-1 items-center mt-0.5">
+          <Feld label={t("Index")} value={r.index} onCommit={(v) => patch(i, { index: v.trim() })} className="w-8" />
+          <Feld label={t("Date")} value={r.date} onCommit={(v) => patch(i, { date: v.trim() })} className="w-[74px]" />
+          <Feld label={t("Change")} value={r.description} placeholder={t("Change")} onCommit={(v) => patch(i, { description: v })} className="flex-1" />
+          <Feld label={t("Drawn by")} value={r.author ?? ""} placeholder={t("By")} onCommit={(v) => patch(i, { author: v.trim() })} className="w-9" />
+          <Feld label={t("Checked by")} value={r.checkedBy ?? ""} placeholder={t("Chk")} onCommit={(v) => patch(i, { checkedBy: v.trim() })} className="w-9" />
+          <button type="button" className="px-0.5 text-[var(--color-text-muted)] hover:text-red-600" aria-label={t("Remove revision")} onClick={() => set(revs.filter((_, j) => j !== i))}>×</button>
+        </div>
+      ))}
+      {revs.length > 0 && (
+        <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{t("The cover sheet lists the newest {n}; the title block shows the newest index.", { n: REVISIONEN_DECKBLATT })}</p>
+      )}
     </div>
   );
 }

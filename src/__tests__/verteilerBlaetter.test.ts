@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { VerteilerPage } from "../types";
-import { blattMasse, RAND, spalteBei, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
+import { blattInfoAus, blattMasse, RAND, spalteBei, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
 import { layoutVerteiler } from "../verteiler/layout";
 import { kennzeichen, planOrdnung } from "../verteiler/model";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
@@ -170,5 +170,45 @@ describe("space before the first element (review)", () => {
     const weit: VerteilerPage = { ...page, layout: { ...page.layout, abstandVorMm: { [first.id]: 200 } } };
     const erstes = plan(verteilerBlaetter(weit, INFO))[0];
     expect(erstes.inhalt.symbole.some((s) => s.rolle === "einspeisung-pfeil")).toBe(true);
+  });
+});
+
+describe("title block that fills itself, and revisions", () => {
+  const leer = { company: "", showName: "", venue: "", logo: "", designer: "", engineer: "", date: "" };
+
+  it("takes the company profile, the Odoo project and who is signed in when the project leaves them empty", () => {
+    const info = blattInfoAus({
+      titleBlock: leer,
+      firma: { name: "FACE GmbH", addressLines: ["Straße 1", "12345 Ort"], logo: "data:image/png;base64,AA" },
+      odooProjekt: "Café Celona",
+      zeichnung: "Untitled Schematic",
+      angemeldet: "Jean-Luc Dremovic",
+      heute: "2026-11-29",
+    });
+    expect(info).toMatchObject({ firma: "FACE GmbH\nStraße 1\n12345 Ort", projekt: "Café Celona", erstelltVon: "Jean-Luc Dremovic", logo: "data:image/png;base64,AA", datum: "2026-11-29" });
+    const eigen = blattInfoAus({ titleBlock: { ...leer, company: "Andere", designer: "XY" }, angemeldet: "Jean-Luc Dremovic", heute: "2026-11-29" });
+    expect(eigen).toMatchObject({ firma: "Andere", erstelltVon: "XY" });
+    expect(blattInfoAus({ titleBlock: leer, zeichnung: "Untitled Schematic", heute: "x" }).projekt).toBeUndefined();
+  });
+
+  it("lists the newest revisions on the cover sheet and shows the newest index and date in every title block", () => {
+    const revs = Array.from({ length: 7 }, (_, i) => ({ index: String.fromCharCode(65 + i), date: `2026-11-${String(20 + i).padStart(2, "0")}`, description: `Änderung ${i + 1}`, author: "JLD" }));
+    const page: VerteilerPage = { ...verteilerBeispiel(), revisionen: revs };
+    const blaetter = verteilerBlaetter(page, INFO);
+    const deck = blaetter[0].inhalt.texte.map((t) => t.text);
+    expect(deck).toContain("Geprüft");
+    expect(deck).not.toContain("Änderung 2");
+    for (const n of [3, 4, 5, 6, 7]) expect(deck).toContain(`Änderung ${n}`);
+    for (const b of plan(blaetter)) {
+      const texte = b.inhalt.texte.map((t) => t.text);
+      expect(texte).toContain("G");
+      expect(texte).toContain("26.11.2026");
+    }
+    // The table stays inside the frame and below the cover's text.
+    const tabelle = blaetter[0].inhalt.kaesten.filter((k) => k.h === 5 && k.y > 100);
+    const unterkante = Math.max(...tabelle.map((k) => k.y + k.h));
+    expect(unterkante).toBeLessThanOrEqual(blaetter[0].hoehe - RAND.unten);
+    const firma = blaetter[0].inhalt.texte.filter((t) => t.size === 3.6);
+    expect(Math.max(...firma.map((t) => t.y))).toBeLessThan(Math.min(...tabelle.map((k) => k.y)));
   });
 });

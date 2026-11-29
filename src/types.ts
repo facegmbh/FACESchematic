@@ -2076,8 +2076,11 @@ export interface VerteilerPage {
   zeichnungsnummer?: string;
   erstelltVon?: string;
   genehmigtVon?: string;
-  /** ISO date; empty = the day of the export. */
+  /** ISO date; empty = the newest revision's date, else the day of the export. */
   letzteAenderung?: string;
+  /** The issues of the plan, oldest first (index, date, change, by, checked) — listed on the
+   *  cover sheet, the newest index in every title block. */
+  revisionen?: FloorplanRevision[];
   deckblatt: boolean;
   darstellung: "allpolig" | "einpolig";
   paperId: string;

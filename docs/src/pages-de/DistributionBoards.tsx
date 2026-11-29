@@ -23,19 +23,34 @@ export default function DistributionBoardsPage() {
         den Reiter bietet Umbenennen, Duplizieren und Löschen. Ohne Auswahl zeigt die rechte Leiste die{" "}
         <strong>Einspeisung</strong> (Netzform, Leiter, Zuleitung, Vorsicherung in der übergeordneten
         Verteilung), das <strong>Schriftfeld</strong> (Titel, Zeichnungsnummer, Erstellt durch, Genehmigt
-        von, letzte Änderung), die <strong>Belastung je Phase</strong> und die <strong>Prüfung</strong>.
-        Firma, Projekt, Adresse und Logo kommen aus dem Schriftfeld des Projekts.
+        von, letzte Änderung), die <strong>Revisionen</strong>, die <strong>Belastung je Phase</strong> und
+        die <strong>Prüfung</strong>.
+      </p>
+      <p>
+        Das Schriftfeld füllt sich selbst: Firma, Adresse und Logo aus dem Firmenprofil, das Projekt aus
+        dem Odoo-Projekt, an dem die Zeichnung gespeichert ist (sonst aus dem Schriftfeld des Projekts),
+        „Erstellt durch“ vom angemeldeten Nutzer. Die Felder zeigen den automatischen Wert grau; was man
+        einträgt, hat Vorrang.
+      </p>
+      <p>
+        <strong>+ Revision</strong> legt die nächste Ausgabe an — Index (A, B, …), Datum, Änderung, Name
+        (Kürzel des angemeldeten Nutzers), Geprüft. Das Deckblatt listet die fünf neuesten unten als
+        Tabelle, jedes Schriftfeld zeigt den neuesten Index, und „Letzte Änderung“ nimmt dessen Datum.
       </p>
 
       <h2>Gruppen und Stromkreise</h2>
       <p>
-        Die Knöpfe über dem Baum legen hinter oder neben der Auswahl an:
+        Die Knöpfe über dem Baum legen hinter oder neben der Auswahl an, in drei Gruppen:
       </p>
       <ul>
-        <li><strong>+ Vorsicherung</strong> und <strong>+ FI</strong> — eine Gruppe mit eigener Sammelschiene dahinter.</li>
-        <li><strong>+ LS</strong>, oder gleich mehrere: Anzahl eintragen und <strong>× LS B16</strong>.</li>
-        <li><strong>+ Schütz</strong>, <strong>+ Shelly</strong>, <strong>+ KNX-Aktor</strong>, <strong>+ Schalter</strong> — in Reihe hinter dem gewählten Element.</li>
+        <li><strong>Einspeisung und Gruppen:</strong> Hauptschalter, SLS, Zähler, ÜSS, Vorsicherung, FI — was eine eigene Sammelschiene speist.</li>
+        <li><strong>Stromkreise:</strong> LS (1P), LS 3P, FI/LS, oder gleich mehrere: Anzahl eintragen und <strong>× LS B16</strong>.</li>
+        <li><strong>Hinter der Auswahl:</strong> Schütz, Stromstoß, Zeitschaltuhr, Schalter, Shelly, KNX-Aktor, Netzteil, Sonstiges — in Reihe hinter dem gewählten Element.</li>
       </ul>
+      <p>
+        Pole, Charakteristik und Nennstrom stellt man rechts um; der Baum zeigt die Pole, sobald es mehr
+        als 1P ist (<code>-F2.1 B16 3P</code>).
+      </p>
       <p>
         Ist ein FI gewählt, kommt ein LS dahinter; ist ein LS gewählt, kommt der neue direkt daneben.
         ↑ und ↓ verschieben unter den Geschwistern, <strong>Entfernen</strong> nimmt das Element mit allem

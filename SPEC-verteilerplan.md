@@ -70,7 +70,8 @@ export interface VerteilerPage {
   zeichnungsnummer?: string;
   erstelltVon?: string;
   genehmigtVon?: string;
-  letzteAenderung?: string;           // ISO-Datum; leer = Tag des Exports
+  letzteAenderung?: string;           // ISO-Datum; leer = Datum der neuesten Revision, sonst Tag des Exports
+  revisionen?: FloorplanRevision[];   // Ausgaben, älteste zuerst: Index, Datum, Änderung, Name, Geprüft
   deckblatt: boolean;                 // Standard true
   darstellung: "allpolig" | "einpolig";
   paperId: string;                    // aus PAPER_SIZES, Standard "A4"
@@ -312,6 +313,18 @@ Daten ändern.
   und in der Seitenleiste gefiltert abrufbar. Im PDF erscheinen sie nur, wenn man es einschaltet.
 - Undo und Redo wie überall: Jede Aktion ruft `pushUndo` auf. Mehrfach-Anlegen ist ein Schritt
   (`runAsSingleUndoStep`).
+
+**Nachgezogen nach dem ersten Live-Gang (Jean-Luc, 29.11.):**
+- Die Leiste über dem Baum bietet jede Art an, in drei Gruppen: *Einspeisung und Gruppen*
+  (Hauptschalter, SLS, Zähler, ÜSS, Vorsicherung, FI), *Stromkreise* (LS, LS 3P, FI/LS, n × LS
+  B16) und *Hinter der Auswahl* (Schütz, Stromstoß, Zeitschaltuhr, Schalter, Shelly, KNX-Aktor,
+  Netzteil, Sonstiges). Der Baum zeigt die Pole, wenn es mehr als 1P ist.
+- Das Schriftfeld füllt sich selbst (`blattInfoAus`): Projekt-Schriftfeld zuerst, dann Firmenprofil
+  (Name, Adresse, Logo), das Odoo-Projekt der Zeichnung, der Zeichnungsname, der angemeldete
+  Nutzer für „Erstellt durch“. Ein Wert an der Seite hat Vorrang.
+- Revisionen wie üblich: „+ Revision“ mit nächstem Index, heutigem Datum und Kürzel des
+  Angemeldeten. Das Deckblatt listet die fünf neuesten als Tabelle (Index, Datum, Änderung, Name,
+  Geprüft), jedes Schriftfeld zeigt den neuesten Index neben der Zeichnungsnummer.
 
 ## PDF
 
