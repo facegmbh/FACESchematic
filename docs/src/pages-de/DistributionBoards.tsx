@@ -1,0 +1,147 @@
+export default function DistributionBoardsPage() {
+  return (
+    <>
+      <h1>Verteiler</h1>
+
+      <p>
+        Eine Verteiler-Seite ist die Verteilerdokumentation einer Unter- oder Hauptverteilung: der
+        Stromlaufplan mit Einspeisung, Vorsicherungen, FI-Gruppen, Stromkreisen, Schützen, Aktoren und
+        den Abgängen bis zur Klemmleiste. Sie liegt wie Schaltplan, Grundriss und Rack in derselben
+        Projektdatei und reist mit „In Odoo speichern“ an das Projekt.
+      </p>
+      <p>
+        Der Plan entsteht <strong>aus den Daten</strong>: Links wird der Verteiler als Baum gepflegt —
+        was speist was —, in der Mitte zeichnet sich der Plan Blatt für Blatt selbst, rechts stehen die
+        Eigenschaften. Man kann aber auch <strong>im Plan selbst</strong> ändern: Stromkreise
+        umsortieren, Beschriftungen verschieben, Abstände und Blattumbrüche setzen, Notizen anbringen.
+        Diese Änderungen bleiben erhalten, wenn danach ein Stromkreis dazukommt.
+      </p>
+
+      <h2>Einen Verteiler anlegen</h2>
+      <p>
+        Die Schaltfläche <strong>⚡+</strong> in der Seitenreiter-Leiste anklicken. Ein Rechtsklick auf
+        den Reiter bietet Umbenennen, Duplizieren und Löschen. Ohne Auswahl zeigt die rechte Leiste die{" "}
+        <strong>Einspeisung</strong> (Netzform, Leiter, Zuleitung, Vorsicherung in der übergeordneten
+        Verteilung), das <strong>Schriftfeld</strong> (Titel, Zeichnungsnummer, Erstellt durch, Genehmigt
+        von, letzte Änderung), die <strong>Belastung je Phase</strong> und die <strong>Prüfung</strong>.
+        Firma, Projekt, Adresse und Logo kommen aus dem Schriftfeld des Projekts.
+      </p>
+
+      <h2>Gruppen und Stromkreise</h2>
+      <p>
+        Die Knöpfe über dem Baum legen hinter oder neben der Auswahl an:
+      </p>
+      <ul>
+        <li><strong>+ Vorsicherung</strong> und <strong>+ FI</strong> — eine Gruppe mit eigener Sammelschiene dahinter.</li>
+        <li><strong>+ LS</strong>, oder gleich mehrere: Anzahl eintragen und <strong>× LS B16</strong>.</li>
+        <li><strong>+ Schütz</strong>, <strong>+ Shelly</strong>, <strong>+ KNX-Aktor</strong>, <strong>+ Schalter</strong> — in Reihe hinter dem gewählten Element.</li>
+      </ul>
+      <p>
+        Ist ein FI gewählt, kommt ein LS dahinter; ist ein LS gewählt, kommt der neue direkt daneben.
+        ↑ und ↓ verschieben unter den Geschwistern, <strong>Entfernen</strong> nimmt das Element mit allem
+        dahinter weg. Was elektrisch keinen Sinn ergibt — ein dreipoliges Schütz hinter einem
+        einpoligen LS —, wird mit einem Hinweis abgelehnt.
+      </p>
+
+      <h2>Kennzeichen und Phasen</h2>
+      <p>
+        Die Kennzeichen entstehen nach EN 81346-2 von selbst und hierarchisch: FI und Hauptschalter
+        zählen <code>-Q1</code>, <code>-Q2</code> …, die LS hinter <code>-Q1</code> heißen{" "}
+        <code>-F1.1</code> … <code>-F1.20</code>, alles andere zählt je Kennbuchstabe durch
+        (<code>-F1</code> Vorsicherung, <code>-K</code> Schütz und Aktor, <code>-S</code> Schalter,{" "}
+        <code>-P</code> Zähler, <code>-T</code> Netzteil). Ein von Hand gesetztes Kennzeichen bleibt, wie
+        es ist. Weil die automatischen der Reihenfolge der Verteilung folgen, schreibt{" "}
+        <strong>Kennzeichen festschreiben</strong> sie fest, sobald die Verteilung beschriftet ist — dann
+        verschiebt ein neuer Stromkreis keine Nummer mehr.
+      </p>
+      <p>
+        Einphasige Kreise werden je Gruppe reihum auf L1, L2, L3 gelegt; ein Schalter hinter einem LS
+        bleibt auf dessen Phase. Von Hand lässt sich jede Phase festlegen.
+      </p>
+
+      <h2>Abgänge und Klemmen</h2>
+      <p>
+        Unter <strong>Abgänge</strong> bekommt jedes Element seine Leitungen: Ziel, Klemmleiste
+        (<code>-X3</code>), die Klemmennummern als eine Zeile — <code>6, 8, 11</code> wird zu den
+        Klemmen br, sw, gr, dazu N und PE — und die Leitung (NYM-J 3×1,5 mm²). Ein neuer Abgang schlägt
+        die nächste freie Klemme der zuletzt benutzten Leiste vor; eine doppelt belegte Klemme meldet
+        die Prüfung.
+      </p>
+      <p>
+        Ein Shelly oder KNX-Aktor hat <strong>Kanäle</strong>, jeder mit seinen eigenen Abgängen.
+      </p>
+
+      <h2>REG-Geräte mit ihren echten Klemmen</h2>
+      <p>
+        Ein Aktor, Netzteil oder Shelly aus der Gerätebibliothek wird mit seinen echten Klemmen
+        gezeichnet: rechts unter <strong>Gerät aus der Bibliothek</strong> die Vorlage wählen. Der Plan
+        zeigt ihn als Kasten, je Kanal ein Kontakt mit Eingangsklemme oben und Ausgangsklemme unten, so
+        bezeichnet wie auf dem Gerät; die Kanäle übernimmt das Element aus der Vorlage.
+      </p>
+      <p>
+        Das Klemmenbild einer Vorlage entsteht im Geräte-Editor unter{" "}
+        <strong>Verteiler (Hutschiene)</strong>. Am schnellsten aus der CAD-Datei des Herstellers:{" "}
+        <strong>Aus CAD-Datei (DXF)…</strong> liest Breite in TE, Klemmen, Seite, Platz und Kanäle.
+        MDT etwa stellt je Gerät eine DXF-Frontansicht bereit (Downloads → CAD-Zeichnungen). Was die
+        Datei nicht hergibt — bei MDT die Busklemme —, nennt der Import; es lässt sich in der Tabelle
+        ergänzen. <strong>Standard-Aktor</strong> legt für Geräte ohne CAD-Datei ein Klemmenbild mit n
+        Kanälen an. Die Vorschau zeigt sofort, wie das Gerät im Plan aussieht.
+      </p>
+
+      <h2>KNX-Linien</h2>
+      <p>
+        Ohne Auswahl legt <strong>+ KNX-Linie</strong> in der rechten Leiste eine Linie mit Netzteil und
+        IP-Router an; weitere Geräte mit Kennzeichen und physikalischer Adresse kommen dazu. Die Linie
+        erscheint im Plan hinter den Gruppen.
+      </p>
+
+      <h2>Darstellung, Blätter, Schriftfeld</h2>
+      <p>
+        <strong>Allpolig</strong> zeigt jeden Leiter einzeln — L1, L2, L3 schwarz, N blau gestrichelt, PE
+        grün strichpunktiert — mit den Schaltzeichen nach DIN EN 60617, wie ein Prüfer den Plan liest.{" "}
+        <strong>Einpolig</strong> zeichnet je Sammelschiene und Stromkreis eine Linie und die Leiterzahl
+        als Schrägstriche, nach DIN 18015-1 Bild C.2; die Phase eines Kreises steht dann in den
+        Kennwerten („B16 · L2“).
+      </p>
+      <p>
+        Der Plan steht auf Blättern A4 quer (oder A3) mit Spaltenraster 1–8 und Schriftfeld; davor ein
+        Deckblatt, das sich abschalten lässt. Geschnitten wird nur zwischen zwei Stromkreisen. Wo eine
+        Sammelschiene über den Blattrand läuft, steht <code>/4.1</code> (Blatt 4, Spalte 1), auf dem
+        Folgeblatt der Rückverweis; ebenso dort, wo eine Schiene nach einer Gruppe weitergeht.
+      </p>
+
+      <h2>Im Plan ändern</h2>
+      <ul>
+        <li><strong>Zeichen ziehen</strong> verschiebt den Stromkreis an eine andere Stelle, auch in eine andere Gruppe; eine Linie zeigt, wo er landet.</li>
+        <li><strong>Text ziehen</strong> verschiebt die Beschriftung; <em>Beschriftung zurücksetzen</em> holt sie zurück.</li>
+        <li><strong>+ Notiz</strong> und ein Klick aufs Blatt setzt eine Notiz, gerahmt oder frei; ziehen verschiebt sie.</li>
+        <li>Rechts unter <strong>Im Plan</strong>: <em>Abstand davor</em> in mm und <em>Neues Blatt vor diesem Element</em>.</li>
+      </ul>
+      <p>Jede Änderung ist ein Rückgängig-Schritt.</p>
+
+      <h2>Klärpunkte</h2>
+      <p>
+        Was nur abgeleitet oder noch offen ist — etwa die Zuordnung eines LS zu einem FI, die nur aus der
+        Anordnung geschlossen wurde —, bekommt unter <strong>Verlässlichkeit</strong> „[P] plausibel
+        abgeleitet“ oder „[?] offen“. Der Plan markiert es orange, die Seitenleiste filtert mit{" "}
+        <strong>Nur Klärpunkte</strong> darauf.
+      </p>
+
+      <h2>PDF</h2>
+      <p>
+        <strong>PDF</strong> in der Toolbar exportiert die Verteilerdokumentation als Vektor-PDF —
+        Deckblatt, Blätter, Schriftfeld, Text durchsuchbar. Klärpunkte kommen nur mit{" "}
+        <strong>mit Klärpunkten</strong> hinein. Der Dateiname folgt Zeichnungsnummer und Verteiler,
+        z. B. „1002 - UV EG - Verteilerdokumentation.pdf“.
+      </p>
+
+      <h2>Schaltzeichen</h2>
+      <p>
+        Die Schaltgeräte (LS, FI, Schalter, Schütz, Sicherung, Überspannungsschutz, Zähler) sind eigene
+        Zeichnungen der FACE GmbH nach DIN EN 60617-7 im Stil von DIN 18015-1 Anhang C; Spulen, Öffner,
+        Wechsler, Zeitschaltuhr und Netzteil stammen aus der Elementsammlung von QElectroTech
+        (CC-BY 3.0).
+      </p>
+    </>
+  );
+}
