@@ -316,6 +316,18 @@ export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: Ve
     verweis(anfang.i, anfang.x - 0.8, s.y, ref(blattNr(ende.i), ende.x), "end");
   }
 
+  // Free notes, by their sheet (counted without the cover) and position in sheet mm.
+  for (const n of page.notizen) {
+    const sheet = sheets[Math.min(sheets.length - 1, Math.max(0, n.blatt - 1))];
+    if (!sheet) continue;
+    const lines = n.text.split("\n");
+    lines.forEach((l, i) => sheet.inhalt.texte.push({ x: n.xMm, y: n.yMm + i * 2.6, text: l, size: 2.2, anchor: "start", notizId: n.id }));
+    if (n.rahmen) {
+      const wMm = Math.max(...lines.map((l) => l.length)) * 2.2 * 0.55 + 4;
+      sheet.inhalt.kaesten.push({ x: n.xMm - 2, y: n.yMm - 3.6, w: wMm, h: lines.length * 2.6 + 3.2, leer: true, notizId: n.id });
+    }
+  }
+
   for (const sh of sheets) rahmen(sh.inhalt, w, h, page, info, sh.nr, gesamt, true);
   return page.deckblatt ? [deckblatt(page, info, w, h, gesamt), ...sheets] : sheets;
 }

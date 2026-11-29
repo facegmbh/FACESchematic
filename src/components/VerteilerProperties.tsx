@@ -18,6 +18,8 @@ interface Props {
   page: VerteilerPage;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  notizId?: string | null;
+  onNotizClose?: () => void;
 }
 
 /** A text field that writes on Enter or when it loses focus — one undo step per change,
@@ -90,7 +92,7 @@ export function artName(t: (k: string) => string, art: VerteilerElementArt): str
   }
 }
 
-export default function VerteilerProperties({ page, selected, onSelect }: Props) {
+export default function VerteilerProperties({ page, selected, onSelect, notizId, onNotizClose }: Props) {
   const t = useT();
   const update = useSchematicStore((s) => s.updateVerteilerElement);
   const addToast = useSchematicStore((s) => s.addToast);
@@ -108,7 +110,16 @@ export default function VerteilerProperties({ page, selected, onSelect }: Props)
 
   return (
     <div className="w-[320px] shrink-0 overflow-y-auto border-l border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-xs" data-testid="verteiler-properties">
-      {e ? <ElementForm page={page} e={e} apply={apply} onSelect={onSelect} /> : <SeitenForm page={page} />}
+      {notizId ? (
+        <NotizForm page={page} id={notizId} onClose={onNotizClose} />
+      ) : e ? (
+        <>
+          <ElementForm page={page} e={e} apply={apply} onSelect={onSelect} />
+          <Darstellung page={page} e={e} />
+        </>
+      ) : (
+        <SeitenForm page={page} />
+      )}
       <p className="mt-4 text-[10px] text-[var(--color-text-muted)]">
         {t("Schaltzeichen: EN 60617 from the QElectroTech collection (CC-BY 3.0) and FACE's own drawings.")}
       </p>
@@ -512,6 +523,95 @@ function GeraetAusBibliothek({ e, apply }: { e: VerteilerElement; apply: (patch:
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Hand changes to the picture of one element: space before it, a new sheet before it,
+ *  its label moved (SPEC-verteilerplan.md, „Hand-Änderungen“). */
+function Darstellung({ page, e }: { page: VerteilerPage; e: VerteilerElement }) {
+  const t = useT();
+  const setLayout = useSchematicStore((s) => s.setVerteilerLayout);
+  const abstand = page.layout.abstandVorMm?.[e.id] ?? 0;
+  const umbruch = page.layout.umbruchVor?.includes(e.id) ?? false;
+  const versatz = page.layout.textVersatzMm?.[e.id];
+  const setAbstand = (mmWert: number) => {
+    const next = { ...(page.layout.abstandVorMm ?? {}) };
+    if (mmWert > 0) next[e.id] = mmWert;
+    else delete next[e.id];
+    setLayout(page.id, { abstandVorMm: next });
+  };
+  return (
+    <div className="mt-3 pt-2 border-t border-[var(--color-border)]">
+      <div className="font-semibold text-[var(--color-text-heading)]">{t("In the plan")}</div>
+      <Zeile label={t("Space before")}>
+        <Feld label={t("Space before (mm)")} type="number" value={abstand ? String(abstand) : ""} placeholder="0" onCommit={(v) => setAbstand(Math.max(0, Math.min(200, Number(v.replace(",", ".")) || 0)))} className="w-16" />
+        <span className="self-center">mm</span>
+      </Zeile>
+      <label className="flex items-center gap-2 py-0.5">
+        <input
+          type="checkbox"
+          checked={umbruch}
+          onChange={(ev) => {
+            const cur = page.layout.umbruchVor ?? [];
+            setLayout(page.id, { umbruchVor: ev.target.checked ? [...cur, e.id] : cur.filter((x) => x !== e.id) });
+          }}
+        />
+        {t("New sheet before this element")}
+      </label>
+      {versatz && (
+        <button
+          type="button"
+          className="underline text-[var(--color-text-muted)]"
+          onClick={() => {
+            const next = { ...(page.layout.textVersatzMm ?? {}) };
+            delete next[e.id];
+            setLayout(page.id, { textVersatzMm: next });
+          }}
+        >
+          {t("Put the label back")}
+        </button>
+      )}
+      <p className="text-[var(--color-text-muted)] mt-1">{t("Drag a symbol in the plan to move the circuit, drag its text to move the label.")}</p>
+    </div>
+  );
+}
+
+/** A free note on a sheet. */
+function NotizForm({ page, id, onClose }: { page: VerteilerPage; id: string; onClose?: () => void }) {
+  const t = useT();
+  const update = useSchematicStore((s) => s.updateVerteilerNotiz);
+  const remove = useSchematicStore((s) => s.removeVerteilerNotiz);
+  const n = page.notizen.find((x) => x.id === id);
+  const [text, setText] = useState(n?.text ?? "");
+  useEffect(() => setText(n?.text ?? ""), [n?.text]);
+  if (!n) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="font-semibold text-sm text-[var(--color-text-heading)]">{t("Note on sheet {n}", { n: n.blatt + (page.deckblatt ? 1 : 0) })}</div>
+      <textarea
+        className="border border-[var(--color-border)] rounded p-1.5 bg-[var(--color-bg)] text-[var(--color-text)] min-h-[80px]"
+        value={text}
+        onChange={(ev) => setText(ev.target.value)}
+        onBlur={() => text !== n.text && update(page.id, id, { text })}
+        onKeyDown={(ev) => ev.stopPropagation()}
+        aria-label={t("Note text")}
+      />
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={!!n.rahmen} onChange={(ev) => update(page.id, id, { rahmen: ev.target.checked })} />
+        {t("Framed")}
+      </label>
+      <p className="text-[var(--color-text-muted)]">{t("Drag the note in the plan to move it.")}</p>
+      <button
+        type="button"
+        className="self-start mt-1 px-2 py-0.5 rounded border border-[var(--color-border)] text-red-700"
+        onClick={() => {
+          remove(page.id, id);
+          onClose?.();
+        }}
+      >
+        {t("Remove note")}
+      </button>
     </div>
   );
 }

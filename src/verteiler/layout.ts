@@ -100,6 +100,10 @@ export interface LText {
   bold?: boolean;
   elementId?: string;
   abgangId?: string;
+  /** A free note (VerteilerNotiz), for selecting and dragging it. */
+  notizId?: string;
+  /** A Klärpunkt marker ([P], [?]): on screen always, in the PDF only when asked for. */
+  klaerung?: boolean;
 }
 
 export interface LKasten {
@@ -113,6 +117,8 @@ export interface LKasten {
   gestrichelt?: boolean;
   /** Not filled — a sheet frame or title-block cell, drawn over nothing. */
   leer?: boolean;
+  notizId?: string;
+  klaerung?: boolean;
 }
 
 /** A line that is not a conductor: the dashed operating link between the contacts of one
@@ -466,6 +472,10 @@ function texteFuerElement(ctx: Ctx, e: VerteilerElement, symX: number, symY: num
   const x = symX - 1 + off.x;
   let y = symY + 3 + off.y;
   ctx.band.texte.push({ x, y, text: ctx.kz.get(e.id) ?? "", size: TEXT_KZ, anchor: "end", bold: true, elementId: e.id });
+  if (e.stufe && e.stufe !== "A") {
+    // A Klärpunkt: what is only derived or still open stays visible (SPEC-verteilerplan.md).
+    ctx.band.texte.push({ x: x + 1.5, y: y - 2.6, text: `[${e.stufe}]`, size: TEXT, anchor: "end", bold: true, elementId: e.id, klaerung: true });
+  }
   y += TEXT_KZ * 1.1;
   // Single-line loses which phase a circuit is on; the text keeps it.
   const phase = ein && phasenZahl(e.pole) === 1 ? ctx.ph.get(e.id) : undefined;
@@ -509,6 +519,7 @@ function setzeAbgang(ctx: Ctx, a: VerteilerAbgang, ax: number, quellen: Quellen,
   ctx.band.kaesten.push({ x: kabelX, y: KL_Y, w: KABEL_W, h: KABEL_H, abgangId: a.id });
   ctx.band.texte.push({ x: kabelX + KABEL_W / 2 + 0.6, y: KL_Y + KABEL_H - 1, text: a.ziel, size: TEXT, anchor: "start", rot: -90, abgangId: a.id });
   if (a.klemmleiste) ctx.band.texte.push({ x: kabelX - 0.8, y: KL_Y + 2.5, text: a.klemmleiste, size: TEXT, anchor: "end", abgangId: a.id });
+  if (a.stufe && a.stufe !== "A") ctx.band.texte.push({ x: kabelX - 0.8, y: KL_Y - 1, text: `[${a.stufe}]`, size: TEXT, anchor: "end", bold: true, abgangId: a.id, klaerung: true });
   leitungText(a).forEach((t, i, all) =>
     ctx.band.texte.push({ x: kabelX - 0.8, y: KL_Y + KABEL_H - (all.length - 1 - i) * TEXT * 1.15 - 0.6, text: t, size: TEXT, anchor: "end", abgangId: a.id }),
   );

@@ -129,3 +129,36 @@ describe("hand-set breaks, paper and cover", () => {
     expect(texts).toContain("PA 1.1.1");
   });
 });
+
+describe("notes and open points on the sheets", () => {
+  it("puts a note on its sheet at its place, framed when asked", () => {
+    const page = { ...verteilerBeispiel(), notizen: [{ id: "no-1", blatt: 4, xMm: 150, yMm: 90, text: "Auf A1 von K1/K1.1.1", rahmen: true }] };
+    const blaetter = verteilerBlaetter(page, INFO);
+    const sheet = blaetter.find((b) => b.inhalt.texte.some((t) => t.notizId === "no-1"))!;
+    expect(sheet.nr).toBe(5); // plan sheet 4 behind the cover
+    const text = sheet.inhalt.texte.find((t) => t.notizId === "no-1")!;
+    expect([text.x, text.y, text.text]).toEqual([150, 90, "Auf A1 von K1/K1.1.1"]);
+    const frame = sheet.inhalt.kaesten.find((k) => k.notizId === "no-1")!;
+    expect(frame.x).toBeLessThan(150);
+    expect(frame.x + frame.w).toBeGreaterThan(150 + 20);
+  });
+
+  it("keeps a note on the last sheet when the plan got shorter", () => {
+    const page = { ...verteilerBeispiel(), notizen: [{ id: "no-1", blatt: 99, xMm: 50, yMm: 50, text: "x" }] };
+    const blaetter = verteilerBlaetter(page, INFO);
+    expect(blaetter[blaetter.length - 1].inhalt.texte.some((t) => t.notizId === "no-1")).toBe(true);
+  });
+
+  it("marks elements and cables that are only derived or still open", () => {
+    const base = verteilerBeispiel();
+    const f11 = [...kennzeichen(base)].find(([, v]) => v === "-F1.9")![0];
+    const page = {
+      ...base,
+      elemente: base.elemente.map((e) =>
+        e.id === f11 ? { ...e, stufe: "?" as const, abgaenge: e.abgaenge.map((a) => ({ ...a, stufe: "P" as const })) } : e,
+      ),
+    };
+    const marks = plan(verteilerBlaetter(page, INFO)).flatMap((b) => b.inhalt.texte.filter((t) => t.klaerung));
+    expect(marks.map((m) => m.text).sort()).toEqual(["[?]", "[P]"]);
+  });
+});

@@ -23,9 +23,18 @@ export default function VerteilerSidebar({ page, selected, onSelect }: Props) {
   const removeVerteilerElement = useSchematicStore((s) => s.removeVerteilerElement);
   const addToast = useSchematicStore((s) => s.addToast);
   const [anzahl, setAnzahl] = useState(8);
+  const [nurKlaerung, setNurKlaerung] = useState(false);
 
   const kz = useMemo(() => kennzeichen(page), [page]);
-  const rows = useMemo(() => planOrdnung(page).map((e) => ({ e, depth: vorfahren(page, e.id).length })), [page]);
+  const offen = (e: VerteilerPage["elemente"][number]) =>
+    (e.stufe && e.stufe !== "A") ||
+    [...e.abgaenge, ...(e.kanaele ?? []).flatMap((k) => k.abgaenge)].some((a) => a.stufe && a.stufe !== "A");
+  const rows = useMemo(
+    () => planOrdnung(page).filter((e) => !nurKlaerung || offen(e)).map((e) => ({ e, depth: vorfahren(page, e.id).length })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [page, nurKlaerung],
+  );
+  const klaerZahl = useMemo(() => page.elemente.filter(offen).length, [page]);
   const befunde = useMemo(() => new Set(pruefen(page).map((b) => b.elementId).filter(Boolean)), [page]);
 
   const tryEdit = (fn: () => void) => {
@@ -99,6 +108,12 @@ export default function VerteilerSidebar({ page, selected, onSelect }: Props) {
         <button type="button" className={btn} disabled={!selected} onClick={() => move(1)} aria-label={t("Move down")}>↓</button>
         <button type="button" className={`${btn} ml-auto text-red-700`} disabled={!selected} onClick={remove}>{t("Remove")}</button>
       </div>
+      {klaerZahl > 0 && (
+        <label className="px-2 py-1 border-b border-[var(--color-border)] flex items-center gap-1 text-amber-700">
+          <input type="checkbox" checked={nurKlaerung} onChange={(ev) => setNurKlaerung(ev.target.checked)} />
+          {t("Only open points ({n})", { n: klaerZahl })}
+        </label>
+      )}
       <div className="flex-1 overflow-y-auto py-1" role="tree">
         <button
           type="button"

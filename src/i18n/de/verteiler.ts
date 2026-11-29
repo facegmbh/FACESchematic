@@ -128,6 +128,22 @@ export const DE_VERTEILER: Record<string, string> = {
   "Remove terminal": "Klemme entfernen",
   "+ Terminal": "+ Klemme",
   "Preview in the Verteilerplan": "Vorschau im Verteilerplan",
+  // Hand changes (Task 62)
+  "Click on a sheet to put a note there": "Auf ein Blatt klicken, um dort eine Notiz zu setzen",
+  "+ Note": "+ Notiz",
+  "In the plan": "Im Plan",
+  "Space before": "Abstand davor",
+  "Space before (mm)": "Abstand davor (mm)",
+  "New sheet before this element": "Neues Blatt vor diesem Element",
+  "Put the label back": "Beschriftung zurücksetzen",
+  "Drag a symbol in the plan to move the circuit, drag its text to move the label.":
+    "Im Plan ein Zeichen ziehen, um den Stromkreis zu verschieben; den Text ziehen, um die Beschriftung zu verschieben.",
+  "Note on sheet {n}": "Notiz auf Blatt {n}",
+  "Note text": "Notiztext",
+  "Framed": "Gerahmt",
+  "Drag the note in the plan to move it.": "Die Notiz im Plan ziehen, um sie zu verschieben.",
+  "Remove note": "Notiz entfernen",
+  "Only open points ({n})": "Nur Klärpunkte ({n})",
   // Kinds of element
   "MCB": "LS-Schalter",
   "RCD": "FI-Schalter",

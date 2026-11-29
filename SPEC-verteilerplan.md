@@ -274,6 +274,23 @@ Jede Hand-Änderung ist **Daten**, keine Pixel. Sie überlebt deshalb jedes Neu-
 | Beschriftung eines Elements verschieben | `layout.textVersatzMm[elementId]` |
 | freier Text, Rahmen, Linie | `notizen[]` mit Blattnummer und Lage in mm |
 
+**Bedienung, gebaut (Task 62, 29.11.):**
+- **Stromkreis umsortieren:** ein Zeichen im Plan auf eine andere Spalte ziehen, auch in
+  eine andere Gruppe. Davor oder dahinter entscheidet das Zeichen der Zielspalte. Eine
+  orange Linie zeigt beim Ziehen, wo der Kreis landet.
+- **Beschriftung verschieben:** den Text eines Elements ziehen.
+- **Notiz setzen:** Werkzeug „+ Notiz“, dann auf ein Blatt klicken. Eine Notiz ist gerahmt
+  oder frei, verschiebbar und in der rechten Leiste bearbeitbar.
+- **Abstand und Blattumbruch:** in der rechten Leiste unter „Im Plan“, dazu „Beschriftung
+  zurücksetzen“.
+- Jede Änderung wirkt erst beim Loslassen und ist ein Undo-Schritt.
+- Jedes Zeichen hat eine unsichtbare Trefferfläche, damit es sich trotz dünner Linien gut
+  greifen lässt.
+
+**Klärpunkte:** Elemente und Abgänge mit `stufe` „P“ oder „?“ tragen im Plan ein oranges
+„[P]“ oder „[?]“. Die Seitenleiste filtert auf Wunsch nur diese („Nur Klärpunkte“). Im PDF
+erscheinen sie nur, wenn man es einschaltet (Task 63).
+
 Gibt es das Element einer Hand-Änderung nicht mehr, wird sie beim Speichern still entfernt.
 Leiter werden nie von Hand verlegt. Ihre Lage folgt immer aus Schaltzeichen und Layout. Das ist
 der Unterschied zum frei gezeichneten Stromlaufplan und hält den Plan richtig, wenn sich die

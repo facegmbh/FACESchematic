@@ -280,7 +280,7 @@ Gebaut im Branch `feat/stromlaufplan`.
 - [x] Task 60: Blätter A4/A3 mit Spaltenraster 1–8 und Schriftfeld, Schnitt nur zwischen Spalten, Querverweise `/Blatt.Spalte` (Blattrand und fortgesetzte Schienen), Deckblatt, Aktor-Kanäle wie im Vorbild, KNX-Linien; vorher Schaltzeichen im Normstil (Jean-Luc: „nicht 1:1 richtig“)
 - [x] Task 60b: REG-Geräte aus der Vorlage (`DeviceTemplate.verteiler`, Klemmenbild aus Hersteller-DXF wie MDT, Geräte-Editor mit Vorschau, Auswahl in den Eigenschaften, Prüfung für Claude)
 - [x] Task 61: einpolig nach DIN 18015-1 Bild C.2 (eine Linie, Schrägstriche je Leiter, Schienennamen „L1–L3/N v. Q1“, Phase in den Kennwerten)
-- [ ] Task 62: Hand-Änderungen (Ziehen, Abstände, Umbruch, Notizen), Klärpunkte
+- [x] Task 62: Hand-Änderungen im Plan (Stromkreis ziehen, Beschriftung ziehen, Notizen setzen/ziehen, Abstand und Blattumbruch in den Eigenschaften), Klärpunkte [P]/[?] mit Filter; E2E mit echter Maus
 - [ ] Task 63: PDF mit Schriftfeld und Deckblatt
 - [ ] Task 64: Handbuch, E2E
 

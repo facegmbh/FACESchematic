@@ -77,3 +77,66 @@ test("the Prüfstein draws as one band and every element can be selected", async
   await sidebar.getByRole("treeitem").filter({ hasText: "-Q3" }).click();
   await expect(page.getByTestId("verteiler-properties")).toContainText("-Q3");
 });
+
+test("hand changes in the plan: drag a circuit, drag its label, put and move a note", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const st = useSchematicStore.getState();
+    const id = st.addVerteilerPage("Hand");
+    const [q1] = useSchematicStore.getState().addVerteilerElemente(id, "einspeisung", [{ art: "fi", pole: "3P+N", kennwerte: { nennstromA: 40, differenzstromMa: 30 } }]);
+    useSchematicStore.getState().addVerteilerElemente(id, q1, ["Eins", "Zwei", "Drei"].map((bezeichnung) => ({ art: "ls" as const, pole: "1P" as const, bezeichnung, kennwerte: { charakteristik: "B" as const, nennstromA: 16 } })));
+    useSchematicStore.getState().updateVerteilerPage(id, { deckblatt: false });
+  });
+  const plan = page.getByTestId("verteiler-plan");
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  const state = () => page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const p = useSchematicStore.getState().pages.find((x) => x.type === "verteiler")!;
+    return JSON.parse(JSON.stringify(p));
+  });
+
+  // Drag "Drei" (-F1.3) onto the left half of "Eins" (-F1.1): it becomes the first circuit.
+  const sym = async (kz: string) => {
+    const label = plan.locator("text", { hasText: kz }).first();
+    const id = await label.getAttribute("data-element");
+    return plan.locator(`g[data-element="${id}"]`).first();
+  };
+  const drei = await (await sym("-F1.3")).boundingBox();
+  const eins = await (await sym("-F1.1")).boundingBox();
+  await page.mouse.move(drei!.x + drei!.width / 2, drei!.y + drei!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(eins!.x - 10, eins!.y + eins!.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(sidebar.getByRole("treeitem").nth(2)).toContainText("Drei");
+  await expect(sidebar.getByRole("treeitem").nth(2)).toContainText("-F1.1");
+
+  // Drag a label: the circuit stays, its text moves and that is stored.
+  const text = plan.locator("text", { hasText: "-F1.2" }).first();
+  const tb = await text.boundingBox();
+  await page.mouse.move(tb!.x + tb!.width / 2, tb!.y + tb!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tb!.x + tb!.width / 2 - 30, tb!.y + tb!.height / 2 + 30, { steps: 6 });
+  await page.mouse.up();
+  const afterText = await state();
+  const moved = Object.values(afterText.layout.textVersatzMm ?? {}) as { x: number; y: number }[];
+  expect(moved.length).toBe(1);
+  expect(moved[0].x).toBeLessThan(0);
+  expect(moved[0].y).toBeGreaterThan(0);
+
+  // Put a note on the sheet and drag it.
+  await page.getByRole("button", { name: /^\+ (Note|Notiz)$/ }).click();
+  const sheet = plan.locator("svg[data-blatt]").first();
+  const sb = await sheet.boundingBox();
+  await page.mouse.click(sb!.x + sb!.width * 0.6, sb!.y + sb!.height * 0.5);
+  await expect(page.getByTestId("verteiler-properties").getByLabel(/Note text|Notiztext/)).toBeVisible();
+  const n0 = (await state()).notizen[0];
+  const note = plan.locator(`[data-notiz="${n0.id}"]`).first();
+  const nb = await note.boundingBox();
+  await page.mouse.move(nb!.x + nb!.width / 2, nb!.y + nb!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(nb!.x + nb!.width / 2 + 60, nb!.y + nb!.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const n1 = (await state()).notizen[0];
+  expect(n1.xMm).toBeGreaterThan(n0.xMm + 10);
+  expect(n1.yMm).toBeCloseTo(n0.yMm, 0);
+});

@@ -3,7 +3,7 @@ import { useSchematicStore } from "../store";
 import type { VerteilerPage as VerteilerPageType } from "../types";
 import { useT } from "../i18n";
 import VerteilerSidebar from "./VerteilerSidebar";
-import VerteilerRenderer from "./VerteilerRenderer";
+import VerteilerRenderer, { type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
 import VerteilerProperties from "./VerteilerProperties";
 
 /**
@@ -16,12 +16,15 @@ export default function VerteilerPage() {
   const activePage = useSchematicStore((s) => s.activePage);
   const pages = useSchematicStore((s) => s.pages);
   const updateVerteilerPage = useSchematicStore((s) => s.updateVerteilerPage);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [auswahl, setAuswahl] = useState<VerteilerAuswahl>({ elementId: null, notizId: null });
+  const [werkzeug, setWerkzeug] = useState<VerteilerWerkzeug>("auswahl");
   const [zoom, setZoom] = useState(3);
+  const setSelected = (id: string | null) => setAuswahl({ elementId: id, notizId: null });
 
   const page = pages.find((p): p is VerteilerPageType => p.id === activePage && p.type === "verteiler");
   if (!page) return null;
-  const sel = selected && page.elemente.some((e) => e.id === selected) ? selected : null;
+  const sel = auswahl.elementId && page.elemente.some((e) => e.id === auswahl.elementId) ? auswahl.elementId : null;
+  const notiz = auswahl.notizId && page.notizen.some((n) => n.id === auswahl.notizId) ? auswahl.notizId : null;
 
   return (
     <div className="flex flex-1 overflow-hidden flex-col" data-testid="verteiler-page">
@@ -53,6 +56,15 @@ export default function VerteilerPage() {
           <input type="checkbox" checked={page.deckblatt} onChange={(e) => updateVerteilerPage(page.id, { deckblatt: e.target.checked })} />
           {t("Cover sheet")}
         </label>
+        <button
+          type="button"
+          aria-pressed={werkzeug === "notiz"}
+          className={`px-2 py-0.5 rounded border ${werkzeug === "notiz" ? "border-amber-500 bg-amber-500/15" : "border-[var(--color-border)]"}`}
+          onClick={() => setWerkzeug(werkzeug === "notiz" ? "auswahl" : "notiz")}
+          title={t("Click on a sheet to put a note there")}
+        >
+          {t("+ Note")}
+        </button>
         <div className="flex items-center gap-1 ml-auto">
           <button type="button" className="px-1.5 rounded hover:bg-[var(--color-surface-hover)]" onClick={() => setZoom((z) => Math.max(1, z - 0.5))} aria-label={t("Zoom out")}>−</button>
           <span className="w-10 text-center text-[var(--color-text-muted)]">{Math.round((zoom / 3) * 100)}%</span>
@@ -61,8 +73,8 @@ export default function VerteilerPage() {
       </div>
       <div className="flex flex-1 overflow-hidden">
         <VerteilerSidebar page={page} selected={sel} onSelect={setSelected} />
-        <VerteilerRenderer page={page} selected={sel} onSelect={setSelected} zoom={zoom} />
-        <VerteilerProperties page={page} selected={sel} onSelect={setSelected} />
+        <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} />
+        <VerteilerProperties page={page} selected={sel} onSelect={setSelected} notizId={notiz} onNotizClose={() => setAuswahl({ elementId: null, notizId: null })} />
       </div>
     </div>
   );

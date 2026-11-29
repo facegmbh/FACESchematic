@@ -20,6 +20,8 @@ export const LEITER_STIL: Record<VerteilerLeiter, { color: string; dash?: string
 };
 
 const STROKE = 0.25;
+/** Klärpunkte ([P], [?]) in amber, as in the sidebar. */
+export const KLAERUNG = "#b45309";
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -45,7 +47,7 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
   }
   for (const p of band.punkte) out.push(`<circle cx="${n(p.x)}" cy="${n(p.y)}" r="0.55" fill="${LEITER_STIL[p.leiter].color}"/>`);
   for (const k of band.kaesten) {
-    const data = k.abgangId ? ` data-abgang="${esc(k.abgangId)}"` : k.elementId ? ` data-element="${esc(k.elementId)}"` : "";
+    const data = k.notizId ? ` data-notiz="${esc(k.notizId)}"` : k.abgangId ? ` data-abgang="${esc(k.abgangId)}"` : k.elementId ? ` data-element="${esc(k.elementId)}"` : "";
     // Filled white (not "none") so a click inside a box hits it.
     out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.w)}" height="${n(k.h)}" fill="${k.gestrichelt || k.leer ? "none" : "#ffffff"}" stroke="#000000" stroke-width="${k.gestrichelt ? 0.18 : STROKE}"${k.gestrichelt ? ' stroke-dasharray="1 0.8"' : ""}${data}/>`);
   }
@@ -59,13 +61,16 @@ export function verteilerBandSvg(band: VerteilerBand, opts: { selected?: string 
   for (const s of band.symbole) {
     const z = schaltzeichen(s.rolle, s.darstellung);
     const color = opts.selected && s.elementId === opts.selected ? "#2563eb" : undefined;
-    out.push(`<g transform="translate(${n(s.x)} ${n(s.y)}) scale(${SCALE})" stroke-linecap="square" stroke-linejoin="bevel" data-element="${esc(s.elementId)}">${schaltzeichenSvg(z, { color })}</g>`);
+    // An invisible hit area over the whole symbol: a symbol is thin lines, and a click into
+    // its middle should still take it.
+    const hit = `<rect x="0" y="0" width="${z.width}" height="${z.height}" fill="transparent" stroke="none"/>`;
+    out.push(`<g transform="translate(${n(s.x)} ${n(s.y)}) scale(${SCALE})" stroke-linecap="square" stroke-linejoin="bevel" data-element="${esc(s.elementId)}">${hit}${schaltzeichenSvg(z, { color })}</g>`);
   }
   for (const t of band.texte) {
     const anchor = t.anchor === "start" ? "" : ` text-anchor="${t.anchor}"`;
     const rot = t.rot ? ` transform="rotate(${t.rot} ${n(t.x)} ${n(t.y)})"` : "";
-    const color = opts.selected && t.elementId === opts.selected ? "#2563eb" : "#000000";
-    const data = t.elementId ? ` data-element="${esc(t.elementId)}"` : "";
+    const color = t.klaerung ? KLAERUNG : (opts.selected && (t.elementId === opts.selected || t.notizId === opts.selected)) ? "#2563eb" : "#000000";
+    const data = t.notizId ? ` data-notiz="${esc(t.notizId)}" data-text="1"` : t.elementId ? ` data-element="${esc(t.elementId)}" data-text="1"` : t.abgangId ? ` data-abgang="${esc(t.abgangId)}"` : "";
     out.push(`<text x="${n(t.x)}" y="${n(t.y)}" font-size="${n(t.size)}"${t.bold ? ' font-weight="bold"' : ""} fill="${color}" font-family="Liberation Sans, Arial, sans-serif"${anchor}${rot}${data}>${esc(t.text)}</text>`);
   }
   return out.join("\n");
