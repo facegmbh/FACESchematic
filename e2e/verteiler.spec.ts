@@ -231,6 +231,7 @@ test("hand changes in the plan: drag a circuit, drag its label, put and move a n
   await expect(page.getByTestId("verteiler-properties").getByLabel(/Note text|Notiztext/)).toBeVisible();
   const n0 = (await state()).notizen[0];
   const note = plan.locator(`[data-notiz="${n0.id}"]`).first();
+  await expect(note).toBeVisible();
   const nb = await note.boundingBox();
   await page.mouse.move(nb!.x + nb!.width / 2, nb!.y + nb!.height / 2);
   await page.mouse.down();

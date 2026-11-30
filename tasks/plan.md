@@ -347,7 +347,9 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Stand 30.11.: gebaut in `aufbauBlaetter.ts`; Aufbauplan als Grundformen (`aufbauSvg.ts`), die SVG
     und jsPDF gleich zeichnen. Folgeblätter nur mit eingerichtetem Gehäuse; „Blatt x / n“ zählt sie
     auch am Bildschirm mit. 8 Unit-Tests, E2E zählt die PDF-Seiten vor und nach dem Einrichten.
-- [ ] Task 72: Handbuch „Aufbauplan“ (de/en), Capability-Map, E2E.
+- [x] Task 72: Handbuch „Aufbauplan“ (de/en), Capability-Map, E2E.
+  - Stand 30.11.: Seite „Aufbauplan“ / „Board Layout“ hinter „Verteiler“ (`docs/src/pages*/BoardLayout.tsx`);
+    Capability-Map `verteiler-aufbau` gebaut; ganze E2E-Suite gegen den Branch gelaufen.
 
 ### Checkpoint N1 (Zwischenstand nach Task 68, kein Push)
 - [x] Klemmenliste und Stückliste am Prüfstein 1002 zeigen; Jean-Luc prüft die Regel. (30.11.: alle fünf Punkte bestätigt, 1 und 4 mit Änderung)
