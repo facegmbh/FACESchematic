@@ -13,6 +13,10 @@ import { midCustomLabelPlacement } from "../stubPlacement";
 import { computeEdgeLengthEstimate, resolveCableLengthLabel } from "../cableLengthLabel";
 import { useT } from "../i18n";
 import { showPathEditHint, soleSelectedCableId } from "../pathEditHint";
+import { isBuiltinSignal, isKnownSignal, signalCssColor } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
+import { DEFAULT_LINE_WIDTH, effectiveLineWidth } from "../lineWidth";
+import { enterStubLink, leaveStubLink, useStubHover } from "../stubHover";
 
 function OffsetEdgeComponent({
   id,
@@ -20,12 +24,26 @@ function OffsetEdgeComponent({
   sourceY,
   targetX,
   targetY,
-  style,
+  style: storedStyle,
   markerEnd,
   selected,
   interactionWidth,
+  data,
 }: EdgeProps<ConnectionEdge>) {
   const t = useT();
+  // A community or user signal's stroke is a literal hex frozen when the connection was
+  // drawn. Re-resolve it through the registry, so a type that registered later (or was
+  // recoloured) shows its live colour. Built-ins keep their stored var(--color-*), and an
+  // id this client doesn't know keeps the colour the file was saved with.
+  const registryVersion = useTypeRegistryVersion();
+  const liveStroke = useSchematicStore((s) => {
+    void registryVersion;
+    const d = s.edges.find((e) => e.id === id)?.data;
+    const sig = d?.signalType;
+    if (!sig || d.directAttach || d.color || isBuiltinSignal(sig) || !isKnownSignal(sig)) return undefined;
+    return signalCssColor(sig);
+  });
+  const style = liveStroke ? { ...storedStyle, stroke: liveStroke } : storedStyle;
   const debugEdges = useSchematicStore((s) => s.debugEdges);
   const debugShowLabels = useSchematicStore((s) => s.debugShowLabels);
 
@@ -82,12 +100,18 @@ function OffsetEdgeComponent({
       window.removeEventListener("keydown", onKey);
     };
   }, [placingLabel, id, screenToFlowPosition, patchEdgeData]);
+  // A leg of a stubbed connection (#405): hovering it lights the whole stub — its partner
+  // leg and both tags — the way hovering a cable lights the whole cable.
+  // Read off the edge's own props, not another per-connection scan of the store (#437).
+  const stubLinkId = data?.linkedConnectionId ?? null;
+  const stubLinkHovered = useStubHover((s) => stubLinkId !== null && s.linkId === stubLinkId);
 
   useEffect(() => {
     const el = document.querySelector(`.react-flow__edge[data-id="${id}"]`);
     if (!el) return;
-    const onEnter = () => setIsHovered(true);
-    const onLeave = () => { setIsHovered(false); setTooltipType(null); };
+    const owner = `edge:${id}`;
+    const onEnter = () => { setIsHovered(true); enterStubLink(stubLinkId, owner); };
+    const onLeave = () => { setIsHovered(false); setTooltipType(null); leaveStubLink(owner); };
     el.addEventListener("mouseenter", onEnter);
     el.addEventListener("mouseleave", onLeave);
 
@@ -109,8 +133,11 @@ function OffsetEdgeComponent({
       tgtUpdater?.removeEventListener('mouseenter', onEnterTgt);
       srcUpdater?.removeEventListener('mouseleave', onLeaveUpdater);
       tgtUpdater?.removeEventListener('mouseleave', onLeaveUpdater);
+      // A leg deleted (or re-keyed) under the pointer never gets its mouseleave, so let
+      // go of the stub hover here or the stub stays lit (#405).
+      leaveStubLink(owner);
     };
-  }, [id]);
+  }, [id, stubLinkId]);
 
   // Read pre-computed route from store (serialized to string to avoid re-render loops)
   const routeStr = useSchematicStore((s) => {
@@ -246,14 +273,20 @@ function OffsetEdgeComponent({
     return s.nodes.find((n) => n.id === edge.target)?.type === "stub-label";
   });
 
-  // Read effective line style: per-connection override > per-signal-type default > solid
-  const lineStyle = useSchematicStore((s) => {
-    const edge = s.edges.find((e) => e.id === id);
-    if (edge?.data?.lineStyle) return edge.data.lineStyle as LineStyle;
-    const signalType = edge?.data?.signalType;
-    if (signalType && s.signalLineStyles?.[signalType]) return s.signalLineStyles[signalType]!;
-    return "solid" as LineStyle;
-  });
+  // Effective line style: per-connection override > per-signal-type default > solid.
+  // The connection's own fields come off the `data` prop (React Flow is handed the store's
+  // edges, so it is the same object) rather than another per-connection scan of
+  // s.edges (#437); only the per-signal default needs the store.
+  const signalTypeForStyle = data?.signalType;
+  const signalDefaultLineStyle = useSchematicStore((s) =>
+    signalTypeForStyle ? s.signalLineStyles?.[signalTypeForStyle] : undefined,
+  );
+  const lineStyle: LineStyle =
+    (data?.lineStyle as LineStyle | undefined) || signalDefaultLineStyle || "solid";
+
+  // Per-connection line width override (#415); direct attach keeps its hairline.
+  // Read off the `data` prop, not a store scan, for the same reason (#437).
+  const lineWidth = effectiveLineWidth(data);
 
   // Read routed waypoints (serialized for stability)
   const routeWpStr = useSchematicStore((s) => {
@@ -343,8 +376,8 @@ function OffsetEdgeComponent({
     ? {
         ...style,
         ...(directAttach
-          ? { stroke: "#9ca3af", strokeWidth: selected ? 2 : 1 }
-          : { strokeWidth: selected ? 3 : 2 }),
+          ? { stroke: "#9ca3af", strokeWidth: selected ? lineWidth + 1 : lineWidth }
+          : { strokeWidth: selected ? lineWidth + 1 : lineWidth }),
         ...(connectorMismatch && !allowIncompatible
           ? { strokeDasharray: "6 3" }
           : LINE_STYLE_DASHARRAY[lineStyle]
@@ -847,8 +880,15 @@ function OffsetEdgeComponent({
         labelX={lx}
         labelY={ly}
         style={edgeStyle}
+        className={stubLinkHovered ? "stub-link-hover" : undefined}
         markerEnd={markerEnd}
-        interactionWidth={interactionWidth}
+        // A widened line (#415) keeps a hit target at least its own width plus a margin;
+        // at the default width the user's hitbox preference applies exactly as before.
+        interactionWidth={
+          lineWidth > DEFAULT_LINE_WIDTH
+            ? Math.max(interactionWidth ?? 20, lineWidth + 4)
+            : interactionWidth
+        }
       />
       {edgeLabelsPortal}
       {debugLabel}

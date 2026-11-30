@@ -10,6 +10,7 @@ import {
   wallsFromGeometry,
   type PdfPageGeometry,
 } from "../pdfWalls";
+import { underlayPointToSheet } from "../floorplan";
 
 /**
  * Driven against a real architect's plan: an A1 ground floor at 1:50 with fifteen named
@@ -139,6 +140,25 @@ describe("geometry from the real plan", () => {
       for (let k = 0; k < 2; k++) {
         expect(moved.walls[i].pointsMm[k].x).toBeCloseTo(20 + base.walls[i].pointsMm[k].x / 2, 4);
         expect(moved.walls[i].pointsMm[k].y).toBeCloseTo(10 + base.walls[i].pointsMm[k].y / 2, 4);
+      }
+    }
+  });
+
+  it("turns the walls with a turned underlay", () => {
+    const wallsLayer = geometry.layers.find((l) => l.name === "00 CEI Wände")!;
+    const flat = { positionMm: { x: 0, y: 0 }, sizeMm: { w: 594, h: 841 } };
+    const base = wallsFromGeometry(geometry, { layerIds: new Set([wallsLayer.id]), frame: geometry, scaleDenominator: 50, underlay: flat });
+    // A scan straightened by a few degrees: every wall lands where that point of the
+    // drawing now lies on the sheet, and stays as thick as it is.
+    const turned = { ...flat, rotationDeg: 3.5 };
+    const result = wallsFromGeometry(geometry, { layerIds: new Set([wallsLayer.id]), frame: geometry, scaleDenominator: 50, underlay: turned });
+    expect(result.walls.length).toBe(base.walls.length);
+    for (let i = 0; i < base.walls.length; i++) {
+      expect(result.walls[i].thicknessMm).toBe(base.walls[i].thicknessMm);
+      for (let k = 0; k < 2; k++) {
+        const expected = underlayPointToSheet(turned, base.walls[i].pointsMm[k]);
+        expect(result.walls[i].pointsMm[k].x).toBeCloseTo(expected.x, 4);
+        expect(result.walls[i].pointsMm[k].y).toBeCloseTo(expected.y, 4);
       }
     }
   });

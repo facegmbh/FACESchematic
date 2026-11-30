@@ -1,5 +1,5 @@
-import { SIGNAL_LABELS, CONNECTOR_LABELS, SIGNAL_GROUPS, CONNECTOR_GROUPS } from "../../../src/types";
 import { DEVICE_TYPE_TO_CATEGORY } from "../../../src/deviceTypeCategories";
+import { connectorGroups, connectorLabel, signalGroups, signalLabel } from "../../../src/typeRegistry";
 
 const SAMPLE_JSON = `{
   "label": "Extron DTP2 T 212",
@@ -77,7 +77,7 @@ export default function DeviceTemplateSchemaPage() {
           <tr><td><code>deviceType</code></td><td>string</td><td>Must be a valid type — see table below</td></tr>
           <tr><td><code>manufacturer</code></td><td>string</td><td>Vendor name; use "Generic" for vendor-agnostic templates</td></tr>
           <tr><td><code>modelNumber</code></td><td>string</td><td>Required unless manufacturer is "Generic"</td></tr>
-          <tr><td><code>referenceUrl</code></td><td>string</td><td>Recommended; must start with http:// or https://</td></tr>
+          <tr><td><code>referenceUrl</code></td><td>string</td><td>Required unless manufacturer is "Generic"; must start with http:// or https://</td></tr>
           <tr><td><code>ports</code></td><td>array</td><td>Each port needs <code>label</code>, <code>signalType</code>, <code>direction</code>; <code>connectorType</code> recommended</td></tr>
         </tbody>
       </table>
@@ -89,6 +89,8 @@ export default function DeviceTemplateSchemaPage() {
         </thead>
         <tbody>
           <tr><td><code>category</code></td><td>string</td><td>Auto-derived from <code>deviceType</code> if omitted</td></tr>
+          <tr><td><code>shortName</code></td><td>string</td><td>Short label (e.g. the model number without the manufacturer prefix), shown when the schematic's "use short names" setting is on</td></tr>
+          <tr><td><code>hostname</code></td><td>string</td><td>Network hostname for the device</td></tr>
           <tr><td><code>heightMm</code> / <code>widthMm</code> / <code>depthMm</code></td><td>number</td><td>Physical dimensions in millimeters. Drive rack auto-classification, side-view depth conflicts, and rack stats — see <a href="/racks">Rack Builder</a></td></tr>
           <tr><td><code>weightKg</code></td><td>number</td><td>Weight in kilograms; rolls up into per-rack total weight stats</td></tr>
           <tr><td><code>installCable</code></td><td>string</td><td>Fixed installation cable for the model as it should read on a plan legend, e.g. <code>"Kabel aus Decke: 2x2,5 mm²"</code>. Copied onto placed devices; <a href="/floorplans">floorplan</a> legend rows bound to the model show it after the model name</td></tr>
@@ -97,10 +99,11 @@ export default function DeviceTemplateSchemaPage() {
           <tr><td><code>ampLoad</code></td><td>object</td><td>Amplifier output capability: <code>{"{ channels?, ratedW: { ohm2?, ohm4?, ohm8?, v70?, v100? }, totalRatedW?, maxBurstPerChannelW?, maxBurstTotalW?, maxAvgTotalW?, peakVoltageV?, peakCurrentA?, minImpedanceOhm? }"}</code>. Rated power per channel by load, the shared total and the peak limits; anything omitted is derived from the ratings. Leave <code>v70</code> / <code>v100</code> out when the amplifier has no constant-voltage mode</td></tr>
           <tr><td><code>installNotes</code></td><td>string</td><td>Standing installation note for the model (mounting method, clearance). Floorplan legends list it under their installation notes as <code>Model: note</code></td></tr>
           <tr><td><code>rackForm</code></td><td>string</td><td>Rack-form override — <code>"full"</code>, <code>"half"</code>, or <code>"shelf-only"</code>. Bypasses the size heuristic for edge cases like desktop units with optional rack ears</td></tr>
-          <tr><td><code>facePlateLayout</code></td><td>object</td><td>Custom face-plate connector layout (set via the Face-Plate Editor in-app); persists with the template so future placements inherit it</td></tr>
+          <tr><td><code>facePlateLayout</code></td><td>object</td><td>Not carried by templates. The connector layout you arrange in the Face-Plate Editor belongs to that one placed device: it isn't saved into a template, devices placed from a template start with the default layout, and the field is ignored on import</td></tr>
           <tr><td><code>powerDrawW</code></td><td>number</td><td>Max power consumption in watts</td></tr>
           <tr><td><code>powerCapacityW</code></td><td>number</td><td>For power distribution, company switches and power supplies: total supply/output capacity in watts</td></tr>
           <tr><td><code>poeBudgetW</code></td><td>number</td><td>For PoE switches: total PoE budget in watts</td></tr>
+          <tr><td><code>poeDrawW</code></td><td>number</td><td>For PoE-powered devices (cameras, access points): PoE draw in watts</td></tr>
           <tr><td><code>voltage</code></td><td>string</td><td>e.g. "100-240V" or "12V DC"</td></tr>
           <tr><td><code>thermalBtuh</code></td><td>number</td><td>Thermal load in BTU/h for HVAC sizing. Auto-derived from <code>powerDrawW × 3.412</code> if omitted; specify only when the measured value differs (e.g. devices with low standby dissipation).</td></tr>
           <tr><td><code>unitCost</code></td><td>number</td><td>MSRP / typical unit cost in USD</td></tr>
@@ -109,6 +112,51 @@ export default function DeviceTemplateSchemaPage() {
           <tr><td><code>headerColor</code></td><td>string</td><td>Hex color for the device's header bar. Set on a user template by saving a device whose header color you picked yourself; devices placed from the template take it ahead of the project and app default header color settings. Omit to leave those defaults in charge.</td></tr>
         </tbody>
       </table>
+
+      <h2 id="modular-chassis">Modular chassis &amp; expansion cards</h2>
+      <p>
+        A modular frame (matrix chassis, LED processor, console with I/O cards) is a
+        <strong>chassis template</strong> that lists its card <code>slots</code>, plus one
+        <strong>card template</strong> per card. The two are linked by a single string, the
+        <code>slotFamily</code>: a card can be installed into any slot with the same family.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Field</th><th>On</th><th>Notes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>slots</code></td><td>chassis</td><td>Array of slots (the community library accepts up to 128). Each takes a <code>slotFamily</code>; <code>id</code> and <code>label</code> are filled in if omitted, and ids must be unique within the chassis and can't contain <code>/</code> (on import it becomes <code>-</code>; the community library rejects it). Optional <code>defaultCardId</code> (the id of a card to pre-install — a library card or one of your own; if it can't be found when the device is placed, the slot stays empty and a message names the card) and <code>hideWhenEmpty</code>. A user template saved from a device whose card has its own sub-slots also lists those, as <code>"parent/child"</code> ids marked <code>"nestedOverride": true</code>, recording the card each held; they refine the parent card's sub-slots rather than adding slots.</td></tr>
+          <tr><td><code>slotFamily</code></td><td>card</td><td>On a template with <code>deviceType: "expansion-card"</code>: the slot family the card fits.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Use separate families where a frame has dedicated input and output slots, so an input card
+        can't be placed in an output slot. A chassis and its cards can be imported together in one array:
+      </p>
+      <pre><code>{`[
+  {
+    "label": "Acme Modular Matrix",
+    "deviceType": "switcher",
+    "manufacturer": "Acme",
+    "modelNumber": "AMM-1600",
+    "referenceUrl": "https://acme.example/amm-1600",
+    "slots": [
+      { "label": "Input Slot 1",  "slotFamily": "acme-frame-input" },
+      { "label": "Output Slot 1", "slotFamily": "acme-frame-output" }
+    ],
+    "ports": [ { "label": "AC Power", "signalType": "power", "direction": "input" } ]
+  },
+  {
+    "label": "Acme 4-Input HDMI Card",
+    "deviceType": "expansion-card",
+    "manufacturer": "Acme",
+    "modelNumber": "AMM-4I-HDMI",
+    "referenceUrl": "https://acme.example/amm-4i-hdmi",
+    "slotFamily": "acme-frame-input",
+    "ports": [ { "label": "Input 1", "signalType": "hdmi", "direction": "input", "connectorType": "hdmi" } ]
+  }
+]`}</code></pre>
+      <p>The CSV format has no column for slots — use JSON for a modular chassis.</p>
 
       <h2>Port-level fields</h2>
       <p>
@@ -198,11 +246,29 @@ export default function DeviceTemplateSchemaPage() {
   "multiConnect": true
 }`}</code></pre>
 
+      <h3><code>exclusiveGroup</code> — ports that share one signal path</h3>
+      <p>
+        Some devices have separate jacks feeding the same input, where only one can be used at a time —
+        a front-panel AUX input that overrides the matching rear input, for example. Give those ports the
+        same <code>exclusiveGroup</code> string (any name, up to 100 characters). A group only spans one
+        device — and on an expansion card, one installed card — so the same name elsewhere is a different
+        group. Ports without one stay independent, so inputs that really are used together — mixer channels
+        that sum — need nothing.
+      </p>
+      <p>
+        Connecting two or more ports of one group still works, but the app shows a warning naming the
+        device and the ports, and underlines their labels on the canvas in amber (on screen only — not in image/PDF exports or print). There is no priority
+        between the ports in a group.
+      </p>
+      <pre><code>{`{ "label": "AUX IN (Front)", "signalType": "analog-audio", "connectorType": "trs-eighth", "direction": "input", "exclusiveGroup": "in1" },
+{ "label": "IN (Rear)",      "signalType": "analog-audio", "connectorType": "rca",        "direction": "input", "exclusiveGroup": "in1" }`}</code></pre>
+
       <h2>Port direction values</h2>
       <ul>
         <li><code>input</code> — accepts signal flowing in</li>
         <li><code>output</code> — sends signal out</li>
         <li><code>bidirectional</code> — both (e.g. Ethernet, USB, RS-232)</li>
+        <li><code>passthrough</code> — a tie line or patch point with a rear and a front connector (<code>rearConnectorType</code> / <code>frontConnectorType</code>). Leave <code>signalType</code> off and the port takes the signal of whatever is connected to it</li>
       </ul>
 
       <h2>CSV format (alternative)</h2>
@@ -212,14 +278,19 @@ export default function DeviceTemplateSchemaPage() {
         rows by <code>(manufacturer, model_number)</code>.
       </p>
       <p><strong>Required columns:</strong> <code>model_number</code>, <code>label</code>, <code>device_type</code>, <code>port_label</code>, <code>port_signal_type</code>, <code>port_direction</code></p>
-      <p><strong>Optional columns:</strong> <code>manufacturer</code>, <code>category</code>, <code>reference_url</code>, <code>height_mm</code>, <code>width_mm</code>, <code>depth_mm</code>, <code>weight_kg</code>, <code>power_draw_w</code>, <code>voltage</code>, <code>thermal_btuh</code>, <code>port_connector_type</code>, <code>port_section</code></p>
+      <p><strong>Optional columns:</strong> <code>manufacturer</code>, <code>category</code>, <code>reference_url</code>, <code>height_mm</code>, <code>width_mm</code>, <code>depth_mm</code>, <code>weight_kg</code>, <code>power_draw_w</code>, <code>voltage</code>, <code>thermal_btuh</code>, <code>port_connector_type</code>, <code>port_section</code>, <code>port_exclusive_group</code> (see <code>exclusiveGroup</code> above)</p>
       <pre style={{ fontSize: "11px" }}><code>{SAMPLE_CSV}</code></pre>
 
       <hr />
 
       <h2>Valid <code>signalType</code> values</h2>
-      <p>The <code>signalType</code> describes what travels through a port — video format, audio protocol, network, control, or power.</p>
-      {Object.entries(SIGNAL_GROUPS).map(([group, types]) => (
+      <p>
+        The <code>signalType</code> describes what travels through a port — video format, audio protocol, network,
+        control, or power. The tables below are the built-in set; moderators can also add community signals on the
+        devices site (listed by the <code>GET /types</code> API endpoint), and they work as a <code>signalType</code>
+        {" "}like any other. An id nobody defined still imports: it shows grey with its raw id.
+      </p>
+      {Object.entries(signalGroups()).map(([group, types]) => (
         <div key={group}>
           <h3>{group}</h3>
           <table>
@@ -230,7 +301,7 @@ export default function DeviceTemplateSchemaPage() {
               {types.map((t) => (
                 <tr key={t}>
                   <td><code>{t}</code></td>
-                  <td>{SIGNAL_LABELS[t]}</td>
+                  <td>{signalLabel(t)}</td>
                 </tr>
               ))}
             </tbody>
@@ -239,8 +310,12 @@ export default function DeviceTemplateSchemaPage() {
       ))}
 
       <h2>Valid <code>connectorType</code> values</h2>
-      <p>The <code>connectorType</code> is the physical connector on the port (XLR, HDMI, RJ45, etc.).</p>
-      {Object.entries(CONNECTOR_GROUPS).map(([group, types]) => (
+      <p>
+        The <code>connectorType</code> is the physical connector on the port (XLR, HDMI, RJ45, etc.). As with signals,
+        community connectors from <code>GET /types</code> are valid here too, and so are a passthrough port's
+        {" "}<code>rearConnectorType</code> / <code>frontConnectorType</code>.
+      </p>
+      {Object.entries(connectorGroups()).map(([group, types]) => (
         <div key={group}>
           <h3>{group}</h3>
           <table>
@@ -251,7 +326,7 @@ export default function DeviceTemplateSchemaPage() {
               {types.map((t) => (
                 <tr key={t}>
                   <td><code>{t}</code></td>
-                  <td>{CONNECTOR_LABELS[t]}</td>
+                  <td>{connectorLabel(t)}</td>
                 </tr>
               ))}
             </tbody>
@@ -260,7 +335,11 @@ export default function DeviceTemplateSchemaPage() {
       ))}
 
       <h2>Valid <code>deviceType</code> values</h2>
-      <p>Each device type maps to a category in the library sidebar. The category is auto-derived if you don't specify one.</p>
+      <p>
+        Each device type maps to a category in the library sidebar. The category is auto-derived if you don't specify one.
+        The list below is the built-in set; moderators can also add community device types on the devices site,
+        and those are listed by the <code>GET /types</code> API endpoint.
+      </p>
       {sortedCategories.map((cat) => (
         <div key={cat}>
           <h3>{cat}</h3>

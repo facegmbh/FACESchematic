@@ -3,36 +3,28 @@ import { useReactFlow } from "@xyflow/react";
 import { useSchematicStore } from "../store";
 import { resolvePort } from "../packList";
 import { LINE_STYLE_LABELS, LINE_STYLE_DASHARRAY, type DeviceData, type LineStyle } from "../types";
-import { isAdapterHidden, toggleAdapterVisibility as nextAdapterVisibility } from "../adapterVisibility";
+import {
+  canHideAdapter,
+  connectionAdapterId,
+  isAdapterNodeHidden,
+  toggleAdapterVisibility as nextAdapterVisibility,
+} from "../adapterVisibility";
 import { selectedConnectionEdges, stubbedLinkIdsOf } from "../stubSelection";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
+import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
 import MenuSubmenu from "./MenuSubmenu";
 import { useT } from "../i18n";
+import { DEFAULT_LINE_WIDTH, LINE_WIDTHS, effectiveLineWidth, lineWidthPatchValue } from "../lineWidth";
+
+const closeMenu = () => useSchematicStore.setState({ edgeContextMenu: null });
 
 export default function EdgeContextMenu() {
   const t = useT();
   const menu = useSchematicStore((s) => s.edgeContextMenu);
   const { setCenter, getZoom, getInternalNode } = useReactFlow();
 
-  // Close on click anywhere or Escape
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => useSchematicStore.setState({ edgeContextMenu: null });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    const timer = setTimeout(() => {
-      document.addEventListener("click", close);
-      document.addEventListener("contextmenu", close);
-      document.addEventListener("keydown", onKey);
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("click", close);
-      document.removeEventListener("contextmenu", close);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
+  // One menu at a time; a press or right-click outside it, or Escape, closes it (#411).
+  useContextMenuDismiss(!!menu, closeMenu);
 
   const addHandle = useCallback(() => {
     if (!menu) return;
@@ -263,18 +255,7 @@ export default function EdgeContextMenu() {
     if (!menu) return;
     const store = useSchematicStore.getState();
     const edge = store.edges.find((e) => e.id === menu.edgeId);
-    if (!edge) return;
-
-    // Find the adapter node — could be source, target, or a hidden adapter in between
-    let adapterId: string | null = null;
-    const srcData = store.nodes.find((n) => n.id === edge.source)?.data as DeviceData | undefined;
-    const tgtData = store.nodes.find((n) => n.id === edge.target)?.data as DeviceData | undefined;
-
-    if (srcData?.deviceType === "adapter") adapterId = edge.source;
-    else if (tgtData?.deviceType === "adapter") adapterId = edge.target;
-    // Check for hidden adapter (virtual edge — target is hidden adapter)
-    else if (store.hiddenAdapterNodeIds.has(edge.target)) adapterId = edge.target;
-
+    const adapterId = connectionAdapterId(edge, store.nodes);
     if (!adapterId) return;
 
     const adapterData = store.nodes.find((n) => n.id === adapterId)?.data as DeviceData | undefined;
@@ -284,10 +265,27 @@ export default function EdgeContextMenu() {
     useSchematicStore.setState({ edgeContextMenu: null });
   }, [menu]);
 
+  // Drop the adapter's Show/Hide override so it follows View Options again (#409).
+  const followAdapterViewSetting = useCallback(() => {
+    if (!menu) return;
+    const store = useSchematicStore.getState();
+    const edge = store.edges.find((e) => e.id === menu.edgeId);
+    const adapterId = connectionAdapterId(edge, store.nodes);
+    if (!adapterId) return;
+    store.patchDeviceData(adapterId, { adapterVisibility: undefined });
+    useSchematicStore.setState({ edgeContextMenu: null });
+  }, [menu]);
+
   const setLineStyle = useCallback((ls: LineStyle) => {
     if (!menu) return;
     const store = useSchematicStore.getState();
     store.patchEdgeData(menu.edgeId, { lineStyle: ls === "solid" ? undefined : ls });
+    useSchematicStore.setState({ edgeContextMenu: null });
+  }, [menu]);
+
+  const setLineWidth = useCallback((w: number) => {
+    if (!menu) return;
+    useSchematicStore.getState().patchEdgeData(menu.edgeId, { strokeWidth: lineWidthPatchValue(w) });
     useSchematicStore.setState({ edgeContextMenu: null });
   }, [menu]);
 
@@ -348,6 +346,7 @@ export default function EdgeContextMenu() {
   const allowIncompatible = edge?.data?.allowIncompatible === true;
   const isDirectAttach = edge?.data?.directAttach === true;
   const customColor = (edge?.data?.color as string | undefined) ?? "";
+  const currentLineWidth = effectiveLineWidth(edge?.data);
 
   // Patch panel routing (#232): hops live on the source-side leg of a stubbed pair —
   // right-clicking the target leg redirects to the partner so the assignment lands right.
@@ -409,14 +408,15 @@ export default function EdgeContextMenu() {
   const tgtPort = resolvePort(tgtNode, edge?.targetHandle);
   const isTrunkEdge = !!(srcPort?.isMulticable || tgtPort?.isMulticable);
 
-  // Check if edge connects to an adapter (visible or hidden)
-  const srcIsAdapter = (srcNode?.data as DeviceData)?.deviceType === "adapter";
-  const tgtIsAdapter = (tgtNode?.data as DeviceData)?.deviceType === "adapter";
-  const hiddenAdapterTarget = edge ? store.hiddenAdapterNodeIds.has(edge.target) : false;
-  const connectsToAdapter = srcIsAdapter || tgtIsAdapter || hiddenAdapterTarget;
-  const adapterId = srcIsAdapter ? edge?.source : tgtIsAdapter ? edge?.target : hiddenAdapterTarget ? edge?.target : null;
-  const adapterData = adapterId ? store.nodes.find((n) => n.id === adapterId)?.data as DeviceData | undefined : undefined;
-  const adapterIsHidden = isAdapterHidden(adapterData?.adapterVisibility, store.hideAdapters);
+  // Check if edge connects to an adapter (visible or hidden). The label reads the same
+  // resolved rule the canvas draws by, so it always names the state on screen (#425);
+  // an adapter without a leg on each side can't be drawn hidden, so it offers no Hide.
+  const adapterId = connectionAdapterId(edge, store.nodes);
+  const adapterNode = adapterId ? store.nodes.find((n) => n.id === adapterId) : undefined;
+  const adapterData = adapterNode?.data as DeviceData | undefined;
+  const adapterIsHidden = isAdapterNodeHidden(adapterNode, store.hideAdapters, store.edges);
+  const canToggleAdapter = !!adapterId && (adapterIsHidden || canHideAdapter(adapterId, store.edges));
+  const adapterHasOverride = !!adapterData?.adapterVisibility && adapterData.adapterVisibility !== "default";
 
   let nearWaypoint = false;
   const checkNear = (wps: { x: number; y: number }[]) => {
@@ -431,6 +431,7 @@ export default function EdgeContextMenu() {
     return (
       <div
         ref={menuRef}
+        data-context-menu=""
         className="fixed z-50 bg-white border border-gray-300 rounded shadow-lg p-2 min-w-[200px]"
         style={{
           left: menuPos.x,
@@ -488,6 +489,7 @@ export default function EdgeContextMenu() {
   return (
     <div
       ref={menuRef}
+      data-context-menu=""
       className="fixed z-50 bg-white border border-gray-300 rounded shadow-lg py-1 min-w-[160px]"
       style={{
         left: menuPos.x,
@@ -609,11 +611,14 @@ export default function EdgeContextMenu() {
           onClick={toggleAllowIncompatible}
         />
       )}
-      {connectsToAdapter && (
+      {canToggleAdapter && (
         <MenuItem
           label={adapterIsHidden ? t("Show Adapter") : t("Hide Adapter")}
           onClick={toggleAdapterVisibility}
         />
+      )}
+      {adapterHasOverride && (
+        <MenuItem label={t("Follow View Setting")} onClick={followAdapterViewSetting} />
       )}
       {!isDirectAttach && (
         <>
@@ -671,6 +676,27 @@ export default function EdgeContextMenu() {
           </button>
         ))}
       </MenuSubmenu>
+      {/* Direct attach is a fixed hairline (like its fixed grey), so no width override there. */}
+      {!isDirectAttach && (
+        <MenuSubmenu label={t("Line Width: {n} px", { n: currentLineWidth })} minWidth={150}>
+          {LINE_WIDTHS.map((w) => (
+            <button
+              key={w}
+              className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 cursor-pointer ${
+                currentLineWidth === w
+                  ? "text-blue-700 bg-blue-50"
+                  : "text-gray-700 hover:bg-blue-50 hover:text-blue-700"
+              }`}
+              onClick={() => setLineWidth(w)}
+            >
+              <svg width="24" height="10" className="shrink-0">
+                <line x1="0" y1="5" x2="24" y2="5" stroke="currentColor" strokeWidth={w} />
+              </svg>
+              <span>{w} px{w === DEFAULT_LINE_WIDTH ? ` ${t("(default)")}` : ""}</span>
+            </button>
+          ))}
+        </MenuSubmenu>
+      )}
       <div className="h-px bg-gray-200 my-1" />
       <MenuItem label={t("Go to Source")} onClick={() => goToNode(edge?.source)} />
       <MenuItem label={t("Go to Destination")} onClick={() => goToNode(edge?.target)} />

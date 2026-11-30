@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useUpdateNodeInternals } from "@xyflow/react";
 import { useSchematicStore } from "../store";
 import type { DeviceData, RackElevationPage } from "../types";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
+import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
 import { inferRackHeightU } from "../rackUtils";
 import { useT } from "../i18n";
-import { isAdapterHidden, toggleAdapterVisibility } from "../adapterVisibility";
+import { canHideAdapter, isAdapterNodeHidden, toggleAdapterVisibility } from "../adapterVisibility";
+
+const closeMenu = () => useSchematicStore.setState({ deviceContextMenu: null });
 
 export default function DeviceContextMenu() {
   const t = useT();
@@ -14,6 +17,7 @@ export default function DeviceContextMenu() {
   const pages = useMemo(() => allPages.filter((p): p is RackElevationPage => p.type === "rack-elevation"), [allPages]);
   const setActivePage = useSchematicStore((s) => s.setActivePage);
   const nodes = useSchematicStore((s) => s.nodes);
+  const edges = useSchematicStore((s) => s.edges);
   const hideAdapters = useSchematicStore((s) => s.hideAdapters);
   const updateNodeInternals = useUpdateNodeInternals();
   const { ref: menuRef, pos: menuPos } = useContextMenuPosition(
@@ -21,24 +25,8 @@ export default function DeviceContextMenu() {
     menu?.screenY ?? 0,
   );
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => useSchematicStore.setState({ deviceContextMenu: null });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    const timer = setTimeout(() => {
-      document.addEventListener("click", close);
-      document.addEventListener("contextmenu", close);
-      document.addEventListener("keydown", onKey);
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("click", close);
-      document.removeEventListener("contextmenu", close);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menu]);
+  // One menu at a time; a press or right-click outside it, or Escape, closes it (#411).
+  useContextMenuDismiss(!!menu, closeMenu);
 
   const editProperties = useCallback(() => {
     if (!menu) return;
@@ -76,6 +64,25 @@ export default function DeviceContextMenu() {
     useSchematicStore.setState({ deviceContextMenu: null });
   }, [menu, updateNodeInternals]);
 
+  /** Devices a width action applies to: the whole selection when the right-clicked
+   *  device is part of it, otherwise just that device. */
+  const widthTargets = useCallback((): string[] => {
+    if (!menu) return [];
+    const ns = useSchematicStore.getState().nodes;
+    const clicked = ns.find((n) => n.id === menu.nodeId);
+    if (!clicked || clicked.type !== "device") return [];
+    if (!clicked.selected) return [clicked.id];
+    return ns.filter((n) => n.selected && n.type === "device").map((n) => n.id);
+  }, [menu]);
+
+  const setFitWidth = useCallback((fit: boolean) => {
+    const ids = widthTargets();
+    useSchematicStore.getState().setDevicesFitWidth(ids, fit);
+    // Right-side handles move with the box edge — re-measure so connections follow.
+    for (const id of ids) updateNodeInternals(id);
+    useSchematicStore.setState({ deviceContextMenu: null });
+  }, [widthTargets, updateNodeInternals]);
+
   const toggleAdapterHidden = useCallback(() => {
     if (!menu) return;
     const store = useSchematicStore.getState();
@@ -84,6 +91,13 @@ export default function DeviceContextMenu() {
     const data = node.data as DeviceData;
     const newVisibility = toggleAdapterVisibility(data.adapterVisibility, store.hideAdapters);
     store.patchDeviceData(menu.nodeId, { adapterVisibility: newVisibility });
+    useSchematicStore.setState({ deviceContextMenu: null });
+  }, [menu]);
+
+  // Drop the adapter's Show/Hide override so it follows View Options again (#409).
+  const followAdapterViewSetting = useCallback(() => {
+    if (!menu) return;
+    useSchematicStore.getState().patchDeviceData(menu.nodeId, { adapterVisibility: undefined });
     useSchematicStore.setState({ deviceContextMenu: null });
   }, [menu]);
 
@@ -103,11 +117,27 @@ export default function DeviceContextMenu() {
     .find((x) => x.placement.deviceNodeId === nodeId);
 
   const isAdapter = deviceData?.deviceType === "adapter";
-  const adapterIsHidden = isAdapter && isAdapterHidden(deviceData?.adapterVisibility, hideAdapters);
+  // Same resolved rule the canvas draws by (#425). An adapter without a leg on each side
+  // can't be drawn hidden, so it offers no Hide.
+  const adapterIsHidden = isAdapterNodeHidden(node, hideAdapters, edges);
+  const canToggleAdapter = isAdapter && (adapterIsHidden || canHideAdapter(nodeId, edges));
+  const adapterHasOverride =
+    isAdapter && !!deviceData?.adapterVisibility && deviceData.adapterVisibility !== "default";
+
+  // Fit-width state across the devices the action would touch (#418).
+  const widthTargetData = node?.type === "device"
+    ? (node.selected
+        ? nodes.filter((n) => n.selected && n.type === "device")
+        : [node]
+      ).map((n) => n.data as DeviceData)
+    : [];
+  const anyStandardWidth = widthTargetData.some((d) => !d.fitWidth);
+  const anyFitWidth = widthTargetData.some((d) => d.fitWidth);
 
   return (
     <div
       ref={menuRef}
+      data-context-menu=""
       className="fixed z-50 bg-white border border-gray-300 rounded shadow-lg py-1 min-w-[160px]"
       style={{
         left: menuPos.x,
@@ -138,11 +168,20 @@ export default function DeviceContextMenu() {
             onClick={toggleShowOnlyConnected}
             checked={!!deviceData.showOnlyConnectedPorts}
           />
-          {isAdapter && (
+          {anyStandardWidth && (
+            <MenuItem label={t("Fit Width to Labels")} onClick={() => setFitWidth(true)} />
+          )}
+          {anyFitWidth && (
+            <MenuItem label={t("Reset to Standard Width")} onClick={() => setFitWidth(false)} />
+          )}
+          {canToggleAdapter && (
             <MenuItem
               label={adapterIsHidden ? t("Show Adapter") : t("Hide Adapter")}
               onClick={toggleAdapterHidden}
             />
+          )}
+          {adapterHasOverride && (
+            <MenuItem label={t("Follow View Setting")} onClick={followAdapterViewSetting} />
           )}
           {(placement || pages.length > 0) && (
             <div className="border-t border-gray-200 my-1" />

@@ -122,8 +122,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Anzeigen, was auf dem Plan liegt und welche Geräte noch zu setzen sind",
   "Search plan and devices…": "Plan und Geräte durchsuchen…",
   "On the plan ({n})": "Auf dem Plan ({n})",
-  "Nothing placed yet. Drag a device from the list below onto the sheet, or use the Place tool.":
-    "Noch nichts gesetzt. Ein Gerät aus der Liste unten auf das Blatt ziehen oder das Werkzeug Setzen benutzen.",
   "No symbol matches the search.": "Kein Symbol passt zur Suche.",
   "group switched off": "Gruppe ausgeschaltet",
   "Its group is switched off — not on the sheet, not in the export":
@@ -289,8 +287,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Read the amplifier channels off the schematic: one line per channel with speakers, placed symbols moved onto their channel's line":
     "Die Endstufenkanäle aus dem Schaltplan lesen: eine Linie je Kanal mit Lautsprechern, gesetzte Symbole wandern auf die Linie ihres Kanals",
   "Sync from schematic": "Aus dem Schaltplan übernehmen",
-  "No lines yet. Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.":
-    "Noch keine Linien. Lautsprecher setzen, die im Schaltplan an einer Endstufe hängen — im Beschallungsplan übernehmen sie die Linie ihres Kanals automatisch — oder die Übernahme anstoßen.",
   "No amplifier with speaker-level outputs on the schematic.":
     "Keine Endstufe mit Lautsprecherausgängen im Schaltplan.",
   "Lines already match the schematic.": "Die Linien stimmen bereits mit dem Schaltplan überein.",
@@ -633,8 +629,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "2,0 ist Freifeld, 2,6 ein normales Büro, 3,2 ein stark unterteiltes oder verbautes Gebäude. Nach den Wänden ist das der größte Hebel am Ergebnis.",
   "Sample spacing on paper. Finer is smoother and slower — the cost is samples × access points × walls.":
     "Abtastweite auf dem Papier. Feiner ist glatter und langsamer — der Aufwand ist Abtastpunkte × Access Points × Wände.",
-  "No access points on this plan yet. Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.":
-    "Noch keine Access Points auf diesem Plan. Einen UniFi-AP aus der Gerätebibliothek auf das Blatt ziehen — ein Symbol mit verknüpftem Funkmodell zählt als AP.",
   "{n} access point(s) on this band": "{n} Access Point(s) auf diesem Band",
   "at -67 dBm or better": "bei -67 dBm oder besser",
   "Free-run reach to -67 dBm, no walls:": "Freie Reichweite bis -67 dBm, ohne Wände:",
@@ -892,4 +886,37 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Device contrast": "Gerätekontrast",
   "Share of the room light the display's front throws back. About 5 % for a matt panel, more for a glossy one.": "Anteil des Raumlichts, den die Displayfront zurückwirft. Etwa 5 % bei mattem Panel, mehr bei glänzendem.",
   "Reflection": "Reflexion",
+  // Planunterlage drehen
+  "TURN": "DREHEN",
+  "Turn the plan a quarter turn to the left": "Plan um 90° nach links drehen",
+  "Turn the plan a quarter turn to the right": "Plan um 90° nach rechts drehen",
+  "Turn of the plan in degrees, clockwise": "Drehung des Plans in Grad, im Uhrzeigersinn",
+  "Straighten": "Ausrichten",
+  "Click two points along a wall — the plan turns so that wall runs straight": "Zwei Punkte entlang einer Wand anklicken — der Plan dreht sich, bis die Wand gerade läuft",
+  "Click one end of a wall that should run straight across or straight down.": "Ein Ende einer Wand anklicken, die waagerecht oder senkrecht laufen soll.",
+  "Click the other end — the plan turns so this line is straight.": "Das andere Ende anklicken — der Plan dreht sich, bis diese Linie gerade ist.",
+  "Plan turned by {delta}° — it now stands at {total}°.": "Plan um {delta}° gedreht — er steht jetzt bei {total}°.",
+  "That line is already straight — the plan stays as it is.": "Die Linie ist schon gerade — der Plan bleibt, wie er ist.",
+  // Werkzeugleiste mit Reitern
+  "Plan toolbar": "Plan-Werkzeugleiste",
+  "Sheet": "Blatt",
+  "Underlay": "Unterlage",
+  "Plan type, paper, scale and title block": "Planart, Papier, Maßstab und Schriftfeld",
+  "The architect's plan under the symbols: import, layers, walls, turn, calibrate": "Der Architektenplan unter den Symbolen: importieren, Ebenen, Wände, drehen, kalibrieren",
+  "Size of the symbols and their numbers on paper": "Größe der Symbole und ihrer Nummern auf dem Papier",
+  "Fold the toolbar away": "Werkzeugleiste einklappen",
+  "Show the toolbar": "Werkzeugleiste zeigen",
+  // Erklärtexte hinter „?“
+  "Help": "Hilfe",
+  "No groups yet.": "Noch keine Gruppe.",
+  "Placeholders": "Platzhalter",
+  "No lines yet.": "Noch keine Linien.",
+  "Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.":
+    "Lautsprecher setzen, die im Schaltplan an einer Endstufe hängen — im Beschallungsplan übernehmen sie die Linie ihres Kanals automatisch — oder die Übernahme anstoßen.",
+  "No access points on this plan yet.": "Noch keine Access Points auf diesem Plan.",
+  "Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.":
+    "Einen UniFi-AP aus der Gerätebibliothek auf das Blatt ziehen — ein Symbol mit verknüpftem Funkmodell zählt als AP.",
+  "Nothing placed yet.": "Noch nichts gesetzt.",
+  "Drag a device from the list below onto the sheet, or use the Place tool.": "Ein Gerät aus der Liste unten auf das Blatt ziehen oder das Werkzeug Setzen benutzen.",
+  "Type at least two letters above.": "Mindestens zwei Buchstaben oben eingeben.",
 };

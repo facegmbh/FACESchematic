@@ -42,6 +42,7 @@ import { getBundledTemplates, getTemplateById, getCardsByFamily, fetchTemplates,
 import { parseTemplateInput } from "./mcp/templateValidation";
 import { createTemplateForClaude, updateTemplateForClaude, claudeWritesToOdoo, isCentral, type StoredIn } from "./centralLibrary";
 import { inferRackForm, inferRackHeightU } from "./rackUtils";
+import { exclusiveConflictMessage, newExclusiveConflicts } from "./exclusivePorts";
 import {
   DEFAULT_BRIDGE_PORT,
   PROTOCOL_VERSION,
@@ -284,7 +285,13 @@ function requireDevice(nodeId: string): SchematicNode {
 }
 
 function portSummary(p: Port) {
-  return { id: p.id, label: p.label, direction: p.direction, signalType: p.signalType };
+  return {
+    id: p.id,
+    label: p.label,
+    direction: p.direction,
+    signalType: p.signalType,
+    ...(p.exclusiveGroup ? { exclusiveGroup: p.exclusiveGroup } : {}),
+  };
 }
 
 /** Compact view of a room (container) node for get_schematic. `parentId`/`position`
@@ -640,7 +647,7 @@ function floorplanSummary(page: FloorplanPage) {
       height: Math.round(paperMmToRealMm(area.h, page.scaleDenominator)) / 1000,
     },
     underlay: page.underlay
-      ? { present: true, sourceName: page.underlay.sourceName, kind: page.underlay.kind, pageNumber: page.underlay.pageNumber, calibrated: page.underlay.mmPerPx !== undefined }
+      ? { present: true, sourceName: page.underlay.sourceName, kind: page.underlay.kind, pageNumber: page.underlay.pageNumber, calibrated: page.underlay.mmPerPx !== undefined, rotationDeg: page.underlay.rotationDeg ?? 0 }
       : { present: false },
     groups: page.groups.map((g) => ({
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,
@@ -803,11 +810,15 @@ function connectDevicesCore(p: ConnectDevicesParams) {
     targetHandle,
   };
   if (!st().isValidConnection(connection)) {
+    const why = st().explainConnectionRefusal(connection)?.message;
     throw new CommandError(
-      `That connection is not valid (incompatible direction/signal, duplicate, or self-connection).`,
+      why
+        ? `That connection is not valid: ${why}`
+        : `That connection is not valid (incompatible direction/signal, duplicate, or self-connection).`,
     );
   }
-  const before = new Set(st().edges.map((e) => e.id));
+  const edgesBefore = st().edges;
+  const before = new Set(edgesBefore.map((e) => e.id));
   st().onConnect(connection);
   const edge = st().edges.find((e) => !before.has(e.id));
   if (!edge) {
@@ -821,7 +832,11 @@ function connectDevicesCore(p: ConnectDevicesParams) {
       "Connection was not created — these ports are incompatible and need an adapter device between them.",
     );
   }
-  return { connected: true, edgeId: edge.id, sourceHandle, targetHandle };
+  // Exclusive port groups (#414) never block a connection; surface the conflict instead.
+  const warnings = newExclusiveConflicts(st().nodes, edgesBefore, st().edges).map((c) =>
+    exclusiveConflictMessage(c.deviceLabel, c.conflict),
+  );
+  return { connected: true, edgeId: edge.id, sourceHandle, targetHandle, ...(warnings.length ? { warnings } : {}) };
 }
 
 /** Install one expansion card into an empty slot. Shared by install_card and
@@ -1371,12 +1386,16 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (!connectionId) throw new CommandError("connectionId is required.");
     const plan = planConnectionRemoval(st().edges, connectionId);
     if (!plan.ok) throw new CommandError(plan.error);
-    const { removedStubLinks } = st().deleteConnection(plan.removeId);
+    const { removedStubLinks, removedHiddenAdapters } = st().deleteConnection(plan.removeId);
     // Deleting one half of a stubbed connection takes the other half and both stub
-    // labels with it (#318) — say so, rather than reporting only the requested id back.
-    return removedStubLinks > 0
-      ? { deleted: true, connectionId, cascadedStubConnection: true }
-      : { deleted: true, connectionId };
+    // labels with it (#318), and a connection through a hidden adapter takes the adapter
+    // and its other leg (#426) — say so, rather than reporting only the requested id back.
+    return {
+      deleted: true,
+      connectionId,
+      ...(removedStubLinks > 0 ? { cascadedStubConnection: true } : {}),
+      ...(removedHiddenAdapters ? { cascadedAdapter: true } : {}),
+    };
   },
 
   add_devices: async (params) => {

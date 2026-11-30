@@ -1,4 +1,4 @@
-import { DEFAULT_CONNECTOR } from "../connectorTypes";
+import { defaultConnector } from "../typeRegistry";
 import type { ConnectorType, DetectionSpec, DeviceTemplate, FloorplanSymbolShape, Port, SignalType } from "../types";
 
 /**
@@ -204,7 +204,7 @@ function build(maker: "Telenot" | "Ajax Systems", prefix: string, e: Entry): Dev
       label,
       signalType,
       direction,
-      connectorType: connectorType ?? DEFAULT_CONNECTOR[signalType],
+      connectorType: connectorType ?? defaultConnector(signalType),
     })),
   };
 }

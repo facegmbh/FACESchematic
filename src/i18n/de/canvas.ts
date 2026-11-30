@@ -319,4 +319,13 @@ export const DE_CANVAS: Record<string, string> = {
   "Show 1 connection in full": "1 Verbindung voll zeigen",
   // Path-edit hint on a lone selected cable (OffsetEdge)
   "Right-click cable to add a path handle": "Rechtsklick auf das Kabel, um einen Stützpunkt hinzuzufügen",
+
+  // ─── Upstream merge: line width, device width, adapter visibility, exclusive groups ───
+  "Line Width": "Linienstärke",
+  "Line Width: {n} px": "Linienstärke: {n} px",
+  "Fit Width to Labels": "Breite an Beschriftungen anpassen",
+  "Reset to Standard Width": "Auf Standardbreite zurücksetzen",
+  "Follow View Setting": "Ansichtseinstellung folgen",
+  "⚠ exclusive group \"{group}\": another port in this group is also connected, only one can be in use": "⚠ exklusive Gruppe „{group}“: ein weiterer Port dieser Gruppe ist ebenfalls verbunden, nur einer kann genutzt werden",
+  "exclusive group \"{group}\"": "exklusive Gruppe „{group}“",
 };

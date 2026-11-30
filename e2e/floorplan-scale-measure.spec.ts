@@ -26,6 +26,8 @@ test("floorplan: a PDF keeps covering the sheet when its scale is set, and dista
 
   // ── The import read the scale off the plan ──
   await expect(page.getByText(/Plan imported at 1:50, as the plan states/)).toBeVisible();
+  // The scale sits on the Sheet tab of the toolbar.
+  await page.getByTestId("floorplan-toolbar-tab-sheet").click();
   const scale = page.getByTitle("Drawing scale — 1:50 means 1 mm on paper is 50 mm on site");
   await expect(scale).toHaveValue("50");
 

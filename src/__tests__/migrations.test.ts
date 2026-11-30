@@ -195,3 +195,23 @@ describe("v47→v48: coverage captions stop being copies", () => {
     expect(areas(out)[2].ownLabel).toBeUndefined();
   });
 });
+
+// FACE: upstream numbers the custom-types step v43→v44; in FACE that number belongs to the
+// floorplan drawing block. The step is a no-op, so the file just reaches FACE's current version.
+describe("custom types survive migration (upstream v44)", () => {
+  it("is a no-op that bumps the version and keeps customTypes", () => {
+    const customTypes = {
+      signals: [{ id: "x-show-comms-k3f9", label: "Show Comms", color: "#008848", group: "Control", defaultConnector: "xlr-3", cable: "Comms", cablePrefix: "SC" }],
+    };
+    const nodes = [{ id: "d1", type: "device", position: { x: 0, y: 0 }, data: { ports: [{ id: "p1", signalType: "x-show-comms-k3f9" }] } }];
+    const out = migrateSchematic({ version: 43, nodes, edges: [], customTypes });
+    expect(out.version).toBe(CURRENT_SCHEMA_VERSION);
+    expect(out.customTypes).toEqual(customTypes);
+  });
+
+  it("leaves a v43 file without customTypes without one", () => {
+    const out = migrateSchematic({ version: 43, nodes: [], edges: [] });
+    expect(out.version).toBe(CURRENT_SCHEMA_VERSION);
+    expect("customTypes" in out).toBe(false);
+  });
+});

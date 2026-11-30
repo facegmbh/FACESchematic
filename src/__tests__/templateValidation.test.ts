@@ -8,7 +8,7 @@ import { SIGNAL_TYPES_WIRE, CONNECTOR_TYPES_WIRE, MAX_TEMPLATE_BYTES, DEVICE_TYP
 import { DEFAULT_SIGNAL_COLORS } from "../signalColors";
 import { DEVICE_TYPE_TO_CATEGORY } from "../deviceTypeCategories";
 import { SPEAKER_LOAD_PROFILES } from "../types";
-import { CONNECTOR_TO_CABLE } from "../connectorTypes";
+import { CONNECTOR_TO_CABLE } from "../builtinTypeTables";
 import { getBundledTemplates } from "../templateApi";
 
 /** What the device editor saves for a hand-made device (DeviceEditor.tsx: id custom-<ts>,

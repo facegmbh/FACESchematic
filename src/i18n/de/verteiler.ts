@@ -216,4 +216,5 @@ export const DE_VERTEILER: Record<string, string> = {
   "Remove terminal block {n}": "Klemme {n} entfernen",
   "+ Terminal block": "+ Klemme",
   "Rule": "Regel",
+  "PDF": "PDF",
 };

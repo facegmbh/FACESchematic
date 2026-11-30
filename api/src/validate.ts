@@ -1,4 +1,6 @@
 import { DEVICE_TYPE_TO_CATEGORY, DEVICE_TYPE_ALIASES } from "../../src/deviceTypeCategories";
+import { isBuiltinConnector, isBuiltinSignal } from "../../src/typeRegistry";
+import { unknownPortTypes, type PortTypeIds } from "../../src/customTypes";
 
 interface SlotInput {
   id: string;
@@ -70,6 +72,28 @@ function checkString(value: unknown, field: string, maxLen = MAX_STRING): string
   return null;
 }
 
+/** How a slot is named in an error: `Expansion slot 2 ("VFC Slot B")`, 1-based like the form. */
+function describeSlot(index: number, label: unknown): string {
+  const n = `Expansion slot ${index + 1}`;
+  if (typeof label !== "string" || !label.trim()) return n;
+  const shown = label.trim();
+  return `${n} ("${shown.length > 60 ? `${shown.slice(0, 60)}…` : shown}")`;
+}
+
+/** What's wrong with one string field of a slot, phrased to follow the slot's name. */
+function slotFieldError(value: unknown, what: string, maxLen = 100): string | null {
+  if (typeof value !== "string" || value.trim() === "") return `is missing ${/^[aeiou]/i.test(what) ? "an" : "a"} ${what}`;
+  if (value.length > maxLen) return `has a ${what} longer than ${maxLen} characters`;
+  return null;
+}
+
+/**
+ * Community device types the approval gate accepts, keyed by id → status.
+ * Loaded from D1 `custom_types` by the approval route (see index.ts); a plain
+ * map so this module stays synchronous and unit-testable.
+ */
+export type CommunityDeviceTypes = ReadonlyMap<string, "active" | "retired">;
+
 /**
  * Approval-time gate (#315). DeviceForm's "Other — suggest new type" lets a
  * submitter free-type any slug and nothing ever forced the moderator to add the
@@ -78,13 +102,22 @@ function checkString(value: unknown, field: string, maxLen = MAX_STRING): string
  * in api/seed/import-vendor.ts. Returns an error string, or null when mapped.
  * Deliberately not folded into validateTemplate — submission and public
  * template writes still accept free strings; only approval is gated.
+ *
+ * Since custom-types P1 a type is "mapped" when it is built in OR an active
+ * community device type that a moderator created on the devices site's Types
+ * page (`/admin/types`) — no deploy needed.
  */
-export function checkDeviceTypeMapped(deviceType: unknown): string | null {
+export function checkDeviceTypeMapped(deviceType: unknown, community?: CommunityDeviceTypes): string | null {
   if (typeof deviceType === "string" && Object.hasOwn(DEVICE_TYPE_TO_CATEGORY, deviceType)) return null;
   if (typeof deviceType === "string" && Object.hasOwn(DEVICE_TYPE_ALIASES, deviceType)) {
     return `deviceType ${JSON.stringify(deviceType)} is a non-canonical spelling. Edit the submission to use "${DEVICE_TYPE_ALIASES[deviceType]}" and approve again.`;
   }
-  return `deviceType ${JSON.stringify(deviceType)} has no entry in DEVICE_TYPE_TO_CATEGORY. Add it to src/deviceTypeCategories.ts and deploy before approving, or defer the submission.`;
+  const status = typeof deviceType === "string" ? community?.get(deviceType) : undefined;
+  if (status === "active") return null;
+  if (status === "retired") {
+    return `deviceType ${JSON.stringify(deviceType)} is a retired community device type. Unretire it on the Types page (/admin/types), or edit the submission to use another type, and approve again.`;
+  }
+  return `deviceType ${JSON.stringify(deviceType)} is not a known device type. Create it on the Types page (/admin/types) or edit the submission to use an existing type, then approve again.`;
 }
 
 /**
@@ -98,9 +131,26 @@ export function checkApprovalDeviceType(
   action: string,
   approvedDeviceType: unknown,
   currentDeviceType: unknown,
+  community?: CommunityDeviceTypes,
 ): string | null {
   if (action !== "create" && approvedDeviceType === currentDeviceType) return null;
-  return checkDeviceTypeMapped(approvedDeviceType);
+  return checkDeviceTypeMapped(approvedDeviceType, community);
+}
+
+/** True when a deviceType needs the D1 community lookup (not built in, not an alias). */
+export function needsCommunityDeviceTypeLookup(deviceType: unknown): deviceType is string {
+  return typeof deviceType === "string"
+    && !Object.hasOwn(DEVICE_TYPE_TO_CATEGORY, deviceType)
+    && !Object.hasOwn(DEVICE_TYPE_ALIASES, deviceType);
+}
+
+/**
+ * Port signal / connector ids that aren't built in (custom-types P3). The
+ * approval route looks these few up in D1 `custom_types`; whatever is still
+ * unknown becomes a warning, never a refusal — port strings stay lenient.
+ */
+export function nonBuiltinPortTypes(ports: unknown): PortTypeIds {
+  return unknownPortTypes(ports, { signal: isBuiltinSignal, connector: isBuiltinConnector });
 }
 
 export function validateTemplate(body: unknown): ValidationResult {
@@ -210,7 +260,7 @@ export function validateTemplate(body: unknown): ValidationResult {
       if (err) return { ok: false, error: err };
     }
     // Optional port string fields
-    for (const field of ["connectorType", "section", "rearConnectorType", "frontConnectorType", "normalledTo", "normalling"] as const) {
+    for (const field of ["connectorType", "section", "exclusiveGroup", "rearConnectorType", "frontConnectorType", "normalledTo", "normalling"] as const) {
       if (port[field] != null) {
         const err = checkString(port[field], `ports[${i}].${field}`, 100);
         if (err) return { ok: false, error: err };
@@ -290,20 +340,31 @@ export function validateTemplate(body: unknown): ValidationResult {
     if (obj.slots.length > MAX_SLOTS) {
       return { ok: false, error: `slots must have ${MAX_SLOTS} or fewer entries` };
     }
+    // Errors name the slot the way the submitter sees it — `Expansion slot 2 ("VFC Slot B")` —
+    // not as a JSON path like `slots[1].id`, which means nothing in the form (#427).
+    const seenIds = new Map<string, string>();
     for (let i = 0; i < obj.slots.length; i++) {
       const slot = obj.slots[i] as Record<string, unknown> | null;
       if (!slot || typeof slot !== "object") {
-        return { ok: false, error: `slots[${i}] must be an object` };
+        return { ok: false, error: `Expansion slot ${i + 1} is not a valid slot` };
       }
-      for (const field of ["id", "label"] as const) {
-        const err = checkString(slot[field], `slots[${i}].${field}`, 100);
-        if (err) return { ok: false, error: err };
-      }
-      const familyErr = checkString(slot.slotFamily, `slots[${i}].slotFamily`, 100);
-      if (familyErr) return { ok: false, error: familyErr };
+      const name = describeSlot(i, slot.label);
+      const labelErr = slotFieldError(slot.label, "name");
+      if (labelErr) return { ok: false, error: `${name} ${labelErr}` };
+      const idErr = slotFieldError(slot.id, "id");
+      if (idErr) return { ok: false, error: `${name} ${idErr}` };
+      // "/" separates a card's sub-slot path ("parent/child"); a chassis slot id with one could
+      // be mistaken for a sub-slot and disappear on placement (#422).
+      if ((slot.id as string).includes("/")) return { ok: false, error: `${name} has an id containing "/", which is reserved for sub-slots` };
+      const familyErr = slotFieldError(slot.slotFamily, "slot family");
+      if (familyErr) return { ok: false, error: `${name} ${familyErr}` };
       if (slot.defaultCardId != null && typeof slot.defaultCardId !== "string") {
-        return { ok: false, error: `slots[${i}].defaultCardId must be a string` };
+        return { ok: false, error: `${name} has an invalid default card` };
       }
+      const id = slot.id as string;
+      const clash = seenIds.get(id);
+      if (clash) return { ok: false, error: `${name} has the same id as ${clash} ("${id}") — slot ids must be unique` };
+      seenIds.set(id, name);
     }
   }
 

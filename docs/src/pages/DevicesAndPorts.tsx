@@ -1,3 +1,101 @@
+import bundledCommunityTypes from "../../../src/communityTypes.fallback.json";
+import {
+  connectorTypesOf,
+  deviceTypesOf,
+  signalTypesOf,
+  type CustomTypeRecord,
+} from "../../../src/customTypes/model";
+import { connectorLabel } from "../../../src/typeRegistry";
+
+// The community types baked into this build by `npm run generate-fallback` (active only).
+const COMMUNITY = (bundledCommunityTypes as CustomTypeRecord[]).filter((r) => r.status !== "retired");
+const COMMUNITY_SIGNALS = signalTypesOf(COMMUNITY);
+const COMMUNITY_CONNECTORS = connectorTypesOf(COMMUNITY);
+const COMMUNITY_DEVICE_TYPES = deviceTypesOf(COMMUNITY);
+const COMMUNITY_CONNECTOR_LABELS = new Map(COMMUNITY_CONNECTORS.map((r) => [r.id, r.label]));
+
+function connectorName(id: string): string {
+  return COMMUNITY_CONNECTOR_LABELS.get(id) ?? connectorLabel(id);
+}
+
+function connectorList(ids: readonly string[] | undefined): string {
+  return ids?.length ? ids.map(connectorName).join(", ") : "—";
+}
+
+function CommunityTypes() {
+  if (COMMUNITY.length === 0) {
+    return <p>None yet. When moderators add community types, they are listed here.</p>;
+  }
+  return (
+    <>
+      {COMMUNITY_SIGNALS.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Signal Type</th>
+              <th>Color</th>
+              <th>Cable ID Prefix</th>
+              <th>Default Connector</th>
+              <th>Use Case</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMMUNITY_SIGNALS.map((r) => (
+              <tr key={r.id}>
+                <td><strong>{r.label}</strong></td>
+                <td><span style={{ color: r.data.color }}>&#9679;</span> {r.data.color}</td>
+                <td>{r.data.cablePrefix}</td>
+                <td>{connectorName(r.data.defaultConnector)}</td>
+                <td>{r.data.description || r.data.group}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {COMMUNITY_CONNECTORS.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Connector</th>
+              <th>Cable Type</th>
+              <th>Mates With</th>
+              <th>Through an Adapter</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMMUNITY_CONNECTORS.map((r) => (
+              <tr key={r.id}>
+                <td>{r.label}</td>
+                <td>{r.data.cable}</td>
+                <td>{connectorList(r.data.matesWith)}</td>
+                <td>{connectorList(r.data.adaptsTo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {COMMUNITY_DEVICE_TYPES.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Device Type</th>
+              <th>Category</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMMUNITY_DEVICE_TYPES.map((r) => (
+              <tr key={r.id}>
+                <td>{r.label}</td>
+                <td>{r.data.category}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 export default function DevicesAndPortsPage() {
   return (
     <>
@@ -16,6 +114,27 @@ export default function DevicesAndPortsPage() {
           direction at a time
         </li>
       </ul>
+      <h3>Device width</h3>
+      <p>
+        Devices come in two widths. The <strong>standard width</strong> is 144 px. A device set to{" "}
+        <strong>fit its labels</strong> widens just enough to show every port label in full, so long
+        names like "Analog Out 12" aren't cut off — anywhere from 144 to 320 px, in 16 px steps so its
+        ports stay on the grid. Every device you place fits its labels: from the library, quick-add,{" "}
+        <strong>Create New Device</strong>, a CSV import, the AI assistant, or an auto-inserted adapter.
+        Devices already in a schematic keep whatever width they were saved with, so opening a file
+        never shifts its layout.
+      </p>
+      <p>
+        To switch, right-click a device (or one of several selected devices) and choose{" "}
+        <strong>Fit Width to Labels</strong> or <strong>Reset to Standard Width</strong>; the menu
+        offers whichever applies, and the change is one undo step. A fitted device follows its
+        labels — renaming or hiding ports, or changing the label case, resizes it — but connecting
+        ports never does. Whenever the width changes, stub tags and hand-drawn bends on the right
+        side move with the edge (a hand-drawn route that would fold back on itself goes back to
+        auto-routing, and a message says so). Labels too long even for the widest box end in "…"; hover one to
+        read it in full. Saved files mark a fitted device with <code>"fitWidth": true</code> in its
+        data.
+      </p>
 
       <h2>Signal types</h2>
       <p>
@@ -23,7 +142,7 @@ export default function DevicesAndPortsPage() {
         only connect ports of the <strong>same signal type</strong>, with exceptions where the real hardware
         interoperates: an Allen &amp; Heath <strong>SLink</strong> port connects directly to <strong>dSnake</strong>,
         <strong> DX5</strong>, and <strong>GigaACE</strong> ports, since SLink auto-senses all three protocols.
-        EasySchematic includes 72 built-in signal types covering video, audio, data, power, and control:
+        EasySchematic includes 74 built-in signal types covering video, audio, data, power, and control:
       </p>
       <table>
         <thead>
@@ -88,7 +207,7 @@ export default function DevicesAndPortsPage() {
           <tr><td><strong>Control Voltage</strong></td><td>Amber</td><td>0–10 V control voltage (lighting dimmers, modular synths)</td></tr>
           <tr><td><strong>RS-422</strong></td><td>Deep Violet</td><td>Machine control</td></tr>
           <tr><td><strong>RS-485</strong></td><td>Violet</td><td>Multi-drop serial control</td></tr>
-          <tr><td><strong>Serial</strong></td><td>Gray</td><td>Generic serial</td></tr>
+          <tr><td><strong>RS-232 / Serial</strong></td><td>Gray</td><td>RS-232 serial control (DB9, captive screw); RS-422 and RS-485 have their own types</td></tr>
           <tr><td><strong>Tally</strong></td><td>Rose</td><td>Tally/status indicators</td></tr>
           <tr><td><strong>Art-Net</strong></td><td>Amber</td><td>Lighting network protocol (Ethernet)</td></tr>
           <tr><td><strong>sACN</strong></td><td>Yellow</td><td>Streaming ACN lighting protocol</td></tr>
@@ -97,6 +216,7 @@ export default function DevicesAndPortsPage() {
           <tr><td><strong>DX Link</strong></td><td>Blue</td><td>AMX/Harman control network</td></tr>
           <tr><td><strong>eBUS</strong></td><td>Slate</td><td>Crestron eBUS control bus</td></tr>
           <tr><td><strong>Cresnet</strong></td><td>Magenta</td><td>Crestron Cresnet control bus</td></tr>
+          <tr><td><strong>Yamaha DCP</strong></td><td>Teal</td><td>Yamaha DCP wall-controller link (MTX/MRX/DME7 to DCP panels, over Cat5/RJ45)</td></tr>
           <tr><td><strong>Extron Expansion</strong></td><td>Slate</td><td>Extron proprietary expansion bus</td></tr>
           <tr><td><strong>POTS</strong></td><td>Gray</td><td>Plain old telephone service / analog phone line</td></tr>
           <tr><td><strong>MIDI</strong></td><td>Fuchsia</td><td>Musical instrument digital interface</td></tr>
@@ -136,11 +256,32 @@ export default function DevicesAndPortsPage() {
         editing each Ethernet port afterwards. Untick <strong>Space before number</strong> to name ports
         "Port1" instead of "Port 1". The preview line shows the names before you add them.
       </p>
+      <p>
+        On a patch panel or wall plate, <strong>+ Bulk Add</strong> in <strong>Passthrough Circuits</strong>
+        asks for a <strong>Rear</strong> and a <strong>Front</strong> connector instead of one, and the
+        signal starts on <em>(inherits from connection)</em>, so each circuit takes the signal of whatever
+        is connected to it. Pick a signal instead to fix one, as most library panels do.
+        See <a href="/patch-panels">Patch Panels &amp; the Patch Bay → Make your own patch panel</a>.
+      </p>
 
       <h2>Port sections</h2>
       <p>
         Devices with many ports can organize them into <strong>sections</strong> — logical groupings like "Video",
         "Audio", "Control". Sections appear as labeled dividers within the port columns.
+      </p>
+
+      <h2>Exclusive ports</h2>
+      <p>
+        When a device has separate jacks on one signal path — a front-panel input that overrides the rear
+        one — only one of them can be in use. In the device editor, click a port{"'"}s <strong>Ex</strong> badge
+        and give those ports the same <strong>Exclusive group</strong> name. Connecting a second port of the
+        group is still allowed, but a warning names the device and both ports, and their labels get an
+        amber wavy underline (hover a label for details; the underline stays off exports and print). Leave the group blank for ports that work together.
+      </p>
+      <p>
+        A group only spans one device. On a device with expansion slots, each installed card{"'"}s ports form
+        their own groups, so two identical cards — or a card and the chassis — that use the same group name
+        don{"'"}t warn about each other.
       </p>
 
       <h2>Expansion slots</h2>
@@ -163,6 +304,14 @@ export default function DevicesAndPortsPage() {
         same way: right-click to swap modules in or out. The sub-slot{"'"}s ports are added to the
         parent device alongside the card{"'"}s own ports.
       </p>
+      <p>
+        If the library doesn{"'"}t have your card, pick <strong>+ Create custom card...</strong> in a slot{"'"}s
+        card list in the device editor. When you <strong>Save as User Template</strong>, every installed card
+        becomes that slot{"'"}s default card — your own custom cards included — and the modules you fitted in a
+        card{"'"}s sub-slots are kept too, so each device placed from the template comes out with the same cards
+        in the same slots. If a default card can{"'"}t be found when a device is placed (a custom card you{"'"}ve
+        since deleted, say), its slot stays empty and a message names the device, slot and card.
+      </p>
 
       <h2>Connector types</h2>
       <p>
@@ -181,6 +330,7 @@ export default function DevicesAndPortsPage() {
         <tbody>
           <tr><td colSpan={2}><strong>Video</strong></td></tr>
           <tr><td>BNC</td><td>Coaxial</td></tr>
+          <tr><td>HD-BNC</td><td>Coaxial (high-density; reaches BNC through an adapter cable)</td></tr>
           <tr><td>HDMI</td><td>HDMI</td></tr>
           <tr><td>DisplayPort</td><td>DisplayPort</td></tr>
           <tr><td>DVI</td><td>DVI</td></tr>
@@ -215,6 +365,7 @@ export default function DevicesAndPortsPage() {
           <tr><td>ST Fiber</td><td>ST Fiber</td></tr>
           <tr><td>opticalCON</td><td>opticalCON Fiber</td></tr>
           <tr><td>QSFP</td><td>QSFP Fiber</td></tr>
+          <tr><td>QSFP-DD</td><td>QSFP-DD Fiber</td></tr>
           <tr><td>MPO/MTP</td><td>MPO Fiber</td></tr>
           <tr><td>RJ11</td><td>RJ11</td></tr>
           <tr><td>RJ12</td><td>RJ12</td></tr>
@@ -244,6 +395,12 @@ export default function DevicesAndPortsPage() {
           <tr><td>IEC C7</td><td>IEC C7</td></tr>
           <tr><td>IEC C15</td><td>IEC C15</td></tr>
           <tr><td>IEC C20</td><td>IEC C20</td></tr>
+          <tr><td>CEE Schuko (7/3/4)</td><td>Schuko</td></tr>
+          <tr><td>CEE French Power (7/5/7)</td><td>French Power</td></tr>
+          <tr><td>CEE Europlug (7/16)</td><td>Europlug (mates into Schuko and French sockets directly)</td></tr>
+          <tr><td>UK Power (BS 1363)</td><td>UK Power (needs an adapter to anything else)</td></tr>
+          <tr><td>CEE17 16A / 32A / 63A / 125A 1P+N+E (blue, 230V)</td><td>CEE17 1P 230V (IEC 60309) — the same rating mates directly; a different rating needs an adapter; 1-phase and 3-phase are incompatible</td></tr>
+          <tr><td>CEE17 16A / 32A / 63A / 125A 3P+N+E (red, 400V)</td><td>CEE17 3P 400V (IEC 60309) — the same rating mates directly; a different rating needs an adapter; 1-phase and 3-phase are incompatible</td></tr>
           <tr><td>L5-20</td><td>L5-20</td></tr>
           <tr><td>L6-20</td><td>L6-20</td></tr>
           <tr><td>L6-30</td><td>L6-30</td></tr>
@@ -254,6 +411,8 @@ export default function DevicesAndPortsPage() {
           <tr><td>Kycon 4-pin</td><td>Kycon 4-pin (locking DC power)</td></tr>
 
           <tr><td colSpan={2}><strong>Speaker</strong></td></tr>
+          <tr><td>L-Acoustics SC32</td><td>SC32</td></tr>
+          <tr><td>PA-COM 8-pin</td><td>PA-COM 8-pin</td></tr>
           <tr><td>Banana</td><td>Speaker Wire</td></tr>
           <tr><td>Binding Post</td><td>Speaker Wire</td></tr>
           <tr><td>Binding Post/Banana</td><td>Speaker Wire</td></tr>
@@ -301,21 +460,85 @@ export default function DevicesAndPortsPage() {
         <li>Two male ports (rare — e.g. two appliance-side IEC inlets wired back-to-back) need an <strong>F-F</strong> cable</li>
       </ul>
 
+      <h2>Community types</h2>
+      <p>
+        Beyond the built-in tables above, moderators on the{" "}
+        <a href="https://devices.easyschematic.live" target="_blank" rel="noopener noreferrer">community device database</a>{" "}
+        can add <strong>community signal types</strong>, <strong>connector types</strong> and <strong>device types</strong> without
+        an app update. The app loads them with the device library and keeps the last copy for offline use. A community
+        signal has its own color and cable ID prefix; a community connector lists what it mates with directly and what it
+        reaches through an adapter cable, which the cable schedule names as an adapter run. A device that uses a type your
+        copy of the app doesn{"'"}t know yet still opens: the port shows the raw type name in gray. This build ships with:
+      </p>
+      <CommunityTypes />
+
+      <h2>Your own custom types</h2>
+      <p>
+        When nothing built-in or community fits (a show-comms line, a WECO power connector, a vendor control bus), make
+        your own. Every signal, connector and device type picker in the device editor and the card creator ends with{" "}
+        <strong>+ New signal type…</strong>, <strong>+ New connector type…</strong> or <strong>+ New device type…</strong>.
+        Choosing it opens a small form; when you create the type, the picker you came from selects it.
+      </p>
+      <ul>
+        <li>
+          <strong>Check the suggestions first.</strong> As you type a name, the form lists existing types that look like
+          the same thing (built-in, community, yours, or ones the open file brought). <strong>Use this</strong> picks one
+          of those instead.
+        </li>
+        <li>
+          <strong>Signals</strong> need a color, a group and a default connector. The color has to read on both the light
+          and dark canvas and must not print as gray in DXF; if it doesn{"'"}t pass, the form offers the nearest color that
+          does (<strong>Use suggested</strong>). The cable name and cable ID prefix are filled in from the name unless you
+          change them.
+        </li>
+        <li>
+          <strong>Connectors</strong> list what they <em>mate with</em> directly and what they <em>adapt to</em> through an
+          adapter cable. A connector always mates with its own kind, so a WECO 3-pin with nothing listed connects only to
+          other WECO 3-pin ports. A run to a connector it adapts to shows in the cable schedule as an adapter run, like
+          {" "}<code>HD-BNC to BNC Adapter</code>.
+        </li>
+        <li><strong>Device types</strong> need a category.</li>
+      </ul>
+      <p>
+        <strong>Files carry their types.</strong> Your types are kept in this browser, and every file you save includes the
+        definitions of the custom types it uses. A coworker who opens the file sees the same names and colors without
+        having your types. If their library has a type with the same identity but a different definition, the file{"'"}s
+        version is used in that drawing and their library keeps its own. Device archives (File ▸ Save Device Archive)
+        include your types too, and devices imported into your library bring the types their ports use.
+      </p>
+      <p>
+        <strong>Managing them:</strong> <strong>Preferences ▸ Custom types</strong> lists your types. <strong>Edit</strong>{" "}
+        changes the name, color, group and the other fields, and the canvas updates right away. <strong>Delete</strong> works
+        only when no port, connection or device in the open drawing or your device library uses the type, and no other type
+        of yours names it; otherwise it tells you what still uses it. The same tab lists types the open file brought that
+        your library doesn{"'"}t have, with <strong>Add to my library</strong> so you can use them in other drawings.
+      </p>
+      <p>
+        Exports use your types like built-in ones: the PDF, the cable schedule and the reports show the name and color, and
+        the DXF puts each custom signal on its own colored layer named after it.
+      </p>
+
       <h2>Patch panels</h2>
       <p>
-        Patch panels (RJ45 panels, BNC video bays, XLR audio bays, fiber panels, TT bantam patch bays) are bidirectional
+        Patch panels (RJ45 panels, BNC video bays, XLR audio bays, fiber panels, TT bantam patch bays, D-series panels such as the Penn Elcom R2269-1UK-16) are bidirectional
         pass-throughs with ports on two physical faces. EasySchematic models them as a special device type:
       </p>
       <ul>
-        <li>The port editor shows the two sides as <strong>Rear</strong> and <strong>Front</strong> instead of "Inputs" and "Outputs"</li>
-        <li>The device on the canvas shows <strong>Rear</strong> on the left and <strong>Front</strong> on the right with a header above each column</li>
-        <li>Rear and front ports default to the same gender — patch bays typically have female sockets on both faces, so a
+        <li>Each port is a <strong>passthrough circuit</strong> — one jack pair with a rear (field) connector and a
+            front (patch) connector, which can differ. The device editor lists them under{" "}
+            <strong>Passthrough Circuits</strong>, with a rear and a front connector on each row</li>
+        <li>On the canvas each circuit is one row, with the <strong>Rear</strong> side on the left and the{" "}
+            <strong>Front</strong> side on the right under a header for each</li>
+        <li>Rear and front default to the same gender — patch bays typically have female sockets on both faces, so a
             cable connecting two front ports correctly shows up as <code>M-M</code> (male plugs on both cable ends) in the pack list</li>
         <li>Connections work the same way as any other device — drag from one face to wherever the cable physically goes</li>
+        <li>Ports that aren{"'"}t circuits, like a power inlet on an active panel, go under{" "}
+            <strong>Other ports (power, control, network)</strong></li>
       </ul>
       <p>
-        Built-in templates cover RJ45 (12/24/32/48-port), BNC video, XLR audio, fiber LC, and TT bantam audio patch bays
-        in common port counts.
+        Built-in templates cover RJ45 (12/24/32/48-port), BNC video, XLR audio, fiber LC, TT bantam audio, and D-series
+        (16/24/32-way) patch panels in common port counts. To build one the library doesn{"'"}t have, see{" "}
+        <a href="/patch-panels">Patch Panels &amp; the Patch Bay → Make your own patch panel</a>.
       </p>
       <p>
         A dedicated <strong>Patch Panel Schedule</strong> report (Menu → Reports → Patch Panels) lists every port of every
@@ -338,6 +561,19 @@ export default function DevicesAndPortsPage() {
         <li>Save as a reusable user template, or set it as a project preset</li>
         <li>Revert to the original template defaults or the active preset</li>
         <li>Press <strong>Ctrl+Enter</strong> (or <strong>Cmd+Enter</strong> on Mac) from any field to apply changes and close the editor</li>
+        <li>Close without applying with <strong>Cancel</strong>, the <strong>×</strong>, <strong>Esc</strong>, or a click
+          outside the editor. If you{"'"}ve changed anything, the editor asks first — <strong>Discard changes?</strong> with{" "}
+          <strong>Keep editing</strong> (the default) or <strong>Discard</strong> — so a stray click or key can{"'"}t throw
+          away your edits. Changing a value and putting it back doesn{"'"}t count as a change</li>
+        <li>Slot changes (adding or removing a slot, swapping its card) take effect as you make them, so Cancel or
+          Discard doesn{"'"}t take them back — use Ctrl+Z while the editor is open. Cancelling a device you just
+          created with <strong>Create New Device</strong> removes it completely, slots and all</li>
+        <li>Press <strong>Ctrl+Z</strong> (<strong>Cmd+Z</strong>) to undo the last port or slot change — a Bulk Add;
+          adding, duplicating, removing or dragging a port; adding (or bulk-adding) or removing a slot; swapping a
+          slot{"'"}s card or creating a custom card — and <strong>Ctrl+Shift+Z</strong> or <strong>Ctrl+Y</strong> to redo
+          it. Undoing a step keeps later renames. Inside a text field, Ctrl+Z undoes your typing as usual. The
+          editor{"'"}s undo history ends when you Apply or Cancel, and the canvas undo history is left alone while the
+          editor is open</li>
         <li>Set a <strong>hostname</strong> for network-addressable devices</li>
         <li>Toggle the <strong>venue-provided</strong> flag to mark devices supplied by the venue</li>
       </ul>
@@ -530,11 +766,12 @@ export default function DevicesAndPortsPage() {
         auto-layout if you go off the rails.
       </p>
       <p>
-        59 connector types are drawn at real-world millimeter dimensions from manufacturer specs,
-        with three levels of detail: dots when zoomed out, silhouettes at mid-zoom, and detailed
-        icons (pin patterns, slot orientations, blade arrangements) when zoomed in close.
-        Custom layouts persist with the device or template — set them once and reuse the layout
-        every time the device is placed.
+        78 of the 102 built-in connector types have their own icon drawn at real-world millimeter
+        dimensions from manufacturer specs (the rest use a generic one), with three levels of detail:
+        dots when zoomed out, silhouettes at mid-zoom, and detailed icons (pin patterns, slot
+        orientations, blade arrangements) when zoomed in close.
+        A custom layout belongs to that one device and is saved with the schematic. It isn{"'"}t
+        saved into templates, so a device placed from a template starts with the automatic layout.
       </p>
 
       <h2>Auxiliary data</h2>

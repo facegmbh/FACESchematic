@@ -24,7 +24,7 @@
  * pdf.js's Node build against the real plan while the app passes a page from the web build.
  */
 
-import type { Vec2 } from "./floorplan";
+import { underlayPointToSheet, type Vec2 } from "./floorplan";
 import type { FloorplanUnderlay, FloorplanWall, WallMaterial } from "./types";
 
 /** The slice of pdf.js's PDFPageProxy this module touches. */
@@ -235,8 +235,8 @@ export interface WallCandidate {
 export interface WallsFromGeometryOptions {
   /** Layers to take walls from. Undefined = every layer, for a plan without a wall layer. */
   layerIds?: ReadonlySet<string>;
-  /** How the raster sits on the sheet — the map from point frame to paper mm. */
-  underlay: Pick<FloorplanUnderlay, "positionMm" | "sizeMm">;
+  /** How the raster sits on the sheet — the map from point frame to paper mm, turn included. */
+  underlay: Pick<FloorplanUnderlay, "positionMm" | "sizeMm" | "rotationDeg">;
   /** Frame size in points, from the geometry. */
   frame: { widthPt: number; heightPt: number };
   scaleDenominator: number;
@@ -267,7 +267,7 @@ export function wallsFromGeometry(
   const [minT, maxT] = opts.thicknessRangeMm ?? [50, 600];
   // Point frame → paper mm. One factor: the underlay keeps the page's aspect.
   const k = underlay.sizeMm.w / frame.widthPt;
-  const toSheet = (p: Vec2): Vec2 => ({ x: underlay.positionMm.x + p.x * k, y: underlay.positionMm.y + p.y * k });
+  const toSheet = (p: Vec2): Vec2 => underlayPointToSheet(underlay, { x: p.x * k, y: p.y * k });
   // Real mm → paper mm.
   const paper = (realMm: number) => realMm / scaleDenominator;
 

@@ -85,4 +85,27 @@ export const DE_PREFERENCES: Record<string, string> = {
   // The map in types.ts keeps its English values; callers translate on render.
   "Dormant": "Ruhend",
   "Pending": "Ausstehend",
+
+  // ─── Upstream merge: Preferences ▸ Custom types, View Options ───
+  "Custom types": "Eigene Typen",
+  "Signals, connectors and device types you made with \"+ New … type\" in a picker. They live in this browser and travel inside every file that uses them, so a file opens correctly anywhere.": "Signalarten, Stecker und Gerätetypen, die über „+ Neue … “ in einer Auswahlliste angelegt wurden. Sie liegen in diesem Browser und reisen in jeder Datei mit, die sie verwendet, damit sich eine Datei überall korrekt öffnet.",
+  "No custom types yet. Pick \"+ New signal type…\" (or connector, or device type) at the bottom of any type picker in the device editor.": "Noch keine eigenen Typen. Im Geräteeditor unten in einer Typ-Auswahl „+ Neue Signalart…“ (oder Steckertyp, oder Gerätetyp) wählen.",
+  "Device types": "Gerätetypen",
+  "{name} (adapter)": "{name} (Adapter)",
+  "mates with {list}": "passt zu {list}",
+  "1 use in this drawing": "1 Verwendung in dieser Zeichnung",
+  "{n} uses in this drawing": "{n} Verwendungen in dieser Zeichnung",
+  "1 use in your device library": "1 Verwendung in der eigenen Gerätebibliothek",
+  "{n} uses in your device library": "{n} Verwendungen in der eigenen Gerätebibliothek",
+  "named by {names}": "genannt von {names}",
+  "Can't delete \"{label}\": {reasons}. Change those first.": "„{label}“ lässt sich nicht löschen: {reasons}. Zuerst diese ändern.",
+  "1 use here": "1 Verwendung hier",
+  "{n} uses here": "{n} Verwendungen hier",
+  "Confirm delete": "Löschen bestätigen",
+  "In this drawing": "In dieser Zeichnung",
+  "Types this file brought with it. They work in this drawing either way; add them to use them in others.": "Typen, die diese Datei mitgebracht hat. In dieser Zeichnung funktionieren sie so oder so; hinzufügen, um sie auch in anderen zu verwenden.",
+  "differs from your library's copy": "weicht von der Kopie in der eigenen Bibliothek ab",
+  "Use this version in my library": "Diese Fassung in die eigene Bibliothek übernehmen",
+  "Add to my library": "Zur eigenen Bibliothek hinzufügen",
+  "Community signal: its colour is set on the devices site": "Community-Signal: Die Farbe wird auf der Geräte-Website festgelegt",
 };

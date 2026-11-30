@@ -1,6 +1,5 @@
 import { type DragEvent, type ChangeEvent, useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { getBundledTemplates, fetchTemplates, isLibraryDegraded } from "../templateApi";
-import { SIGNAL_LABELS } from "../types";
 import type { DeviceTemplate, CustomTemplateGroup, OwnedGearFile, OwnedGearItem, SchematicNode, DeviceData } from "../types";
 import { useSchematicStore, CATEGORY_ORDER_DEFAULT } from "../store";
 import { planSymbolsWithoutDevice } from "../floorplan";
@@ -12,6 +11,9 @@ import DeviceCreatorPicker from "./DeviceCreatorPicker";
 import ImportDevicesDialog from "./ImportDevicesDialog";
 import { useT } from "../i18n";
 import { useCentralLibrary, uploadLocalDevices, type UploadSummary } from "../centralLibrary";
+import { signalLabel } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
+import { topLevelSlotCount } from "../slotDefinitions";
 
 const APP_VERSION = __APP_VERSION__;
 const BUILD_HASH = __BUILD_HASH__;
@@ -74,8 +76,10 @@ function TemplateItem({
 }) {
   const t = useT();
   const signalText = getUniqueSignalTypes(template)
-    .map((t) => SIGNAL_LABELS[t as keyof typeof SIGNAL_LABELS])
+    .map((t) => signalLabel(t))
     .join(" / ");
+  // Nested-slot overrides saved with a user template aren't extra slots on the chassis (#422).
+  const slotCount = topLevelSlotCount(template.slots);
 
   return (
     <div
@@ -128,11 +132,11 @@ function TemplateItem({
         <span className="text-[10px] text-[var(--color-text-muted)]">
           <HighlightedText text={signalText} query={query} />
         </span>
-        {template.slots && template.slots.length > 0 && (
+        {slotCount > 0 && (
           <span className="text-[9px] text-[var(--color-text-muted)] opacity-60">
-            {template.slots.length === 1
+            {slotCount === 1
               ? t("1 slot")
-              : t("{n} slots", { n: template.slots.length })}
+              : t("{n} slots", { n: slotCount })}
           </span>
         )}
       </div>
@@ -290,7 +294,7 @@ function DraggableTemplateItem({
   const localOnly = notCentral && libraryOk;
 
   const signalText = getUniqueSignalTypes(template)
-    .map((t) => SIGNAL_LABELS[t as keyof typeof SIGNAL_LABELS])
+    .map((t) => signalLabel(t))
     .join(" / ");
 
   return (
@@ -1149,6 +1153,7 @@ function OwnedGearTab({ query }: { query: string }) {
 
 export default function DeviceLibrary() {
   const t = useT();
+  const registryVersion = useTypeRegistryVersion(); // community signal labels in the filters
   const customTemplates = useSchematicStore((s) => s.customTemplates);
   const ownedGear = useSchematicStore((s) => s.ownedGear);
   const removeCustomTemplate = useSchematicStore((s) => s.removeCustomTemplate);
@@ -1210,8 +1215,9 @@ export default function DeviceLibrary() {
     if (selectedBrands.size > 0) source = source.filter((t) => t.manufacturer && selectedBrands.has(t.manufacturer));
     const types = new Set<string>();
     for (const t of source) for (const p of t.ports) types.add(p.signalType);
-    return [...types].sort((a, b) => (SIGNAL_LABELS[a as keyof typeof SIGNAL_LABELS] ?? a).localeCompare(SIGNAL_LABELS[b as keyof typeof SIGNAL_LABELS] ?? b));
-  }, [libraryTemplates, selectedCategories, selectedBrands]);
+    void registryVersion; // labels (the sort key) come from the registry
+    return [...types].sort((a, b) => signalLabel(a).localeCompare(signalLabel(b)));
+  }, [libraryTemplates, selectedCategories, selectedBrands, registryVersion]);
 
   const toggleCategory = useCallback((cat: string) => {
     setSelectedCategories((prev) => {
@@ -1605,7 +1611,7 @@ export default function DeviceLibrary() {
                     : "bg-white text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
                 }`}
               >
-                {SIGNAL_LABELS[st as keyof typeof SIGNAL_LABELS] ?? st}
+                {signalLabel(st)}
               </button>
             ))}
           </div>

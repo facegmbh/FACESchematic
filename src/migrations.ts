@@ -11,11 +11,13 @@
  */
 
 import { createDefaultLayout } from "./titleBlockLayout";
-import { DEFAULT_CONNECTOR, migrateLegacyConnectorTypes } from "./connectorTypes";
+import { migrateLegacyConnectorTypes } from "./connectorTypes";
 import { defaultStubPlacement } from "./stubPlacement";
 import { createDefaultDrawingBlock } from "./floorplan";
 import { getPortAbsolutePositions } from "./snapUtils";
+import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
+import { defaultConnector } from "./typeRegistry";
 
 export const CURRENT_SCHEMA_VERSION = 49;
 
@@ -101,13 +103,13 @@ const migrations: Record<number, Migration> = {
     return data;
   },
   10: (data) => {
-    // v10 → v11: add connectorType to all ports using DEFAULT_CONNECTOR[signalType]
+    // v10 → v11: add connectorType to all ports using defaultConnector(signalType)
     if (data.nodes) {
       for (const node of data.nodes) {
         if (node.type === "device" && node.data?.ports) {
           for (const port of node.data.ports) {
             if (!port.connectorType && port.signalType) {
-              port.connectorType = DEFAULT_CONNECTOR[port.signalType as keyof typeof DEFAULT_CONNECTOR] ?? "other";
+              port.connectorType = defaultConnector(port.signalType);
             }
           }
         }
@@ -119,7 +121,7 @@ const migrations: Record<number, Migration> = {
         if (tmpl.ports) {
           for (const port of tmpl.ports) {
             if (!port.connectorType && port.signalType) {
-              port.connectorType = DEFAULT_CONNECTOR[port.signalType as keyof typeof DEFAULT_CONNECTOR] ?? "other";
+              port.connectorType = defaultConnector(port.signalType);
             }
           }
         }
@@ -615,6 +617,9 @@ const migrations: Record<number, Migration> = {
     return data;
   },
   43: (data) => {
+    // FACE: upstream's own v43 → v44 (SchematicFile.customTypes, the definitions of the
+    // non-built-in types a drawing uses) is a no-op — the field is optional and purely
+    // additive — so FACE's numbering keeps going and needs no extra step for it.
     // v43 → v44: floorplan pages gain a movable drawing block (Plankopf) and free text
     // notes. Pages saved by the first floorplan build lack both — give them the
     // defaults so the renderer never meets an undefined block.
@@ -1095,6 +1100,15 @@ export function migrateSchematic(data: any): any {
       return n;
     });
     if (changed) data = { ...data, nodes };
+  }
+
+  // Version-independent: adopt a hand-edited legacy connection width (top-level
+  // `edge.strokeWidth`, or a non-default `edge.style.strokeWidth`) into
+  // `data.strokeWidth`, which is what the canvas and exports read (#415).
+  if (Array.isArray(data.edges)) {
+    const edges = data.edges.map(adoptLegacyStrokeWidth);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loosely-typed migration edge
+    if (edges.some((e: any, i: number) => e !== data.edges[i])) data = { ...data, edges };
   }
 
   // Version-independent invariant: `selected` is transient UI state. Saves now

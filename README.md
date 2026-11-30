@@ -16,7 +16,7 @@
   </a>
 </p>
 
-<p align="center"><sub><b>Individual supporters</b><br/>Sean Curtis · HI-T3C · Brandon Meyers</sub></p>
+<p align="center"><sub><b>Individual supporters</b><br/>Sean Curtis · HI-T3C · Brandon Meyers · Srdjan T</sub></p>
 
 ---
 
@@ -36,15 +36,15 @@ working offline.
 ### Canvas & connections
 
 - **Click-to-connect or drag-to-connect** — a preview line follows the cursor and
-  snaps to nearby valid ports, green for a valid target and red for an
-  incompatible signal type. Click a device body to auto-connect the first
-  compatible port.
+  snaps to nearby valid ports: green for a valid target, yellow when an adapter
+  will bridge the gap, and red with the reason when it can't connect. Click a
+  device body to auto-connect the first compatible port.
 - **Smart routing** — A\* pathfinding routes cables around devices with parallel
   nesting and line-jump arcs. Add waypoints by hand where the algorithm gets it
   wrong, or switch routing off entirely for lag-free editing on big drawings.
-- **[73 signal types](#signal-types)**, each color-coded and individually
-  restylable, with per-signal line styles and a customizable color palette saved
-  in the file.
+- **[82 signal types](#signal-types)**, each color-coded and individually
+  restylable, with per-signal line styles, per-connection line widths, and a
+  customizable color palette saved in the file.
 - **Adapters insert themselves** between incompatible ports, with gender
   awareness, direct-attach support, and barrels.
 - **Bundles** — select a group of connections and run them down one shared trunk
@@ -81,7 +81,7 @@ schematic, connections and all.
   detection, half-rack pairing, and auto-shelving for non-rack-mount gear
 - Front, rear, and side views — face plates with connectors, occupancy ghosts,
   and depth conflicts
-- **Face-plate editor** for connector positions, with 60+ connector types drawn
+- **Face-plate editor** for connector positions, with 78 connector types drawn
   at mm-accurate dimensions
 - Accessories: shelves, vent panels, blanks, drawers, cable managers, fans
 
@@ -174,30 +174,15 @@ reference](https://docs.easyschematic.live/api) for additional endpoints.
 
 ## Signal Types
 
-- **Auto-save** to browser localStorage
-- **Cloud storage** — create a free account to save up to 10 schematics to the cloud and access them from any browser
-- **New file template** — designate any cloud save as your new-file template; File → New loads it with all devices, title block, and settings pre-filled
-- **Sharing** — generate a shareable link for any cloud-saved schematic
-- **JSON import/export** with schema versioning and automatic migrations
-- **CSV cable schedule import** — import cable schedule spreadsheets to auto-generate schematics with device matching
-- **Print** — configurable paper size (Standard, ISO A0–A4, ANSI, Architectural, or custom dimensions), orientation, scale, title block
-- **PNG** — 4x resolution raster export
-- **SVG** — vector export
-- **Floorplan PDF** — every floorplan page at true paper size, underlay + symbols + legend + title block (File → Export → Export Floorplans)
-- **DXF** — AutoCAD R2000 (AC1015) export with canvas-faithful visuals and organized layer hierarchy (`EasySchematic-Devices`, `EasySchematic-Connections-SDI`, etc.) for Vectorworks, AutoCAD, and similar CAD tools
-- **Template import/export** — export and import user device templates as JSON
-- **Bulk device-template import** — import many templates at once from a JSON or CSV file (e.g. a vendor catalog dump) straight into your user-template library
-- **Google OAuth** — sign in with Google as an alternative to magic-link email
-- **Offline cloud cache** — cloud schematics cached to IndexedDB for offline access
-
-### Editing
-
-- **Undo/redo** — full history
-- **Copy/paste** with offset positioning
-- **Double-click device** to open device editor (label, type, ports, presets); **Ctrl+Enter** applies and closes from any field
-- **Double-click canvas** to quick-add a device via search dialog
-- **Preferences** — navigation mode (left drag: selection box or pan canvas), scroll wheel configuration, trackpad support with sensitivity sliders, label case display (UPPERCASE / lowercase / Capitalize), via Edit menu
-- **Right-click room** for context menu — edit properties (label, colors, border style) or lock/unlock the room
+SDI · HDMI · NDI · Dante · AVB · Analog Audio · Speaker-Level · AES · AES67 ·
+AES50 · MADI · DMX · Art-Net · sACN · USB · Ethernet · Fiber · DisplayPort ·
+HDBaseT · SRT · ST 2110 · Genlock · Word Clock · Timecode · Tally · GPIO ·
+Contact Closure · RS-422 · RS-485 · Serial · Thunderbolt · MIDI · S/PDIF · ADAT ·
+Ultranet · StageConnect · SoundGrid · BLU link · Cresnet · nLight · DALI · KNX ·
+Ajax Fibra/Jeweller · Telenot BUS-1/BUS-2/com2BUS/DSS2 · RF · Power
+(L1/L2/L3/N/G) · Custom — [82 in
+total](https://docs.easyschematic.live/device-template-schema), all color-coded
+and customizable.
 
 ## Getting Started
 
@@ -303,6 +288,9 @@ keyboard and mouse.
 | `Shift` + click | Toggle item in selection |
 | `Shift` + drag | Directional toggle selection |
 | Double-click device | Open device editor |
+| `Escape` (device editor) | Close the editor, asking first if there are unapplied changes |
+| `Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y` (device editor) | Undo / redo port and slot changes |
+| `Ctrl+Enter` (device editor) | Apply and close |
 | Double-click canvas | Quick-add device search |
 | Double-click room background | Quick-add device inside room |
 | Double-click rack label | Rename rack inline |

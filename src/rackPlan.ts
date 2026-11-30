@@ -7,7 +7,7 @@ import type {
   SignalType,
   SchematicPage,
 } from "./types";
-import { DEFAULT_SIGNAL_COLORS } from "./signalColors";
+import { signalColor } from "./typeRegistry";
 import { effectiveSignalType, resolvePortGender } from "./connectorTypes";
 import {
   computeCableSchedule,
@@ -136,7 +136,7 @@ function buildPorts(
       position: transformLabelNow(port.label || `${idx + 1}`),
       connectorType: port.connectorType,
       signalType: sig,
-      color: DEFAULT_SIGNAL_COLORS[sig] ?? DEFAULT_SIGNAL_COLORS.custom,
+      color: signalColor(sig),
       gender: g === "male" ? "M" : g === "female" ? "F" : EMPTY,
       ...conn,
     });

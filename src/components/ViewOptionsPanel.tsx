@@ -1,12 +1,11 @@
 import { useState, useMemo, useRef, useCallback } from "react";
 import { useT } from "../i18n";
-import { SIGNAL_LABELS, SIGNAL_COLORS, LINE_STYLE_DASHARRAY, SIGNAL_GROUPS, type SignalType, type LineStyle, type Port } from "../types";
+import { LINE_STYLE_DASHARRAY, type SignalType, type LineStyle, type Port } from "../types";
 import { useSchematicStore } from "../store";
 import { DEFAULT_SIGNAL_COLORS, loadSignalColors } from "../signalColors";
+import { isBuiltinSignal, signalColor, signalCssColor, signalGroups, signalLabel, signalsByLabel } from "../typeRegistry";
+import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 
-const ALL_SIGNAL_TYPES = (Object.keys(SIGNAL_LABELS) as SignalType[]).sort(
-  (a, b) => SIGNAL_LABELS[a].localeCompare(SIGNAL_LABELS[b]),
-);
 const LINE_STYLES: LineStyle[] = ["solid", "dashed", "dotted", "dash-dot"];
 const LINE_STYLE_TIPS: Record<LineStyle, string> = {
   solid: "Solid",
@@ -17,6 +16,7 @@ const LINE_STYLE_TIPS: Record<LineStyle, string> = {
 
 export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean; onClose?: () => void } = {}) {
   const t = useT();
+  const registryVersion = useTypeRegistryVersion(); // community signals join the lists once registered
   const [collapsed, setCollapsed] = useState(true);
   const hiddenSignalTypesStr = useSchematicStore((s) => s.hiddenSignalTypes);
   const hiddenPinSignalTypesStr = useSchematicStore((s) => s.hiddenPinSignalTypes);
@@ -74,12 +74,12 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
 
   const [showFullList, setShowFullList] = useState(false);
 
-  const displayedSignalTypes = useMemo(
-    () => showFullList
-      ? ALL_SIGNAL_TYPES
-      : ALL_SIGNAL_TYPES.filter((t) => usedSignalTypes.has(t)),
-    [showFullList, usedSignalTypes],
-  );
+  const displayedSignalTypes = useMemo(() => {
+    void registryVersion; // signalsByLabel() is module state; the version is what changed
+    return showFullList
+      ? signalsByLabel()
+      : signalsByLabel().filter((t) => usedSignalTypes.has(t));
+  }, [showFullList, usedSignalTypes, registryVersion]);
 
   const hiddenSet = useMemo(
     () => (hiddenSignalTypesStr ? new Set(hiddenSignalTypesStr.split(",")) : new Set<string>()),
@@ -96,9 +96,9 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
   // Discipline group toggles — each group scoped to the currently displayed
   // signal types so the buttons match the list shown below.
   const displayedSet = useMemo(() => new Set(displayedSignalTypes), [displayedSignalTypes]);
-  const signalGroups = useMemo(
+  const groupToggles = useMemo(
     () =>
-      (Object.entries(SIGNAL_GROUPS) as [string, SignalType[]][])
+      Object.entries(signalGroups())
         .map(([label, types]) => ({
           label,
           types: types.filter((t) => displayedSet.has(t)),
@@ -140,7 +140,7 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
     colorTargetRef.current = type;
     // Get current computed color for this signal type
     const computed = getComputedStyle(document.documentElement).getPropertyValue(`--color-${type}`).trim();
-    colorInputRef.current.value = computed || DEFAULT_SIGNAL_COLORS[type];
+    colorInputRef.current.value = computed || signalColor(type);
     colorInputRef.current.click();
   }, []);
 
@@ -257,22 +257,22 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
                 {t("Reset")}
               </button>
             )}
-            {hasCustomizations && usedSignalTypes.size < ALL_SIGNAL_TYPES.length && (
+            {hasCustomizations && usedSignalTypes.size < signalsByLabel().length && (
               <span className="text-[var(--color-text-muted)] text-[8px]">|</span>
             )}
-            {usedSignalTypes.size < ALL_SIGNAL_TYPES.length && (
+            {usedSignalTypes.size < signalsByLabel().length && (
               <button
                 onClick={() => setShowFullList((v) => !v)}
                 className="text-[10px] text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
               >
-                {showFullList ? t("Used only") : t("All ({n})", { n: ALL_SIGNAL_TYPES.length })}
+                {showFullList ? t("Used only") : t("All ({n})", { n: signalsByLabel().length })}
               </button>
             )}
           </div>
         </div>
-        {signalGroups.length > 0 && (
+        {groupToggles.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-1.5 px-0.5">
-            {signalGroups.map((g) => (
+            {groupToggles.map((g) => (
               <button
                 key={g.label}
                 onClick={() => toggleSignalGroup(g.types)}
@@ -318,7 +318,7 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
                     <path
                       d="M1 5 L5 5 L9 5 L13 5"
                       fill="none"
-                      stroke={wireHidden ? "var(--color-text-muted)" : SIGNAL_COLORS[type]}
+                      stroke={wireHidden ? "var(--color-text-muted)" : signalCssColor(type)}
                       strokeWidth="2"
                       strokeLinecap="round"
                       opacity={wireHidden ? 0.3 : 1}
@@ -334,21 +334,31 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
                   <svg width="12" height="12" viewBox="0 0 12 12" className="block">
                     <rect
                       x="2" y="2" width="8" height="8" rx="1.5"
-                      fill={pinHidden ? "none" : SIGNAL_COLORS[type]}
-                      stroke={pinHidden ? "var(--color-text-muted)" : SIGNAL_COLORS[type]}
+                      fill={pinHidden ? "none" : signalCssColor(type)}
+                      stroke={pinHidden ? "var(--color-text-muted)" : signalCssColor(type)}
                       strokeWidth="1.5"
                       opacity={pinHidden ? 0.3 : 1}
                     />
                   </svg>
                 </button>
-                <button
-                  className="w-2.5 h-2.5 rounded-full shrink-0 cursor-pointer border border-transparent hover:border-[var(--color-text-muted)] transition-colors"
-                  style={{ background: SIGNAL_COLORS[type] }}
-                  onClick={(e) => handleColorClick(type, e)}
-                  title={t("Change color")}
-                />
+                {isBuiltinSignal(type) ? (
+                  <button
+                    className="w-2.5 h-2.5 rounded-full shrink-0 cursor-pointer border border-transparent hover:border-[var(--color-text-muted)] transition-colors"
+                    style={{ background: signalCssColor(type) }}
+                    onClick={(e) => handleColorClick(type, e)}
+                    title={t("Change color")}
+                  />
+                ) : (
+                  // Colour overrides ride the built-ins' --color-* variables; a community
+                  // signal's colour is a literal set on the devices site, so it isn't overridable.
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-transparent"
+                    style={{ background: signalCssColor(type) }}
+                    title={t("Community signal: its colour is set on the devices site")}
+                  />
+                )}
                 <span className="text-xs text-[var(--color-text)] flex-1 truncate">
-                  {t(SIGNAL_LABELS[type])}
+                  {t(signalLabel(type))}
                 </span>
                 <button
                   className="shrink-0 cursor-pointer rounded hover:bg-[var(--color-surface)] p-0.5 transition-colors"
@@ -358,7 +368,7 @@ export default function ViewOptionsPanel({ mobile, onClose }: { mobile?: boolean
                   <svg width="16" height="6" className="block">
                     <line
                       x1="0" y1="3" x2="16" y2="3"
-                      stroke={SIGNAL_COLORS[type]}
+                      stroke={signalCssColor(type)}
                       strokeWidth="2"
                       strokeDasharray={LINE_STYLE_DASHARRAY[ls] ?? "none"}
                     />

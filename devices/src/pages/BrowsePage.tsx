@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { SIGNAL_LABELS } from "../../../src/types";
-import type { SignalType } from "../../../src/types";
 import { loadTemplateSummaries } from "../api";
 import type { TemplateSummary } from "../api";
 import SearchBar from "../components/SearchBar";
 import CategoryFilter from "../components/CategoryFilter";
 import DeviceCard from "../components/DeviceCard";
 import OfflineBanner from "../components/OfflineBanner";
+import { signalLabel } from "../../../src/typeRegistry";
+import { useCommunityTypes } from "../hooks/useCommunityTypes";
 
 function SkeletonCard() {
   return (
@@ -32,6 +32,7 @@ export default function BrowsePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
+  const typesVersion = useCommunityTypes(); // community signal labels resolve once /types lands
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
@@ -75,24 +76,25 @@ export default function BrowsePage() {
 
   // Cross-filtered: signals narrowed by selected categories + brands
   const signalTypeList = useMemo(() => {
+    void typesVersion; // labels below come from the registry, which /types updates
     let source = templates;
     if (selectedCategories.size > 0) source = source.filter((t) => t.category && selectedCategories.has(t.category));
     if (selectedBrands.size > 0) source = source.filter((t) => t.manufacturer && selectedBrands.has(t.manufacturer));
     const types = new Set<string>();
     for (const t of source) for (const st of t.signalTypes) types.add(st);
-    return [...types].sort((a, b) => (SIGNAL_LABELS[a as SignalType] ?? a).localeCompare(SIGNAL_LABELS[b as SignalType] ?? b));
-  }, [templates, selectedCategories, selectedBrands]);
+    return [...types].sort((a, b) => signalLabel(a).localeCompare(signalLabel(b)));
+  }, [templates, selectedCategories, selectedBrands, typesVersion]);
 
   // Map signal type values to labels for CategoryFilter display
   const signalLabelMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const st of signalTypeList) map.set(SIGNAL_LABELS[st as SignalType] ?? st, st);
+    for (const st of signalTypeList) map.set(signalLabel(st), st);
     return map;
   }, [signalTypeList]);
-  const signalLabels = useMemo(() => signalTypeList.map((st) => SIGNAL_LABELS[st as SignalType] ?? st), [signalTypeList]);
+  const signalLabels = useMemo(() => signalTypeList.map((st) => signalLabel(st)), [signalTypeList]);
   const selectedSignalLabels = useMemo(() => {
     const labels = new Set<string>();
-    for (const st of selectedSignalTypes) labels.add(SIGNAL_LABELS[st as SignalType] ?? st);
+    for (const st of selectedSignalTypes) labels.add(signalLabel(st));
     return labels;
   }, [selectedSignalTypes]);
   const onSignalLabelChange = (labels: Set<string>) => {
@@ -123,7 +125,7 @@ export default function BrowsePage() {
     if (search.trim()) {
       const q = search.toLowerCase();
       result = result.filter((t) => {
-        const signalLabels = t.signalTypes.map((s) => SIGNAL_LABELS[s]?.toLowerCase() ?? "");
+        const signalLabels = t.signalTypes.map((s) => signalLabel(s).toLowerCase());
         return (
           t.label.toLowerCase().includes(q) ||
           t.deviceType.toLowerCase().includes(q) ||

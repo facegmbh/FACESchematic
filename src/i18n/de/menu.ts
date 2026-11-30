@@ -135,7 +135,7 @@ export const DE_MENU: Record<string, string> = {
     "Werkzeug für AV-Signalflusspläne in Broadcast, Live-Produktion und AV-Integration",
   "{n}+ bundled device templates": "{n}+ mitgelieferte Gerätevorlagen",
   "2,000+ in the community library": "2.000+ in der Community-Bibliothek",
-  "68 signal types": "68 Signalarten",
+  "82 signal types": "82 Signalarten",
   "Website": "Website",
   "Docs": "Doku",
   "GitHub": "GitHub",
@@ -201,4 +201,9 @@ export const DE_MENU: Record<string, string> = {
     "{name} hat diese Zeichnung am {when} gespeichert, nachdem du sie geöffnet hast. Diesen Stand überschreiben, oder beide behalten und deinen unter neuem Namen speichern?",
   "Someone": "Jemand",
   "Overwrite anyway": "Trotzdem überschreiben",
+
+  // ─── Upstream merge: device archive with custom types ──────
+  "1 custom type": "1 eigener Typ",
+  "{n} custom types": "{n} eigene Typen",
+  "No custom device templates or custom types to export.": "Keine eigenen Gerätevorlagen oder eigenen Typen zum Exportieren vorhanden.",
 };
