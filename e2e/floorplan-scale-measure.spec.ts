@@ -122,7 +122,7 @@ test("floorplan: the measuring tool catches wall corners, and Alt lets go", asyn
   await page.mouse.click(x1, y);
   await page.mouse.click(x2, y);
   await page.keyboard.press("Enter");
-  await expect(page.getByText(/Walls \(1\)/)).toBeVisible();
+  await expect(page.getByTestId("wall-properties")).toBeVisible();
 
   await page.getByTestId("floorplan-tool-measure").click();
   const value = page.getByTestId("floorplan-measure-value");

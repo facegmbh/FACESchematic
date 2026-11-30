@@ -21,7 +21,7 @@ import { symbolLibraryName } from "../symbolLibrary";
 import SymbolLibraryPicker from "./SymbolLibraryPicker";
 import FloorplanProjectionPanel from "./FloorplanProjectionPanel";
 import FloorplanDisplayPanel from "./FloorplanDisplayPanel";
-import { useFloorplanPanelTab } from "../floorplanPanelTab";
+import { FLOORPLAN_PANEL_TABS, tabForSelection, useFloorplanPanelTab, type FloorplanPanelTab } from "../floorplanPanelTab";
 import MicCoverageRows from "./MicCoverageRows";
 import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCoverage, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
@@ -31,7 +31,7 @@ import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
 import { useT } from "../i18n";
 import HelpTip from "./HelpTip";
-import { PanelResizeHandle, usePanelWidth } from "./PanelResizeHandle";
+import { PanelResizeHandle, PanelSplitHandle, usePanelHeight, usePanelWidth } from "./PanelResizeHandle";
 
 interface Props {
   page: FloorplanPage;
@@ -64,12 +64,11 @@ function StatusBadge({ status, title }: { status: LoadStatus; title?: string }) 
   );
 }
 
-/** Right panel of a floorplan page — everything about what a symbol is and how the sheet
- *  reads. Selecting a symbol (on the sheet or in the left list) opens its properties at the
- *  top: its number, which group it belongs to, how that group's symbol looks, which way it
- *  faces, where its label sits. Below that sit the symbol groups, the numbering, the
- *  amplifier lines, the legend box, the drawing block (Plankopf), erased areas and notes.
- *  Mirrors the schematic's view-options panel: theme surface, collapsible sections, folds
+/** Right panel of a floorplan page, laid out like a CAD program's: the layers (symbol
+ *  groups) pinned at the top, and below them three tabs — Properties (the selection, or the
+ *  active layer when nothing is selected), Planning (execution plan, walls, Wi-Fi,
+ *  materials, coverage areas) and Sheet (numbering, amplifier lines, legend box, drawing
+ *  block, erased areas, notes). Selecting something on the sheet turns to its tab. Folds
  *  to a rail. */
 /** Does this symbol have a picture to plan — and is it a projector's or a display's? A
  *  projection that already exists decides; otherwise the device type and the symbol's shape. */
@@ -149,13 +148,19 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const [collapsed, setCollapsed] = useState(false);
   const tab = useFloorplanPanelTab((s) => s.tab);
   const setTab = useFloorplanPanelTab((s) => s.setTab);
-  // Selecting a coverage area or a wall on the sheet is a question about planning: turn
-  // the panel to where its settings are.
-  const selectedPlanningId = selection.kind === "coverage" || selection.kind === "wall" ? `${selection.kind}:${selection.id}` : null;
+  // Selecting something on the sheet turns the panel to where it is set: its properties,
+  // or the sheet tab for the legend box and the drawing block. Each new selection turns it
+  // once; a tab the planner picks afterwards stays.
+  const selectionKey = selection.kind === "symbols" ? `symbols:${selection.ids.join(",")}` : "id" in selection ? `${selection.kind}:${selection.id}` : selection.kind;
+  const selectionTab = tabForSelection(selection.kind);
   useEffect(() => {
-    if (selectedPlanningId) setTab("planning");
-  }, [selectedPlanningId, setTab]);
-  const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
+    if (selectionTab) setTab(selectionTab);
+  }, [selectionKey, selectionTab, setTab]);
+  // "Edit symbol…" opens the layer's settings under a selected symbol; a new selection closes them.
+  const [groupEditorOpen, setGroupEditorOpen] = useState(false);
+  useEffect(() => setGroupEditorOpen(false), [selectionKey]);
+  // How much of the panel the pinned layers may take before they scroll on their own.
+  const [layersHeight, setLayersHeight, resetLayersHeight] = usePanelHeight("faceschematic.floorplanLayersHeight", 180);
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const imageTargetGroupRef = useRef<string | null>(null);
@@ -173,10 +178,17 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     return m;
   }, [page.symbols]);
 
+  /** A click on a layer: place on it from now on, and show its settings — which means
+   *  letting go of whatever was selected, since Properties shows the selection first. */
+  const pickLayer = (groupId: string) => {
+    onActiveGroupChange(groupId);
+    if (selection.kind !== "none") onSelectionChange({ kind: "none" });
+    setTab("properties");
+  };
+
   const handleAddGroup = () => {
     const id = addFloorplanGroup(page.id, {});
-    onActiveGroupChange(id);
-    setExpandedGroupId(id);
+    pickLayer(id);
   };
 
   const handleImagePicked = async (file: File | undefined) => {
@@ -214,7 +226,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         <button
           onClick={() => setCollapsed(false)}
           className="py-3 cursor-pointer hover:bg-[var(--color-surface-hover)] w-full flex justify-center transition-colors"
-          title={t("Plan options — lines, legend, drawing block, notes")}
+          title={t("Layers and properties")}
         >
           <svg viewBox="0 0 16 16" className="w-4 h-4 text-[var(--color-text-muted)]" fill="none" stroke="currentColor" strokeWidth={2}>
             <path d="M10 3l-5 5 5 5" />
@@ -224,7 +236,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           className="text-[10px] uppercase tracking-widest text-[var(--color-text-muted)] mt-2 select-none"
           style={{ writingMode: "vertical-rl" }}
         >
-          {t("Plan options")}
+          {t("Layers and properties")}
         </div>
       </div>
     );
@@ -559,453 +571,164 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     );
   };
 
-  return (
-    <div className="relative shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" style={{ width }} data-print-hide>
-      <PanelResizeHandle side="right" width={width} onWidth={setWidth} onReset={resetWidth} />
-      {/* Header */}
-      <div className="px-3 py-2 border-b border-[var(--color-border)] flex items-center justify-between">
-        <div className="flex items-center gap-0.5" role="tablist">
-          {([["options", t("Plan options")], ["planning", t("Planning")]] as const).map(([id, name]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={tab === id}
-              data-testid={`panel-tab-${id}`}
-              onClick={() => setTab(id)}
-              className={`px-1.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors ${tab === id ? "bg-emerald-500/15 text-[var(--color-text-heading)]" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={() => setCollapsed(true)}
-          className="cursor-pointer hover:bg-[var(--color-surface-hover)] rounded p-0.5 transition-colors"
-          title={t("Collapse")}
-        >
-          <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 text-[var(--color-text-muted)]" fill="none" stroke="currentColor" strokeWidth={2}>
-            <path d="M6 3l5 5-5 5" />
-          </svg>
-        </button>
-      </div>
 
-      {/* Up and down only: nothing in the panel may push it sideways (reported 30.11.2026). */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
-      {/* ── Selected symbol ───────────────────────────────────────── */}
-      {selectedSymbols.length > 0 && (() => {
-        const first = selectedSymbols[0];
-        const ids = selectedSymbols.map((sym) => sym.id);
-        const group = page.groups.find((g) => g.id === first.groupId);
-        const many = selectedSymbols.length > 1;
-        const lineIds = first.lineNo ? page.symbols.filter((s) => (s.lineNo ?? "") === (first.lineNo ?? "")).map((s) => s.id) : [];
-        const groupIds = page.symbols.filter((s) => s.groupId === first.groupId).map((s) => s.id);
-        const device = first.deviceNodeId ? nodes.find((n) => n.id === first.deviceNodeId) : undefined;
-        const patchAll = (patch: Parameters<typeof updateFloorplanSymbols>[2]) => updateFloorplanSymbols(page.id, ids, patch);
-        const turn = first.rotationDeg ?? 0;
-        const labelTurn = first.labelRotationDeg ?? 0;
-        const arrows: Record<LabelPosition, string> = { nw: "\u2196", n: "\u2191", ne: "\u2197", w: "\u2190", e: "\u2192", sw: "\u2199", s: "\u2193", se: "\u2198" };
-        return (
-          <details className="border-b-2 border-emerald-400/60 bg-emerald-500/5" open>
-            <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-              {many ? t("{n} symbols selected", { n: selectedSymbols.length }) : t("Selected symbol")}
-            </summary>
-            <div className="px-2 pb-3 flex flex-col gap-1.5">
-              {/* What it is */}
-              <div className="flex items-center gap-2">
-                {group && <FloorplanSymbolSvg group={group} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
-                <div className="min-w-0">
-                  <div className="font-semibold text-[var(--color-text)] truncate">{many ? `${first.label} \u2026` : first.label}</div>
-                  <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
-                    {device ? (device.data as DeviceData).label : t("no device linked")}
-                  </div>
-                </div>
-              </div>
-
-              {!many && (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Number")}</span>
-                  <input
-                    className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={first.label}
-                    onChange={(e) => updateFloorplanSymbol(page.id, first.id, { label: e.target.value })}
-                    title={t("The number printed next to the symbol")}
-                  />
-                </label>
-              )}
-
-              {/* Which group it belongs to — this is what changes the symbol */}
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("The group decides how the symbol is drawn and which legend row it belongs to. Moving it here changes the symbol.")}>
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Group")}</span>
-                <select
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={many && new Set(selectedSymbols.map((s) => s.groupId)).size > 1 ? "" : first.groupId}
-                  onChange={(e) => { if (e.target.value) patchAll({ groupId: e.target.value }); }}
+  /** One cover over the underlay: lock, turn, fade. In the sheet tab's list, and on its own
+   *  under Properties while it is selected. */
+  const renderMaskCard = (m: FloorplanPage["masks"][number], i: number) => (
+            <div key={m.id} className="border border-[var(--color-border)] rounded px-1.5 py-1 flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[var(--color-text)]">
+                <span>{t("Cover {n}", { n: i + 1 })} · {Math.round(m.sizeMm.w)} × {Math.round(m.sizeMm.h)} mm</span>
+                <button
+                  className={`px-1 shrink-0 ${m.locked ? "text-emerald-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+                  onClick={() => updateFloorplanMask(page.id, m.id, { locked: m.locked ? undefined : true })}
+                  title={m.locked ? t("Locked — click to let it be dragged again") : t("Lock it so placing symbols cannot nudge it")}
                 >
-                  {many && new Set(selectedSymbols.map((s) => s.groupId)).size > 1 && <option value="">{t("— mixed —")}</option>}
-                  {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
-                </select>
-              </label>
-
-              {selectedSymbols.some(numbersPerLine) && (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>
-                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Line")}</span>
-                  <input
-                    className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={first.lineNo ?? ""}
-                    placeholder={t("e.g. 4")}
-                    onChange={(e) => patchAll({ lineNo: e.target.value || undefined })}
-                  />
-                </label>
-              )}
-
-              {/* Which way it faces */}
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - rotateStep })} title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}>⟲</button>
+                  {m.locked ? "🔒" : "🔓"}
+                </button>
+                <button className="px-1 text-[var(--color-text-muted)] hover:text-red-600" onClick={() => removeFloorplanMask(page.id, m.id)} title={t("Remove cover")}>✕</button>
+              </div>
+              <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                <span className="shrink-0" style={{ fontSize: 10 }}>{t("Turn")}</span>
+                <button
+                  className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) - rotateStep })}
+                  title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}
+                >
+                  ⟲
+                </button>
                 <input
                   type="number"
-                  step={rotateStep}
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={turn}
-                  onChange={(e) => patchAll({ rotationDeg: Number(e.target.value) || 0 })}
-                  title={t("Symbol rotation in degrees clockwise")}
+                  step={5}
+                  className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={m.rotationDeg ?? 0}
+                  onChange={(e) => updateFloorplanMask(page.id, m.id, { rotationDeg: Number(e.target.value) || 0 })}
+                  title={t("Rotation in degrees clockwise — an architect's title block is not always square to the sheet. Resize the cover before turning it: the corner handle measures in the cover's unturned frame.")}
                 />
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + rotateStep })} title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}>⟳</button>
-              </label>
-              {/* The step R, Shift+R and the buttons above turn by — per plan. */}
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.")}>
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn step")}</span>
+                <button
+                  className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) + rotateStep })}
+                  title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}
+                >
+                  ⟳
+                </button>
+                <span style={{ fontSize: 10 }}>°</span>
+              </div>
+              <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Below 1 the cover fades what is underneath instead of erasing it — a way to quiet the architect's linework without losing it.")}>
+                <span className="shrink-0" style={{ fontSize: 10 }}>{t("Opacity")}</span>
                 <input
-                  type="number"
-                  min={MIN_ROTATE_STEP_DEG}
-                  max={MAX_ROTATE_STEP_DEG}
-                  step={1}
-                  className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={rotateStep}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (e.target.value !== "" && Number.isFinite(v)) updateFloorplanPage(page.id, { rotateStepDeg: clampRotateStep(v) });
-                  }}
-                  data-rotate-step
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={m.opacity ?? 1}
+                  onChange={(e) => updateFloorplanMask(page.id, m.id, { opacity: Number(e.target.value) })}
+                  className="flex-1 min-w-0"
                 />
-                <span>°</span>
+                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round((m.opacity ?? 1) * 100)}%</span>
               </label>
-
-              {/* Where the number sits */}
-              <div className="flex items-start gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-[5.25rem] leading-tight pt-1">{t("Label")}</span>
-                <div className="grid grid-cols-3 gap-0.5">
-                  {LABEL_POSITIONS.map((pos, i) => (
-                    <button
-                      key={pos}
-                      className="w-6 h-5 rounded text-[var(--color-text)] hover:bg-emerald-500/20 hover:text-emerald-700 cursor-pointer"
-                      style={i === 4 ? { gridColumnStart: 3 } : undefined}
-                      onClick={() => patchAll(labelPlacementFor(pos, page.symbolSizeMm, page.labelSizeMm))}
-                      title={t("Put the number {dir} of the symbol", { dir: pos.toUpperCase() })}
-                    >
-                      {arrows[pos]}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-col gap-1">
-                  <input
-                    type="number"
-                    step={5}
-                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={labelTurn}
-                    onChange={(e) => patchAll({ labelRotationDeg: Number(e.target.value) || 0 })}
-                    title={t("Number rotation in degrees (clockwise)")}
-                  />
-                  <button
-                    className="px-1 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                    onClick={() => patchAll({ labelRotationDeg: 0, rotationDeg: 0, labelOffsetMm: undefined, labelAlign: undefined })}
-                    title={t("Reset the turn and the number placement")}
-                  >
-                    ↺
-                  </button>
-                </div>
-              </div>
-
-              {(lineIds.length > 1 || groupIds.length > 1) && (
-                <div className="flex items-center gap-1 text-[var(--color-text-muted)]">
-                  <span className="shrink-0">{t("Apply to")}</span>
-                  {lineIds.length > 1 && (
-                    <button
-                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                      onClick={() => updateFloorplanSymbols(page.id, lineIds, { labelOffsetMm: first.labelOffsetMm, labelAlign: first.labelAlign, labelRotationDeg: first.labelRotationDeg, rotationDeg: first.rotationDeg })}
-                      title={t("Copy this turn and number placement to every symbol on line {line}", { line: first.lineNo ?? "" })}
-                    >
-                      {t("line")} {first.lineNo}
-                    </button>
-                  )}
-                  {groupIds.length > 1 && (
-                    <button
-                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                      onClick={() => updateFloorplanSymbols(page.id, groupIds, { labelOffsetMm: first.labelOffsetMm, labelAlign: first.labelAlign, labelRotationDeg: first.labelRotationDeg, rotationDeg: first.rotationDeg })}
-                      title={t("Copy this turn and number placement to every symbol of the group")}
-                    >
-                      {t("group")}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {!many && (
-                <textarea
-                  className="w-full border border-[var(--color-border)] rounded px-1.5 py-1 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 resize-y"
-                  rows={2}
-                  value={first.notes ?? ""}
-                  placeholder={t("Note for this symbol (appears in the plan schedule)")}
-                  onChange={(e) => updateFloorplanSymbol(page.id, first.id, { notes: e.target.value || undefined })}
-                  data-allow-scroll
-                />
-              )}
-
-              {group?.hidden && (
-                <div className="flex items-center gap-1.5 rounded border border-amber-400 bg-amber-500/10 px-1.5 py-1 text-amber-700">
-                  <span className="flex-1">{t("Its layer is switched off.")}</span>
-                  <button
-                    className="px-1 rounded border border-amber-400 hover:bg-amber-500/20"
-                    onClick={() => updateFloorplanGroup(page.id, group.id, { hidden: undefined })}
-                    title={t("Draw this group again")}
-                  >
-                    {t("Show")}
-                  </button>
-                </div>
-              )}
-
-              <div className="flex items-center gap-1">
-                {group && (
-                  <button
-                    className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
-                    onClick={() => { onActiveGroupChange(group.id); setExpandedGroupId(group.id); }}
-                    title={t("Open this group below to change the shape, the color or the uploaded picture — that applies to every symbol of the group")}
-                  >
-                    {t("Edit symbol…")}
-                  </button>
-                )}
-                {(() => {
-                  // Pressing this a second time has to open the area that is already there,
-                  // not stack another one on top of it — two wedges on one device look like
-                  // a rotation that did not take, because the one underneath keeps its own
-                  // angle. Adding a second area stays possible from the right-click menu.
-                  const existing = selectedSymbols
-                    .map((sym) => (page.coverages ?? []).find((c) => c.symbolId === sym.id))
-                    .filter((c): c is NonNullable<typeof c> => Boolean(c));
-                  const allCovered = existing.length === selectedSymbols.length;
-                  // A device that has its area shows it right below — nothing to open.
-                  if (allCovered) return null;
-                  return (
-                    <button
-                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-sky-400 hover:text-sky-700"
-                      onClick={() => {
-                        // One area per device that has none yet, anchored to it and filed
-                        // under its own group so it switches with that layer. Aimed by the
-                        // device from the start — the offset is 0.
-                        for (const sym of selectedSymbols) {
-                          if ((page.coverages ?? []).some((c) => c.symbolId === sym.id)) continue;
-                          // A camera arrives with a lens that computes its own reach, an
-                          // access point with a circle at its own radio's reach, and a
-                          // detector with metres to type.
-                          const dev = sym.deviceNodeId ? nodes.find((n) => n.id === sym.deviceNodeId) : undefined;
-                          const devData = dev?.data as DeviceData | undefined;
-                          const tpl = devData?.templateId ? lookupTemplate(devData.templateId, customTemplates) : undefined;
-                          const cfgHm = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };
-                          addFloorplanCoverage(page.id, {
-                            ...defaultCoverageForDevice(devData?.deviceType, {
-                              rangeM: tpl?.wifi ? planningRadiusM(tpl.wifi, cfgHm.band, cfgHm.pathLossExponent) : undefined,
-                              mount: tpl?.wifi?.mount,
-                              mic: micCoverageSpecFor(tpl ?? devData),
-                              detection: tpl?.detection,
-                            }),
-                            symbolId: sym.id,
-                            groupId: sym.groupId,
-                            positionMm: { ...sym.positionMm },
-                          });
-                        }
-                        // The device stays selected: its new area appears below, set right there.
-                      }}
-                      title={t("Draw what this device covers — a camera's field of view, a detector's reach. It follows the device and turns with it.")}
-                    >
-                      ◔ {t("Coverage")}
-                    </button>
-                  );
-                })()}
-                <div className="flex-1" />
-                <button
-                  className="px-1.5 py-0.5 rounded text-red-500 hover:bg-red-500/10 hover:text-red-700"
-                  onClick={() => {
-                    for (const id of ids) removeFloorplanSymbol(page.id, id);
-                    onSelectionChange({ kind: "none" });
-                  }}
-                  title={t("Remove from the plan")}
-                >
-                  {t("Delete")}
-                </button>
-              </div>
-
-              {/* True size was asked for, but this device cannot be drawn that way. */}
-              {!many && group?.trueSize && !footprintSidesMm(group, device?.data as DeviceData | undefined)
-                && !(page.projections ?? []).some((pr) => pr.symbolId === first.id && pr.kind === "display") && (
-                <div className="px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800" data-testid="symbol-footprint-missing">
-                  {device
-                    ? (group.footprint === "height"
-                      ? t("Not in true size: the device has no width and height. Enter them in the device editor.")
-                      : t("Not in true size: the device has no width and depth. Enter them in the device editor."))
-                    : t("Not in true size: no device is linked to this symbol.")}
-                </div>
-              )}
-              {/* Projector or display: its planning lives on the other tab. */}
-              {!many && plansPicture(page, first, group, device?.data as DeviceData | undefined) && (
-                <button
-                  className="self-start px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-cyan-500 hover:text-cyan-700"
-                  data-testid="symbol-open-planning"
-                  onClick={() => setTab("planning")}
-                  title={t("Picture size, distance, brightness and viewing distances are on the Planning tab")}
-                >
-                  {t("Plan the picture")} →
-                </button>
-              )}
-              {/* What the device sees, set on the device it belongs to. */}
-              {!many && (page.coverages ?? []).filter((c) => c.symbolId === first.id).map((c) => (
-                <div key={c.id} className="-mx-2" data-testid="symbol-coverage">{renderCoverageEditor(c, true)}</div>
-              ))}
             </div>
-          </details>
-        );
-      })()}
-      </div>
+  );
 
-      {/* ── Planning for the selected projector or display ────────── */}
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* One plan, two prints: the planning plan shows how the positions were found, the
-          execution plan only what gets built. */}
-      <div className="px-2 py-2 border-b border-[var(--color-border)]">
-        <label className="flex items-center gap-1 text-[var(--color-text)] cursor-pointer"
-          title={t("Takes everything that only serves planning off the sheet and the export: cones, audience areas and heatmaps, the Wi-Fi heatmap, coverage areas and their colour keys. Symbols, pictures and walls stay. Nothing is deleted — untick to get the planning plan back.")}>
-          <input
-            type="checkbox"
-            data-testid="plan-execution"
-            checked={Boolean(page.hidePlanning)}
-            onChange={(e) => updateFloorplanPage(page.id, { hidePlanning: e.target.checked || undefined })}
-          />
-          {t("Execution plan — hide the planning")}
-        </label>
-      </div>
-      {selectedSymbols.length === 1 && (() => {
-        const first = selectedSymbols[0];
-        const group = page.groups.find((g) => g.id === first.groupId);
-        const device = first.deviceNodeId ? nodes.find((n) => n.id === first.deviceNodeId) : undefined;
-        const kind = plansPicture(page, first, group, device?.data as DeviceData | undefined);
-        if (!kind) return null;
-        return (
-          <div className="px-2 pb-2 border-b-2 border-cyan-500/60 bg-cyan-500/5" data-testid="planning-selected">
-            <div className="pt-2 text-[var(--color-text)] font-semibold truncate">{first.label} · {group?.label}</div>
-            {kind === "projector"
-              ? <FloorplanProjectionPanel page={page} symbol={first} device={device?.data as DeviceData | undefined} />
-              : <FloorplanDisplayPanel page={page} symbol={first} />}
-          </div>
-        );
-      })()}
-      {!(selectedSymbols.length === 1 && plansPicture(page, selectedSymbols[0], page.groups.find((g) => g.id === selectedSymbols[0].groupId), (selectedSymbols[0].deviceNodeId ? nodes.find((n) => n.id === selectedSymbols[0].deviceNodeId)?.data : undefined) as DeviceData | undefined)) && selection.kind !== "coverage" && (
-        <p className="px-2 py-2 text-[var(--color-text-muted)] leading-snug" data-testid="planning-hint">
-          {t("Select a projector, a display or a coverage area on the plan to plan it here.")}
-        </p>
-      )}
-      </div>
-
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* ── Selected coverage area ────────────────────────────────── */}
-      {selection.kind === "coverage" && (() => {
-        const coverage = (page.coverages ?? []).find((c) => c.id === selection.id);
-        return coverage ? renderCoverageEditor(coverage) : null;
-      })()}
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
-      {/* ── Symbol groups ─────────────────────────────────────────── */}
-      <details className="border-t border-[var(--color-border)]" open>
-        <summary className="px-2 pt-2 pb-1 flex items-center justify-between font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-        <span className="flex items-center gap-1">
-          {t("Symbol Groups")}
-          <HelpTip>{t("A group is one legend row — a color, a shape and the model it stands for. Add one, then drag devices onto the plan.")}</HelpTip>
-        </span>
-        <button
-          className="px-1.5 py-0.5 rounded text-emerald-700 hover:bg-emerald-500/100/10 border border-transparent hover:border-emerald-200"
-          onClick={(e) => { e.preventDefault(); handleAddGroup(); }}
-          title={t("Add a symbol group")}
-        >
-          + {t("Add")}
-        </button>
-        </summary>
-
-      {page.groups.length === 0 && (
-        <p className="px-2 pb-2 text-[var(--color-text-muted)] leading-relaxed">{t("No groups yet.")}</p>
-      )}
-
-      <div className="px-1">
-        {page.groups.map((group) => {
-          const isActive = group.id === activeGroupId;
-          const isExpanded = group.id === expandedGroupId;
-          return (
-            <div
-              key={group.id}
-              className={`mb-1 rounded border ${isActive ? "border-emerald-400 bg-emerald-500/10" : "border-[var(--color-border)] bg-[var(--color-bg)]"}`}
-            >
-              <div className="flex items-center gap-1.5 px-1.5 py-1">
-                {renamingGroupId === group.id ? (
-                  <input
-                    autoFocus
-                    className="flex-1 min-w-0 border border-emerald-400 rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none"
-                    defaultValue={group.label}
-                    onFocus={(e) => e.currentTarget.select()}
-                    onBlur={(e) => {
-                      const next = e.currentTarget.value.trim();
-                      if (next && next !== group.label) updateFloorplanGroup(page.id, group.id, { label: next });
-                      setRenamingGroupId(null);
-                    }}
-                    onKeyDown={(e) => {
-                      e.stopPropagation();
-                      if (e.key === "Enter") e.currentTarget.blur();
-                      if (e.key === "Escape") { e.currentTarget.value = group.label; e.currentTarget.blur(); }
-                    }}
-                  />
-                ) : (
-                  <button
-                    className="flex items-center gap-1.5 flex-1 min-w-0 text-left"
-                    onClick={() => onActiveGroupChange(group.id)}
-                    // Renaming is what people reach for first, and burying it behind the
-                    // ▸ arrow reads as "this cannot be renamed at all".
-                    onDoubleClick={() => setRenamingGroupId(group.id)}
-                    title={t("Click makes this the active group for placing symbols; double-click renames it")}
-                  >
-                    <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} symbolSizeMm={page.symbolSizeMm} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} />
-                    <span className={`truncate ${group.hidden ? "text-[var(--color-text-muted)] line-through" : "text-[var(--color-text)]"}`}>{group.label}</span>
-                  </button>
-                )}
-                <span className="text-[var(--color-text-muted)] shrink-0" title={t("Symbols on this plan")}>
-                  {symbolCounts.get(group.id) ?? 0}
-                </span>
-                {/* The group is the layer: switching it off takes its symbols off the sheet,
-                    out of the export and out of the legend, without deleting anything. */}
-                <button
-                  className={`px-1 shrink-0 ${group.hidden ? "text-[var(--color-text-muted)]" : "text-emerald-600 hover:text-emerald-700"}`}
-                  onClick={() => updateFloorplanGroup(page.id, group.id, { hidden: group.hidden ? undefined : true })}
-                  title={group.hidden ? t("Switched off — click to draw it again") : t("On the sheet — click to switch this layer off")}
-                >
-                  {group.hidden ? "🚫" : "👁"}
-                </button>
-                <button
-                  className="text-[var(--color-text-muted)] hover:text-[var(--color-text-heading)] px-1"
-                  onClick={() => setExpandedGroupId(isExpanded ? null : group.id)}
-                  title={t("Edit group")}
-                >
-                  {isExpanded ? "▾" : "▸"}
-                </button>
+  /** One note on the sheet: text, size, colour, box. */
+  const renderNoteCard = (n: FloorplanPage["notes"][number]) => (
+            <div key={n.id} className="border border-[var(--color-border)] rounded p-1.5 flex flex-col gap-1">
+              <textarea
+                className="w-full border border-[var(--color-border)] rounded px-1.5 py-1 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 resize-y"
+                rows={2}
+                value={n.text}
+                onChange={(e) => updateFloorplanNote(page.id, n.id, { text: e.target.value })}
+                data-allow-scroll
+              />
+              <div className="flex items-center gap-2 text-[var(--color-text)]">
+                <label className="flex items-center gap-1" title={t("Font size (mm)")}>
+                  <input type="number" className="w-12 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400" min={1} max={20} step={0.2} value={n.fontSizeMm} onChange={(e) => updateFloorplanNote(page.id, n.id, { fontSizeMm: Number(e.target.value) || 2.8 })} />
+                  mm
+                </label>
+                <input type="color" className="w-6 h-5 border border-[var(--color-border)] rounded cursor-pointer" value={n.color ?? "#111111"} onChange={(e) => updateFloorplanNote(page.id, n.id, { color: e.target.value })} title={t("Text color")} />
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" checked={Boolean(n.boxed)} onChange={(e) => updateFloorplanNote(page.id, n.id, { boxed: e.target.checked })} />
+                  {t("Box")}
+                </label>
+                <div className="flex-1" />
+                <button className="px-1 text-[var(--color-text-muted)] hover:text-red-600" onClick={() => removeFloorplanNote(page.id, n.id)} title={t("Delete note")}>✕</button>
               </div>
+            </div>
+  );
 
-              {isExpanded && (
+  /** A selected wall: build-up, thickness, label, duplicate. */
+  const renderWallEditor = (w: NonNullable<FloorplanPage["walls"]>[number]) => (
+                  <>
+                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Build-up")}</span>
+                      <select
+                        className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                        value={w.material}
+                        onChange={(e) => updateFloorplanWall(page.id, w.id, { material: e.target.value as WallMaterial })}
+                      >
+                        {WALL_MATERIALS.map((m) => <option key={m} value={m}>{t(WALL_MATERIAL_LABELS[m])}</option>)}
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Thickness")}</span>
+                      <input
+                        type="number"
+                        step={5}
+                        min={5}
+                        max={1000}
+                        className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                        value={w.thicknessMm}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v > 0) updateFloorplanWall(page.id, w.id, { thicknessMm: v });
+                        }}
+                      />
+                      <span style={{ fontSize: 10 }}>mm</span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      {WALL_THICKNESS_PRESETS_MM.map((mm) => (
+                        <button
+                          key={mm}
+                          className={`px-1.5 py-0.5 rounded border ${w.thicknessMm === mm ? "border-sky-400 text-sky-700 bg-sky-500/10" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-300"}`}
+                          onClick={() => updateFloorplanWall(page.id, w.id, { thicknessMm: mm })}
+                          style={{ fontSize: 10 }}
+                        >
+                          {mm}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Label")}</span>
+                      <input
+                        className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                        value={w.label ?? ""}
+                        placeholder={t("e.g. Brandwand")}
+                        onChange={(e) => updateFloorplanWall(page.id, w.id, { label: e.target.value || undefined })}
+                      />
+                    </label>
+                    <button
+                      className="self-start px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-400 hover:text-sky-700"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        // Same run, offset a little, so a parallel wall is two clicks
+                        // rather than a re-trace.
+                        const id = addFloorplanWall(page.id, {
+                          ...w,
+                          pointsMm: w.pointsMm.map((pt) => ({ x: pt.x + 5, y: pt.y + 5 })),
+                          label: undefined,
+                        });
+                        onSelectionChange({ kind: "wall", id });
+                      }}
+                      title={t("Copy this run, offset slightly — for the parallel wall of a corridor.")}
+                    >
+                      {t("Duplicate")}
+                    </button>
+                  </>
+  );
+
+  /** A layer's settings — how its symbols look, how they are numbered, its legend row.
+   *  Shown under Properties when nothing is selected (for the active layer), and below a
+   *  selected symbol on "Edit symbol…". */
+  const renderGroupEditor = (group: FloorplanSymbolGroup) => (
                 <div className="px-1.5 pb-2 flex flex-col gap-1.5 border-t border-[var(--color-border)] pt-1.5">
                   <input
                     className="w-full border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
@@ -1302,37 +1025,810 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                           : t("Delete “{group}” and its {n} symbols on this plan?", { group: group.label, n: count });
                         if (count > 0 && !confirm(question)) return;
                         removeFloorplanGroup(page.id, group.id);
-                        setExpandedGroupId(null);
+                        if (group.id === activeGroupId) onActiveGroupChange(null);
                       }}
                     >
                       {t("Delete")}
                     </button>
                   </div>
                 </div>
+  );
+
+  /** The layers, pinned above the tabs: one row each — symbol, name, count, eye. A click
+   *  makes the layer active (the next symbols are placed on it) and shows its settings
+   *  under Properties; a double-click renames it. */
+  const renderLayers = () => (
+    <div className="shrink-0 flex flex-col min-h-0 border-b border-[var(--color-border)]" style={{ maxHeight: layersHeight }} data-testid="floorplan-layers">
+      <div className="px-2 pt-2 pb-1 flex items-center justify-between font-semibold text-[var(--color-text-muted)] uppercase tracking-wider select-none" style={{ fontSize: 9 }}>
+        <span className="flex items-center gap-1">
+          {t("Layers")}
+          <HelpTip>{t("A layer is one legend row — a color, a shape and the model it stands for. The eye takes it off the sheet, out of the legend and out of the PDF; nothing is deleted. Click a layer to place on it and to set it under Properties.")}</HelpTip>
+        </span>
+        <span className="flex items-center gap-0.5">
+          <button
+            className="px-1.5 py-0.5 rounded text-emerald-700 hover:bg-emerald-500/10 border border-transparent hover:border-emerald-200"
+            onClick={handleAddGroup}
+            title={t("Add a symbol group")}
+          >
+            + {t("Add")}
+          </button>
+          <button
+            onClick={() => setCollapsed(true)}
+            className="cursor-pointer hover:bg-[var(--color-surface-hover)] rounded p-0.5 transition-colors"
+            title={t("Collapse")}
+          >
+            <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 text-[var(--color-text-muted)]" fill="none" stroke="currentColor" strokeWidth={2}>
+              <path d="M6 3l5 5-5 5" />
+            </svg>
+          </button>
+        </span>
+      </div>
+      {page.groups.length === 0 && (
+        <p className="px-2 pb-2 text-[var(--color-text-muted)] leading-relaxed">{t("No groups yet.")}</p>
+      )}
+      <div className="px-1 pb-1 overflow-y-auto overflow-x-hidden min-h-0" data-allow-scroll>
+        {page.groups.map((group) => {
+          const isActive = group.id === activeGroupId;
+          return (
+            <div
+              key={group.id}
+              data-testid="floorplan-layer"
+              data-active={isActive || undefined}
+              className={`mb-0.5 rounded border flex items-center gap-1.5 px-1.5 py-0.5 ${isActive ? "border-emerald-400 bg-emerald-500/10" : "border-transparent hover:border-[var(--color-border)]"}`}
+            >
+              {renamingGroupId === group.id ? (
+                <input
+                  autoFocus
+                  className="flex-1 min-w-0 border border-emerald-400 rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none"
+                  defaultValue={group.label}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onBlur={(e) => {
+                    const next = e.currentTarget.value.trim();
+                    if (next && next !== group.label) updateFloorplanGroup(page.id, group.id, { label: next });
+                    setRenamingGroupId(null);
+                  }}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    if (e.key === "Escape") { e.currentTarget.value = group.label; e.currentTarget.blur(); }
+                  }}
+                />
+              ) : (
+                <button
+                  className="flex items-center gap-1.5 flex-1 min-w-0 text-left py-0.5"
+                  onClick={() => pickLayer(group.id)}
+                  onDoubleClick={() => setRenamingGroupId(group.id)}
+                  title={t("Click makes this the active group for placing symbols; double-click renames it")}
+                >
+                  <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} symbolSizeMm={page.symbolSizeMm} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} />
+                  <span className={`truncate ${group.hidden ? "text-[var(--color-text-muted)] line-through" : "text-[var(--color-text)]"}`}>{group.label}</span>
+                </button>
               )}
+              <span className="text-[var(--color-text-muted)] shrink-0 tabular-nums" title={t("Symbols on this plan")}>
+                {symbolCounts.get(group.id) ?? 0}
+              </span>
+              {/* The group is the layer: switching it off takes its symbols off the sheet,
+                  out of the export and out of the legend, without deleting anything. */}
+              <button
+                className={`px-1 shrink-0 ${group.hidden ? "text-[var(--color-text-muted)]" : "text-emerald-600 hover:text-emerald-700"}`}
+                data-testid="floorplan-layer-eye"
+                aria-pressed={!group.hidden}
+                onClick={() => updateFloorplanGroup(page.id, group.id, { hidden: group.hidden ? undefined : true })}
+                title={group.hidden ? t("Switched off — not on the sheet, not in the PDF; click to draw it again") : t("On the sheet and in the PDF — click to switch this layer off")}
+              >
+                {group.hidden ? "🚫" : "👁"}
+              </button>
             </div>
           );
         })}
       </div>
+    </div>
+  );
 
-      <input
-        ref={imageInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => { void handleImagePicked(e.target.files?.[0]); e.target.value = ""; }}
-      />
-      <input
-        ref={symbolImageInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => { void handleSymbolImagePicked(e.target.files?.[0]); e.target.value = ""; }}
-      />
+  /** What the Properties tab shows: the selection, or the active layer. */
+  const renderProperties = () => {
+    if (selectedSymbols.length > 0) {
+      const symGroup = page.groups.find((g) => g.id === selectedSymbols[0].groupId);
+      return (
+        <>
+      {selectedSymbols.length > 0 && (() => {
+        const first = selectedSymbols[0];
+        const ids = selectedSymbols.map((sym) => sym.id);
+        const group = page.groups.find((g) => g.id === first.groupId);
+        const many = selectedSymbols.length > 1;
+        const lineIds = first.lineNo ? page.symbols.filter((s) => (s.lineNo ?? "") === (first.lineNo ?? "")).map((s) => s.id) : [];
+        const groupIds = page.symbols.filter((s) => s.groupId === first.groupId).map((s) => s.id);
+        const device = first.deviceNodeId ? nodes.find((n) => n.id === first.deviceNodeId) : undefined;
+        const patchAll = (patch: Parameters<typeof updateFloorplanSymbols>[2]) => updateFloorplanSymbols(page.id, ids, patch);
+        const turn = first.rotationDeg ?? 0;
+        const labelTurn = first.labelRotationDeg ?? 0;
+        const arrows: Record<LabelPosition, string> = { nw: "\u2196", n: "\u2191", ne: "\u2197", w: "\u2190", e: "\u2192", sw: "\u2199", s: "\u2193", se: "\u2198" };
+        return (
+          <details className="border-b-2 border-emerald-400/60 bg-emerald-500/5" open>
+            <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+              {many ? t("{n} symbols selected", { n: selectedSymbols.length }) : t("Selected symbol")}
+            </summary>
+            <div className="px-2 pb-3 flex flex-col gap-1.5">
+              {/* What it is */}
+              <div className="flex items-center gap-2">
+                {group && <FloorplanSymbolSvg group={group} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
+                <div className="min-w-0">
+                  <div className="font-semibold text-[var(--color-text)] truncate">{many ? `${first.label} \u2026` : first.label}</div>
+                  <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
+                    {device ? (device.data as DeviceData).label : t("no device linked")}
+                  </div>
+                </div>
+              </div>
+
+              {!many && (
+                <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Number")}</span>
+                  <input
+                    className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={first.label}
+                    onChange={(e) => updateFloorplanSymbol(page.id, first.id, { label: e.target.value })}
+                    title={t("The number printed next to the symbol")}
+                  />
+                </label>
+              )}
+
+              {/* Which group it belongs to — this is what changes the symbol */}
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("The group decides how the symbol is drawn and which legend row it belongs to. Moving it here changes the symbol.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Group")}</span>
+                <select
+                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={many && new Set(selectedSymbols.map((s) => s.groupId)).size > 1 ? "" : first.groupId}
+                  onChange={(e) => { if (e.target.value) patchAll({ groupId: e.target.value }); }}
+                >
+                  {many && new Set(selectedSymbols.map((s) => s.groupId)).size > 1 && <option value="">{t("— mixed —")}</option>}
+                  {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
+                </select>
+              </label>
+
+              {selectedSymbols.some(numbersPerLine) && (
+                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Line")}</span>
+                  <input
+                    className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={first.lineNo ?? ""}
+                    placeholder={t("e.g. 4")}
+                    onChange={(e) => patchAll({ lineNo: e.target.value || undefined })}
+                  />
+                </label>
+              )}
+
+              {/* Which way it faces */}
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - rotateStep })} title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}>⟲</button>
+                <input
+                  type="number"
+                  step={rotateStep}
+                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={turn}
+                  onChange={(e) => patchAll({ rotationDeg: Number(e.target.value) || 0 })}
+                  title={t("Symbol rotation in degrees clockwise")}
+                />
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + rotateStep })} title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}>⟳</button>
+              </label>
+              {/* The step R, Shift+R and the buttons above turn by — per plan. */}
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn step")}</span>
+                <input
+                  type="number"
+                  min={MIN_ROTATE_STEP_DEG}
+                  max={MAX_ROTATE_STEP_DEG}
+                  step={1}
+                  className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={rotateStep}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (e.target.value !== "" && Number.isFinite(v)) updateFloorplanPage(page.id, { rotateStepDeg: clampRotateStep(v) });
+                  }}
+                  data-rotate-step
+                />
+                <span>°</span>
+              </label>
+
+              {/* Where the number sits */}
+              <div className="flex items-start gap-2 text-[var(--color-text-muted)]">
+                <span className="shrink-0 w-[5.25rem] leading-tight pt-1">{t("Label")}</span>
+                <div className="grid grid-cols-3 gap-0.5">
+                  {LABEL_POSITIONS.map((pos, i) => (
+                    <button
+                      key={pos}
+                      className="w-6 h-5 rounded text-[var(--color-text)] hover:bg-emerald-500/20 hover:text-emerald-700 cursor-pointer"
+                      style={i === 4 ? { gridColumnStart: 3 } : undefined}
+                      onClick={() => patchAll(labelPlacementFor(pos, page.symbolSizeMm, page.labelSizeMm))}
+                      title={t("Put the number {dir} of the symbol", { dir: pos.toUpperCase() })}
+                    >
+                      {arrows[pos]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <input
+                    type="number"
+                    step={5}
+                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={labelTurn}
+                    onChange={(e) => patchAll({ labelRotationDeg: Number(e.target.value) || 0 })}
+                    title={t("Number rotation in degrees (clockwise)")}
+                  />
+                  <button
+                    className="px-1 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                    onClick={() => patchAll({ labelRotationDeg: 0, rotationDeg: 0, labelOffsetMm: undefined, labelAlign: undefined })}
+                    title={t("Reset the turn and the number placement")}
+                  >
+                    ↺
+                  </button>
+                </div>
+              </div>
+
+              {(lineIds.length > 1 || groupIds.length > 1) && (
+                <div className="flex items-center gap-1 text-[var(--color-text-muted)]">
+                  <span className="shrink-0">{t("Apply to")}</span>
+                  {lineIds.length > 1 && (
+                    <button
+                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                      onClick={() => updateFloorplanSymbols(page.id, lineIds, { labelOffsetMm: first.labelOffsetMm, labelAlign: first.labelAlign, labelRotationDeg: first.labelRotationDeg, rotationDeg: first.rotationDeg })}
+                      title={t("Copy this turn and number placement to every symbol on line {line}", { line: first.lineNo ?? "" })}
+                    >
+                      {t("line")} {first.lineNo}
+                    </button>
+                  )}
+                  {groupIds.length > 1 && (
+                    <button
+                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                      onClick={() => updateFloorplanSymbols(page.id, groupIds, { labelOffsetMm: first.labelOffsetMm, labelAlign: first.labelAlign, labelRotationDeg: first.labelRotationDeg, rotationDeg: first.rotationDeg })}
+                      title={t("Copy this turn and number placement to every symbol of the group")}
+                    >
+                      {t("group")}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!many && (
+                <textarea
+                  className="w-full border border-[var(--color-border)] rounded px-1.5 py-1 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 resize-y"
+                  rows={2}
+                  value={first.notes ?? ""}
+                  placeholder={t("Note for this symbol (appears in the plan schedule)")}
+                  onChange={(e) => updateFloorplanSymbol(page.id, first.id, { notes: e.target.value || undefined })}
+                  data-allow-scroll
+                />
+              )}
+
+              {group?.hidden && (
+                <div className="flex items-center gap-1.5 rounded border border-amber-400 bg-amber-500/10 px-1.5 py-1 text-amber-700">
+                  <span className="flex-1">{t("Its layer is switched off.")}</span>
+                  <button
+                    className="px-1 rounded border border-amber-400 hover:bg-amber-500/20"
+                    onClick={() => updateFloorplanGroup(page.id, group.id, { hidden: undefined })}
+                    title={t("Draw this group again")}
+                  >
+                    {t("Show")}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center gap-1">
+                {group && (
+                  <button
+                    className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
+                    onClick={() => setGroupEditorOpen((v) => !v)}
+                    aria-expanded={groupEditorOpen}
+                    data-testid="symbol-edit-layer"
+                    title={t("Shape, color and picture of this symbol's layer — they apply to every symbol on it")}
+                  >
+                    {t("Edit symbol…")}
+                  </button>
+                )}
+                {(() => {
+                  // Pressing this a second time has to open the area that is already there,
+                  // not stack another one on top of it — two wedges on one device look like
+                  // a rotation that did not take, because the one underneath keeps its own
+                  // angle. Adding a second area stays possible from the right-click menu.
+                  const existing = selectedSymbols
+                    .map((sym) => (page.coverages ?? []).find((c) => c.symbolId === sym.id))
+                    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+                  const allCovered = existing.length === selectedSymbols.length;
+                  // A device that has its area shows it right below — nothing to open.
+                  if (allCovered) return null;
+                  return (
+                    <button
+                      className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-sky-400 hover:text-sky-700"
+                      onClick={() => {
+                        // One area per device that has none yet, anchored to it and filed
+                        // under its own group so it switches with that layer. Aimed by the
+                        // device from the start — the offset is 0.
+                        for (const sym of selectedSymbols) {
+                          if ((page.coverages ?? []).some((c) => c.symbolId === sym.id)) continue;
+                          // A camera arrives with a lens that computes its own reach, an
+                          // access point with a circle at its own radio's reach, and a
+                          // detector with metres to type.
+                          const dev = sym.deviceNodeId ? nodes.find((n) => n.id === sym.deviceNodeId) : undefined;
+                          const devData = dev?.data as DeviceData | undefined;
+                          const tpl = devData?.templateId ? lookupTemplate(devData.templateId, customTemplates) : undefined;
+                          const cfgHm = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };
+                          addFloorplanCoverage(page.id, {
+                            ...defaultCoverageForDevice(devData?.deviceType, {
+                              rangeM: tpl?.wifi ? planningRadiusM(tpl.wifi, cfgHm.band, cfgHm.pathLossExponent) : undefined,
+                              mount: tpl?.wifi?.mount,
+                              mic: micCoverageSpecFor(tpl ?? devData),
+                              detection: tpl?.detection,
+                            }),
+                            symbolId: sym.id,
+                            groupId: sym.groupId,
+                            positionMm: { ...sym.positionMm },
+                          });
+                        }
+                        // The device stays selected: its new area appears below, set right there.
+                      }}
+                      title={t("Draw what this device covers — a camera's field of view, a detector's reach. It follows the device and turns with it.")}
+                    >
+                      ◔ {t("Coverage")}
+                    </button>
+                  );
+                })()}
+                <div className="flex-1" />
+                <button
+                  className="px-1.5 py-0.5 rounded text-red-500 hover:bg-red-500/10 hover:text-red-700"
+                  onClick={() => {
+                    for (const id of ids) removeFloorplanSymbol(page.id, id);
+                    onSelectionChange({ kind: "none" });
+                  }}
+                  title={t("Remove from the plan")}
+                >
+                  {t("Delete")}
+                </button>
+              </div>
+
+              {/* True size was asked for, but this device cannot be drawn that way. */}
+              {!many && group?.trueSize && !footprintSidesMm(group, device?.data as DeviceData | undefined)
+                && !(page.projections ?? []).some((pr) => pr.symbolId === first.id && pr.kind === "display") && (
+                <div className="px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800" data-testid="symbol-footprint-missing">
+                  {device
+                    ? (group.footprint === "height"
+                      ? t("Not in true size: the device has no width and height. Enter them in the device editor.")
+                      : t("Not in true size: the device has no width and depth. Enter them in the device editor."))
+                    : t("Not in true size: no device is linked to this symbol.")}
+                </div>
+              )}
+              {/* What the device sees, set on the device it belongs to. */}
+              {!many && (page.coverages ?? []).filter((c) => c.symbolId === first.id).map((c) => (
+                <div key={c.id} className="-mx-2" data-testid="symbol-coverage">{renderCoverageEditor(c, true)}</div>
+              ))}
+            </div>
+          </details>
+        );
+      })()}
+          {groupEditorOpen && symGroup && (
+            <div className="border-b border-[var(--color-border)]" data-testid="symbol-layer-editor">
+              <div className="px-2 pt-2 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Layer")} · {symGroup.label}</div>
+              {renderGroupEditor(symGroup)}
+            </div>
+          )}
+      {selectedSymbols.length === 1 && (() => {
+        const first = selectedSymbols[0];
+        const group = page.groups.find((g) => g.id === first.groupId);
+        const device = first.deviceNodeId ? nodes.find((n) => n.id === first.deviceNodeId) : undefined;
+        const kind = plansPicture(page, first, group, device?.data as DeviceData | undefined);
+        if (!kind) return null;
+        return (
+          <div className="px-2 pb-2 border-b-2 border-cyan-500/60 bg-cyan-500/5" data-testid="planning-selected">
+            <div className="pt-2 text-[var(--color-text)] font-semibold truncate">{first.label} · {group?.label}</div>
+            {kind === "projector"
+              ? <FloorplanProjectionPanel page={page} symbol={first} device={device?.data as DeviceData | undefined} />
+              : <FloorplanDisplayPanel page={page} symbol={first} />}
+          </div>
+        );
+      })()}
+        </>
+      );
+    }
+    if (selection.kind === "coverage") {
+      const coverage = (page.coverages ?? []).find((c) => c.id === selection.id);
+      return coverage ? renderCoverageEditor(coverage) : null;
+    }
+    if (selection.kind === "wall") {
+      const walls = page.walls ?? [];
+      const i = walls.findIndex((w) => w.id === selection.id);
+      if (i < 0) return null;
+      const w = walls[i];
+      return (
+        <div className="px-2 py-2 flex flex-col gap-1.5 border-b-2 border-sky-400/60 bg-sky-500/5" data-testid="wall-properties">
+          <div className="font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Wall")}</div>
+          <div className="text-[var(--color-text)] font-semibold truncate">{w.label || t("Wall {n}", { n: i + 1 })}</div>
+          {renderWallEditor(w)}
+        </div>
+      );
+    }
+    if (selection.kind === "mask") {
+      const i = page.masks.findIndex((m) => m.id === selection.id);
+      return i < 0 ? null : <div className="px-2 py-2">{renderMaskCard(page.masks[i], i)}</div>;
+    }
+    if (selection.kind === "note") {
+      const n = page.notes.find((x) => x.id === selection.id);
+      return n ? <div className="px-2 py-2">{renderNoteCard(n)}</div> : null;
+    }
+    const layer = page.groups.find((g) => g.id === activeGroupId);
+    if (!layer) {
+      return (
+        <p className="px-2 py-2 text-[var(--color-text-muted)] leading-snug" data-testid="properties-empty">
+          {t("Select something on the plan to set it here — or add a layer above.")}
+        </p>
+      );
+    }
+    return (
+      <div data-testid="layer-properties">
+        <div className="px-2 pt-2 flex items-center gap-1.5 text-[var(--color-text)] font-semibold">
+          <FloorplanSymbolSvg group={layer} sizePx={14} paddingPx={1} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />
+          <span className="truncate">{t("Layer")} · {layer.label}</span>
+        </div>
+        <p className="px-2 pt-0.5 text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
+          {t("Nothing selected — these settings apply to every symbol on the active layer.")}
+        </p>
+        {renderGroupEditor(layer)}
+      </div>
+    );
+  };
+
+  const tabLabels: Record<FloorplanPanelTab, string> = {
+    properties: t("Properties"),
+    planning: t("Planning"),
+    sheet: t("Sheet"),
+  };
+
+  return (
+    // overflow-clip, not -hidden: a hidden overflow still scrolls sideways when a control
+    // half outside it takes the focus — the whole panel slid left on a click.
+    <div className="relative shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-border)] flex flex-col h-full overflow-clip text-xs" style={{ width }} data-print-hide>
+      <PanelResizeHandle side="right" width={width} onWidth={setWidth} onReset={resetWidth} />
+      {/* Layers, pinned: they stay in reach whatever the tabs below show. */}
+      {renderLayers()}
+      <PanelSplitHandle height={layersHeight} onHeight={setLayersHeight} onReset={resetLayersHeight} />
+
+      <div className="px-2 py-1.5 border-b border-[var(--color-border)] flex items-center gap-0.5 min-w-0 overflow-clip" role="tablist">
+        {FLOORPLAN_PANEL_TABS.map((id) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            data-testid={`panel-tab-${id}`}
+            onClick={() => setTab(id)}
+            className={`min-w-0 truncate px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer transition-colors ${tab === id ? "bg-emerald-500/15 text-[var(--color-text-heading)]" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+          >
+            {tabLabels[id]}
+          </button>
+        ))}
+      </div>
+
+      {/* Up and down only: nothing in the panel may push it sideways (reported 30.11.2026). */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
+      <div data-panel-section="properties" style={{ display: tab === "properties" ? undefined : "none" }}>
+        {renderProperties()}
+      </div>
+
+      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
+      {/* One plan, two prints: the planning plan shows how the positions were found, the
+          execution plan only what gets built. */}
+      <div className="px-2 py-2 border-b border-[var(--color-border)]">
+        <label className="flex items-center gap-1 text-[var(--color-text)] cursor-pointer"
+          title={t("Takes everything that only serves planning off the sheet and the export: cones, audience areas and heatmaps, the Wi-Fi heatmap, coverage areas and their colour keys. Symbols, pictures and walls stay. Nothing is deleted — untick to get the planning plan back.")}>
+          <input
+            type="checkbox"
+            data-testid="plan-execution"
+            checked={Boolean(page.hidePlanning)}
+            onChange={(e) => updateFloorplanPage(page.id, { hidePlanning: e.target.checked || undefined })}
+          />
+          {t("Execution plan — hide the planning")}
+        </label>
+      </div>
+      {/* ── Walls ─────────────────────────────────────────────────── */}
+      <details className="border-t border-[var(--color-border)]" open={(page.walls ?? []).length > 0}>
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          <span className="inline-flex items-center gap-1">
+            {t("Walls ({n})", { n: (page.walls ?? []).length })}
+            <HelpTip>
+              {t("Trace the building with")} <strong>▨ {t("Wall")}</strong>{" "}
+              {t("on the sheet: click along a run, click the last point again or press Enter to finish. Thickness is real millimetres — it is what the Wi-Fi heatmap attenuates through.")}
+            </HelpTip>
+          </span>
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1">
+          {(page.walls ?? []).map((w, i) => {
+            const isSel = selection.kind === "wall" && selection.id === w.id;
+            const band = (page.heatmap ?? DEFAULT_HEATMAP).band;
+            return (
+              <div
+                key={w.id}
+                className={`border rounded px-1.5 py-1 flex flex-col gap-1 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
+                onClick={() => onSelectionChange({ kind: "wall", id: w.id })}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="shrink-0 rounded-sm" style={{ width: 12, height: 12, background: WALL_MATERIAL_COLORS[w.material] }} />
+                  <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
+                    {w.label || t("Wall {n}", { n: i + 1 })}
+                    <span className="text-[var(--color-text-muted)]">
+                      {" · "}{w.thicknessMm} mm · {wallAttenuationDb(w, band, wallMaterials).toFixed(1)} dB
+                    </span>
+                  </span>
+                  <button
+                    className={`px-1 shrink-0 ${w.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+                    onClick={(e) => { e.stopPropagation(); updateFloorplanWall(page.id, w.id, { hidden: w.hidden ? undefined : true }); }}
+                    title={w.hidden ? t("Hidden — and not counted in the heatmap") : t("Hide it, and take it out of the heatmap")}
+                  >
+                    {w.hidden ? "🚫" : "👁"}
+                  </button>
+                  <button
+                    className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-red-600"
+                    onClick={(e) => { e.stopPropagation(); removeFloorplanWall(page.id, w.id); if (isSel) onSelectionChange({ kind: "none" }); }}
+                    title={t("Remove wall")}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </details>
+      {/* ── Wi-Fi heatmap ─────────────────────────────────────────── */}
+      {(() => {
+        const cfg = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };
+        const patchMap = (p: Parameters<typeof updateFloorplanHeatmap>[1]) => updateFloorplanHeatmap(page.id, p);
+        const aps = collectAccessPoints(page, cfg.band, (nodeId) => {
+          const node = nodes.find((n) => n.id === nodeId);
+          const templateId = (node?.data as DeviceData | undefined)?.templateId;
+          return templateId ? lookupTemplate(templateId, customTemplates)?.wifi : undefined;
+        });
+        // The covered share is the number a hand-over is argued with, so it is computed
+        // on a coarse grid here rather than reusing the drawn one — it has to be cheap
+        // enough to sit in a panel that re-renders on every edit.
+        const share = cfg.visible && aps.length > 0
+          ? coveredFraction(
+              computeHeatmap(aps, drawingAreaMm(page), {
+                band: cfg.band,
+                scaleDenominator: page.scaleDenominator,
+                pathLossExponent: cfg.pathLossExponent,
+                walls: page.walls ?? [],
+                materialOverrides: wallMaterials,
+                pitchMm: Math.max(6, cfg.gridMm * 3),
+              }),
+              -67,
+            )
+          : null;
+        return (
+          <details className="border-t border-[var(--color-border)]" open={cfg.visible}>
+            <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+              {t("Wi-Fi heatmap")}
+            </summary>
+            <div className="px-2 pb-3 flex flex-col gap-1.5">
+              <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                <input type="checkbox" checked={cfg.visible} onChange={(e) => patchMap({ visible: e.target.checked })} />
+                <span>{t("Show the heatmap")}</span>
+              </label>
+
+              {aps.length === 0 ? (
+                <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+                  {t("No access points on this plan yet.")}
+                  <HelpTip>{t("Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.")}</HelpTip>
+                </p>
+              ) : (
+                <p className="text-[var(--color-text-muted)] leading-snug">
+                  {t("{n} access point(s) on this band", { n: aps.length })}
+                  {share !== null && <> · <strong>{Math.round(share * 100)}%</strong> {t("at -67 dBm or better")}</>}
+                </p>
+              )}
+
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Band")}</span>
+                <select
+                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={cfg.band}
+                  onChange={(e) => patchMap({ band: e.target.value as typeof cfg.band })}
+                >
+                  {WIFI_BANDS.map((b) => <option key={b} value={b}>{WIFI_BAND_LABELS[b]}</option>)}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("2.0 is free space, 2.6 a normal office, 3.2 a subdivided or cluttered building. After the walls this is the biggest lever on the result.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Building")}</span>
+                <input
+                  type="range"
+                  min={2}
+                  max={4}
+                  step={0.1}
+                  value={cfg.pathLossExponent}
+                  onChange={(e) => patchMap({ pathLossExponent: Number(e.target.value) })}
+                  className="flex-1 min-w-0"
+                />
+                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>n = {cfg.pathLossExponent.toFixed(1)}</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Opacity")}</span>
+                <input
+                  type="range"
+                  min={0.15}
+                  max={0.9}
+                  step={0.05}
+                  value={cfg.opacity}
+                  onChange={(e) => patchMap({ opacity: Number(e.target.value) })}
+                  className="flex-1 min-w-0"
+                />
+                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(cfg.opacity * 100)}%</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sample spacing on paper. Finer is smoother and slower — the cost is samples × access points × walls.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Detail")}</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  step={0.5}
+                  value={cfg.gridMm}
+                  onChange={(e) => patchMap({ gridMm: Number(e.target.value) })}
+                  className="flex-1 min-w-0"
+                />
+                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{cfg.gridMm} mm</span>
+              </label>
+
+              {/* Legend: the -67 dBm step is the one installations are signed off against. */}
+              <div className="flex flex-col gap-0.5 pt-0.5">
+                {RSSI_STEPS.map((step) => (
+                  <div key={step.label} className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                    <span className="shrink-0 rounded-sm" style={{ width: 14, height: 10, background: step.color }} />
+                    <span>{step.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {aps.length > 0 && (
+                <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
+                  {t("Free-run reach to -67 dBm, no walls:")}{" "}
+                  {rangeForRssiM(aps[0], -67, cfg.band, cfg.pathLossExponent).toFixed(0)} m
+                </p>
+              )}
+            </div>
+          </details>
+        );
+      })()}
+      {/* ── Measured wall attenuation ─────────────────────────────── */}
+      <details className="border-t border-[var(--color-border)]">
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          <span className="inline-flex items-center gap-1">
+            {t("Calibrate materials")}
+            <HelpTip>{t("The starting values are calibrated to typical measurements. Once you have measured on site, correct them here — a wall costs a fixed amount plus a share per centimetre, and the figures travel in the project file.")}</HelpTip>
+          </span>
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1">
+          {WALL_MATERIALS.map((m) => {
+            const spec = wallMaterials?.[m] ?? WALL_MATERIAL_DEFAULTS[m];
+            const overridden = Boolean(wallMaterials?.[m]);
+            return (
+              <div key={m} className={`border rounded px-1.5 py-1 flex flex-col gap-1 ${overridden ? "border-sky-400 bg-sky-500/5" : "border-[var(--color-border)]"}`}>
+                <div className="flex items-center gap-1.5">
+                  <span className="shrink-0 rounded-sm" style={{ width: 10, height: 10, background: WALL_MATERIAL_COLORS[m] }} />
+                  <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">{t(WALL_MATERIAL_LABELS[m])}</span>
+                  {overridden && (
+                    <button
+                      className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                      onClick={() => setWallMaterial(m, undefined)}
+                      title={t("Back to the calibrated default")}
+                      style={{ fontSize: 10 }}
+                    >
+                      {t("Reset")}
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                  <span className="shrink-0">{t("fixed")}</span>
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={0}
+                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={spec.baseDb}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v) && v >= 0) setWallMaterial(m, { ...spec, baseDb: v });
+                    }}
+                  />
+                  <span className="shrink-0">dB +</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={0}
+                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={spec.perCmDb}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v) && v >= 0) setWallMaterial(m, { ...spec, perCmDb: v });
+                    }}
+                  />
+                  <span className="shrink-0">{t("dB/cm")}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </details>
+      {/* ── Coverage areas ────────────────────────────────────────── */}
+      <details className="border-t border-[var(--color-border)]" open={(page.coverages ?? []).length > 0}>
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          <span className="inline-flex items-center gap-1">
+            {t("Coverage areas ({n})", { n: (page.coverages ?? []).length })}
+            <HelpTip>
+              {t("What the cameras see and the detectors reach. Select a device above and hit")} <strong>◔ {t("Coverage")}</strong>{" "}
+              {t("to give it an area that follows and turns with it, or use")} <strong>◔ {t("Coverage")}</strong>{" "}
+              {t("on the sheet for a free-standing one. Drag the dot on its far edge to aim it and set the reach; ranges are metres on site.")}
+            </HelpTip>
+          </span>
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1">
+          {/* One plan, two readings: the customer wants to see what is covered, the
+              electrician wants the mounting points without the wedges over them. */}
+          {(page.coverages ?? []).length > 0 && (
+            <>
+              <label className="flex items-center gap-1 text-[var(--color-text)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(page.hideCoverages)}
+                  onChange={(e) => updateFloorplanPage(page.id, { hideCoverages: e.target.checked || undefined })}
+                />
+                {t("Hide every coverage area on this plan")}
+                <HelpTip>{t("Takes them off the sheet and the export in one go — the areas stay in the project. A single group's areas switch off with that group's layer, and one area alone from its right-click menu.")}</HelpTip>
+              </label>
+            </>
+          )}
+          {(page.coverages ?? []).map((c) => {
+            const anchoredTo = c.symbolId ? page.symbols.find((sym) => sym.id === c.symbolId) : undefined;
+            const isSel = (selection.kind === "coverage" && selection.id === c.id)
+              || (anchoredTo !== undefined && selection.kind === "symbols" && selection.ids.includes(anchoredTo.id));
+            return (
+              <div
+                key={c.id}
+                className={`border rounded px-1.5 py-1 flex items-center gap-1.5 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
+                onClick={() => {
+                  // An area on a device is set on the device; a free-standing one on its own.
+                  if (anchoredTo) { onSelectionChange({ kind: "symbols", ids: [anchoredTo.id] }); setTab("properties"); }
+                  else onSelectionChange({ kind: "coverage", id: c.id });
+                }}
+              >
+                <span
+                  className="shrink-0 rounded-sm border border-[var(--color-border)]"
+                  style={{ width: 12, height: 12, background: coverageColor(c, page.groups), opacity: c.opacity ?? DEFAULT_COVERAGE_OPACITY }}
+                />
+                <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
+                  {coverageLabelOf(c, page.symbols) || t("Coverage")}
+                  <span className="text-[var(--color-text-muted)]"> · {formatCoverageSpec(c)}</span>
+                  {anchoredTo && <span className="text-[var(--color-text-muted)]"> · {anchoredTo.label}</span>}
+                </span>
+                <button
+                  className={`px-1 shrink-0 ${c.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+                  onClick={(e) => { e.stopPropagation(); updateFloorplanCoverage(page.id, c.id, { hidden: c.hidden ? undefined : true }); }}
+                  title={c.hidden ? t("Hidden — click to draw it again") : t("Hide it on this sheet")}
+                >
+                  {c.hidden ? "🚫" : "👁"}
+                </button>
+                <button
+                  className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-red-600"
+                  onClick={(e) => { e.stopPropagation(); removeFloorplanCoverage(page.id, c.id); if (isSel) onSelectionChange({ kind: "none" }); }}
+                  title={t("Remove coverage")}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </details>
       </div>
 
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
+      <div data-panel-section="sheet" style={{ display: tab === "sheet" ? undefined : "none" }}>
       {/* ── Numbering (line.speaker) ─────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]">
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -1367,9 +1863,6 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         </label>
       </div>
       </details>
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Lines ↔ amplifier channels ────────────────────────────── */}
       <details>
         <summary className="px-2 pt-2 pb-1 flex items-center justify-between font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -1410,9 +1903,6 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         ))}
       </div>
       </details>
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Legend box ────────────────────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={selection.kind === "legend"}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -1486,9 +1976,6 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         />
       </div>
       </details>
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Drawing block (Plankopf) ──────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={selection.kind === "drawing"}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -1631,9 +2118,6 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </div>
         </div>
       </details>
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Covers (erased parts of the underlay) ─────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={selection.kind === "mask"}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -1648,445 +2132,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </span>
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1">
-          {page.masks.map((m, i) => (
-            <div key={m.id} className="border border-[var(--color-border)] rounded px-1.5 py-1 flex flex-col gap-1">
-              <div className="flex items-center justify-between text-[var(--color-text)]">
-                <span>{t("Cover {n}", { n: i + 1 })} · {Math.round(m.sizeMm.w)} × {Math.round(m.sizeMm.h)} mm</span>
-                <button
-                  className={`px-1 shrink-0 ${m.locked ? "text-emerald-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
-                  onClick={() => updateFloorplanMask(page.id, m.id, { locked: m.locked ? undefined : true })}
-                  title={m.locked ? t("Locked — click to let it be dragged again") : t("Lock it so placing symbols cannot nudge it")}
-                >
-                  {m.locked ? "🔒" : "🔓"}
-                </button>
-                <button className="px-1 text-[var(--color-text-muted)] hover:text-red-600" onClick={() => removeFloorplanMask(page.id, m.id)} title={t("Remove cover")}>✕</button>
-              </div>
-              <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
-                <span className="shrink-0" style={{ fontSize: 10 }}>{t("Turn")}</span>
-                <button
-                  className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) - rotateStep })}
-                  title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}
-                >
-                  ⟲
-                </button>
-                <input
-                  type="number"
-                  step={5}
-                  className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={m.rotationDeg ?? 0}
-                  onChange={(e) => updateFloorplanMask(page.id, m.id, { rotationDeg: Number(e.target.value) || 0 })}
-                  title={t("Rotation in degrees clockwise — an architect's title block is not always square to the sheet. Resize the cover before turning it: the corner handle measures in the cover's unturned frame.")}
-                />
-                <button
-                  className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) + rotateStep })}
-                  title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}
-                >
-                  ⟳
-                </button>
-                <span style={{ fontSize: 10 }}>°</span>
-              </div>
-              <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Below 1 the cover fades what is underneath instead of erasing it — a way to quiet the architect's linework without losing it.")}>
-                <span className="shrink-0" style={{ fontSize: 10 }}>{t("Opacity")}</span>
-                <input
-                  type="range"
-                  min={0.1}
-                  max={1}
-                  step={0.05}
-                  value={m.opacity ?? 1}
-                  onChange={(e) => updateFloorplanMask(page.id, m.id, { opacity: Number(e.target.value) })}
-                  className="flex-1 min-w-0"
-                />
-                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round((m.opacity ?? 1) * 100)}%</span>
-              </label>
-            </div>
-          ))}
+          {page.masks.map((m, i) => renderMaskCard(m, i))}
         </div>
       </details>
-      </div>
-
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* ── Walls ─────────────────────────────────────────────────── */}
-      <details className="border-t border-[var(--color-border)]" open={(page.walls ?? []).length > 0}>
-        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          <span className="inline-flex items-center gap-1">
-            {t("Walls ({n})", { n: (page.walls ?? []).length })}
-            <HelpTip>
-              {t("Trace the building with")} <strong>▨ {t("Wall")}</strong>{" "}
-              {t("on the sheet: click along a run, click the last point again or press Enter to finish. Thickness is real millimetres — it is what the Wi-Fi heatmap attenuates through.")}
-            </HelpTip>
-          </span>
-        </summary>
-        <div className="px-2 pb-3 flex flex-col gap-1">
-          {(page.walls ?? []).map((w, i) => {
-            const isSel = selection.kind === "wall" && selection.id === w.id;
-            const band = (page.heatmap ?? DEFAULT_HEATMAP).band;
-            return (
-              <div
-                key={w.id}
-                className={`border rounded px-1.5 py-1 flex flex-col gap-1 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
-                onClick={() => onSelectionChange({ kind: "wall", id: w.id })}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 rounded-sm" style={{ width: 12, height: 12, background: WALL_MATERIAL_COLORS[w.material] }} />
-                  <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
-                    {w.label || t("Wall {n}", { n: i + 1 })}
-                    <span className="text-[var(--color-text-muted)]">
-                      {" · "}{w.thicknessMm} mm · {wallAttenuationDb(w, band, wallMaterials).toFixed(1)} dB
-                    </span>
-                  </span>
-                  <button
-                    className={`px-1 shrink-0 ${w.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
-                    onClick={(e) => { e.stopPropagation(); updateFloorplanWall(page.id, w.id, { hidden: w.hidden ? undefined : true }); }}
-                    title={w.hidden ? t("Hidden — and not counted in the heatmap") : t("Hide it, and take it out of the heatmap")}
-                  >
-                    {w.hidden ? "🚫" : "👁"}
-                  </button>
-                  <button
-                    className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-red-600"
-                    onClick={(e) => { e.stopPropagation(); removeFloorplanWall(page.id, w.id); if (isSel) onSelectionChange({ kind: "none" }); }}
-                    title={t("Remove wall")}
-                  >
-                    ✕
-                  </button>
-                </div>
-                {isSel && (
-                  <>
-                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Build-up")}</span>
-                      <select
-                        className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={w.material}
-                        onChange={(e) => updateFloorplanWall(page.id, w.id, { material: e.target.value as WallMaterial })}
-                      >
-                        {WALL_MATERIALS.map((m) => <option key={m} value={m}>{t(WALL_MATERIAL_LABELS[m])}</option>)}
-                      </select>
-                    </label>
-                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Thickness")}</span>
-                      <input
-                        type="number"
-                        step={5}
-                        min={5}
-                        max={1000}
-                        className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={w.thicknessMm}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          if (Number.isFinite(v) && v > 0) updateFloorplanWall(page.id, w.id, { thicknessMm: v });
-                        }}
-                      />
-                      <span style={{ fontSize: 10 }}>mm</span>
-                    </label>
-                    <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                      {WALL_THICKNESS_PRESETS_MM.map((mm) => (
-                        <button
-                          key={mm}
-                          className={`px-1.5 py-0.5 rounded border ${w.thicknessMm === mm ? "border-sky-400 text-sky-700 bg-sky-500/10" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-300"}`}
-                          onClick={() => updateFloorplanWall(page.id, w.id, { thicknessMm: mm })}
-                          style={{ fontSize: 10 }}
-                        >
-                          {mm}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Label")}</span>
-                      <input
-                        className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={w.label ?? ""}
-                        placeholder={t("e.g. Brandwand")}
-                        onChange={(e) => updateFloorplanWall(page.id, w.id, { label: e.target.value || undefined })}
-                      />
-                    </label>
-                    <button
-                      className="self-start px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-400 hover:text-sky-700"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        // Same run, offset a little, so a parallel wall is two clicks
-                        // rather than a re-trace.
-                        const id = addFloorplanWall(page.id, {
-                          ...w,
-                          pointsMm: w.pointsMm.map((pt) => ({ x: pt.x + 5, y: pt.y + 5 })),
-                          label: undefined,
-                        });
-                        onSelectionChange({ kind: "wall", id });
-                      }}
-                      title={t("Copy this run, offset slightly — for the parallel wall of a corridor.")}
-                    >
-                      {t("Duplicate")}
-                    </button>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </details>
-      </div>
-
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* ── Wi-Fi heatmap ─────────────────────────────────────────── */}
-      {(() => {
-        const cfg = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };
-        const patchMap = (p: Parameters<typeof updateFloorplanHeatmap>[1]) => updateFloorplanHeatmap(page.id, p);
-        const aps = collectAccessPoints(page, cfg.band, (nodeId) => {
-          const node = nodes.find((n) => n.id === nodeId);
-          const templateId = (node?.data as DeviceData | undefined)?.templateId;
-          return templateId ? lookupTemplate(templateId, customTemplates)?.wifi : undefined;
-        });
-        // The covered share is the number a hand-over is argued with, so it is computed
-        // on a coarse grid here rather than reusing the drawn one — it has to be cheap
-        // enough to sit in a panel that re-renders on every edit.
-        const share = cfg.visible && aps.length > 0
-          ? coveredFraction(
-              computeHeatmap(aps, drawingAreaMm(page), {
-                band: cfg.band,
-                scaleDenominator: page.scaleDenominator,
-                pathLossExponent: cfg.pathLossExponent,
-                walls: page.walls ?? [],
-                materialOverrides: wallMaterials,
-                pitchMm: Math.max(6, cfg.gridMm * 3),
-              }),
-              -67,
-            )
-          : null;
-        return (
-          <details className="border-t border-[var(--color-border)]" open={cfg.visible}>
-            <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-              {t("Wi-Fi heatmap")}
-            </summary>
-            <div className="px-2 pb-3 flex flex-col gap-1.5">
-              <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
-                <input type="checkbox" checked={cfg.visible} onChange={(e) => patchMap({ visible: e.target.checked })} />
-                <span>{t("Show the heatmap")}</span>
-              </label>
-
-              {aps.length === 0 ? (
-                <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
-                  {t("No access points on this plan yet.")}
-                  <HelpTip>{t("Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.")}</HelpTip>
-                </p>
-              ) : (
-                <p className="text-[var(--color-text-muted)] leading-snug">
-                  {t("{n} access point(s) on this band", { n: aps.length })}
-                  {share !== null && <> · <strong>{Math.round(share * 100)}%</strong> {t("at -67 dBm or better")}</>}
-                </p>
-              )}
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Band")}</span>
-                <select
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={cfg.band}
-                  onChange={(e) => patchMap({ band: e.target.value as typeof cfg.band })}
-                >
-                  {WIFI_BANDS.map((b) => <option key={b} value={b}>{WIFI_BAND_LABELS[b]}</option>)}
-                </select>
-              </label>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("2.0 is free space, 2.6 a normal office, 3.2 a subdivided or cluttered building. After the walls this is the biggest lever on the result.")}>
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Building")}</span>
-                <input
-                  type="range"
-                  min={2}
-                  max={4}
-                  step={0.1}
-                  value={cfg.pathLossExponent}
-                  onChange={(e) => patchMap({ pathLossExponent: Number(e.target.value) })}
-                  className="flex-1 min-w-0"
-                />
-                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>n = {cfg.pathLossExponent.toFixed(1)}</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Opacity")}</span>
-                <input
-                  type="range"
-                  min={0.15}
-                  max={0.9}
-                  step={0.05}
-                  value={cfg.opacity}
-                  onChange={(e) => patchMap({ opacity: Number(e.target.value) })}
-                  className="flex-1 min-w-0"
-                />
-                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(cfg.opacity * 100)}%</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sample spacing on paper. Finer is smoother and slower — the cost is samples × access points × walls.")}>
-                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Detail")}</span>
-                <input
-                  type="range"
-                  min={1}
-                  max={8}
-                  step={0.5}
-                  value={cfg.gridMm}
-                  onChange={(e) => patchMap({ gridMm: Number(e.target.value) })}
-                  className="flex-1 min-w-0"
-                />
-                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{cfg.gridMm} mm</span>
-              </label>
-
-              {/* Legend: the -67 dBm step is the one installations are signed off against. */}
-              <div className="flex flex-col gap-0.5 pt-0.5">
-                {RSSI_STEPS.map((step) => (
-                  <div key={step.label} className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
-                    <span className="shrink-0 rounded-sm" style={{ width: 14, height: 10, background: step.color }} />
-                    <span>{step.label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {aps.length > 0 && (
-                <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
-                  {t("Free-run reach to -67 dBm, no walls:")}{" "}
-                  {rangeForRssiM(aps[0], -67, cfg.band, cfg.pathLossExponent).toFixed(0)} m
-                </p>
-              )}
-            </div>
-          </details>
-        );
-      })()}
-      </div>
-
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* ── Measured wall attenuation ─────────────────────────────── */}
-      <details className="border-t border-[var(--color-border)]">
-        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          <span className="inline-flex items-center gap-1">
-            {t("Calibrate materials")}
-            <HelpTip>{t("The starting values are calibrated to typical measurements. Once you have measured on site, correct them here — a wall costs a fixed amount plus a share per centimetre, and the figures travel in the project file.")}</HelpTip>
-          </span>
-        </summary>
-        <div className="px-2 pb-3 flex flex-col gap-1">
-          {WALL_MATERIALS.map((m) => {
-            const spec = wallMaterials?.[m] ?? WALL_MATERIAL_DEFAULTS[m];
-            const overridden = Boolean(wallMaterials?.[m]);
-            return (
-              <div key={m} className={`border rounded px-1.5 py-1 flex flex-col gap-1 ${overridden ? "border-sky-400 bg-sky-500/5" : "border-[var(--color-border)]"}`}>
-                <div className="flex items-center gap-1.5">
-                  <span className="shrink-0 rounded-sm" style={{ width: 10, height: 10, background: WALL_MATERIAL_COLORS[m] }} />
-                  <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">{t(WALL_MATERIAL_LABELS[m])}</span>
-                  {overridden && (
-                    <button
-                      className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-                      onClick={() => setWallMaterial(m, undefined)}
-                      title={t("Back to the calibrated default")}
-                      style={{ fontSize: 10 }}
-                    >
-                      {t("Reset")}
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
-                  <span className="shrink-0">{t("fixed")}</span>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={0}
-                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={spec.baseDb}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v >= 0) setWallMaterial(m, { ...spec, baseDb: v });
-                    }}
-                  />
-                  <span className="shrink-0">dB +</span>
-                  <input
-                    type="number"
-                    step={0.05}
-                    min={0}
-                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={spec.perCmDb}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v >= 0) setWallMaterial(m, { ...spec, perCmDb: v });
-                    }}
-                  />
-                  <span className="shrink-0">{t("dB/cm")}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </details>
-      </div>
-
-      <div data-panel-section="planning" style={{ display: tab === "planning" ? undefined : "none" }}>
-      {/* ── Coverage areas ────────────────────────────────────────── */}
-      <details className="border-t border-[var(--color-border)]" open={(page.coverages ?? []).length > 0}>
-        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          <span className="inline-flex items-center gap-1">
-            {t("Coverage areas ({n})", { n: (page.coverages ?? []).length })}
-            <HelpTip>
-              {t("What the cameras see and the detectors reach. Select a device above and hit")} <strong>◔ {t("Coverage")}</strong>{" "}
-              {t("to give it an area that follows and turns with it, or use")} <strong>◔ {t("Coverage")}</strong>{" "}
-              {t("on the sheet for a free-standing one. Drag the dot on its far edge to aim it and set the reach; ranges are metres on site.")}
-            </HelpTip>
-          </span>
-        </summary>
-        <div className="px-2 pb-3 flex flex-col gap-1">
-          {/* One plan, two readings: the customer wants to see what is covered, the
-              electrician wants the mounting points without the wedges over them. */}
-          {(page.coverages ?? []).length > 0 && (
-            <>
-              <label className="flex items-center gap-1 text-[var(--color-text)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(page.hideCoverages)}
-                  onChange={(e) => updateFloorplanPage(page.id, { hideCoverages: e.target.checked || undefined })}
-                />
-                {t("Hide every coverage area on this plan")}
-                <HelpTip>{t("Takes them off the sheet and the export in one go — the areas stay in the project. A single group's areas switch off with that group's layer, and one area alone from its right-click menu.")}</HelpTip>
-              </label>
-            </>
-          )}
-          {(page.coverages ?? []).map((c) => {
-            const anchoredTo = c.symbolId ? page.symbols.find((sym) => sym.id === c.symbolId) : undefined;
-            const isSel = (selection.kind === "coverage" && selection.id === c.id)
-              || (anchoredTo !== undefined && selection.kind === "symbols" && selection.ids.includes(anchoredTo.id));
-            return (
-              <div
-                key={c.id}
-                className={`border rounded px-1.5 py-1 flex items-center gap-1.5 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
-                onClick={() => {
-                  // An area on a device is set on the device; a free-standing one on its own.
-                  if (anchoredTo) { onSelectionChange({ kind: "symbols", ids: [anchoredTo.id] }); setTab("options"); }
-                  else onSelectionChange({ kind: "coverage", id: c.id });
-                }}
-              >
-                <span
-                  className="shrink-0 rounded-sm border border-[var(--color-border)]"
-                  style={{ width: 12, height: 12, background: coverageColor(c, page.groups), opacity: c.opacity ?? DEFAULT_COVERAGE_OPACITY }}
-                />
-                <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
-                  {coverageLabelOf(c, page.symbols) || t("Coverage")}
-                  <span className="text-[var(--color-text-muted)]"> · {formatCoverageSpec(c)}</span>
-                  {anchoredTo && <span className="text-[var(--color-text-muted)]"> · {anchoredTo.label}</span>}
-                </span>
-                <button
-                  className={`px-1 shrink-0 ${c.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
-                  onClick={(e) => { e.stopPropagation(); updateFloorplanCoverage(page.id, c.id, { hidden: c.hidden ? undefined : true }); }}
-                  title={c.hidden ? t("Hidden — click to draw it again") : t("Hide it on this sheet")}
-                >
-                  {c.hidden ? "🚫" : "👁"}
-                </button>
-                <button
-                  className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-red-600"
-                  onClick={(e) => { e.stopPropagation(); removeFloorplanCoverage(page.id, c.id); if (isSel) onSelectionChange({ kind: "none" }); }}
-                  title={t("Remove coverage")}
-                >
-                  ✕
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </details>
-      </div>
-
-      <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Notes on the plan ─────────────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={selection.kind === "note"}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -2103,34 +2151,26 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           >
             + {t("Note")}
           </button>
-          {page.notes.map((n) => (
-            <div key={n.id} className="border border-[var(--color-border)] rounded p-1.5 flex flex-col gap-1">
-              <textarea
-                className="w-full border border-[var(--color-border)] rounded px-1.5 py-1 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 resize-y"
-                rows={2}
-                value={n.text}
-                onChange={(e) => updateFloorplanNote(page.id, n.id, { text: e.target.value })}
-                data-allow-scroll
-              />
-              <div className="flex items-center gap-2 text-[var(--color-text)]">
-                <label className="flex items-center gap-1" title={t("Font size (mm)")}>
-                  <input type="number" className="w-12 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400" min={1} max={20} step={0.2} value={n.fontSizeMm} onChange={(e) => updateFloorplanNote(page.id, n.id, { fontSizeMm: Number(e.target.value) || 2.8 })} />
-                  mm
-                </label>
-                <input type="color" className="w-6 h-5 border border-[var(--color-border)] rounded cursor-pointer" value={n.color ?? "#111111"} onChange={(e) => updateFloorplanNote(page.id, n.id, { color: e.target.value })} title={t("Text color")} />
-                <label className="flex items-center gap-1 cursor-pointer">
-                  <input type="checkbox" checked={Boolean(n.boxed)} onChange={(e) => updateFloorplanNote(page.id, n.id, { boxed: e.target.checked })} />
-                  {t("Box")}
-                </label>
-                <div className="flex-1" />
-                <button className="px-1 text-[var(--color-text-muted)] hover:text-red-600" onClick={() => removeFloorplanNote(page.id, n.id)} title={t("Delete note")}>✕</button>
-              </div>
-            </div>
-          ))}
+          {page.notes.map((n) => renderNoteCard(n))}
         </div>
       </details>
       </div>
       </div>
+
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => { void handleImagePicked(e.target.files?.[0]); e.target.value = ""; }}
+      />
+      <input
+        ref={symbolImageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => { void handleSymbolImagePicked(e.target.files?.[0]); e.target.value = ""; }}
+      />
 
       {libraryPickerGroupId && (
         <SymbolLibraryPicker

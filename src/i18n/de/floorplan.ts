@@ -930,4 +930,15 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "The area stays where it looks; the device symbol turns to face the same way.": "Der Bereich bleibt, wo er hinschaut; das Gerätesymbol dreht sich in dieselbe Richtung.",
   "Panel width": "Breite der Seitenleiste",
   "Drag to make the panel wider or narrower — double-click for the standard width": "Ziehen macht die Seitenleiste breiter oder schmaler — Doppelklick setzt die Standardbreite",
+  // Right panel: layers pinned on top, properties below (30.11.2026)
+  "A layer is one legend row — a color, a shape and the model it stands for. The eye takes it off the sheet, out of the legend and out of the PDF; nothing is deleted. Click a layer to place on it and to set it under Properties.": "Eine Ebene ist eine Zeile der Legende — Farbe, Form und das Modell, für das sie steht. Das Auge nimmt sie vom Blatt, aus der Legende und aus dem PDF; gelöscht wird nichts. Ein Klick auf eine Ebene setzt die nächsten Symbole darauf und zeigt ihre Einstellungen unter Eigenschaften.",
+  "Drag to give the layers more or less room — double-click for the standard height": "Ziehen gibt den Ebenen mehr oder weniger Platz — Doppelklick setzt die Standardhöhe",
+  "Height of the layers": "Höhe der Ebenen",
+  "Layers and properties": "Ebenen und Eigenschaften",
+  "Nothing selected — these settings apply to every symbol on the active layer.": "Nichts ausgewählt — diese Einstellungen gelten für alle Symbole der aktiven Ebene.",
+  "On the sheet and in the PDF — click to switch this layer off": "Auf dem Blatt und im PDF — Klick blendet diese Ebene aus",
+  "Properties": "Eigenschaften",
+  "Select something on the plan to set it here — or add a layer above.": "Etwas auf dem Plan auswählen, um es hier einzustellen — oder oben eine Ebene anlegen.",
+  "Shape, color and picture of this symbol's layer — they apply to every symbol on it": "Form, Farbe und Bild der Ebene dieses Symbols — sie gelten für alle Symbole darauf",
+  "Switched off — not on the sheet, not in the PDF; click to draw it again": "Ausgeblendet — nicht auf dem Blatt, nicht im PDF. Klick zeigt sie wieder",
 };

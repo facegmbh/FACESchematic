@@ -15,14 +15,14 @@ test("floorplan: explanations sit behind a ? that opens on hover", async ({ page
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
 
-  const groupText = "A group is one legend row — a color, a shape and the model it stands for. Add one, then drag devices onto the plan.";
+  const groupText = "A layer is one legend row — a color, a shape and the model it stands for. The eye takes it off the sheet, out of the legend and out of the PDF; nothing is deleted. Click a layer to place on it and to set it under Properties.";
   // The long explanation is no longer printed in the panel …
   await expect(page.getByText(groupText)).toHaveCount(0);
   await expect(page.getByText("No groups yet.")).toBeVisible();
 
   // … it opens on hover, and goes again when the pointer leaves.
-  const groupsSection = page.locator("details", { hasText: "Symbol Groups" }).first();
-  const tip = groupsSection.locator("summary [data-help-tip]");
+  const layers = page.getByTestId("floorplan-layers");
+  const tip = layers.locator("[data-help-tip]").first();
   await tip.hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toHaveText(groupText);
@@ -30,12 +30,10 @@ test("floorplan: explanations sit behind a ? that opens on hover", async ({ page
   await page.mouse.move(5, 400);
   await expect(tooltip).toHaveCount(0);
 
-  // A click pins it without folding the section; Esc closes it.
-  await expect(groupsSection).toHaveAttribute("open", "");
+  // A click pins it; Esc closes it.
   await tip.click();
   await page.mouse.move(5, 400);
   await expect(tooltip).toBeVisible();
-  await expect(groupsSection).toHaveAttribute("open", "");
   await page.keyboard.press("Escape");
   await expect(tooltip).toHaveCount(0);
 

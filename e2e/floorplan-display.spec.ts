@@ -49,8 +49,7 @@ test("floorplan: a display in its true size with its audience area", async ({ pa
   // Selecting the display symbol offers to plan it.
   const symbol = page.locator(`div.absolute[title="${state.label}"]`).first();
   await symbol.click();
-  // Its basics are in the plan options; the picture is planned on the other tab.
-  await page.getByTestId("symbol-open-planning").click();
+  // Its basics and its picture are both under Properties.
   await page.getByTestId("display-create").click();
   await expect(page.getByTestId("display-panel")).toBeVisible();
 

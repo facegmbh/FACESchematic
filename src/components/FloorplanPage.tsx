@@ -20,11 +20,11 @@ export default function FloorplanPage() {
 
   const [tool, setToolState] = useState<FloorplanTool>("select");
   const setPanelTab = useFloorplanPanelTab((s) => s.setTab);
-  // Drawing walls or coverage areas is planning: show that half of the side panel, so
-  // what is drawn appears where it can be set.
+  // Drawing walls is planning: show the wall list, so each run appears as it is drawn.
+  // A coverage area is selected once drawn, and that turns the panel to its properties.
   const setTool = useCallback((next: FloorplanTool) => {
     setToolState(next);
-    if (next === "wall" || next === "coverage") setPanelTab("planning");
+    if (next === "wall") setPanelTab("planning");
   }, [setPanelTab]);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   // Amplifier line new symbols are numbered on (loudspeaker plans): "4" → 4.1, 4.2 …

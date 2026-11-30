@@ -204,7 +204,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const updateFloorplanCoverage = useSchematicStore((s) => s.updateFloorplanCoverage);
   const updateFloorplanProjection = useSchematicStore((s) => s.updateFloorplanProjection);
   const setPanelTab = useFloorplanPanelTab((s) => s.setTab);
-  const showPlanning = useCallback(() => setPanelTab("planning"), [setPanelTab]);
+  const showProperties = useCallback(() => setPanelTab("properties"), [setPanelTab]);
   /** False until the first step of a projection drag has been written, so the whole drag
    *  lands in the undo history as one step. */
   const projectionDragStartedRef = useRef(false);
@@ -338,12 +338,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       const next: Selection = { kind: "symbols", ids: [device.id] };
       setSelection(next);
       selectionRef.current = next;
-      setPanelTab("options");
+      setPanelTab("properties");
       return;
     }
     setSelection({ kind: "coverage", id });
-    showPlanning();
-  }, [page.coverages, page.symbols, setSelection, setPanelTab, showPlanning]);
+    showProperties();
+  }, [page.coverages, page.symbols, setSelection, setPanelTab, showProperties]);
 
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [hoverMaskId, setHoverMaskId] = useState<string | null>(null);
@@ -649,7 +649,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         groupId: activeGroupId ?? undefined,
       });
       setSelection({ kind: "coverage", id });
-      showPlanning();
+      showProperties();
       onToolChange("select");
       return;
     }
@@ -678,9 +678,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const handleSymbolMouseDown = useCallback((e: React.MouseEvent, symbol: FloorplanSymbol) => {
     if (tool === "calibrate" || tool === "straighten") return;
     e.stopPropagation();
-    // A plain symbol is set in the plan options. One with a picture — a projector, a
-    // display — is left on whichever half of the panel is showing: it has business on both.
-    if (!(page.projections ?? []).some((pr) => pr.symbolId === symbol.id)) setPanelTab("options");
+    // A symbol is set under Properties — a projector's or a display's picture too.
+    setPanelTab("properties");
     const additive = e.shiftKey || e.metaKey || e.ctrlKey;
     const current = selectionRef.current;
     const currentIds = current.kind === "symbols" ? current.ids : [];
@@ -1317,8 +1316,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               const next: Selection = { kind: "symbols", ids: [projection.symbolId] };
               setSelection(next);
               selectionRef.current = next;
-              // Clicking a picture or an audience area is a question about planning.
-              showPlanning();
+              // A picture or an audience area is planned under the projector's properties.
+              showProperties();
             }}
             onMoveStart={(e, projection) => {
               didMoveRef.current = false;

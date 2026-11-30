@@ -115,6 +115,7 @@ test("floorplan: slide a projector through its throw range", async ({ page }) =>
   // Execution plan: the cone and the contrast legend come off, the picture stays.
   const cone = page.locator(`[data-projection-id="${state.projectionId}"] > polygon`);
   await expect(cone).toHaveCount(1);
+  await page.getByTestId("panel-tab-planning").click();
   await page.getByTestId("plan-execution").check();
   await expect(cone).toHaveCount(0);
   await expect(page.locator('[data-legend-key="contrast"]')).toHaveCount(0);
@@ -124,6 +125,7 @@ test("floorplan: slide a projector through its throw range", async ({ page }) =>
   await expect(page.locator('[data-legend-key="contrast"]')).toHaveCount(1);
 
   // The slider ends are the lens's limits; the picture does not move.
+  await page.getByTestId("panel-tab-properties").click();
   const slider = page.getByTestId("projection-distance-slider");
   await slider.focus();
   await page.keyboard.press("End");

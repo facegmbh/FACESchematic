@@ -1895,12 +1895,17 @@ export function coverageColor(
   return group?.color ?? DEFAULT_COVERAGE_COLOR;
 }
 
-/** Is this area drawn at all? Its own switch first, then its group's layer. */
+/** Is this area drawn at all? Its own switch first, then the layer of the device it hangs
+ *  on, then its own group's layer. The same answer serves the screen and the export. */
 export function isCoverageVisible(
-  coverage: Pick<FloorplanCoverage, "hidden" | "groupId">,
+  coverage: Pick<FloorplanCoverage, "hidden" | "groupId" | "symbolId">,
   groups: readonly Pick<FloorplanSymbolGroup, "id" | "hidden">[],
+  symbols: readonly Pick<FloorplanSymbol, "id" | "groupId">[] = [],
 ): boolean {
   if (coverage.hidden) return false;
+  // A camera switched off with its layer takes what it sees along.
+  const device = coverage.symbolId ? symbols.find((s) => s.id === coverage.symbolId) : undefined;
+  if (device && groups.find((g) => g.id === device.groupId)?.hidden) return false;
   if (!coverage.groupId) return true;
   const group = groups.find((g) => g.id === coverage.groupId);
   // An area filed under a group that no longer exists is orphaned, not hidden.
@@ -1927,7 +1932,7 @@ export function coveragesOnScreen(
   const focus = activeCoverageFocus(page, focusSymbolIds);
   if (focus.length > 0) return areas.filter((c) => c.symbolId !== undefined && focus.includes(c.symbolId));
   if (page.hideCoverages || page.hidePlanning) return [];
-  return areas.filter((c) => isCoverageVisible(c, page.groups));
+  return areas.filter((c) => isCoverageVisible(c, page.groups, page.symbols));
 }
 
 /** The focus ids that still name a symbol carrying an area on this page. */

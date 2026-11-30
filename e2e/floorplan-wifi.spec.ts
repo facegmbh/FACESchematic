@@ -36,7 +36,8 @@ test("floorplan: trace a wall, place an AP, and the heatmap answers to both", as
   await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.6);
   await page.keyboard.press("Enter");
 
-  await expect(page.getByText(/Walls \(1\)/)).toBeVisible();
+  // The finished run is selected: its build-up is set under Properties.
+  await expect(page.getByTestId("wall-properties")).toBeVisible();
   // Drawn at its real thickness, so the stroke width is a function of mm and scale.
   const wallLine = paper.locator("svg polyline[stroke-linecap='butt']").nth(1);
   await expect(wallLine).toBeVisible();
@@ -52,6 +53,8 @@ test("floorplan: trace a wall, place an AP, and the heatmap answers to both", as
   // An access point reaches the plan by being dropped from the floorplan sidebar, i.e.
   // it has to exist as a device on the schematic first. Until then the panel has to say
   // so rather than showing an empty picture — that distinction is the point here.
+  await page.getByTestId("panel-tab-planning").click();
+  await expect(page.getByText(/Walls \(1\)/)).toBeVisible();
   await page.locator('summary:has-text("Wi-Fi heatmap")').first().click();
   const showBox = page.locator('label:has-text("Show the heatmap") input[type="checkbox"]');
   await showBox.check();

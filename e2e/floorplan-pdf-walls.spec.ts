@@ -79,13 +79,15 @@ test("floorplan: walls come out of the PDF's own layer, thickness included", asy
   expect(flat, "a horizontal candidate exists").toBeDefined();
   const box = flat!.b!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.getByText(/Walls \(1\)/)).toBeVisible();
+  // The wall taken is selected: its build-up shows under Properties.
+  await expect(page.getByTestId("wall-properties")).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(`${offered - 1} candidates on the sheet`) })).toBeVisible();
 
   // Esc drops the rest of the offer; the taken wall stays.
   await paper.click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /candidates on the sheet/ })).toHaveCount(0);
+  await page.getByTestId("panel-tab-planning").click();
   await expect(page.getByText(/Walls \(1\)/)).toBeVisible();
 
   expect(errors).toEqual([]);

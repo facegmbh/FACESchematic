@@ -158,7 +158,7 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
   }
 
   return (
-    <div className="relative shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" style={{ width }} data-print-hide>
+    <div className="relative shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col h-full overflow-clip text-xs" style={{ width }} data-print-hide>
       <PanelResizeHandle side="left" width={width} onWidth={setWidth} onReset={resetWidth} />
       {/* Header */}
       <div className="px-3 py-2 border-b border-[var(--color-border)] flex items-center justify-between">

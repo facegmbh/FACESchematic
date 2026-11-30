@@ -35,7 +35,8 @@ test("floorplan: an EN 60617-11 symbol can be picked, drawn and rasterized for t
   });
 
   await page.getByRole("button", { name: "EG" }).first().click();
-  await page.getByTitle("Edit group").first().click();
+  // Clicking the layer shows its settings under Properties.
+  await page.getByTitle(/double-click renames it/).first().click();
   await page.locator('button[title*="plan symbol"]').first().click();
 
   const picker = page.getByTestId("symbol-library-picker");

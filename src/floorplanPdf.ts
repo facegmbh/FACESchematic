@@ -817,7 +817,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     // Detection and surveillance areas, over the plan but under the symbols — the same
     // order the screen draws them in, so the print is what was judged on screen.
     for (const coverage of coveragesHidden(page) ? [] : page.coverages ?? []) {
-      if (!isCoverageVisible(coverage, page.groups)) continue;
+      if (!isCoverageVisible(coverage, page.groups, page.symbols)) continue;
       const points = coveragePointsOnSheet(coverage, page);
       if (points.length < 3) continue;
       const [cr2, cg2, cb2] = hexToRgb(coverageColor(coverage, page.groups));

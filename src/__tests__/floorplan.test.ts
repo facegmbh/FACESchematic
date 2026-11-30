@@ -946,6 +946,18 @@ describe("coverage areas", () => {
     expect(isCoverageVisible(makeCoverage({ groupId: "gone" }), groups)).toBe(true);
   });
 
+  it("goes with its device when that device's layer is switched off — on screen and in the export", () => {
+    // Reported 30.11.2026: the eye takes a layer out of the export. A camera's area filed
+    // under no group (or another one) still belongs to the camera.
+    const groups = [{ id: "cams", hidden: true }, { id: "pir" }];
+    const symbols = [{ id: "s1", groupId: "cams" }, { id: "s2", groupId: "pir" }];
+    expect(isCoverageVisible(makeCoverage({ symbolId: "s1" }), groups, symbols)).toBe(false);
+    expect(isCoverageVisible(makeCoverage({ symbolId: "s1", groupId: "pir" }), groups, symbols)).toBe(false);
+    expect(isCoverageVisible(makeCoverage({ symbolId: "s2" }), groups, symbols)).toBe(true);
+    // A dangling anchor falls back to the area's own switches.
+    expect(isCoverageVisible(makeCoverage({ symbolId: "gone" }), groups, symbols)).toBe(true);
+  });
+
   it("reads out the way a datasheet states it", () => {
     expect(formatCoverageSpec(makeCoverage({ rangeM: 12, apertureDeg: 90 }))).toBe("12.0 m / 90°");
     expect(formatCoverageSpec(makeCoverage({ shape: "circle", rangeM: 8 }))).toBe("R 8.0 m");

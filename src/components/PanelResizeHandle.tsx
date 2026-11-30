@@ -110,3 +110,86 @@ export function PanelResizeHandle({ side, width, onWidth, onReset }: {
     />
   );
 }
+
+/** Height of the pinned part at a panel's top (the floorplan's layers), between these. */
+export const SPLIT_MIN_PX = 72;
+export const SPLIT_MAX_PX = 560;
+
+function clampSplit(px: number, fallback: number): number {
+  if (!Number.isFinite(px)) return fallback;
+  return Math.min(SPLIT_MAX_PX, Math.max(SPLIT_MIN_PX, Math.round(px)));
+}
+
+/** Like usePanelWidth, for the height of a panel's pinned top part. */
+export function usePanelHeight(storageKey: string, defaultPx: number): [number, (px: number) => void, () => void] {
+  const [height, setHeight] = useState(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw === null ? defaultPx : clampSplit(Number(raw), defaultPx);
+    } catch {
+      return defaultPx;
+    }
+  });
+  const set = useCallback((px: number) => {
+    const next = clampSplit(px, defaultPx);
+    setHeight(next);
+    save(storageKey, next);
+  }, [storageKey, defaultPx]);
+  const reset = useCallback(() => set(defaultPx), [set, defaultPx]);
+  return [height, set, reset];
+}
+
+/** The grab strip under a panel's pinned top part: drag down to give it more room. */
+export function PanelSplitHandle({ height, onHeight, onReset }: {
+  height: number;
+  onHeight: (px: number) => void;
+  onReset: () => void;
+}) {
+  const t = useT();
+  const start = useRef<{ y: number; height: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (e: PointerEvent) => {
+      if (start.current) onHeight(start.current.height + e.clientY - start.current.y);
+    };
+    const up = () => { start.current = null; setDragging(false); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    const prev = { cursor: document.body.style.cursor, select: document.body.style.userSelect };
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = prev.cursor;
+      document.body.style.userSelect = prev.select;
+    };
+  }, [dragging, onHeight]);
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-valuenow={height}
+      aria-valuemin={SPLIT_MIN_PX}
+      aria-valuemax={SPLIT_MAX_PX}
+      aria-label={t("Height of the layers")}
+      tabIndex={0}
+      title={t("Drag to give the layers more or less room — double-click for the standard height")}
+      data-testid="panel-split"
+      className={`shrink-0 h-1.5 -mt-1 relative z-10 cursor-row-resize transition-colors ${dragging ? "bg-emerald-400/60" : "hover:bg-emerald-400/40"}`}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        start.current = { y: e.clientY, height };
+        setDragging(true);
+      }}
+      onDoubleClick={onReset}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); onHeight(height + 16); }
+        if (e.key === "ArrowUp") { e.preventDefault(); onHeight(height - 16); }
+      }}
+    />
+  );
+}
