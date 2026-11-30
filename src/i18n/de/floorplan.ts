@@ -903,4 +903,13 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Click the other end — the plan turns so this line is straight.": "Das andere Ende anklicken — der Plan dreht sich, bis diese Linie gerade ist.",
   "Plan turned by {delta}° — it now stands at {total}°.": "Plan um {delta}° gedreht — er steht jetzt bei {total}°.",
   "That line is already straight — the plan stays as it is.": "Die Linie ist schon gerade — der Plan bleibt, wie er ist.",
+  // Werkzeugleiste mit Reitern
+  "Plan toolbar": "Plan-Werkzeugleiste",
+  "Sheet": "Blatt",
+  "Underlay": "Unterlage",
+  "Plan type, paper, scale and title block": "Planart, Papier, Maßstab und Schriftfeld",
+  "The architect's plan under the symbols: import, layers, walls, turn, calibrate": "Der Architektenplan unter den Symbolen: importieren, Ebenen, Wände, drehen, kalibrieren",
+  "Size of the symbols and their numbers on paper": "Größe der Symbole und ihrer Nummern auf dem Papier",
+  "Fold the toolbar away": "Werkzeugleiste einklappen",
+  "Show the toolbar": "Werkzeugleiste zeigen",
 };
