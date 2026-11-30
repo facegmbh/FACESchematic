@@ -8,8 +8,8 @@ import {
   coveragePointsOnSheet,
   coverageRotationDeg,
   effectiveRangeM,
+  coveragesOnScreen,
   formatCoverageSpec,
-  isCoverageVisible,
   micReachOnSheet,
   DEFAULT_COVERAGE_OPACITY,
   realMmToPaperMm,
@@ -32,6 +32,8 @@ interface Props {
   interactive: boolean;
   /** Areas drawn as selected: the one picked on its own, or those of the selected devices. */
   selectedIds: ReadonlySet<string>;
+  /** Devices picked in the plan list: only their areas are drawn, for the moment. */
+  focusSymbolIds?: readonly string[];
   /** The area being aimed right now, drawn with its handle lit. */
   aimingId: string | null;
   onSelect: (id: string) => void;
@@ -52,20 +54,20 @@ interface Props {
  * small curtain lens inside it and make the smaller one unclickable.
  */
 export default function FloorplanCoverageLayer({
-  page, mmToPx, sheetPx, interactive, selectedIds, aimingId,
+  page, mmToPx, sheetPx, interactive, selectedIds, focusSymbolIds, aimingId,
   onSelect, onContextMenu, onMoveStart, onAimStart,
 }: Props) {
   const t = useT();
   const visible = useMemo(() => {
-    // One switch takes them all off — for an export that is about mounting points.
-    if (page.hideCoverages || page.hidePlanning) return [];
-    const areas = (page.coverages ?? []).filter((c) => isCoverageVisible(c, page.groups));
+    // One switch takes them all off — for an export that is about mounting points — and a
+    // focus from the plan list leaves only the picked devices' areas.
+    const areas = coveragesOnScreen(page, focusSymbolIds);
     // Sort by drawn extent, biggest at the back. Ties keep their document order.
     return areas
       .map((c, i) => ({ c, i, reach: effectiveRangeM(c) }))
       .sort((a, b) => b.reach - a.reach || a.i - b.i)
       .map((e) => e.c);
-  }, [page.coverages, page.groups, page.hideCoverages, page.hidePlanning]);
+  }, [page, focusSymbolIds]);
 
   if (visible.length === 0) return null;
 

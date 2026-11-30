@@ -3,6 +3,7 @@ import { useSchematicStore } from "../store";
 import { fetchTemplates, getBundledTemplates } from "../templateApi";
 import type { DeviceTemplate } from "../types";
 import { resolveDeviceLabel } from "../displayName";
+import { activeCoverageFocus, symbolsWithCoverage } from "../floorplan";
 import type { DeviceData, FloorplanPage } from "../types";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
@@ -21,6 +22,9 @@ interface Props {
   page: FloorplanPage;
   selection: Selection;
   onSelectionChange: (selection: Selection) => void;
+  /** Symbols whose coverage areas alone are drawn right now. Empty = all areas as usual. */
+  coverageFocus: readonly string[];
+  onCoverageFocusChange: (ids: string[]) => void;
 }
 
 /** Left panel of a floorplan page — the library: what is already on the plan, and the
@@ -30,7 +34,7 @@ interface Props {
  *
  *  Same frame as the schematic's device library: theme surface, header with a collapse
  *  button, search on top, folding to a narrow rail. */
-export default function FloorplanSidebar({ page, selection, onSelectionChange }: Props) {
+export default function FloorplanSidebar({ page, selection, onSelectionChange, coverageFocus, onCoverageFocusChange }: Props) {
   const t = useT();
   const [width, setWidth, resetWidth] = usePanelWidth("faceschematic.floorplanSidebarWidth", 224);
   const nodes = useSchematicStore((s) => s.nodes);
@@ -111,6 +115,26 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
 
   const selectedIds = selection.kind === "symbols" ? selection.ids : [];
 
+  // Which rows can spotlight their area, and which do right now. A focus on a symbol that
+  // was deleted meanwhile is simply not active any more.
+  const withCoverage = useMemo(() => symbolsWithCoverage(page), [page]);
+  const focus = useMemo(() => activeCoverageFocus(page, coverageFocus), [page, coverageFocus]);
+  const focusLabels = page.symbols.filter((s) => focus.includes(s.id)).map((s) => s.label).join(", ");
+
+  // Escape lets go of the spotlight, the way it lets go of a selection — but not while
+  // typing, where it belongs to the field.
+  useEffect(() => {
+    if (focus.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      onCoverageFocusChange([]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focus.length, onCoverageFocusChange]);
+
   if (collapsed) {
     return (
       <div className="w-8 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col items-center h-full" data-print-hide>
@@ -183,6 +207,20 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
             <HelpTip>{t("Drag a device from the list below onto the sheet, or use the Place tool.")}</HelpTip>
           </span>
         </div>
+        {focus.length > 0 && (
+          <div className="mx-1 mb-1.5 px-2 py-1.5 rounded border border-amber-400 bg-amber-500/10 flex items-center gap-1.5" data-coverage-focus-banner>
+            <span className="flex-1 leading-snug text-[var(--color-text)]">
+              {t("Only the area of {labels}", { labels: focusLabels })}
+            </span>
+            <button
+              className="shrink-0 px-1.5 py-0.5 rounded border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
+              onClick={() => onCoverageFocusChange([])}
+              title={t("Show every coverage area again (Esc)")}
+            >
+              {t("Show all")}
+            </button>
+          </div>
+        )}
         <div className="px-1 pb-2">
           {page.symbols.length === 0 ? (
             <p className="px-1 text-[var(--color-text-muted)] leading-snug">{t("Nothing placed yet.")}</p>
@@ -192,14 +230,45 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
             const group = groupById.get(sym.groupId);
             const device = sym.deviceNodeId ? deviceLabelFor.get(sym.deviceNodeId) : undefined;
             const isSelected = selectedIds.includes(sym.id);
+            const hasArea = withCoverage.has(sym.id);
+            const isFocused = focus.includes(sym.id);
+            const icon = group && <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} rotationDeg={sym.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
             return (
-              <button
+              <div
                 key={sym.id}
-                className={`w-full flex items-center gap-1.5 px-1.5 py-1 mb-0.5 rounded border text-left ${
+                className={`w-full flex items-center mb-0.5 rounded border ${
                   isSelected
                     ? "border-emerald-400 bg-emerald-500/10"
                     : "border-transparent hover:bg-[var(--color-surface-hover)]"
                 }`}
+              >
+              {hasArea && (
+                // The symbol itself is the switch: pick it and every other area goes dark.
+                <button
+                  className={`shrink-0 ml-1 p-0.5 rounded border cursor-pointer ${
+                    isFocused
+                      ? "border-amber-400 bg-amber-400/30"
+                      : "border-transparent hover:border-amber-400"
+                  }`}
+                  onClick={(e) => {
+                    // Shift or ⌘/Ctrl adds a second camera, to see where two overlap.
+                    const extend = e.shiftKey || e.metaKey || e.ctrlKey;
+                    const next = extend
+                      ? (isFocused ? focus.filter((id) => id !== sym.id) : [...focus, sym.id])
+                      : (isFocused && focus.length === 1 ? [] : [sym.id]);
+                    onCoverageFocusChange(next);
+                  }}
+                  aria-pressed={isFocused}
+                  data-coverage-focus={sym.id}
+                  title={isFocused
+                    ? t("Showing only this area — click to show all again")
+                    : t("Show only this device's coverage area (Shift adds another)")}
+                >
+                  {icon ?? <span className="block w-3 h-3" />}
+                </button>
+              )}
+              <button
+                className={`flex-1 min-w-0 flex items-center gap-1.5 py-1 text-left ${hasArea ? "pl-1 pr-1.5" : "px-1.5"}`}
                 onClick={(e) => {
                   // Shift or ⌘/Ctrl extends the selection, exactly like on the sheet.
                   const extend = e.shiftKey || e.metaKey || e.ctrlKey;
@@ -210,11 +279,12 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
                 }}
                 title={[sym.label, device, group?.hidden ? t("group switched off") : undefined].filter(Boolean).join(" · ")}
               >
-                {group && <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} rotationDeg={sym.rotationDeg} symbolSizeMm={page.symbolSizeMm} />}
+                {!hasArea && icon}
                 <span className={`shrink-0 font-semibold ${group?.hidden ? "text-[var(--color-text-muted)]" : "text-[var(--color-text)]"}`}>{sym.label}</span>
                 <span className="truncate text-[var(--color-text-muted)]">{device ?? group?.label ?? ""}</span>
                 {group?.hidden && <span className="ml-auto shrink-0 text-[var(--color-text-muted)]" style={{ fontSize: 9 }} title={t("Its group is switched off — not on the sheet, not in the export")}>{t("hidden")}</span>}
               </button>
+              </div>
             );
           })}
         </div>

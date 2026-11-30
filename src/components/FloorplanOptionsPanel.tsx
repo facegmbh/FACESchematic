@@ -997,6 +997,15 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     placeholder={t("Model | cable spec")}
                     onChange={(e) => updateFloorplanGroup(page.id, group.id, { description: e.target.value })}
                   />
+                  {/* Printed under this group's legend row and wrapped to the box. */}
+                  <textarea
+                    className="w-full border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 resize-y"
+                    rows={2}
+                    value={group.installNote ?? ""}
+                    placeholder={t("Mounting note under this row in the legend")}
+                    title={t("Mounting note under this row in the legend")}
+                    onChange={(e) => updateFloorplanGroup(page.id, group.id, { installNote: e.target.value || undefined })}
+                  />
                   <div className="flex items-center gap-1.5">
                     <input
                       type="color"

@@ -306,3 +306,38 @@ describe("v50→v51: a camera points where its area looks", () => {
     expect(out.coverages.map((c: { rotationDeg?: number }) => c.rotationDeg)).toEqual([90, 0, 30, 20, 40, undefined, 70]);
   });
 });
+
+describe("v51→v52: a model's mounting note moves to its legend row", () => {
+  const run = (page: Record<string, unknown>) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw migrated page
+    (migrateSchematic({ version: 51, nodes: [], edges: [], pages: [page] }) as any).pages[0];
+  const fp = (groups: Record<string, unknown>[], notes: string[]) => ({
+    id: "floorplan-1", type: "floorplan", groups, symbols: [], coverages: [], legend: { notes },
+  });
+
+  it("moves a note named after a group's model to that group, and keeps the planner's own", () => {
+    const out = run(fp(
+      [{ id: "g1", label: "LS Gastro", imageCaption: "DM6SE" }, { id: "g2", label: "Kamera" }],
+      ["DM6SE: Montage an der Decke.", "Kabel bauseits", "Kamera: Montagehöhe 2,5 m"],
+    ));
+    expect(out.groups[0].installNote).toBe("Montage an der Decke.");
+    expect(out.groups[1].installNote).toBe("Montagehöhe 2,5 m");
+    expect(out.legend.notes).toEqual(["Kabel bauseits"]);
+  });
+
+  it("gives every group of the same model its note", () => {
+    const out = run(fp(
+      [{ id: "g1", label: "LS Gastro", imageCaption: "DM6SE" }, { id: "g2", label: "LS Bar", imageCaption: "DM6SE" }],
+      ["DM6SE: Montage an der Decke."],
+    ));
+    expect(out.groups.map((g: { installNote?: string }) => g.installNote)).toEqual(["Montage an der Decke.", "Montage an der Decke."]);
+    expect(out.legend.notes).toEqual([]);
+  });
+
+  it("leaves notes alone that name no group", () => {
+    const page = fp([{ id: "g1", label: "LS Gastro" }], ["Hinweis: Decke abgehängt", "Ohne Doppelpunkt"]);
+    const out = run(page);
+    expect(out.groups[0].installNote).toBeUndefined();
+    expect(out.legend.notes).toEqual(["Hinweis: Decke abgehängt", "Ohne Doppelpunkt"]);
+  });
+});

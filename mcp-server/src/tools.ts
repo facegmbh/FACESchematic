@@ -513,9 +513,10 @@ export const TOOLS: ToolDef[] = [
         color: { type: "string", description: "#rrggbb. Omit to take the next palette color." },
         shape: { type: "string", enum: ["circle", "square", "triangle", "diamond", "projector", "rack", "display", "camera"], description: "Default circle. projector / rack / display / camera are top-view pictograms." },
         description: { type: "string", description: "Legend sub-line: model, finish, cable spec." },
+        installNote: { type: "string", description: "Mounting note printed under the group's legend row and wrapped to the box, e.g. \"Montagehöhe 2,5 m, Blick auf die Zufahrt\". Defaults to the template's install note." },
         labelPrefix: { type: "string", description: "Numbering seed: \"1.1\" → 1.1, 1.2 …; \"SB.\" → SB.1, SB.2 …; \"AP\" → AP1, AP2 …" },
         numbering: { type: "string", enum: ["sequence", "line"], description: "How new symbols of the group are numbered: \"line\" per amplifier line (4.1, 4.2 …; a speaker wired to an amplifier channel takes its line by itself), \"sequence\" on from the group's last number. Default from the template: speakers \"line\", access points \"sequence\" with prefix AP, everything else \"sequence\"." },
-        templateId: { type: "string", description: "Device template this group stands for (from search_templates / get_device). The template brings its legend line — manufacturer, model and the fixed install cable written on it — its product image and its standing install note (appended to the legend's notes), unless you pass description/imageUrl yourself." },
+        templateId: { type: "string", description: "Device template this group stands for (from search_templates / get_device). The template brings its legend line — manufacturer, model and the fixed install cable written on it — its product image and its standing install note (printed under the group's legend row), unless you pass description/imageUrl/installNote yourself." },
         imageCaption: { type: "string", description: "Caption for the group's product image in the legend, e.g. \"DM6SE\" (defaults to the template's model number)." },
         imageUrl: { type: "string", description: "https URL of the product shot for the legend. Defaults to the template's image when templateId is given." },
         glyph: { type: "string", description: "One or two characters drawn inside every symbol of the group, e.g. \"S\"." },
@@ -535,7 +536,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "update_floorplan_group",
-    description: "Change a symbol group's label, color, shape, description, numbering prefix, template binding, image caption, plan symbol or legend visibility. Only the properties you pass change.",
+    description: "Change a symbol group's label, color, shape, description, mounting note, numbering prefix, template binding, image caption, plan symbol or legend visibility. Only the properties you pass change.",
     inputSchema: {
       type: "object",
       properties: {
@@ -545,6 +546,7 @@ export const TOOLS: ToolDef[] = [
         color: { type: "string", description: "#rrggbb" },
         shape: { type: "string", enum: ["circle", "square", "triangle", "diamond", "projector", "rack", "display", "camera"] },
         description: { type: "string" },
+        installNote: { type: "string", description: "Mounting note under the group's legend row; empty string removes it." },
         labelPrefix: { type: "string" },
         numbering: { type: "string", enum: ["sequence", "line"], description: "\"line\": per amplifier line (4.1, 4.2 …); \"sequence\": on from the group's last number. Symbols already placed keep their labels." },
         templateId: { type: "string" },

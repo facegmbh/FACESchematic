@@ -508,6 +508,9 @@ export interface FloorplanGroupSpec {
   shape?: string;
   /** Legend sub-line, e.g. "Bose DM6SE black | cable 2×2.5 mm²". */
   description?: string;
+  /** Mounting note printed under the group's legend row. Defaults to the template's
+   *  installNotes when templateId is given. Empty string removes it. */
+  installNote?: string;
   /** Seed for auto-numbering: "1.1" numbers 1.1, 1.2 …; "SB." numbers SB.1, SB.2 …; "AP" numbers AP1, AP2 … */
   labelPrefix?: string;
   /** "line": per amplifier line (4.1, 4.2 …); "sequence": on from the group's last number.

@@ -303,15 +303,19 @@ describe("legend text from the library", () => {
       }],
     });
     const { pageId } = handlers.create_floorplan({}) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS Gastro", templateId: "tpl-dm6se" }) as { description?: string; installNoteAdded: string | null };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS Gastro", templateId: "tpl-dm6se" }) as { description?: string; installNote: string | null };
     expect(g.description).toBe("Bose Professional DesignMax DM6SE | Kabel aus Decke: 2x2,5 mm²");
-    expect(g.installNoteAdded).toBe("DesignMax DM6SE: Montage an der Decke; Kabel 5 cm von der Wand.");
-    expect(floorplans()[0].legend.notes).toEqual(["DesignMax DM6SE: Montage an der Decke; Kabel 5 cm von der Wand."]);
+    // The mounting note stands at the group's own legend row, not in the notes block.
+    expect(g.installNote).toBe("Montage an der Decke; Kabel 5 cm von der Wand.");
+    expect(floorplans()[0].groups[0].installNote).toBe("Montage an der Decke; Kabel 5 cm von der Wand.");
+    expect(floorplans()[0].legend.notes ?? []).toEqual([]);
     expect(floorplans()[0].groups[0].imageCaption).toBe("DesignMax DM6SE");
-    // A second group of the same model does not duplicate the note; an explicit description wins.
-    const g2 = handlers.add_floorplan_group({ pageId, label: "LS Bar", templateId: "tpl-dm6se", description: "own text" }) as { description?: string };
+    // A second group of the same model carries it on its own row; explicit values win.
+    const g2 = handlers.add_floorplan_group({ pageId, label: "LS Bar", templateId: "tpl-dm6se", description: "own text", installNote: "Nur an der Bar" }) as { groupId: string; description?: string; installNote: string | null };
     expect(g2.description).toBe("own text");
-    expect(floorplans()[0].legend.notes).toHaveLength(1);
+    expect(g2.installNote).toBe("Nur an der Bar");
+    const g3 = handlers.update_floorplan_group({ pageId, groupId: g2.groupId, installNote: "" }) as { installNote: string | null };
+    expect(g3.installNote).toBeNull();
     useSchematicStore.setState({ customTemplates: [] });
   });
 });
@@ -326,14 +330,14 @@ describe("groups from a library model", () => {
       }],
     });
     const { pageId } = handlers.create_floorplan({}) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS Gastro", templateId: "tpl-dm6se" }) as { shape: string; color: string; description: string; installNoteAdded: string | null };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS Gastro", templateId: "tpl-dm6se" }) as { shape: string; color: string; description: string; installNote: string | null };
     expect(g.shape).toBe("circle");
     expect(g.color).toBe("#e11d1d");
     expect(g.description).toBe("Bose DM6SE | Kabel aus Decke: 2x2,5 mm²");
-    expect(g.installNoteAdded).toBe("DM6SE: Montage an der Decke.");
+    expect(g.installNote).toBe("Montage an der Decke.");
     const page = floorplans()[0];
     expect(page.groups[0].glyph).toBe("L");
-    expect(page.legend.notes).toContain("DM6SE: Montage an der Decke.");
+    expect(page.groups[0].installNote).toBe("Montage an der Decke.");
     // Explicit choices still win
     const g2 = handlers.add_floorplan_group({ pageId, label: "Other", templateId: "tpl-dm6se", shape: "diamond", glyph: "X" }) as { shape: string };
     expect(g2.shape).toBe("diamond");

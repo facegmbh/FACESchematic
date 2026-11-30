@@ -606,6 +606,8 @@ export interface LegendRow {
   color: string;
   shape: FloorplanSymbolGroup["shape"];
   description?: string;
+  /** The model's mounting note, printed under the description. */
+  installNote?: string;
   imageSrc?: string;
   imageUrl?: string;
   imageCaption?: string;
@@ -649,6 +651,7 @@ export function buildLegendRows(page: Pick<FloorplanPage, "groups" | "symbols" |
       color: g.color,
       shape: g.shape,
       description: g.description,
+      installNote: g.installNote?.trim() || undefined,
       imageSrc: g.imageSrc,
       imageUrl: g.imageUrl,
       imageCaption: g.imageCaption,
@@ -673,16 +676,16 @@ export function legendShowsCompany(legend: Pick<FloorplanLegendBox, "showCompany
 
 /** Legend box height in mm for the given rows — the renderer and the PDF export share
  *  this so the on-screen box and the printed one agree. */
-export function legendHeightMm(rows: LegendRow[], legend: FloorplanLegendBox, company?: CompanyProfile | null, lineRowCount = 0, keyStepCounts: number | number[] = 0): number {
-  const notes = (legend.notes ?? []).filter((n) => n.trim().length > 0);
-  const rowH = legend.showImages ? LEGEND_ROW_WITH_IMAGE_MM : LEGEND_ROW_MM;
-  let h = LEGEND_TITLE_MM + rows.length * rowH + LEGEND_PAD_MM * 2;
+export function legendHeightMm(rows: LegendRow[], legend: FloorplanLegendBox, company?: CompanyProfile | null, lineRowCount = 0, keyStepCounts: number | number[] = 0, symbolSizeMm = DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM): number {
+  let h = LEGEND_TITLE_MM + LEGEND_PAD_MM * 2;
+  for (const row of rows) h += legendRowLayout(row, legend, symbolSizeMm).heightMm;
   if (lineRowCount > 0) h += LEGEND_LINES_GAP_MM + LEGEND_LINES_TITLE_MM + LEGEND_LINE_ROW_MM * (lineRowCount + 1);
   // One block per colour key (Wi-Fi signal, viewing quality), each with its own heading.
   for (const steps of Array.isArray(keyStepCounts) ? keyStepCounts : [keyStepCounts]) {
     if (steps > 0) h += LEGEND_RSSI_GAP_MM + LEGEND_RSSI_TITLE_MM + LEGEND_RSSI_ROW_MM * steps;
   }
-  if (notes.length > 0) h += LEGEND_NOTES_GAP_MM + LEGEND_NOTES_TITLE_MM + notes.length * LEGEND_NOTE_LINE_MM;
+  const notes = legendNoteLines(legend);
+  if (notes.length > 0) h += LEGEND_NOTES_GAP_MM + LEGEND_NOTES_TITLE_MM + legendNotesHeightMm(notes);
   if (legendShowsCompany(legend) && hasCompanyProfile(company)) h += legendCompanyHeightMm(company);
   // A stretched box covers what sits under it — the planner's way of hiding the
   // architect's legend without a separate cover.
@@ -696,6 +699,67 @@ export const LEGEND_ROW_WITH_IMAGE_MM = 14;
 export const LEGEND_NOTES_GAP_MM = 3;
 export const LEGEND_NOTES_TITLE_MM = 6;
 export const LEGEND_NOTE_LINE_MM = 4.2;
+/** Pitch of a note's second and further lines once it wraps — tighter than the gap
+ *  between two notes, so a wrapped note still reads as one. */
+export const LEGEND_NOTE_WRAP_MM = 3.2;
+/** Type sizes in a legend row: the group's name, and the small lines under it. */
+export const LEGEND_LABEL_FONT_MM = 3.2;
+export const LEGEND_SMALL_FONT_MM = 2.6;
+/** Line pitch of the name and of each small line (description, mounting note). */
+export const LEGEND_LABEL_LINE_MM = 4;
+export const LEGEND_SMALL_LINE_MM = 3.2;
+/** Room the product shot and its caption take at the right of a row. */
+export const LEGEND_IMAGE_COLUMN_MM = 22;
+
+/** A legend row laid out once, for screen and PDF alike: the description and the mounting
+ *  note broken to the text column, and the height the row needs for them. A row with one
+ *  short description keeps the standard height; longer text makes the row grow instead of
+ *  running out of the box. */
+export interface LegendRowLayout {
+  /** Width of the text column, in paper mm. */
+  textWidthMm: number;
+  descriptionLines: string[];
+  noteLines: string[];
+  heightMm: number;
+  /** Top of the text block, measured from the row's top — the block sits centred. */
+  textTopMm: number;
+}
+
+export function legendRowLayout(
+  row: Pick<LegendRow, "description" | "installNote" | "imageSrc" | "imageUrl">,
+  legend: Pick<FloorplanLegendBox, "widthMm" | "showImages">,
+  symbolSizeMm: number = DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM,
+): LegendRowLayout {
+  const innerW = legend.widthMm - 2 * LEGEND_PAD_MM;
+  const imageW = legend.showImages && legendRowImage(row) ? LEGEND_IMAGE_COLUMN_MM : 0;
+  const textWidthMm = Math.max(10, innerW - (symbolSizeMm + 2) - imageW - 2);
+  const wrap = (text: string | undefined) => {
+    const trimmed = text?.trim();
+    return trimmed ? wrapText(trimmed, textWidthMm, LEGEND_SMALL_FONT_MM).filter((l) => l.length > 0) : [];
+  };
+  const descriptionLines = wrap(row.description);
+  const noteLines = wrap(row.installNote);
+  const textH = LEGEND_LABEL_LINE_MM + (descriptionLines.length + noteLines.length) * LEGEND_SMALL_LINE_MM;
+  const base = legend.showImages ? LEGEND_ROW_WITH_IMAGE_MM : LEGEND_ROW_MM;
+  const heightMm = Math.max(base, textH + 2);
+  return { textWidthMm, descriptionLines, noteLines, heightMm, textTopMm: (heightMm - textH) / 2 };
+}
+
+/** The free-text notes at the foot of the legend, each broken to the box width. Blank
+ *  notes are dropped. */
+export function legendNoteLines(legend: Pick<FloorplanLegendBox, "notes" | "widthMm">): string[][] {
+  const innerW = legend.widthMm - 2 * LEGEND_PAD_MM;
+  return (legend.notes ?? [])
+    .map((n) => n.trim())
+    .filter((n) => n.length > 0)
+    .map((n) => wrapText(n, innerW, LEGEND_SMALL_FONT_MM).filter((l) => l.length > 0));
+}
+
+/** Height the notes take below their heading: one note pitch each, plus the wrap pitch for
+ *  every line a note runs over. */
+export function legendNotesHeightMm(notes: string[][]): number {
+  return notes.reduce((h, lines) => h + LEGEND_NOTE_LINE_MM + Math.max(0, lines.length - 1) * LEGEND_NOTE_WRAP_MM, 0);
+}
 /** Line table: gap above, heading, one header row + one row per line. */
 export const LEGEND_LINES_GAP_MM = 3;
 export const LEGEND_LINES_TITLE_MM = 6;
@@ -1840,6 +1904,47 @@ export function isCoverageVisible(
   return group ? isGroupVisible(group) : true;
 }
 
+/**
+ * The areas the sheet draws right now.
+ *
+ * Without a focus that is every visible area, unless the plan switches them all off. With a
+ * focus — devices picked in the plan list on the left — only those devices' areas remain,
+ * and they show even if their layer or their own switch has them off: the planner asked to
+ * see exactly this camera, and an empty sheet would be the wrong answer. Session state
+ * only; the stored plan and the export never see the focus.
+ *
+ * Focus ids that no longer name a symbol on this page are dropped, and a focus left empty
+ * that way counts as none — deleting the camera must not leave a blank sheet behind.
+ */
+export function coveragesOnScreen(
+  page: Pick<FloorplanPage, "coverages" | "groups" | "symbols" | "hideCoverages" | "hidePlanning">,
+  focusSymbolIds?: readonly string[] | null,
+): FloorplanCoverage[] {
+  const areas = page.coverages ?? [];
+  const focus = activeCoverageFocus(page, focusSymbolIds);
+  if (focus.length > 0) return areas.filter((c) => c.symbolId !== undefined && focus.includes(c.symbolId));
+  if (page.hideCoverages || page.hidePlanning) return [];
+  return areas.filter((c) => isCoverageVisible(c, page.groups));
+}
+
+/** The focus ids that still name a symbol carrying an area on this page. */
+export function activeCoverageFocus(
+  page: Pick<FloorplanPage, "coverages" | "symbols">,
+  focusSymbolIds?: readonly string[] | null,
+): string[] {
+  if (!focusSymbolIds || focusSymbolIds.length === 0) return [];
+  const withArea = symbolsWithCoverage(page);
+  return focusSymbolIds.filter((id) => withArea.has(id));
+}
+
+/** Ids of the symbols that have at least one coverage area anchored to them. */
+export function symbolsWithCoverage(page: Pick<FloorplanPage, "coverages" | "symbols">): Set<string> {
+  const onPage = new Set(page.symbols.map((s) => s.id));
+  const out = new Set<string>();
+  for (const c of page.coverages ?? []) if (c.symbolId && onPage.has(c.symbolId)) out.add(c.symbolId);
+  return out;
+}
+
 /** How an area reads in a legend or a list: "12.0 m / 90°", "R 8.0 m", "15.0 × 2.0 m",
  *  and for a camera the lens it follows from: "4 MP · 90° · 10.7 m (recognise)". */
 export function formatCoverageSpec(
@@ -2217,22 +2322,6 @@ export function legendDescriptionFor(src: LegendSource): string | undefined {
   const cable = src.installCable?.trim();
   if (!name && !cable) return undefined;
   return [name, cable].filter(Boolean).join(" | ");
-}
-
-/** Installation note line for the legend's notes block: "DM6SE: Montage an der Decke …". */
-export function legendInstallNoteFor(src: LegendSource): string | undefined {
-  const note = src.installNotes?.trim();
-  if (!note) return undefined;
-  const key = (src.modelNumber ?? src.model ?? src.label ?? "").trim();
-  return key ? `${key}: ${note}` : note;
-}
-
-/** Append `line` to a legend's notes unless an identical line is already there. */
-export function appendLegendNote(notes: string[] | undefined, line: string | undefined): string[] | undefined {
-  if (!line) return notes;
-  const existing = (notes ?? []).map((n) => n.trim());
-  if (existing.includes(line.trim())) return notes;
-  return [...(notes ?? []).filter((n, i, arr) => !(n.trim() === "" && i === arr.length - 1)), line];
 }
 
 // ── Company block ────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
 
-export const CURRENT_SCHEMA_VERSION = 51;
+export const CURRENT_SCHEMA_VERSION = 52;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -744,7 +744,45 @@ const migrations: Record<number, Migration> = {
     data.version = 51;
     return data;
   },
+  51: (data) => {
+    // v51 → v52: a model's mounting note stands at its own legend row (installNote on the
+    // group), not in the notes block at the foot of the legend (asked for 30.11.2026).
+    // The block held them as "DM6SE: Montage an der Decke" — written when the group was
+    // made for the model. A note whose prefix names a group's model or label moves to
+    // that group; every other note is the planner's own and stays.
+    if (Array.isArray(data.pages)) data.pages = data.pages.map(moveInstallNotesToGroups);
+    data.version = 52;
+    return data;
+  },
 };
+
+// ---------- v51 → v52 helpers ----------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed migration page */
+function moveInstallNotesToGroups(page: any): any {
+  if (page?.type !== "floorplan" || !Array.isArray(page.groups) || !Array.isArray(page.legend?.notes)) return page;
+  const keysOf = (g: any): string[] =>
+    [g?.imageCaption, g?.label].filter((k): k is string => typeof k === "string" && k.trim().length > 0).map((k) => k.trim());
+  const kept: string[] = [];
+  const noteFor = new Map<any, string>();
+  for (const raw of page.legend.notes) {
+    const note = typeof raw === "string" ? raw.trim() : "";
+    const colon = note.indexOf(": ");
+    const key = colon > 0 ? note.slice(0, colon).trim() : "";
+    const text = colon > 0 ? note.slice(colon + 2).trim() : "";
+    // Every group of that model gets it — two groups of one speaker each have their row.
+    const owners = key && text ? page.groups.filter((g: any) => !g?.installNote && keysOf(g).includes(key)) : [];
+    if (owners.length === 0) { kept.push(raw); continue; }
+    for (const g of owners) if (!noteFor.has(g)) noteFor.set(g, text);
+  }
+  if (noteFor.size === 0) return page;
+  return {
+    ...page,
+    groups: page.groups.map((g: any) => (noteFor.has(g) ? { ...g, installNote: noteFor.get(g) } : g)),
+    legend: { ...page.legend, notes: kept },
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------- v50 → v51 helpers ----------
 
