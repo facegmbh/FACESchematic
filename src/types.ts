@@ -2060,6 +2060,9 @@ export interface VerteilerAbgang {
   klemmen: VerteilerKlemme[];
   leitung?: VerteilerLeitung;
   stufe?: VerteilerStufe;
+  /** Terminal templates chosen by hand, left to right, instead of the rule of
+   *  src/verteiler/klemmenAusAbgaengen.ts. Kept when the Abgang changes. */
+  klemmenWahl?: string[];
 }
 
 export interface VerteilerAktorKanal {

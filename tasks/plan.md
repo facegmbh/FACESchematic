@@ -304,7 +304,7 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Prüfen: Unit-Tests für Prüfung und Import; Generator-Lauf.
   - Dateien: `types.ts`, `templateValidation.ts`, `parseJson.ts`, `tools/weidmuellerBibliothek.ts`, Test.
   - Stand 30.11.: 32 Vorlagen (Gerätetyp `terminal-block`, ohne Ports), 7 mit Klärpunkt. `klemme` hat `art` und `serien` statt eines Verweises auf die Abschlussplatte, dazu `bestellNr` und `klaerung`. Claude darf Klemmen ohne Ports anlegen. Die Freigabeliste liegt beim Nutzer; Odoo bleibt bis zur Freigabe unberührt.
-- [ ] Task 68: Klemmen aus den Abgängen (`src/verteiler/klemmenAusAbgaengen.ts`). Regeln:
+- [x] Task 68: Klemmen aus den Abgängen (`src/verteiler/klemmenAusAbgaengen.ts`). Regeln:
   - die Regel der Spec: NDT-L-PE, je zwei weitere Phasen L-L, ab 4 mm² AITB 4;
   - je FI-Gruppe eine N-Sammelschiene mit Einspeiseklemme, dazu Einspeiseklemmen der Hauptleitung;
   - Reserve in Prozent je Leiste;
@@ -314,6 +314,9 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Akzeptanz: Am Prüfstein 1002 stimmt die Klemmenzahl mit dem Nachzählen von Hand überein.
   - Prüfen: Unit-Tests, je Zeile der Regel einer.
   - Dateien: `klemmenAusAbgaengen.ts`, `types.ts`, Test.
+  - Stand 30.11.: gebaut, 25 Tests; Prüfstein 1002 ergibt 32 NDT-L-PE und 5 L-L plus 10 Reserve,
+    10 Sammelschienen-Abschnitte, 1 Stab Schiene. Die Teiletabelle liegt jetzt in
+    `tools/weidmuellerTeile.ts`, gemeinsam für Generator und Tests.
 - [ ] Task 69: Gehäuse, Reihen, Platz (`src/verteiler/aufbau.ts`).
   - `VerteilerPage.aufbau` mit Gehäuse, Reihen (Geräte oder Klemmen, TE), Reserve und Hand-Platz.
   - Geräte füllen die Reihen in Plan-Reihenfolge; Breite aus der Vorlage, sonst aus der TE-Tabelle.

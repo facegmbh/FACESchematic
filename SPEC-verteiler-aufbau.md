@@ -72,6 +72,32 @@ wenn sich der Abgang ändert. Die Stückliste folgt der Wahl.
 - Die Etagenfolge (welche Etage L, N, PE trägt) kommt aus der Klemmen-Vorlage.
 - Brücken mehrerer Klemmen (Phase auf mehrere Abgänge) macht eine ZQV 2.5N/n im Raster 5,1 mm.
 
+**So rechnet die Regel im Einzelnen** (Task 68, `src/verteiler/klemmenAusAbgaengen.ts`, am
+Checkpoint N1 zur Prüfung):
+- Eine Sammelschiene trägt genau **ein N-Potential**. Jeder Lauf von Klemmen auf demselben N ist
+  ein Abschnitt mit Einspeiseklemme Sammelschiene (NLO), eigenem Stück Schiene und
+  Abschlussplatte. Schaltet ein Stromkreis-Gerät das N (Schalter oder LS 1P+N), bekommen seine
+  Abgänge einen eigenen Abschnitt, und die Prüfung sagt das. Wechseln sich die Gruppen in den
+  Klemmennummern ab, entstehen mehrere Abschnitte desselben N, und die Prüfung meldet es.
+- Ein Abgang ohne N bleibt im Abschnitt, in dem er steht.
+- Die Klemmen eines Abgangs stehen an der Stelle seiner kleinsten Klemmennummer.
+- Wechselt die Serie innerhalb eines Abschnitts (2,5 → 4), kommt dazwischen die Abschlussplatte der
+  vorigen Serie.
+- Halteplatte: sobald die Schiene seit Beginn oder seit der letzten Halteplatte länger als 200 mm würde.
+- Reserve: Prozent der belegten Klemmen der Leiste, aufgerundet, als NDT-L-PE am Ende des letzten
+  Abschnitts.
+- Querbrücke nur zwischen benachbarten Klemmen derselben Art, aus verschiedenen Abgängen desselben
+  Geräteausgangs mit demselben Leiter. Die Adern eines Kabels werden nie gebrückt.
+- Die Einspeisung bekommt eine eigene Leiste „Einspeisung“: Endwinkel AEB ITB 16, je Phase AITB 16
+  BB 2C, N 2C BL, PE 2C PE, Abschlussplatte AEP ITB 16 BB 2C. PEN liegt auf der grün-gelben
+  Klemme, an den Enden blau markiert. Über 16 mm² meldet die Prüfung, dass die Klemmen von Hand
+  zu wählen sind.
+- Markierer: einer je Klemme und Einspeiseklemme, in der Serie der Klemme.
+- Sammelschiene: die Abschnittslängen werden auf Stäbe zu 1 m verteilt (First Fit Decreasing).
+- Von den Teilen gleicher Art nimmt die Regel das spezifischste, also das mit den wenigsten Serien,
+  sonst das erste der Bibliothek. Für 2,5 und 4 mm² ist das der Endwinkel AEB ITB 2.5/4 BB BL,
+  nicht der AEB 35 SCL/1.
+
 ## Weidmüller-Daten
 
 Aus Weidmüllers Datenblättern (Musterleiste 8000122099, Datenblätter der einzelnen Teile, eShop),
