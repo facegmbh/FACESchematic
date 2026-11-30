@@ -121,6 +121,13 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Its group is switched off — not on the sheet, not in the export":
     "Seine Gruppe ist ausgeschaltet — weder auf dem Blatt noch im Export",
   "hidden": "ausgeblendet",
+  // Spotlight on one device's coverage area, picked by its symbol in the plan list.
+  "Only the area of {labels}": "Nur der Erfassungsbereich von {labels}",
+  "Show every coverage area again (Esc)": "Alle Erfassungsbereiche wieder zeigen (Esc)",
+  "Showing only this area — click to show all again":
+    "Nur dieser Bereich ist an — klicken, um wieder alle zu zeigen",
+  "Show only this device's coverage area (Shift adds another)":
+    "Nur den Erfassungsbereich dieses Geräts zeigen (Shift nimmt einen weiteren dazu)",
   "Devices — drag onto the plan": "Geräte — auf den Plan ziehen",
   "No devices on the schematic yet.": "Noch keine Geräte im Schaltplan.",
   "Already on this plan as {label} — drag to place a second symbol":

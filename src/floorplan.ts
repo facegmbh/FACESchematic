@@ -1840,6 +1840,47 @@ export function isCoverageVisible(
   return group ? isGroupVisible(group) : true;
 }
 
+/**
+ * The areas the sheet draws right now.
+ *
+ * Without a focus that is every visible area, unless the plan switches them all off. With a
+ * focus — devices picked in the plan list on the left — only those devices' areas remain,
+ * and they show even if their layer or their own switch has them off: the planner asked to
+ * see exactly this camera, and an empty sheet would be the wrong answer. Session state
+ * only; the stored plan and the export never see the focus.
+ *
+ * Focus ids that no longer name a symbol on this page are dropped, and a focus left empty
+ * that way counts as none — deleting the camera must not leave a blank sheet behind.
+ */
+export function coveragesOnScreen(
+  page: Pick<FloorplanPage, "coverages" | "groups" | "symbols" | "hideCoverages" | "hidePlanning">,
+  focusSymbolIds?: readonly string[] | null,
+): FloorplanCoverage[] {
+  const areas = page.coverages ?? [];
+  const focus = activeCoverageFocus(page, focusSymbolIds);
+  if (focus.length > 0) return areas.filter((c) => c.symbolId !== undefined && focus.includes(c.symbolId));
+  if (page.hideCoverages || page.hidePlanning) return [];
+  return areas.filter((c) => isCoverageVisible(c, page.groups));
+}
+
+/** The focus ids that still name a symbol carrying an area on this page. */
+export function activeCoverageFocus(
+  page: Pick<FloorplanPage, "coverages" | "symbols">,
+  focusSymbolIds?: readonly string[] | null,
+): string[] {
+  if (!focusSymbolIds || focusSymbolIds.length === 0) return [];
+  const withArea = symbolsWithCoverage(page);
+  return focusSymbolIds.filter((id) => withArea.has(id));
+}
+
+/** Ids of the symbols that have at least one coverage area anchored to them. */
+export function symbolsWithCoverage(page: Pick<FloorplanPage, "coverages" | "symbols">): Set<string> {
+  const onPage = new Set(page.symbols.map((s) => s.id));
+  const out = new Set<string>();
+  for (const c of page.coverages ?? []) if (c.symbolId && onPage.has(c.symbolId)) out.add(c.symbolId);
+  return out;
+}
+
 /** How an area reads in a legend or a list: "12.0 m / 90°", "R 8.0 m", "15.0 × 2.0 m",
  *  and for a camera the lens it follows from: "4 MP · 90° · 10.7 m (recognise)". */
 export function formatCoverageSpec(

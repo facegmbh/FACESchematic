@@ -116,6 +116,8 @@ interface Props {
   /** Walls read out of the PDF, offered on the sheet for picking. */
   wallCandidates?: WallCandidateSet | null;
   onWallCandidatesChange?: (set: WallCandidateSet | null) => void;
+  /** Devices picked in the plan list whose coverage areas alone are drawn, for the moment. */
+  coverageFocus?: readonly string[];
 }
 
 export type Selection =
@@ -167,7 +169,7 @@ function SymbolGlyph({ group, sizePx, rotationDeg, symbolSizeMm }: { group: Pick
   return <FloorplanSymbolSvg group={group} sizePx={sizePx} rotationDeg={rotationDeg} symbolSizeMm={symbolSizeMm} />;
 }
 
-export default function FloorplanRenderer({ page, tool, onToolChange, activeGroupId, onActiveGroupChange, activeLine, selection, onSelectionChange, wallCandidates, onWallCandidatesChange }: Props) {
+export default function FloorplanRenderer({ page, tool, onToolChange, activeGroupId, onActiveGroupChange, activeLine, selection, onSelectionChange, wallCandidates, onWallCandidatesChange, coverageFocus }: Props) {
   const t = useT();
   const nodes = useSchematicStore((s) => s.nodes);
   const edges = useSchematicStore((s) => s.edges);
@@ -1295,6 +1297,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             sheetPx={{ w: pageWPx, h: pageHPx }}
             interactive={tool === "select"}
             selectedIds={selectedCoverageIds}
+            focusSymbolIds={coverageFocus}
             aimingId={dragging?.kind === "coverage-aim" ? dragging.coverageId : null}
             onSelect={selectCoverage}
             onContextMenu={(e, id) => setCoverageMenu({ x: e.clientX, y: e.clientY, id })}

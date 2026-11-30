@@ -35,10 +35,18 @@ export default function FloorplanPage() {
   // Wall candidates read out of the PDF, laid over the plan to be picked one by one.
   // Session state only — a picked candidate becomes a wall, the rest is forgotten.
   const [wallCandidates, setWallCandidates] = useState<WallCandidateSet | null>(null);
+  // Cameras picked in the plan list whose coverage areas alone stay on screen — to see what
+  // one camera covers among twenty overlapping wedges. Session only, never saved, never
+  // exported, and tied to the page it was picked on so switching plans drops it.
+  const [coverageFocus, setCoverageFocusState] = useState<{ pageId: string; ids: string[] } | null>(null);
+  const setCoverageFocus = useCallback((ids: string[]) => {
+    setCoverageFocusState(ids.length > 0 && activePage ? { pageId: activePage, ids } : null);
+  }, [activePage]);
 
   const page = pages.find((p) => p.id === activePage);
   if (!page || page.type !== "floorplan") return null;
   const fp = page as FloorplanPageType;
+  const focusIds = coverageFocus?.pageId === fp.id ? coverageFocus.ids : [];
 
   // The stored id can go stale (group deleted, page switched) — fall back to the first
   // group so placing never lands in a group that no longer exists.
@@ -50,7 +58,7 @@ export default function FloorplanPage() {
     <div className="flex flex-1 overflow-hidden flex-col">
       <FloorplanToolbar page={fp} tool={tool} onToolChange={setTool} wallCandidates={wallCandidates} onWallCandidatesChange={setWallCandidates} />
       <div className="flex flex-1 overflow-hidden">
-        <FloorplanSidebar page={fp} selection={selection} onSelectionChange={setSelection} />
+        <FloorplanSidebar page={fp} selection={selection} onSelectionChange={setSelection} coverageFocus={focusIds} onCoverageFocusChange={setCoverageFocus} />
         <FloorplanRenderer
           page={fp}
           tool={tool}
@@ -62,6 +70,7 @@ export default function FloorplanPage() {
           onSelectionChange={setSelection}
           wallCandidates={wallCandidates}
           onWallCandidatesChange={setWallCandidates}
+          coverageFocus={focusIds}
         />
         <FloorplanOptionsPanel
           page={fp}
