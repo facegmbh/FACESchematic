@@ -185,4 +185,22 @@ export const DE_VERTEILER: Record<string, string> = {
   "Time switch": "Zeitschaltuhr",
   "Power supply": "Netzteil",
   "Other": "Sonstiges",
+  // Enclosure and rails (Aufbauplan, Task 69)
+  "Enclosure and rails": "Gehäuse und Reihen",
+  "Not set up yet: the Aufbauplan proposes 3 device rails and 1 terminal rail of 12 TE.":
+    "Noch nicht eingerichtet: Der Aufbauplan schlägt 3 Gerätereihen und 1 Klemmenreihe zu 12 TE vor.",
+  "Set up enclosure": "Gehäuse einrichten",
+  "Enclosure": "Gehäuse",
+  "Reserve": "Reserve",
+  "Reserve (%)": "Reserve (%)",
+  "Rail {n} holds": "Reihe {n} trägt",
+  "Rail {n} length (TE)": "Länge Reihe {n} (TE)",
+  "Rail {n} name": "Name Reihe {n}",
+  "Remove rail {n}": "Reihe {n} entfernen",
+  "{belegt} of {te} TE taken, {frei} TE ({mm} mm) free": "{belegt} von {te} TE belegt, {frei} TE ({mm} mm) frei",
+  "{belegt} of {laenge} mm taken, {frei} mm free": "{belegt} von {laenge} mm belegt, {frei} mm frei",
+  "{n} without width": "{n} ohne Breite",
+  "+ Rail": "+ Reihe",
+  "Width on the rail (TE)": "Breite auf der Schiene (TE)",
+  "not on the rail": "nicht auf der Schiene",
 };

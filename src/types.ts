@@ -2138,6 +2138,27 @@ export interface VerteilerLayoutOverrides {
   textVersatzMm?: Record<string, { x: number; y: number }>;
 }
 
+/** One DIN rail of the enclosure (SPEC-verteiler-aufbau.md): devices or terminal strips. */
+export interface VerteilerReihe {
+  /** Length in TE (module widths of 18 mm). */
+  teLaenge: number;
+  art: "geraete" | "klemmen";
+  name?: string;
+}
+
+/** The Aufbauplan's own data: enclosure, rails, reserve, and the devices moved by hand.
+ *  Everything else comes from the Verteilerplan; data flows one way. */
+export interface VerteilerAufbau {
+  /** "Hager Volta VA48N, 4 Reihen" */
+  gehaeuse?: string;
+  reihen: VerteilerReihe[];
+  /** Free space asked for: per terminal strip in reserve terminals, on the device rails in TE. */
+  reserveProzent: number;
+  /** Devices placed by hand: rail index (0-based) and the device they stand before (none = at
+   *  the end). Only the deviation from the automatic filling is stored. */
+  platz: Record<string, { reihe: number; vor?: string }>;
+}
+
 export interface VerteilerPage {
   id: string;
   label: string;
@@ -2162,6 +2183,9 @@ export interface VerteilerPage {
   knxLinien: KnxLinie[];
   notizen: VerteilerNotiz[];
   layout: VerteilerLayoutOverrides;
+  /** Enclosure and rails for the Aufbauplan; undefined = not set up (the plan proposes
+   *  STANDARD_AUFBAU from src/verteiler/aufbau.ts). */
+  aufbau?: VerteilerAufbau;
 }
 
 export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage | VerteilerPage;

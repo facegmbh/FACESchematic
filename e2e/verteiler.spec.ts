@@ -87,6 +87,37 @@ test("the Prüfstein draws as one band and every element can be selected", async
   expect((pdf.match(/\/Type \/Page[^s]/g) ?? []).length).toBeGreaterThanOrEqual(9);
 });
 
+test("enclosure and rails: set up, lengthen a rail, see what is taken and free", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const { verteilerBeispiel } = await import("/src/__tests__/fixtures/verteilerBeispiel.ts");
+    const id = useSchematicStore.getState().addVerteilerPage("UV Beispiel");
+    const others = useSchematicStore.getState().pages.filter((p) => p.id !== id);
+    useSchematicStore.setState({ pages: [...others, { ...verteilerBeispiel(), id, label: "UV Beispiel" }], activePage: id });
+  });
+  const aufbau = page.getByTestId("verteiler-aufbau");
+  await aufbau.getByRole("button", { name: /^(Set up enclosure|Gehäuse einrichten)$/ }).click();
+  for (const n of [1, 2, 3, 4]) await expect(aufbau.getByTestId(`aufbau-reihe-${n}`)).toBeVisible();
+  // The Prüfstein does not fit 3 × 12 TE: the check says so, with TE and mm.
+  await expect(aufbau.getByTestId("aufbau-befunde")).toContainText(/(Kein Platz in den Gerätereihen|Kein Platz).*TE.*mm/);
+  const laenge = aufbau.getByLabel(/^(Rail 1 length \(TE\)|Länge Reihe 1 \(TE\))$/);
+  await laenge.fill("48");
+  await laenge.press("Enter");
+  await expect(aufbau.getByTestId("aufbau-reihe-1")).toContainText(/(of|von) 48 TE/);
+  // A rail more, a rail less.
+  await aufbau.getByRole("button", { name: /^\+ (Rail|Reihe)$/ }).click();
+  await expect(aufbau.getByTestId("aufbau-reihe-5")).toBeVisible();
+  await aufbau.getByRole("button", { name: /^(Remove rail 5|Reihe 5 entfernen)$/ }).click();
+  await expect(aufbau.getByTestId("aufbau-reihe-5")).toHaveCount(0);
+  // A device's width on the rail, in its properties.
+  await page.getByTestId("verteiler-sidebar").getByRole("treeitem").filter({ hasText: "-F1" }).first().click();
+  const breite = page.getByTestId("verteiler-properties").getByLabel(/^(Width on the rail \(TE\)|Breite auf der Schiene \(TE\))$/);
+  await expect(breite).toHaveAttribute("placeholder", /(unknown|unbekannt)/);
+  await breite.fill("3");
+  await breite.press("Enter");
+  await expect(breite).toHaveValue("3");
+});
+
 test("hand changes in the plan: drag a circuit, drag its label, put and move a note", async ({ page }) => {
   await page.evaluate(async () => {
     const { useSchematicStore } = await import("/src/store.ts");

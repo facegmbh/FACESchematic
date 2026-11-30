@@ -173,6 +173,19 @@ VerteilerAbgang.klemmenWahl?: string[];    // Klemmen-Vorlagen von Hand, statt d
   Gruppen, dann Stromkreise, REG-Geräte; die Klemmleisten in die Klemmenreihen.
 - Ein Gerät lässt sich wie im Verteilerplan in eine andere Reihe oder an einen anderen Platz
   ziehen. Gespeichert wird dann nur die Abweichung in `platz`.
+- **So füllt der Plan die Reihen** (Task 69, `src/verteiler/aufbau.ts`):
+  - Passt ein Gerät nicht mehr in die Reihe, beginnt es die nächste. Nichts springt zurück in eine
+    Lücke, so wie ein Monteur setzt.
+  - Ein Gerät von Hand (`platz`) steht vor dem genannten Gerät, ohne `vor` am Ende der Reihe; seine
+    TE gehen der Reihe zuerst ab, die übrigen füllen drumherum.
+  - Ein Gerät ohne Breite (keine `teBreite`, keine Vorlage, nicht in der Tabelle) zählt 0 TE und
+    wird in der Prüfung genannt, nie geschätzt. `teBreite: 0` heißt: nicht auf der Schiene.
+  - Eine Klemmleiste, die nicht mehr in den Rest der Reihe passt, beginnt die nächste Klemmenreihe.
+    Ist sie länger als eine ganze Reihe, läuft sie in der nächsten weiter, mit einem Endwinkel auf
+    jeder Seite des Bruchs (in der Stückliste). Bricht sie in einem Sammelschienen-Abschnitt, sagt
+    die Prüfung, dass dort eine zweite Einspeiseklemme hingehört.
+  - Die Reserve in Prozent gilt doppelt: als Reserveklemmen je Leiste und als freier Platz in den
+    Gerätereihen. Fehlt freier Platz, nennt die Prüfung TE und mm.
 - `VerteilerElement.teBreite` gibt es schon. Ohne Wert gilt die Vorlage, sonst die Tabelle
   (Jean-Luc: passt): LS 1P 1 TE, 3P 3 TE, FI 2P/4P 2/4 TE, FI/LS 2 TE, Hauptschalter 3–4 TE,
   SPD 4 TE, Zähler 4 TE.

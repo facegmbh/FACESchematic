@@ -317,7 +317,7 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Stand 30.11.: gebaut, 25 Tests; Prüfstein 1002 ergibt 32 NDT-L-PE und 5 L-L plus 10 Reserve,
     10 Sammelschienen-Abschnitte, 1 Stab Schiene. Die Teiletabelle liegt jetzt in
     `tools/weidmuellerTeile.ts`, gemeinsam für Generator und Tests.
-- [ ] Task 69: Gehäuse, Reihen, Platz (`src/verteiler/aufbau.ts`).
+- [x] Task 69: Gehäuse, Reihen, Platz (`src/verteiler/aufbau.ts`).
   - `VerteilerPage.aufbau` mit Gehäuse, Reihen (Geräte oder Klemmen, TE), Reserve und Hand-Platz.
   - Geräte füllen die Reihen in Plan-Reihenfolge; Breite aus der Vorlage, sonst aus der TE-Tabelle.
   - Klemmleisten kommen in die Klemmenreihen und laufen bei Überlauf in der nächsten weiter.
@@ -326,6 +326,8 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Akzeptanz: 4 × 12 TE ohne Überlappung, freie TE und mm je Reihe.
   - Prüfen: Unit-Tests.
   - Dateien: `aufbau.ts`, `types.ts`, `VerteilerProperties.tsx`, Test.
+  - Stand 30.11.: gebaut, 32 Unit-Tests und ein E2E-Test. Am Gerät gibt es das Feld „Breite (TE)“;
+    0 heißt „nicht auf der Schiene“.
 - [ ] Task 70: Aufbauplan zeichnen.
   - Klemmen als Weidmüller-CAD-Draufsicht (`klemme.ansicht`, seit 30.11. in der Bibliothek). Die
     Zeichnungen haben keinen gemeinsamen Schienenbezug: die Lage der TS 35 aus der Seitenansicht
@@ -342,7 +344,7 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
 - [ ] Task 72: Handbuch „Aufbauplan“ (de/en), Capability-Map, E2E.
 
 ### Checkpoint N1 (Zwischenstand nach Task 68, kein Push)
-- [ ] Klemmenliste und Stückliste am Prüfstein 1002 zeigen; Jean-Luc prüft die Regel.
+- [x] Klemmenliste und Stückliste am Prüfstein 1002 zeigen; Jean-Luc prüft die Regel. (30.11.: alle fünf Punkte bestätigt, 1 und 4 mit Änderung)
 
 ### Checkpoint N (Freigabe, Push)
 - [ ] Aufbauplan an einem echten Verteiler, PDF, Weidmüller-Vorlagen in Odoo nach Freigabe der Liste.
