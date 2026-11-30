@@ -355,7 +355,9 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
 - [x] Klemmenliste und Stückliste am Prüfstein 1002 zeigen; Jean-Luc prüft die Regel. (30.11.: alle fünf Punkte bestätigt, 1 und 4 mit Änderung)
 
 ### Checkpoint N (Freigabe, Push)
-- [ ] Aufbauplan an einem echten Verteiler, PDF, Weidmüller-Vorlagen in Odoo nach Freigabe der Liste.
+- [x] Freigabe und Push (Jean-Luc, 30.11.: „alles machen“): live als 6727c7b, Deploy face-docker1 grün.
+- [x] Weidmüller-Vorlagen in Odoo: 38 Vorlagen, von Jean-Luc am 30.11. importiert.
+- [ ] Aufbauplan an einem echten Verteiler mit PDF (Jean-Luc).
 
 ## Risks and Mitigations
 
