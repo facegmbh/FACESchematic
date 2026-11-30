@@ -1,5 +1,16 @@
 import { create } from "zustand";
 import {
+  createVerteilerPage,
+  elementAendern,
+  elementEntfernen,
+  elementeHinzufuegen,
+  elementVerschieben,
+  kennzeichenFestschreiben,
+  layoutBereinigen,
+  notizHinzufuegen,
+  type NeuesElement,
+} from "./verteiler/model";
+import {
   applyNodeChanges,
   applyEdgeChanges,
   reconnectEdge,
@@ -38,6 +49,10 @@ import type {
   PatchSegmentOverride,
   PatchPanelViewPage,
   FloorplanPage,
+  VerteilerPage,
+  VerteilerElement,
+  VerteilerLayoutOverrides,
+  VerteilerNotiz,
   FloorplanUnderlay,
   FloorplanSymbol,
   FloorplanSymbolGroup,
@@ -1214,6 +1229,27 @@ interface SchematicState {
   updateViewport: (pageId: string, viewportId: string, patch: Partial<PrintViewport>) => void;
   removeViewport: (pageId: string, viewportId: string) => void;
   setPrintSheetPaper: (pageId: string, paperId: string, orientation: "landscape" | "portrait", customWidthIn?: number, customHeightIn?: number) => void;
+  // FACE: Verteiler pages (SPEC-verteilerplan.md). The edits live in src/verteiler/model.ts;
+  // these wrap them with undo. Element edits that would make the Verteiler wrong throw a
+  // VerteilerFehler before anything changes.
+  addVerteilerPage: (label?: string) => string;
+  updateVerteilerPage: (pageId: string, patch: Partial<Omit<VerteilerPage, "id" | "type" | "elemente" | "notizen" | "layout">>) => void;
+  removeVerteilerPage: (pageId: string) => void;
+  renameVerteilerPage: (pageId: string, label: string) => void;
+  duplicateVerteilerPage: (pageId: string) => string;
+  /** Add one or more elements behind `parentId` ("einspeisung" or an element id) as one undo step. */
+  addVerteilerElemente: (pageId: string, parentId: string, neu: NeuesElement[], index?: number) => string[];
+  updateVerteilerElement: (pageId: string, elementId: string, patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void;
+  moveVerteilerElement: (pageId: string, elementId: string, parentId: string, index?: number) => void;
+  /** Remove an element and everything it feeds. */
+  removeVerteilerElement: (pageId: string, elementId: string) => void;
+  /** Merge hand changes to the picture; hand changes for missing elements are dropped. */
+  setVerteilerLayout: (pageId: string, patch: Partial<VerteilerLayoutOverrides>) => void;
+  addVerteilerNotiz: (pageId: string, notiz: Omit<VerteilerNotiz, "id">) => string;
+  updateVerteilerNotiz: (pageId: string, notizId: string, patch: Partial<Omit<VerteilerNotiz, "id">>) => void;
+  removeVerteilerNotiz: (pageId: string, notizId: string) => void;
+  /** Write every derived Kennzeichen in as hand-set, so adding a circuit renumbers nothing. */
+  festschreibenVerteilerKennzeichen: (pageId: string) => void;
   // Floorplan page CRUD — a scaled plan drawing built on an architect's underlay
   addFloorplanPage: (label?: string, kind?: FloorplanKind) => string;
   /** Switch the plan type and apply its preset texts (legend title, notes heading,
@@ -1361,6 +1397,11 @@ function nextFloorplanPageId(): string {
   return `floorplan-${++floorplanPageIdCounter}`;
 }
 
+let verteilerPageIdCounter = 0;
+function nextVerteilerPageId(): string {
+  return `verteiler-${++verteilerPageIdCounter}`;
+}
+
 let floorplanGroupIdCounter = 0;
 function nextFloorplanGroupId(): string {
   return `fpgroup-${++floorplanGroupIdCounter}`;
@@ -1446,6 +1487,26 @@ function mapFloorplanPage(pages: SchematicPage[], pageId: string, fn: (p: Floorp
   return pages.map((p) => (p.id === pageId && p.type === "floorplan") ? fn(p) : p);
 }
 
+/**
+ * Apply one Verteiler edit as one undo step. The edit runs first: when it throws (a
+ * VerteilerFehler), nothing is pushed and nothing changes.
+ */
+function applyVerteiler(
+  get: () => SchematicState,
+  set: (partial: Partial<SchematicState>) => void,
+  pageId: string,
+  fn: (p: VerteilerPage) => VerteilerPage,
+): void {
+  const state = get();
+  const page = state.pages.find((p): p is VerteilerPage => p.id === pageId && p.type === "verteiler");
+  if (!page) return;
+  const next = fn(page);
+  if (next === page) return;
+  pushUndo({ nodes: state.nodes, edges: state.edges });
+  set({ pages: state.pages.map((p) => (p.id === pageId ? next : p)), undoSize: undoStack.length, redoSize: 0 });
+  get().saveToLocalStorage();
+}
+
 /** Remove patch hops that reference deleted panel nodes. Segment overrides are dropped
  *  alongside (their indices shift when the hop list changes). */
 function stripDeadHops(edges: ConnectionEdge[], deadNodeIds: Set<string>): ConnectionEdge[] {
@@ -1484,6 +1545,13 @@ function syncRackCounters(pages: SchematicPage[]) {
       continue;
     }
     if (page.type === "patch-panel") continue;
+    if (page.type === "verteiler") {
+      // Element, Abgang and Notiz ids are per page (src/verteiler/model.ts), so only the
+      // page id has a counter here.
+      const vm = page.id.match(/^verteiler-(\d+)$/);
+      if (vm) verteilerPageIdCounter = Math.max(verteilerPageIdCounter, Number(vm[1]));
+      continue;
+    }
     if (page.type === "floorplan") {
       const fm = page.id.match(/^floorplan-(\d+)$/);
       if (fm) floorplanPageIdCounter = Math.max(floorplanPageIdCounter, Number(fm[1]));
@@ -7643,6 +7711,95 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({ pages, activePage: newPageId, undoSize: undoStack.length, redoSize: 0 });
     get().saveToLocalStorage();
     return newPageId;
+  },
+
+  // ── FACE: Verteiler pages (SPEC-verteilerplan.md) ───────────────────
+
+  addVerteilerPage: (label) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const id = nextVerteilerPageId();
+    const page = createVerteilerPage(id, label ?? `Verteiler ${state.pages.filter((p) => p.type === "verteiler").length + 1}`);
+    set({ pages: [...state.pages, page], activePage: id, undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateVerteilerPage: (pageId, patch) => {
+    applyVerteiler(get, set, pageId, (p) => ({ ...p, ...patch }));
+  },
+
+  removeVerteilerPage: (pageId) => {
+    const state = get();
+    if (!state.pages.some((p) => p.id === pageId && p.type === "verteiler")) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const activePage = state.activePage === pageId ? "schematic" : state.activePage;
+    set({ pages: state.pages.filter((p) => p.id !== pageId), activePage, undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+  },
+
+  renameVerteilerPage: (pageId, label) => {
+    applyVerteiler(get, set, pageId, (p) => ({ ...p, label }));
+  },
+
+  duplicateVerteilerPage: (pageId) => {
+    const state = get();
+    const src = state.pages.find((p): p is VerteilerPage => p.id === pageId && p.type === "verteiler");
+    if (!src) return "";
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    // Ids inside a Verteiler are per page, so the copy keeps them as they are.
+    const copy: VerteilerPage = { ...structuredClone(src), id: nextVerteilerPageId(), label: `${src.label} (Kopie)` };
+    set({ pages: [...state.pages, copy], activePage: copy.id, undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+    return copy.id;
+  },
+
+  addVerteilerElemente: (pageId, parentId, neu, index) => {
+    let ids: string[] = [];
+    applyVerteiler(get, set, pageId, (p) => {
+      const r = elementeHinzufuegen(p, parentId, neu, index);
+      ids = r.ids;
+      return r.page;
+    });
+    return ids;
+  },
+
+  updateVerteilerElement: (pageId, elementId, patch) => {
+    applyVerteiler(get, set, pageId, (p) => elementAendern(p, elementId, patch));
+  },
+
+  moveVerteilerElement: (pageId, elementId, parentId, index) => {
+    applyVerteiler(get, set, pageId, (p) => elementVerschieben(p, elementId, parentId, index));
+  },
+
+  removeVerteilerElement: (pageId, elementId) => {
+    applyVerteiler(get, set, pageId, (p) => elementEntfernen(p, elementId));
+  },
+
+  setVerteilerLayout: (pageId, patch) => {
+    applyVerteiler(get, set, pageId, (p) => layoutBereinigen({ ...p, layout: { ...p.layout, ...patch } }));
+  },
+
+  addVerteilerNotiz: (pageId, notiz) => {
+    let id = "";
+    applyVerteiler(get, set, pageId, (p) => {
+      const r = notizHinzufuegen(p, notiz);
+      id = r.id;
+      return r.page;
+    });
+    return id;
+  },
+
+  updateVerteilerNotiz: (pageId, notizId, patch) => {
+    applyVerteiler(get, set, pageId, (p) => ({ ...p, notizen: p.notizen.map((n) => (n.id === notizId ? { ...n, ...patch } : n)) }));
+  },
+
+  removeVerteilerNotiz: (pageId, notizId) => {
+    applyVerteiler(get, set, pageId, (p) => ({ ...p, notizen: p.notizen.filter((n) => n.id !== notizId) }));
+  },
+
+  festschreibenVerteilerKennzeichen: (pageId) => {
+    applyVerteiler(get, set, pageId, kennzeichenFestschreiben);
   },
 
   // ── Floorplan pages ───────────────────────────────────────────────

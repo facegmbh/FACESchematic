@@ -63,6 +63,7 @@ import RackPage from "./components/RackPage";
 import PatchPanelPage from "./components/PatchPanelPage";
 import PrintSheetPage from "./components/PrintSheetPage";
 import FloorplanPage from "./components/FloorplanPage";
+import VerteilerPage from "./components/VerteilerPage";
 import { computeSnap, enforceMinSpacing, detectOverlap, speculativeReparent, parentOffsetFromMap, snapParentedRestPosition, snapGroupRestPositions, settleTagsAfterMove, type GuideLine } from "./snapUtils";
 import type { ConnectionEdge, DeviceData, DeviceTemplate, SchematicFile, SchematicNode, StubLabelData, TextStubData } from "./types";
 import { findAdaptersForSignalBridge, findAdaptersForConnectorBridge, areConnectorsCompatible } from "./connectorTypes";
@@ -2201,6 +2202,8 @@ export default function App() {
         <PatchPanelPage />
       ) : activePgType === "floorplan" ? (
         <FloorplanPage />
+      ) : activePgType === "verteiler" ? (
+        <VerteilerPage />
       ) : (
         <RackPage />
       )}

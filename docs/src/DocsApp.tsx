@@ -21,6 +21,7 @@ import AiAssistantPage from "./pages/AiAssistant";
 import RacksPage from "./pages/Racks";
 import PrintSheetsPage from "./pages/PrintSheets";
 import FloorplansPage from "./pages/Floorplans";
+import DistributionBoardsPage from "./pages/DistributionBoards";
 import PatchPanelsPage from "./pages/PatchPanels";
 
 const routes: Record<string, { title: string; component: React.FC }> = {
@@ -35,6 +36,7 @@ const routes: Record<string, { title: string; component: React.FC }> = {
   "patch-panels": { title: "Patch Panels & Patch Bay", component: PatchPanelsPage },
   "print-sheets": { title: "Print Sheets", component: PrintSheetsPage },
   floorplans: { title: "Floorplans", component: FloorplansPage },
+  "distribution-boards": { title: "Distribution Boards", component: DistributionBoardsPage },
   notes: { title: "Notes & Annotations", component: NotesPage },
   "device-library": { title: "Device Library", component: DeviceLibraryPage },
   "pack-list": { title: "Pack List & Reports", component: PackListPage },

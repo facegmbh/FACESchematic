@@ -53,9 +53,9 @@ keinen gespeicherten Plan.
 | `sich-1p`, `sich-3p`, `sich-3pn` | Schmelzsicherung, Sicherungstrenner (NH, Neozed) | ja | ja | `…/10_fuses` |
 | `spd-3pn`, `spd-1pn` | Überspannungsschutz | ja | ja | `…/90_overvoltage_protections` |
 | `zaehler` | Wattstundenzähler | ja | ja | `500_home_installation/40_meters` (EN 60617) |
-| `schuetz-1p` … `schuetz-4p`, `schuetz-spule` | Schütz, Hauptkontakte und Spule | ja | ja | `310_relays_contactors_contacts` |
+| `schuetz-1p` … `schuetz-4p`, `schuetz-2pp`, `schuetz-spule` | Schütz, Hauptkontakte und Spule (`-2p` schaltet L und N, `-2pp` zwei Außenleiter) | ja | ja | `310_relays_contactors_contacts` |
 | `kontakt-no`, `kontakt-nc`, `kontakt-wechsler` | Schließer, Öffner, Wechsler (Kanal eines Aktors, Shelly, Relais) | ja | — | ebenda |
-| `schalter-hand-1p`, `schalter-hand-2p`, `schalter-hand-3p` | Schalter mit Handbetätigung (`-S1`, `-S4` im Vorbild) | ja | ja | `380_signaling_operating/25_lever_switches` |
+| `schalter-hand-1p`, `schalter-hand-2p`, `schalter-hand-2pp`, `schalter-hand-3p` | Schalter mit Handbetätigung (`-S1`, `-S4` im Vorbild; `-2p` L und N, `-2pp` zwei Außenleiter) | ja | ja | `380_signaling_operating/25_lever_switches` |
 | `einspeisung-pfeil` | Anschlusspfeil der Zuleitung (L1 … PE im Vorbild) | ja | ja | eigene Zeichnung |
 | `stromstoss` | Stromstoßschalter | ja | — | ebenda |
 | `zeitschalter` | Zeitschaltuhr | ja | — | `390_sensors_instruments/60_timers` |
@@ -63,8 +63,8 @@ keinen gespeicherten Plan.
 | `klemme`, `klemme-pe`, `klemme-n` | Reihenklemme | ja | ja | `130_terminals_terminal_strips` |
 | `erde` | Schutzleiter- und Erdanschluss | ja | ja | `114_connections` oder eigene Zeichnung |
 
-Rund 40 Rollen allpolig und 25 einpolig. Die endgültige Auswahl entsteht in Task 1 am
-Kontaktbogen. Fehlt ein Zeichen in der Sammlung oder ist es falsch gezeichnet, gibt es zwei
+Gebaut (Task 55): 32 Rollen, 57 Zeichen (32 allpolig, 25 einpolig), ausgewählt am
+Kontaktbogen. Die genaue Zuordnung Rolle → Datei steht in `tools/schaltzeichen.mjs`. Fehlt ein Zeichen in der Sammlung oder ist es falsch gezeichnet, gibt es zwei
 Wege: eine andere QET-Datei, oder eine **eigene Zeichnung** im selben Format unter
 `tools/schaltzeichen-eigen/`. Eigene Zeichnungen bekommen eine eigene Quellenangabe.
 
@@ -130,9 +130,16 @@ Sammlung, nimmt die Rollentabelle und die eigenen Zeichnungen und schreibt:
   Punkte mit Namen, darunter Rolle, Quelle und Pol-Zuordnung.
 
 Die **Pol-Zuordnung** (`pole: "L1" | "L2" | "L3" | "N" | "PE"`) steht nicht in der
-QET-Datei. Sie kommt aus der Rollentabelle, je Anschlussname. Der Umwandler bricht ab, wenn
-ein Anschluss ohne Pol bleibt oder die Rolle mehr Pole verlangt, als die Zeichnung Anschlüsse
-hat.
+QET-Datei. Sie kommt aus der Rollentabelle, und zwar auf zwei Arten:
+- **nach Lage:** Die Rolle nennt die Pole von links nach rechts, so wie die Zeichnung sie
+  zeigt. Anschlüsse nach oben sind Eingänge, nach unten Ausgänge. Jede Seite braucht genau
+  einen Anschluss je Pol.
+- **nach Name:** für Spulen (A1/A2), den Wechsler (11/12/14), das Netzteil und den PE des
+  Überspannungsschutzes.
+
+Am Kontaktbogen fiel auf: In LS 1P+N, LS 3P+N, FI und Sicherungstrenner 3P+N der Sammlung ist
+der N-Pol der **linke**. Diese Zeilen beginnen deshalb mit „N“. Der Umwandler bricht ab, wenn
+ein Anschluss ohne Pol bleibt oder Anschlüsse und Pole nicht zusammenpassen.
 
 Lage auf dem Raster: Alle Anschlusspunkte müssen auf dem 10er-Raster liegen, nach dem
 Verschieben des Ursprungs nach oben links. Sonst bricht der Umwandler mit Datei und Punkt ab.
@@ -207,6 +214,32 @@ Sichtprüfung: Kontaktbogen einmal von Jean-Luc ansehen lassen (Checkpoint).
 - Task 55: `tools/schaltzeichen.mjs` mit Rollentabelle, Pol-Zuordnung, Rasterprüfung, Kontaktbogen; Auswahl am Kontaktbogen festlegen
 - Task 56: `src/verteiler/schaltzeichen.generated.ts` erzeugen, `schaltzeichen.ts`, Tests, LICENSE-Abschnitt
 - Checkpoint M1: Jean-Luc sieht den Kontaktbogen durch
+
+## Eigene Zeichnungen statt QElectroTech (geändert 29.11.)
+
+Jean-Luc am 29.11.: „Die Symbole sind aber nicht 1:1 richtig.“ Das Vorbild (Verteilerdoku
+1002) und die Beispiele in DIN 18015-1, Anhang C (Bild C.2, C.3) zeichnen jedes Schaltgerät
+gleich: als Schließer (Leiter, schräger Kontakt, Leiter, 10 mm hoch) mit dem
+Betätigungszeichen links daneben. QElectroTech zeichnet anders (LS mit Kreuz und großer
+Thermo-Schleife, Klemmennummern in der Sicherung, N links).
+
+Deshalb erzeugt `tools/schaltzeichen-eigen/erzeugen.mjs` die Schaltgeräte selbst nach
+DIN EN 60617-7:
+
+| Gerät | Zeichen |
+|---|---|
+| LS | Schließer mit Thermo-Stufe und Auslösepfeil |
+| FI | Schließer mit Auslösepfeil und Querstrich |
+| FI/LS | beides |
+| Schalter (Hand), Shelly/Aktor | Schließer mit „⊢“ und Knick, beim Schalter gestrichelt angebunden |
+| Schütz, Aktor-Kanal | Schließer ohne Zeichen, mehrere Pole mit gestrichelter Wirkverbindung |
+| Sicherung | Rechteck auf dem Leiter, N bei 3P+N durchgehend |
+| Überspannungsschutz, Zähler, SLS | Kasten mit „Ü“, „kWh“, „S“ wie DIN 18015-1 Bild C.2 |
+
+Polabstand 20 Einheiten (5 mm), **N ist der rechte Pol** wie im Vorbild. Aus der Sammlung
+bleiben Spulen, Öffner, Wechsler, Zeitschaltuhr und Netzteil. Neue Rollen: `zaehler-3pn`,
+`kontakt-relais` (der erste Kanal eines Aktors mit Betätigungszeichen). Zusammen 34 Rollen,
+60 Zeichen.
 
 ## Vorbild
 

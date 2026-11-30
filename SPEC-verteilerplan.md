@@ -49,7 +49,7 @@ User Stories:
    jeweils NYM-J 3×1,5 mm² zu „Putzlicht Halogen 1–3“.
 3. Hinter `-F1.5` setze ich einen Shelly `-K3.1` mit drei Kanälen, jeder Kanal mit eigenem
    Abgang. Einen KNX-Schaltaktor 8-fach wähle ich aus der Gerätebibliothek. Er erscheint als
-   REG-Kasten mit seinen echten Klemmen, und das Produktbild ist in den Eigenschaften zu sehen.
+   CAD-Zeichnung mit seinen echten Klemmen, und das Produktbild ist in den Eigenschaften zu sehen.
    Dazu kommen Netzteil und IP-Router auf der KNX-Linie.
 4. Ich schalte zwischen **allpolig** (wie das Vorbild) und **einpolig** um.
 5. Ich ziehe `-F2.4` vor `-F2.3`, erzwinge einen Blattumbruch vor `-Q3` und setze einen
@@ -70,7 +70,8 @@ export interface VerteilerPage {
   zeichnungsnummer?: string;
   erstelltVon?: string;
   genehmigtVon?: string;
-  letzteAenderung?: string;           // ISO-Datum; leer = Tag des Exports
+  letzteAenderung?: string;           // ISO-Datum; leer = Datum der neuesten Revision, sonst Tag des Exports
+  revisionen?: FloorplanRevision[];   // Ausgaben, älteste zuerst: Index, Datum, Änderung, Name, Geprüft
   deckblatt: boolean;                 // Standard true
   darstellung: "allpolig" | "einpolig";
   paperId: string;                    // aus PAPER_SIZES, Standard "A4"
@@ -143,6 +144,11 @@ Regeln:
 
   Ein von Hand gesetztes Kennzeichen gewinnt und wird nie umnummeriert. Neue Elemente zählen um
   von Hand gesetzte herum weiter.
+
+  Abgeleitete Kennzeichen werden nicht gespeichert. Der Plan zählt deshalb immer in der
+  Reihenfolge der Verteilung. Ist die Verteilung beschriftet, schreibt **„Kennzeichen
+  festschreiben“** alle abgeleiteten Kennzeichen als von Hand gesetzte ein (Task 57). Danach
+  verschiebt ein neuer Stromkreis keine Nummer mehr.
 - **Klemmen:** Die Klemmleiste wird je Abgang eingetragen. Ein Vorschlag nimmt die nächste
   freie Nummer der Leiste. Doppelte Klemmennummern auf derselben Leiste sind ein Fehler und
   werden markiert.
@@ -171,10 +177,9 @@ Zeichnungen. Die gehören zu DDS-CAD.
     kanaele?: { nr: string; art: "schliesser" | "wechsler" | "dimmer" | "jalousie" | "eingang" }[];
   };
   ```
-- Ein Element mit `templateId` wird als **REG-Kasten in Gerätebreite** gezeichnet. Die Klemmen
-  sitzen oben und unten an ihren Plätzen und sind beschriftet wie auf dem Gerät. Im Kasten steht
-  je Kanal das Schaltzeichen (Schließer, Wechsler) aus `stromlaufplan-symbole`. Die Leiter laufen
-  an die echten Klemmennummern. Busklemmen gehen auf die KNX-Linie.
+- Ein Element mit `templateId` wird als **Gerät in seiner CAD-Frontansicht** gezeichnet (siehe
+  „Geräte als CAD-Zeichnung“ unten), ohne Schaltzeichen. Die Leiter laufen an die echten Klemmen
+  an ihrem Platz. Busklemmen gehen auf die KNX-Linie.
 - Ohne Vorlage bleibt es beim allgemeinen Aktor (Rahmen mit je einem Schließer pro Kanal).
 - Das **Bild** der Vorlage (`imageUrl`, gibt es schon) zeigt die Eigenschaftenleiste. Im
   Hutschienen-Aufbauplan (`verteiler-aufbau`) zeigt es die Ansicht von vorn.
@@ -186,6 +191,60 @@ Zeichnungen. Die gehören zu DDS-CAD.
   (Name, Seite, Funktion, Kanal) und eine Vorschau des REG-Kastens.
 - Gilt genauso für Netzteile, IP-Router, Binäreingänge, Dimm- und Jalousieaktoren, Shellys
   und Zeitschaltuhren.
+
+**Gebaut (Task 60b, 29.11.):**
+- **Klemmenbild aus der CAD-Datei des Herstellers.** Jean-Luc: „MDT bietet doch die CADs an.“
+  MDT veröffentlicht je Gerät eine DXF-Frontansicht (Pakete wie `MDT_CAD_AKS.zip`). Auf der
+  Ebene „Klemmen“ stehen die Klemmennamen mit ihrer Lage, die Breite als „4 SU“, im
+  Gerätetext Typ und Name. `src/verteiler/klemmenDxf.ts` liest daraus Breite, Klemmen, Seite,
+  Platz und Kanäle: „A“/„A′“ ergeben Kanal A mit Eingang und Ausgang, ▲/▼ einen
+  Jalousie-Kanal. Geprüft an AKS-0416, AKS-2416, AKU-0416 und AKU-1616. Die Busklemme steht
+  bei MDT nicht als Text in der Datei. Der Import sagt das und nennt alles, was er nur rät.
+  MDT-Dateien kommen nicht ins Repo, der Test baut eine eigene DXF im selben Aufbau.
+- ~~Darstellung im Plan: logisch, nicht physisch~~ (je Kanal ein Kontakt im Kasten) — am 29.11.
+  ersetzt, siehe unten.
+- Der Geräte-Editor hat den Abschnitt „Verteiler (Hutschiene)“: „Aus CAD-Datei (DXF)…“,
+  „Standard-Aktor“ mit n Kanälen, Klemmentabelle und eine Vorschau, die mit derselben
+  Layout-Funktion gezeichnet ist wie der Plan.
+- In den Eigenschaften eines Aktors, Netzteils oder ähnlichen Geräts lässt sich ein „Gerät
+  aus der Bibliothek“ wählen, mit Produktbild. Die Kanäle kommen aus dem Klemmenbild,
+  vorhandene Abgänge bleiben am gleichnamigen Kanal.
+- Claude prüft das Feld streng (`templateValidation.ts`) und kennt es aus der
+  Werkzeugbeschreibung und dem Leitfaden.
+
+**Task 65 (MDT-Bibliothek, 29.11.):** Alle 19 CAD-Pakete von MDT gelesen, 74 Geräte. Dafür kennt
+der Leser MDTs weitere Schreibweisen: „←“ ist die gemeinsame Einspeisung der Kanäle daneben
+(beim Binäreingang ihr Bezug), dann sind einzelne Buchstaben Kanalausgänge bzw. Eingänge, auch L
+und N; „A ▲“/„A ▼“ sind die zwei Ausgänge eines Jalousiekanals, „L (A)“/„N (A)“ die Einspeisung
+eines Dimmkanals mit dem unbeschrifteten Platz dahinter als Ausgang; N1/N2 sind N, „---“ ist keine
+Klemme. Der Typ kommt notfalls aus dem Dateinamen, die Breite auch aus Dateien ohne Klemmenebene.
+Im Plan hat ein Eingangskanal keinen Kontakt und keine Einspeisung. Der JSON-Import im Geräte-
+Editor behält das Klemmenbild, wenn es die Prüfung besteht. `tools/mdtBibliothek.ts` erzeugt
+Importdatei und Freigabeliste; die Busklemme ergänzt er (MDT zeichnet sie nicht). AMI/AMS gibt
+MDT nur als DWG heraus.
+
+**Geräte als CAD-Zeichnung (29.11., Jean-Luc: „In den Geräten will ich keine Schaltzeichen. Ich
+will einfach nur die CAD-Zeichnungen mit den Ports dran und entsprechend angeschlossen.“):**
+- Die Vorlage trägt die **Frontansicht** aus der DXF (`verteiler.ansicht`: Linien, Flächen, Texte
+  in mm, y nach unten) und je Klemme ihren **Platz** darauf (`klemmen[].x`).
+  `src/verteiler/dxfAnsicht.ts` liest LINE, LWPOLYLINE/POLYLINE mit Bögen, CIRCLE, ARC, ELLIPSE,
+  SPLINE, HATCH, SOLID, TEXT, MTEXT und ATTRIB, löst Blöcke auf und vereinfacht auf 0,05 mm;
+  eine MDT-Ansicht braucht 9–62 KB. Der Klemmenplatz ist die Mitte der Klemmenzelle, in der der
+  Name steht. Die Busklemme zeichnet MDT als Block ohne Text: zwei Schrauben, „+“ an seinem
+  senkrechten Strich. Daraus entstehen „KNX −“ und „KNX +“ mit Platz.
+- Im Plan steht das Gerät als diese Zeichnung, 0,4-fach (6 TE = 43 × 36 mm), ohne Schaltzeichen;
+  Klemmennamen mindestens 1,3 mm hoch. Die Leiter enden an den Klemmen, wo sie am Gerät sind:
+  die Phase an L, „←“ und jeden Kanaleingang, N an N, der Bus an − und +. Ein Abgang beginnt an
+  seiner Ausgangsklemme, biegt auf einer eigenen Zeile über dem Gerät nach rechts ab und läuft
+  zur Klemmleiste; ▲ und ▼ eines Jalousiekanals gehen auf die zwei Phasenklemmen des Abgangs
+  (br, sw). Klemmen unten (L/N der Elektronik beim JAL-0410) werden links am Gerät vorbei von
+  unten gespeist; nichts läuft durch das Gerät. Das Gerät beginnt rechts neben der Phasenleitung
+  seiner Spalte, die N-Leitungen von der Schiene gehen daneben vorbei.
+- Ohne Frontansicht (eigene Vorlage, Standard-Aktor) zeichnet der Plan ein schlichtes Gehäuse in
+  TE-Breite mit den Klemmen in Platzfolge, beschriftet — auch ohne Schaltzeichen.
+- Die strenge Prüfung kennt `ansicht` (nur Zahlen und kurze Texte, höchstens 200 000 Zahlen) und
+  `x`. AMI/AMS und SCN-MBGRTU01 gibt MDT nur als DWG heraus; sie werden vorher mit LibreDWG
+  (`dwg2dxf`) umgewandelt. Damit sind es 87 Vorlagen.
 
 ## Plan: Layout
 
@@ -220,6 +279,19 @@ diesem Ergebnis, sie rechnen nichts selbst.
 - **KNX-Linien** stehen als eigener Abschnitt nach den Gruppen. Ein Aktor wird gezeichnet als
   Rahmen mit je einem Schließer pro Kanal, gespeist vom LS darüber.
 
+**Einpolig, gebaut (Task 61, 29.11.)** nach DIN 18015-1 Bild C.2:
+- Je Sammelschiene und Stromkreis eine Linie. Die Leiterzahl steht als Schrägstriche: an der
+  Einspeisung mit PE, an jedem Schienenanfang und am Ausgang mehrpoliger Elemente.
+- Schienennamen sagen, was die Schiene trägt: „L1–L3/N v. Q1“.
+- Die Schaltzeichen sind die einpoligen der Rollentabelle. Kontakte, Spulen und Netzteil sind
+  ohnehin einpolig.
+- Es gibt keinen N- und PE-Leiter, und die Leitung führt nur zur ersten Phasenklemme des
+  Abgangs. Die Klemmleiste zeigt trotzdem alle Klemmen. Ein Überspannungsschutz bekommt sein
+  Erdzeichen direkt am Gerät.
+- Die Phase eines einphasigen Kreises steht in den Kennwerten („B16 · L2“), weil das Bild
+  sie nicht mehr zeigt.
+- Blätter, Querverweise, Hand-Änderungen und REG-Kästen gelten unverändert.
+
 ## Hand-Änderungen
 
 Jede Hand-Änderung ist **Daten**, keine Pixel. Sie überlebt deshalb jedes Neu-Zeichnen:
@@ -232,6 +304,23 @@ Jede Hand-Änderung ist **Daten**, keine Pixel. Sie überlebt deshalb jedes Neu-
 | Blattumbruch erzwingen | `layout.umbruchVor: elementId[]` |
 | Beschriftung eines Elements verschieben | `layout.textVersatzMm[elementId]` |
 | freier Text, Rahmen, Linie | `notizen[]` mit Blattnummer und Lage in mm |
+
+**Bedienung, gebaut (Task 62, 29.11.):**
+- **Stromkreis umsortieren:** ein Zeichen im Plan auf eine andere Spalte ziehen, auch in
+  eine andere Gruppe. Davor oder dahinter entscheidet das Zeichen der Zielspalte. Eine
+  orange Linie zeigt beim Ziehen, wo der Kreis landet.
+- **Beschriftung verschieben:** den Text eines Elements ziehen.
+- **Notiz setzen:** Werkzeug „+ Notiz“, dann auf ein Blatt klicken. Eine Notiz ist gerahmt
+  oder frei, verschiebbar und in der rechten Leiste bearbeitbar.
+- **Abstand und Blattumbruch:** in der rechten Leiste unter „Im Plan“, dazu „Beschriftung
+  zurücksetzen“.
+- Jede Änderung wirkt erst beim Loslassen und ist ein Undo-Schritt.
+- Jedes Zeichen hat eine unsichtbare Trefferfläche, damit es sich trotz dünner Linien gut
+  greifen lässt.
+
+**Klärpunkte:** Elemente und Abgänge mit `stufe` „P“ oder „?“ tragen im Plan ein oranges
+„[P]“ oder „[?]“. Die Seitenleiste filtert auf Wunsch nur diese („Nur Klärpunkte“). Im PDF
+erscheinen sie nur, wenn man es einschaltet (Task 63).
 
 Gibt es das Element einer Hand-Änderung nicht mehr, wird sie beim Speichern still entfernt.
 Leiter werden nie von Hand verlegt. Ihre Lage folgt immer aus Schaltzeichen und Layout. Das ist
@@ -255,6 +344,18 @@ Daten ändern.
 - Undo und Redo wie überall: Jede Aktion ruft `pushUndo` auf. Mehrfach-Anlegen ist ein Schritt
   (`runAsSingleUndoStep`).
 
+**Nachgezogen nach dem ersten Live-Gang (Jean-Luc, 29.11.):**
+- Die Leiste über dem Baum bietet jede Art an, in drei Gruppen: *Einspeisung und Gruppen*
+  (Hauptschalter, SLS, Zähler, ÜSS, Vorsicherung, FI), *Stromkreise* (LS, LS 3P, FI/LS, n × LS
+  B16) und *Hinter der Auswahl* (Schütz, Stromstoß, Zeitschaltuhr, Schalter, Shelly, KNX-Aktor,
+  Netzteil, Sonstiges). Der Baum zeigt die Pole, wenn es mehr als 1P ist.
+- Das Schriftfeld füllt sich selbst (`blattInfoAus`): Projekt-Schriftfeld zuerst, dann Firmenprofil
+  (Name, Adresse, Logo), das Odoo-Projekt der Zeichnung, der Zeichnungsname, der angemeldete
+  Nutzer für „Erstellt durch“. Ein Wert an der Seite hat Vorrang.
+- Revisionen wie üblich: „+ Revision“ mit nächstem Index, heutigem Datum und Kürzel des
+  Angemeldeten. Das Deckblatt listet die fünf neuesten als Tabelle (Index, Datum, Änderung, Name,
+  Geprüft), jedes Schriftfeld zeigt den neuesten Index neben der Zeichnungsnummer.
+
 ## PDF
 
 `src/verteilerPdf.ts` mit jsPDF, wie `floorplanPdf.ts` und `rackPdf.ts`:
@@ -267,6 +368,19 @@ Daten ändern.
   aus der Verteiler-Seite. Reicht das vorhandene Schriftfeld-Raster (`titleBlockLayout.ts`)
   dafür nicht, bekommt der Verteiler ein eigenes festes Schriftfeld. Das klärt Task 62.
 
+**Gebaut (Task 63, 29.11.):**
+- `src/verteilerPdf.ts` zeichnet dieselben Blätter wie der Bildschirm mit jsPDF, alles als
+  Vektor: Linien in Farbe und Strichmuster, Schaltzeichen aus ihren Grundformen samt
+  Bézierkurven, Text als Text, gedrehte Texte richtig verankert. Nur ein Logo wird als Bild
+  eingebettet. Ein SVG-Logo kann jsPDF nicht einbetten, es bleibt dann weg, statt den Export
+  abzubrechen.
+- Schrift ist Inter wie beim Rack-Export. Ohne Schriftdateien, also offline oder im Test,
+  nimmt der Export Helvetica.
+- Die Klärpunkte kommen nur mit dem Haken „mit Klärpunkten“ ins PDF.
+- Der Dateiname lautet „1002 - UV EG - Verteilerdokumentation.pdf“.
+- Das Schriftfeld entsteht in `blaetter.ts` (Task 60), also mit Firma, Projekt und Logo aus
+  dem Projekt-Schriftfeld. Ein eigenes Raster nach `titleBlockLayout.ts` war nicht nötig.
+
 ## Odoo
 
 Die Seite reist in der Projektdatei, also speichern „In Odoo speichern“ und „Aus Odoo öffnen“
@@ -276,12 +390,15 @@ Prüfprotokoll (Benning-Prüfgeräte in „FACE Wartung“) kommt später als ei
 
 ## Projektdatei und Migration
 
-- `CURRENT_SCHEMA_VERSION` 49 → 50 in `src/migrations.ts`, `package.json` auf `0.50.0`, wie im
-  Kopf der Datei beschrieben. Die Migration selbst ist leer, alte Dateien haben keine
-  Verteiler-Seiten.
+- **Kein Schema-Sprung** (geändert in Task 57): Die neue Seitenart ist additiv. Alte Dateien
+  laden unverändert, und eine leere Migration 49 → 50 würde nur mit der nächsten
+  Schemanummer von Upstream kollidieren. `package.json` folgt bei FACE der Upstream-Version.
+  Ein Sprung kommt erst mit der ersten echten Migration einer Verteiler-Seite.
 - Alle Stellen, die nach `page.type` unterscheiden, kennen `"verteiler"`: `App.tsx`,
-  `PageTabs.tsx`, `store.ts` (Geräte löschen, Zähler, Duplizieren), `DeviceLibrary.tsx`.
-- Ein Zähler `verteilerPageIdCounter` in `syncRackCounters`, wie beim Grundriss.
+  `PageTabs.tsx`, `store.ts` (`syncRackCounters`), `DeviceLibrary.tsx`.
+- Ids von Elementen, Abgängen und Notizen gelten je Seite (`el-1`, `ab-1`, `no-1`). Ein
+  Duplikat braucht deshalb keine neuen Ids. Nur die Seiten-Id hat einen Zähler
+  (`verteiler-N`).
 
 ## Commands
 
@@ -309,7 +426,8 @@ src/store.ts                         addVerteilerPage, updateVerteilerPage, addV
 src/components/VerteilerPage.tsx     Seite, Toolbar, Sidebar, Renderer, Eigenschaften
 src/migrations.ts                    Schema 50
 src/__tests__/verteilerModel.test.ts, verteilerLayout.test.ts, verteilerStore.test.ts, verteilerPdf.test.ts
-src/__tests__/fixtures/verteiler-beispiel.json   Prüfstein, anonymisiert
+src/__tests__/fixtures/verteilerBeispiel.ts      Prüfstein, anonymisiert (mit den Modell-Funktionen gebaut, Task 58)
+src/verteiler/svg.ts                 Band als SVG (Bildschirm, Sichtprüfung)
 e2e/verteiler.spec.ts
 docs/src/pages(-de)/Verteiler.tsx    Handbuch
 ```

@@ -20,3 +20,17 @@ verwenden.
 umgewandelt, auf die gezeichnete Fläche beschnitten, Bezeichnungsfelder (dynamic_text)
 und Anschlusspunkte entfernt. Aufgenommen sind 211 Symbole aus „Haustechnik
 Installation“ (Architektur, Zähler) und EN 60617-11, Gruppen 03–17.
+
+## Schaltzeichen des Verteilerplans
+
+Aus derselben Sammlung und demselben Commit stammen die Schaltzeichen des Verteilerplans
+(LS, FI, Sicherungen, Schütze, Kontakte und weitere, SPEC-stromlaufplan-symbole.md). Sie
+liegen nicht in diesem Verzeichnis, sondern im Programmcode
+(src/verteiler/schaltzeichen.generated.ts), erzeugt von tools/schaltzeichen.mjs.
+Änderungen gegenüber dem Original: in einfache Grundformen (Linie, Polygon, Ellipse,
+Bézierkurve, Text) umgewandelt, auf ein Raster von 10 Einheiten verschoben,
+Bezeichnungsfelder entfernt, Anschlusspunkte behalten und je einem Leiter zugeordnet.
+Aus der Sammlung stammen dort nur noch Spulen, Öffner, Wechsler, Zeitschaltuhr und Netzteil.
+LS, FI, FI/LS, Schalter, Schütz- und Relaiskontakte, Sicherungen, Überspannungsschutz,
+Zähler, SLS, Einspeisungspfeil und Erde sind eigene Zeichnungen der FACE GmbH nach
+DIN EN 60617-7 im Stil von DIN 18015-1 Anhang C (tools/schaltzeichen-eigen/erzeugen.mjs).

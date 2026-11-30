@@ -8,6 +8,7 @@ import type {
   OdooDeviceLink,
   ProtectionClass,
   SpeakerLoadSpec,
+  VerteilerGeraetSpec,
 } from "./types";
 import type { PortDraft } from "./deviceTemplateBuild";
 import { normalizeAuxRows, trimTrailingEmpty } from "./auxiliaryData";
@@ -80,6 +81,8 @@ export interface DeviceEditorFields {
   odooLink: OdooDeviceLink | undefined;
   assetCode: string;
   protectionClass: ProtectionClass | undefined;
+  /** Verteiler (DIN-rail) data for the distribution-board plan. */
+  verteiler: VerteilerGeraetSpec | undefined;
 }
 
 /**
@@ -89,7 +92,7 @@ export interface DeviceEditorFields {
  */
 export function deviceEditorFields(
   data: DeviceData,
-  tpl?: Pick<DeviceTemplate, "referenceUrl" | "category" | "installCable" | "installNotes" | "speakerLoad" | "ampLoad" | "planSymbol">,
+  tpl?: Pick<DeviceTemplate, "referenceUrl" | "category" | "installCable" | "installNotes" | "speakerLoad" | "ampLoad" | "planSymbol" | "verteiler">,
 ): DeviceEditorFields {
   const ps = data.planSymbol ?? tpl?.planSymbol;
   return {
@@ -146,6 +149,7 @@ export function deviceEditorFields(
     odooLink: data.odoo,
     assetCode: data.odoo?.assetCode ?? "",
     protectionClass: data.protectionClass,
+    verteiler: data.verteiler ?? tpl?.verteiler,
   };
 }
 

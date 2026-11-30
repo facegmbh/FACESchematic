@@ -9,6 +9,7 @@
  */
 
 import type {
+  VerteilerGeraetSpec,
   AmplifierLoadSpec,
   AuxRow,
   ConnectorType,
@@ -86,6 +87,8 @@ export interface TemplateFormValues {
   installNotes?: string;
   speakerLoad?: SpeakerLoadSpec;
   ampLoad?: AmplifierLoadSpec;
+  /** FACE: terminal layout for the Verteilerplan. */
+  verteiler?: VerteilerGeraetSpec;
   planSymbol?: PlanSymbolSpec;
   hostname: string;
   powerDrawW: number | undefined;
@@ -147,6 +150,7 @@ export function buildDeviceTemplate(
     ...(form.installNotes?.trim() ? { installNotes: form.installNotes.trim() } : {}),
     ...(form.speakerLoad ? { speakerLoad: form.speakerLoad } : {}),
     ...(form.ampLoad ? { ampLoad: form.ampLoad } : {}),
+    ...(form.verteiler ? { verteiler: form.verteiler } : {}),
     ...(form.planSymbol ? { planSymbol: form.planSymbol } : {}),
     ...(form.hostname.trim() ? { hostname: form.hostname.trim() } : {}),
     ...(form.powerDrawW != null ? { powerDrawW: form.powerDrawW } : {}),

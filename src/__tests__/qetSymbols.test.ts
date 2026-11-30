@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { arcPath, elmtToSvg, parseStyle, parseXml, QetSkip } from "../../tools/qetElement.mjs";
+import { arcBezier, arcPath, elmtToSchaltzeichen, elmtToSvg, parseStyle, parseXml, QetSkip } from "../../tools/qetElement.mjs";
 
 /** A minimal element around the given primitives. */
 function elmt(body: string, names = '<name lang="en">Socket</name><name lang="de">Steckdose</name>'): string {
@@ -185,6 +185,99 @@ describe("elmtToSvg", () => {
   it("gives the same bytes for the same input", () => {
     const src = elmt(`<arc x="-20" y="-10" width="20" height="20" start="0" angle="180" ${STYLE}/>`);
     expect(elmtToSvg(src).svg).toBe(elmtToSvg(src).svg);
+  });
+});
+
+describe("arcBezier", () => {
+  it("starts and ends where arcPath does and stays on the ellipse in between", () => {
+    for (const [start, span] of [[0, 90], [0, -90], [30, 200], [-45, -300], [10, 360]]) {
+      const ref = arcPath(-10, -5, 20, 10, start, span);
+      const d = arcBezier(ref.cx, ref.cy, ref.rx, ref.ry, start, span);
+      expect(d[0][0]).toBe("M");
+      expect(d.length - 1).toBe(Math.ceil(Math.abs(span) / 90));
+      const first = ref.points[0];
+      const last = ref.points[ref.points.length - 1];
+      expect(d[0][1]).toBeCloseTo(first.x, 6);
+      expect(d[0][2]).toBeCloseTo(first.y, 6);
+      const end = d[d.length - 1];
+      expect(end[5]).toBeCloseTo(last.x, 6);
+      expect(end[6]).toBeCloseTo(last.y, 6);
+      // The midpoint of each cubic lies on the ellipse to well under a hundredth of a unit.
+      let p0 = { x: d[0][1] as number, y: d[0][2] as number };
+      for (const seg of d.slice(1)) {
+        const [, x1, y1, x2, y2, x, y] = seg as [string, number, number, number, number, number, number];
+        const mx = 0.125 * p0.x + 0.375 * x1 + 0.375 * x2 + 0.125 * x;
+        const my = 0.125 * p0.y + 0.375 * y1 + 0.375 * y2 + 0.125 * y;
+        const e = ((mx - ref.cx) / ref.rx) ** 2 + ((my - ref.cy) / ref.ry) ** 2;
+        expect(Math.abs(e - 1)).toBeLessThan(0.002);
+        p0 = { x, y };
+      }
+    }
+  });
+});
+
+describe("elmtToSchaltzeichen", () => {
+  const LS_1PN = elmt(`
+    <line x1="-10" y1="-30" x2="-10" y2="20" ${STYLE}/>
+    <line x1="10" y1="-30" x2="10" y2="20" ${STYLE}/>
+    <terminal uuid="{a}" name="IN.1" x="-10" y="-30" orientation="n" type="Generic"/>
+    <terminal uuid="{b}" name="IN.3" x="10" y="-30" orientation="n" type="Generic"/>
+    <terminal uuid="{c}" name="OUT.2" x="-10" y="20" orientation="s" type="Generic"/>
+    <terminal uuid="{d}" name="OUT.4" x="10" y="20" orientation="s" type="Generic"/>`);
+
+  it("moves the origin to a grid corner, so terminals on the grid stay on it", () => {
+    const z = elmtToSchaltzeichen(LS_1PN);
+    expect(z.name).toBe("Steckdose");
+    // Drawing −10.5…10.5 × −30.5…20.5 (half a pen) → grid box from (−20, −40).
+    expect([z.width, z.height]).toEqual([40, 70]);
+    expect(z.terminals).toEqual([
+      { name: "IN.1", x: 10, y: 10, dir: "n" },
+      { name: "IN.3", x: 30, y: 10, dir: "n" },
+      { name: "OUT.2", x: 10, y: 60, dir: "s" },
+      { name: "OUT.4", x: 30, y: 60, dir: "s" },
+    ]);
+    expect(z.shapes[0]).toEqual({ k: "line", x1: 10, y1: 10, x2: 10, y2: 60, stroke: "#000000", width: 1, dash: null, fill: "none" });
+  });
+
+  it("takes a terminal outside the drawing into the box", () => {
+    const z = elmtToSchaltzeichen(elmt(`
+      <line x1="0" y1="0" x2="0" y2="10" ${STYLE}/>
+      <terminal name="1" x="0" y="40" orientation="s"/>`));
+    expect(z.height).toBeGreaterThanOrEqual(50);
+    expect(z.terminals[0].y).toBeLessThanOrEqual(z.height);
+  });
+
+  it("names unnamed terminals T1, T2 … and refuses doubles and unknown orientations", () => {
+    const z = elmtToSchaltzeichen(elmt(`<line x1="0" y1="0" x2="0" y2="10" ${STYLE}/><terminal x="0" y="0" orientation="n"/><terminal x="0" y="10" orientation="s"/>`));
+    expect(z.terminals.map((t) => t.name)).toEqual(["T1", "T2"]);
+    expect(() => elmtToSchaltzeichen(elmt(`<line x1="0" y1="0" x2="0" y2="10" ${STYLE}/><terminal name="1" x="0" y="0" orientation="n"/><terminal name="1" x="0" y="10" orientation="s"/>`))).toThrow(QetSkip);
+    expect(() => elmtToSchaltzeichen(elmt(`<line x1="0" y1="0" x2="0" y2="10" ${STYLE}/><terminal name="1" x="0" y="0" orientation="up"/>`))).toThrow(QetSkip);
+  });
+
+  it("gives every primitive as a plain shape: poly, ellipse, Bézier path, text, line ends", () => {
+    const z = elmtToSchaltzeichen(elmt(`
+      <rect x="0" y="0" width="20" height="10" ${STYLE}/>
+      <circle x="0" y="20" diameter="10" ${STYLE}/>
+      <arc x="0" y="30" width="20" height="20" start="0" angle="180" ${STYLE}/>
+      <polygon x1="0" y1="60" x2="10" y2="70" x3="20" y3="60" closed="false" ${STYLE}/>
+      <text x="0" y="80" text="F&lt;1" font="Sans Serif,9,-1,5,50,0,0,0,0,0" rotation="90"/>
+      <line x1="0" y1="90" x2="20" y2="90" end1="triangle" end2="circle" ${STYLE}/>`));
+    const kinds = z.shapes.map((s) => s.k);
+    expect(kinds).toEqual(["poly", "ellipse", "path", "poly", "text", "poly", "ellipse", "line"]);
+    const path = z.shapes[2] as { d: unknown[][] };
+    expect(path.d[0][0]).toBe("M");
+    expect(path.d.slice(1).every((c) => c[0] === "C")).toBe(true);
+    const text = z.shapes[4] as { lines: string[]; rot: number };
+    expect(text.lines).toEqual(["F<1"]);
+    expect(text.rot).toBe(90);
+  });
+
+  it("refuses hatched fills and rounded rectangles, which a Schaltzeichen does not need", () => {
+    const hatch = 'style="line-style:normal;line-weight:normal;filling:bdiag;color:black"';
+    expect(() => elmtToSchaltzeichen(elmt(`<rect x="0" y="0" width="10" height="10" ${hatch}/>`))).toThrow(QetSkip);
+    expect(() => elmtToSchaltzeichen(elmt(`<rect x="0" y="0" width="10" height="10" rx="2" ry="2" ${STYLE}/>`))).toThrow(QetSkip);
+    // The plan-symbol output still draws both.
+    expect(elmtToSvg(elmt(`<rect x="0" y="0" width="10" height="10" rx="2" ry="2" ${STYLE}/>`)).svg).toContain('rx="2"');
   });
 });
 
