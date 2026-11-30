@@ -12,6 +12,8 @@ export interface Config {
   port: number;
   /** Shared with the Odoo connector (system parameter face_schematic.token); unset → /face/service is off. */
   serviceToken?: string;
+  /** helpdesk.team id that bug reports and wishes go to; unset → the team named "Intern". */
+  feedbackTeamId?: number;
 }
 
 const LOOPBACK = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -38,5 +40,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     odooDb: env.ODOO_DB || undefined,
     dataDir: env.DATA_DIR || "/data",
     port: Number(env.PORT) || 8787,
+    feedbackTeamId: Number(env.FACE_FEEDBACK_TEAM) > 0 ? Number(env.FACE_FEEDBACK_TEAM) : undefined,
   };
 }

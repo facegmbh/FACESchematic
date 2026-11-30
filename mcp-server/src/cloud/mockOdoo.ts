@@ -45,6 +45,22 @@ export interface MockTemplate {
   write_uid: Many2one;
 }
 
+/** A row of helpdesk.ticket, as far as the feedback route uses it. */
+export interface MockTicket {
+  id: number;
+  ticket_ref: string;
+  name: string;
+  team_id: Many2one;
+  partner_id: Many2one;
+  contact_person_id: Many2one;
+  description: string;
+  stage_id: Many2one;
+  create_uid: Many2one;
+  create_date: string;
+}
+
+export const MOCK_TEAMS = [{ id: 3, name: "Buchhaltung" }, { id: 4, name: "Intern" }];
+
 export interface MockProduct {
   id: number;
   display_name: string;
@@ -60,6 +76,7 @@ export interface MockOdoo {
   attachments: MockAttachment[];
   templates: MockTemplate[];
   products: MockProduct[];
+  tickets: MockTicket[];
   close: () => Promise<void>;
 }
 
@@ -169,6 +186,12 @@ export async function startMockOdoo(
   const attachments = seedAttachments();
   const templates: MockTemplate[] = [];
   const products = seedProducts();
+  const tickets: MockTicket[] = [];
+  /** Each user's partner, as res.users.partner_id. */
+  const partnerOf = (uid: number): Many2one => {
+    const user = USERS.find((u) => u.uid === uid)!;
+    return [uid * 10, user.name];
+  };
 
   const userOf = (uid: number): Many2one => {
     const user = USERS.find((u) => u.uid === uid)!;
@@ -197,8 +220,36 @@ export async function startMockOdoo(
   const builtin: Record<string, Handler> = {
     "res.users.read": (args) => {
       const ids = args[0] as number[];
-      return USERS.filter((u) => ids.includes(u.uid)).map((u) => ({ id: u.uid, name: u.name }));
+      return USERS.filter((u) => ids.includes(u.uid)).map((u) => ({ id: u.uid, name: u.name, partner_id: partnerOf(u.uid) }));
     },
+    "helpdesk.team.search_read": (args, kw) =>
+      MOCK_TEAMS.filter((t) => matchDomain(t as unknown as Record<string, unknown>, (args[0] ?? []) as Domain))
+        .slice(0, Number(kw.limit ?? 80))
+        .map((t) => pick(t, kw.fields as string[])),
+    "helpdesk.ticket.create": (args, _kw, uid) => {
+      const v = args[0] as Record<string, unknown>;
+      // FACE: a ticket needs its contact person.
+      if (!v.contact_person_id) throw new MockOdooError("odoo.exceptions.ValidationError", "Ansprechpartner fehlt.");
+      const team = MOCK_TEAMS.find((t) => t.id === v.team_id);
+      const partner = (id: unknown): Many2one => (id ? [Number(id), `Partner ${String(id)}`] : false);
+      const id = Math.max(0, ...tickets.map((t) => t.id)) + 1;
+      tickets.push({
+        id, ticket_ref: String(1000 + id), name: String(v.name), team_id: team ? [team.id, team.name] : false,
+        partner_id: partner(v.partner_id), contact_person_id: partner(v.contact_person_id), description: String(v.description ?? ""),
+        stage_id: [1, "Neu"], create_uid: userOf(uid), create_date: odooNow(),
+      });
+      return id;
+    },
+    "helpdesk.ticket.read": (args, kw) => {
+      const ids = args[0] as number[];
+      return tickets.filter((t) => ids.includes(t.id)).map((t) => pick(t, kw.fields as string[]));
+    },
+    "helpdesk.ticket.search_read": (args, kw) =>
+      tickets
+        .filter((t) => matchDomain(t as unknown as Record<string, unknown>, (args[0] ?? []) as Domain))
+        .sort((a, b) => b.create_date.localeCompare(a.create_date))
+        .slice(0, Number(kw.limit ?? 80))
+        .map((t) => pick(t, kw.fields as string[])),
     "project.project.search_read": (args, kw) =>
       projects
         .filter((p) => matchDomain(p as unknown as Record<string, unknown>, (args[0] ?? []) as Domain))
@@ -341,6 +392,7 @@ export async function startMockOdoo(
     attachments,
     templates,
     products,
+    tickets,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

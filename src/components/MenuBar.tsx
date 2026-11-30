@@ -27,6 +27,8 @@ import SignalColorPanel from "./SignalColorPanel";
 import { useTheme } from "../hooks/useTheme";
 import { useT } from "../i18n";
 import { FACE_BACKEND } from "../faceBackend";
+import { openFeedback } from "../feedback";
+import FeedbackDialog from "./FeedbackDialog";
 import OdooDialogs, { OdooViewers, saveToOdooIfLinked, showOdooDialog } from "./OdooDialogs";
 import { docsUrl } from "../docsUrl";
 
@@ -775,6 +777,15 @@ export default function MenuBar() {
       { type: "item", label: t("Room Distances..."), onClick: () => setShowRoomDistances(true) },
     ],
     Help: [
+      // FACE: bugs and wishes become tickets in the Odoo helpdesk, team "Intern" (SPEC-feedback.md).
+      ...(FACE_BACKEND
+        ? ([
+            { type: "item", label: t("Report a bug…"), onClick: () => openFeedback("bug") },
+            { type: "item", label: t("Suggest a wish…"), onClick: () => openFeedback("wish") },
+            { type: "item", label: t("My reports…"), onClick: () => openFeedback("list") },
+            { type: "separator" },
+          ] as MenuEntry[])
+        : []),
       {
         type: "item",
         label: t("Documentation \u2197"),
@@ -1166,6 +1177,7 @@ export default function MenuBar() {
         <CsvImportWizard onClose={() => setShowCsvImport(false)} />
       )}
       {FACE_BACKEND && <OdooDialogs />}
+      {FACE_BACKEND && <FeedbackDialog />}
       {showSchematicBrowser && (
         <SchematicBrowser onClose={() => setShowSchematicBrowser(false)} />
       )}

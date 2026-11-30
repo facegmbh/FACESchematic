@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { faceLogout, loadFaceSession, useFaceSession } from "../faceBackend";
 import { useT } from "../i18n";
 import FaceLoginDialog from "./FaceLoginDialog";
+import { openFeedback } from "../feedback";
 
 /** The account button in the FACE build: sign in with Odoo, show the name, sign out. */
 export default function FaceUserMenuButton() {
@@ -60,7 +61,16 @@ export default function FaceUserMenuButton() {
   };
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-center">
+      {/* Bugs and wishes, one click from anywhere (SPEC-feedback.md). */}
+      <button
+        onClick={() => openFeedback("bug")}
+        className={buttonClass}
+        title={t("Report a bug or suggest a wish — it becomes a ticket in the Odoo helpdesk")}
+        data-testid="feedback-button"
+      >
+        {t("Feedback")}
+      </button>
       <button
         onClick={() => setOpen(!open)}
         aria-haspopup="menu"

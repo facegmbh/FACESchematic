@@ -6,7 +6,10 @@ import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import { initServiceWorkerUpdates } from "./sw-register";
 import { loadSymbolLibrary } from "./symbolLibrary";
 import FaceLoginGate from "./components/FaceLoginGate.tsx";
+import { installErrorCapture } from "./errorLog";
 
+// First, so a bug report can say what went wrong even early on (SPEC-feedback.md).
+installErrorCapture();
 initServiceWorkerUpdates();
 // The BHE symbols are served, not bundled, so the catalogue is fetched once at startup.
 // A build without them resolves to nothing and the app draws its own shapes.
