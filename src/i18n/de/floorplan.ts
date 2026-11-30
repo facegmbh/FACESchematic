@@ -892,4 +892,15 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Device contrast": "Gerätekontrast",
   "Share of the room light the display's front throws back. About 5 % for a matt panel, more for a glossy one.": "Anteil des Raumlichts, den die Displayfront zurückwirft. Etwa 5 % bei mattem Panel, mehr bei glänzendem.",
   "Reflection": "Reflexion",
+  // Planunterlage drehen
+  "TURN": "DREHEN",
+  "Turn the plan a quarter turn to the left": "Plan um 90° nach links drehen",
+  "Turn the plan a quarter turn to the right": "Plan um 90° nach rechts drehen",
+  "Turn of the plan in degrees, clockwise": "Drehung des Plans in Grad, im Uhrzeigersinn",
+  "Straighten": "Ausrichten",
+  "Click two points along a wall — the plan turns so that wall runs straight": "Zwei Punkte entlang einer Wand anklicken — der Plan dreht sich, bis die Wand gerade läuft",
+  "Click one end of a wall that should run straight across or straight down.": "Ein Ende einer Wand anklicken, die waagerecht oder senkrecht laufen soll.",
+  "Click the other end — the plan turns so this line is straight.": "Das andere Ende anklicken — der Plan dreht sich, bis diese Linie gerade ist.",
+  "Plan turned by {delta}° — it now stands at {total}°.": "Plan um {delta}° gedreht — er steht jetzt bei {total}°.",
+  "That line is already straight — the plan stays as it is.": "Die Linie ist schon gerade — der Plan bleibt, wie er ist.",
 };

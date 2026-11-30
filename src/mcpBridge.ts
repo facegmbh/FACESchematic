@@ -647,7 +647,7 @@ function floorplanSummary(page: FloorplanPage) {
       height: Math.round(paperMmToRealMm(area.h, page.scaleDenominator)) / 1000,
     },
     underlay: page.underlay
-      ? { present: true, sourceName: page.underlay.sourceName, kind: page.underlay.kind, pageNumber: page.underlay.pageNumber, calibrated: page.underlay.mmPerPx !== undefined }
+      ? { present: true, sourceName: page.underlay.sourceName, kind: page.underlay.kind, pageNumber: page.underlay.pageNumber, calibrated: page.underlay.mmPerPx !== undefined, rotationDeg: page.underlay.rotationDeg ?? 0 }
       : { present: false },
     groups: page.groups.map((g) => ({
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,

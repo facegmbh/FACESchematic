@@ -1127,6 +1127,10 @@ export interface FloorplanUnderlay {
   opacity?: number;
   /** Locked underlays ignore drag/resize so symbols can be placed without nudging the plan. */
   locked?: boolean;
+  /** Turn in degrees clockwise about the middle of `positionMm`/`sizeMm`, which describe the
+   *  drawing unturned. Any angle: a scanned plan is rarely square to the scanner, and
+   *  straightening it is the first thing done with it. Undefined = 0. */
+  rotationDeg?: number;
   /** Real-world mm per underlay pixel, set by the calibration tool. Undefined until the
    *  user calibrates — measurements are unavailable rather than wrong. */
   mmPerPx?: number;

@@ -7,7 +7,7 @@ import {
   type PdfPageGeometry, type WallCandidateSet,
 } from "../pdfWalls";
 import { PAPER_SIZES } from "../printConfig";
-import { createDefaultLegend, drawingAreaMm, fillSheetPlacement, fitRectInArea, layoutDrawingBlock, matchPaperToSize, sheetSizeMm, FLOORPLAN_SCALES, formatScale } from "../floorplan";
+import { createDefaultLegend, drawingAreaMm, fillSheetPlacement, fitRectInArea, formatTurnDeg, layoutDrawingBlock, matchPaperToSize, normalizeTurnDeg, sheetSizeMm, FLOORPLAN_SCALES, formatScale } from "../floorplan";
 import { UNDERLAY_ACCEPT, UNDERLAY_DPI_CHOICES, UNDERLAY_SIZE_WARN_BYTES, importUnderlayFile, openPdfPage, readPdfLayers } from "../floorplanUnderlay";
 import { placeDxfOnSheet } from "../dxfImport/place";
 import type { DxfUnit } from "../types";
@@ -144,6 +144,8 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
         // choice — must not throw away a calibration the user already did. The raster keeps
         // its resolution, so mm-per-pixel still holds.
         ...(keepPlacement && !dxfPlacement && underlay?.mmPerPx !== undefined ? { mmPerPx: underlay.mmPerPx } : {}),
+        // The same drawing redrawn lies as it did — a straightened scan stays straight.
+        ...(keepPlacement && underlay?.rotationDeg ? { rotationDeg: underlay.rotationDeg } : {}),
       };
       // Keep the source so the plan can be redrawn later — another page, other layers, a
       // different resolution — including after a reload. A re-render of the same source
@@ -704,6 +706,12 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
               className="w-20"
             />
           </label>
+          <TurnControls
+            rotationDeg={underlay.rotationDeg ?? 0}
+            onTurn={(deg) => updateFloorplanUnderlay(page.id, { rotationDeg: normalizeTurnDeg(deg) })}
+            straightening={tool === "straighten"}
+            onStraighten={() => onToolChange(tool === "straighten" ? "select" : "straighten")}
+          />
           <button
             className={`px-2 py-0.5 rounded border text-xs transition-colors ${underlay.locked ? "bg-emerald-500/10 border-emerald-400 text-emerald-700" : "bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-border)]"}`}
             onClick={() => updateFloorplanUnderlay(page.id, { locked: !underlay.locked })}
@@ -803,5 +811,56 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
         {t("Export PDF")}
       </button>
     </div>
+  );
+}
+
+/** Turning the underlay: a quarter turn either way for a plan that came in on its side, any
+ *  angle typed in, and the straighten tool for a scan that is a few degrees off. */
+function TurnControls({ rotationDeg, onTurn, straightening, onStraighten }: {
+  rotationDeg: number;
+  onTurn: (deg: number) => void;
+  straightening: boolean;
+  onStraighten: () => void;
+}) {
+  const t = useT();
+  // Typed text is kept until Enter or leaving the field, so "-" or "1," on the way to a
+  // number is not thrown back at the user half-typed.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const value = Number(draft.replace(",", ".").trim());
+    setDraft(null);
+    if (draft.trim() === "") onTurn(0);
+    else if (Number.isFinite(value) && normalizeTurnDeg(value) !== normalizeTurnDeg(rotationDeg)) onTurn(value);
+  };
+  const quarter = "px-1.5 py-0 text-sm leading-5 rounded border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] hover:border-emerald-400 transition-colors";
+  return (
+    <span className="flex items-center gap-1" data-testid="floorplan-underlay-turn">
+      <span className="text-[var(--color-text)]" style={{ fontSize: 9 }}>{t("TURN")}</span>
+      <button className={quarter} onClick={() => onTurn(rotationDeg - 90)} title={t("Turn the plan a quarter turn to the left")} aria-label={t("Turn the plan a quarter turn to the left")}>⟲</button>
+      <input
+        className="w-14 bg-[var(--color-bg)] text-[var(--color-text)] border border-[var(--color-border)] rounded px-1 py-0.5 text-xs outline-none focus:border-emerald-400 text-right"
+        inputMode="decimal"
+        value={draft ?? formatTurnDeg(rotationDeg)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") setDraft(null);
+        }}
+        title={t("Turn of the plan in degrees, clockwise")}
+        aria-label={t("Turn of the plan in degrees, clockwise")}
+        data-testid="floorplan-underlay-turn-input"
+      />
+      <span className="text-[var(--color-text-muted)]">°</span>
+      <button className={quarter} onClick={() => onTurn(rotationDeg + 90)} title={t("Turn the plan a quarter turn to the right")} aria-label={t("Turn the plan a quarter turn to the right")}>⟳</button>
+      <button
+        className={`px-2 py-0.5 rounded border text-xs transition-colors ${straightening ? "bg-sky-100 border-sky-400 text-sky-800" : "bg-[var(--color-bg)] border-[var(--color-border)] text-[var(--color-text)] hover:border-sky-400"}`}
+        onClick={onStraighten}
+        title={t("Click two points along a wall — the plan turns so that wall runs straight")}
+      >
+        📐 {t("Straighten")}
+      </button>
+    </span>
   );
 }

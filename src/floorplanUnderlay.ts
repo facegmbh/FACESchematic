@@ -458,6 +458,30 @@ export async function rotatedImageDataUrl(src: string, deg: number): Promise<str
   return canvas.toDataURL("image/png");
 }
 
+/** A turned underlay as real pixels for the PDF: the drawing turned by `deg` clockwise on a
+ *  canvas the size of the box it covers (see turnedUnderlayBoundsMm), the corners left
+ *  white — the underlay is the bottom layer, so they only ever lie over blank paper. JPEG,
+ *  because a scanned plan as PNG would swell the PDF several times over. */
+export async function turnedUnderlayRaster(src: string, deg: number): Promise<string> {
+  if (!deg) return src;
+  const img = await loadImageElement(src);
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const rad = (deg * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(w * cos + h * sin));
+  canvas.height = Math.max(1, Math.round(w * sin + h * cos));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error(t("Could not create a canvas to rotate the image."));
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(rad);
+  ctx.drawImage(img, -w / 2, -h / 2);
+  return canvas.toDataURL("image/jpeg", 0.92);
+}
+
 export interface ImportUnderlayOptions {
   /** 1-based page to rasterize from a PDF. Defaults to 1. */
   pageNumber?: number;

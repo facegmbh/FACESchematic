@@ -64,6 +64,9 @@ import {
   LEGEND_PAD_MM,
   LEGEND_ROW_MM,
   LEGEND_ROW_WITH_IMAGE_MM,
+  formatTurnDeg,
+  normalizeTurnDeg,
+  straightenTurnDeg,
   type Vec2,
 } from "../floorplan";
 import { TITLE_BLOCK_HEIGHT_IN } from "../printConfig";
@@ -527,7 +530,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     // the end of that drag and was dropped: calibrating took no point at all.
     didMoveRef.current = false;
     setDidMove(false);
-    if (tool === "calibrate" || tool === "measure") return; // handled on click
+    if (tool === "calibrate" || tool === "straighten" || tool === "measure") return; // handled on click
     const willPan = e.button === 1 || spaceHeld || panMode === "pan-first";
     if (e.button === 1) e.preventDefault();
     setPanning({ startClient: { x: e.clientX, y: e.clientY }, startPan: { ...vpRef.current.pan } });
@@ -556,6 +559,25 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       return;
     }
 
+    if (tool === "straighten") {
+      if (!page.underlay) return;
+      if (calibPicks.length === 0) {
+        setCalibPicks([pos]);
+        return;
+      }
+      const delta = straightenTurnDeg(calibPicks[0], pos);
+      setCalibPicks([]);
+      setCalibCursor(null);
+      if (Math.abs(delta) < 0.01) {
+        addToast(t("That line is already straight — the plan stays as it is."), "info");
+      } else {
+        const total = normalizeTurnDeg((page.underlay.rotationDeg ?? 0) + delta);
+        updateFloorplanUnderlay(page.id, { rotationDeg: total });
+        addToast(t("Plan turned by {delta}° — it now stands at {total}°.", { delta: formatTurnDeg(delta), total: formatTurnDeg(total) }), "success");
+      }
+      onToolChange("select");
+      return;
+    }
     if (tool === "calibrate") {
       if (!page.underlay) return;
       const picks = calibPicks.length >= 2 ? [pos] : [...calibPicks, pos];
@@ -615,10 +637,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setNoteDraft(t("Note"));
       onToolChange("select");
     }
-  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, finishWall, snapVec, addToast, onToolChange]);
+  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, updateFloorplanUnderlay, finishWall, snapVec, addToast, onToolChange]);
 
   const handleSymbolMouseDown = useCallback((e: React.MouseEvent, symbol: FloorplanSymbol) => {
-    if (tool === "calibrate") return;
+    if (tool === "calibrate" || tool === "straighten") return;
     e.stopPropagation();
     // A plain symbol is set in the plan options. One with a picture — a projector, a
     // display — is left on whichever half of the panel is showing: it has business on both.
@@ -648,7 +670,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   }, [tool, page.symbols, page.projections, setPanelTab]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (tool === "calibrate" && calibPicks.length === 1) {
+    if ((tool === "calibrate" || tool === "straighten") && calibPicks.length === 1) {
       setCalibCursor(clientToPaperMm(e.clientX, e.clientY));
     }
     if (tool === "measure") {
@@ -680,7 +702,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
         updateFloorplanUnderlay(page.id, { positionMm: { x: snap(dragging.start.x + d.x, free), y: snap(dragging.start.y + d.y, free) } });
       } else if (dragging.kind === "underlay-resize") {
-        const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
+        // The corner handle turns with the plan, so the pull is read in the plan's own frame.
+        const d = rotateVec(clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y), -(page.underlay?.rotationDeg ?? 0));
         // Uniform scale — a distorted architect's drawing would silently corrupt every
         // distance measured off it, so only the aspect-preserving diagonal is honored.
         const factor = Math.max(0.05, 1 + (d.x / dragging.startSize.w + d.y / dragging.startSize.h) / 2);
@@ -993,7 +1016,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         className="absolute inset-0 bg-neutral-300 outline-none"
         tabIndex={0}
         style={{
-          cursor: tool === "calibrate" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
+          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
           userSelect: "none",
         }}
         onKeyDown={handleKeyDown}
@@ -1029,6 +1052,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 width: mmToPx(underlay.sizeMm.w),
                 height: mmToPx(underlay.sizeMm.h),
                 opacity: underlay.opacity ?? 1,
+                transform: underlay.rotationDeg ? `rotate(${underlay.rotationDeg}deg)` : undefined,
                 cursor: underlay.locked || tool !== "select" ? "default" : "move",
                 pointerEvents: underlay.locked || tool !== "select" ? "none" : "auto",
               }}
@@ -1421,6 +1445,24 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               </div>
             );
           })}
+
+          {/* Straighten overlay: the line being laid along a wall, and how far off level it is */}
+          {tool === "straighten" && calibPicks.length > 0 && calibCursor && (() => {
+            const a = calibPicks[0];
+            const b = calibCursor;
+            const off = straightenTurnDeg(a, b);
+            // Screen pixels, whatever the zoom: the sheet is scaled, the guide should not be.
+            const k = 1 / Math.max(zoom, 0.01);
+            return (
+              <svg className="absolute inset-0 pointer-events-none" width={pageWPx} height={pageHPx} style={{ zIndex: 40 }}>
+                <line x1={mmToPx(a.x)} y1={mmToPx(a.y)} x2={mmToPx(b.x)} y2={mmToPx(b.y)} stroke="#0284c7" strokeWidth={2 * k} strokeDasharray={`${6 * k} ${4 * k}`} />
+                <circle cx={mmToPx(a.x)} cy={mmToPx(a.y)} r={4 * k} fill="#0284c7" />
+                <text x={mmToPx(b.x) + 10 * k} y={mmToPx(b.y) - 10 * k} fontSize={13 * k} fill="#075985" fontWeight={600} stroke="#ffffff" strokeWidth={3 * k} paintOrder="stroke">
+                  {`${formatTurnDeg(off)}°`}
+                </text>
+              </svg>
+            );
+          })()}
 
           {/* Calibration overlay */}
           {tool === "calibrate" && calibPicks.length > 0 && (() => {
@@ -1888,6 +1930,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           maskId={maskMenu.id}
           onClose={() => setMaskMenu(null)}
         />
+      )}
+
+      {/* Straighten prompt */}
+      {tool === "straighten" && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-white border border-sky-300 rounded shadow-lg px-3 py-2 text-xs flex items-center gap-2" data-print-hide>
+          <span className="text-sky-800">
+            {calibPicks.length === 0
+              ? t("Click one end of a wall that should run straight across or straight down.")
+              : t("Click the other end — the plan turns so this line is straight.")}
+          </span>
+          <button
+            className="px-2 py-0.5 text-neutral-500 hover:text-neutral-800"
+            onClick={() => { setCalibPicks([]); onToolChange("select"); }}
+          >
+            {t("Cancel")}
+          </button>
+        </div>
       )}
 
       {/* Calibration prompt */}

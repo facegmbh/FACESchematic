@@ -440,7 +440,8 @@ export function underlayAtPlottedSize(
 
 /** Re-fit an underlay when the drawing scale changes so the plan keeps covering the
  *  same real-world extent: at 1:100 a building draws half as large as at 1:50.
- *  Anchored on the underlay's top-left corner. */
+ *  Anchored on the drawing's top-left corner — for a turned plan, that corner as it lies
+ *  on the sheet, so the plan does not swing away while it shrinks. */
 export function rescaleUnderlayForScale(
   underlay: FloorplanUnderlay,
   oldScaleDenominator: number,
@@ -450,10 +451,70 @@ export function rescaleUnderlayForScale(
     return { positionMm: underlay.positionMm, sizeMm: underlay.sizeMm };
   }
   const factor = oldScaleDenominator / newScaleDenominator;
+  const sizeMm = { w: underlay.sizeMm.w * factor, h: underlay.sizeMm.h * factor };
+  if (!underlay.rotationDeg) return { positionMm: underlay.positionMm, sizeMm };
+  const corner = underlayPointToSheet(underlay, { x: 0, y: 0 });
+  const toCentre = rotateVec({ x: sizeMm.w / 2, y: sizeMm.h / 2 }, underlay.rotationDeg);
   return {
-    positionMm: underlay.positionMm,
-    sizeMm: { w: underlay.sizeMm.w * factor, h: underlay.sizeMm.h * factor },
+    positionMm: { x: corner.x + toCentre.x - sizeMm.w / 2, y: corner.y + toCentre.y - sizeMm.h / 2 },
+    sizeMm,
   };
+}
+
+// ── Turning the underlay ─────────────────────────────────────────────
+
+type PlacedUnderlay = Pick<FloorplanUnderlay, "positionMm" | "sizeMm" | "rotationDeg">;
+
+/** An angle in degrees brought into (-180, 180], rounded to a hundredth so a few turns
+ *  back and forth do not leave 89.99999999 in the field. */
+export function normalizeTurnDeg(deg: number): number {
+  if (!Number.isFinite(deg)) return 0;
+  let d = ((deg % 360) + 360) % 360;
+  if (d > 180) d -= 360;
+  d = Math.round(d * 100) / 100;
+  return d === 0 ? 0 : d; // never -0
+}
+
+/** A turn for display: up to two decimals, no trailing zeros, decimal comma in German. */
+export function formatTurnDeg(deg: number, locale: Locale = getLocale()): string {
+  const text = String(Math.round(deg * 100) / 100);
+  return locale === "de" ? text.replace(".", ",") : text;
+}
+
+/** Middle of the underlay on the sheet — the point it turns about. */
+export function underlayCentreMm(u: Pick<FloorplanUnderlay, "positionMm" | "sizeMm">): Vec2 {
+  return { x: u.positionMm.x + u.sizeMm.w / 2, y: u.positionMm.y + u.sizeMm.h / 2 };
+}
+
+/** A point of the drawing, given in paper mm from its own (unturned) top-left corner,
+ *  where it lies on the sheet. */
+export function underlayPointToSheet(u: PlacedUnderlay, local: Vec2): Vec2 {
+  const c = underlayCentreMm(u);
+  const r = rotateVec({ x: local.x - u.sizeMm.w / 2, y: local.y - u.sizeMm.h / 2 }, u.rotationDeg ?? 0);
+  return { x: c.x + r.x, y: c.y + r.y };
+}
+
+/** The axis-aligned box a turned underlay covers on the sheet. */
+export function turnedUnderlayBoundsMm(u: PlacedUnderlay): { positionMm: Vec2; sizeMm: { w: number; h: number } } {
+  const rad = ((u.rotationDeg ?? 0) * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+  const w = u.sizeMm.w * cos + u.sizeMm.h * sin;
+  const h = u.sizeMm.w * sin + u.sizeMm.h * cos;
+  const c = underlayCentreMm(u);
+  return { positionMm: { x: c.x - w / 2, y: c.y - h / 2 }, sizeMm: { w, h } };
+}
+
+/**
+ * The turn that makes the line from `a` to `b` level or plumb, whichever it is nearer —
+ * two clicks along a wall of a crooked scan straighten the whole plan. Returned as the
+ * change to add to the current turn; 0 when the points coincide.
+ */
+export function straightenTurnDeg(a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.hypot(dx, dy) < 1e-9) return 0;
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // clockwise on screen, y runs down
+  const target = Math.round(angle / 90) * 90;
+  return normalizeTurnDeg(target - angle);
 }
 
 // ── Symbol numbering ─────────────────────────────────────────────────
@@ -1459,9 +1520,17 @@ export function matchPaperToSize(widthMm: number, heightMm: number): PaperChoice
  */
 export function fillSheetPlacement(
   page: Pick<FloorplanPage, "paperId" | "orientation" | "customWidthIn" | "customHeightIn">,
-  underlay: Pick<FloorplanUnderlay, "naturalWidthPx" | "naturalHeightPx">,
+  underlay: Pick<FloorplanUnderlay, "naturalWidthPx" | "naturalHeightPx" | "rotationDeg">,
 ): { positionMm: Vec2; sizeMm: { w: number; h: number } } {
   const sheet = sheetSizeMm(page);
+  if (underlay.rotationDeg) {
+    // A turned plan fills the sheet with the box it covers, not with its own outline.
+    const w = underlay.naturalWidthPx, h = underlay.naturalHeightPx || 1;
+    const box = turnedUnderlayBoundsMm({ positionMm: { x: 0, y: 0 }, sizeMm: { w, h }, rotationDeg: underlay.rotationDeg });
+    const k = Math.min(sheet.w / box.sizeMm.w, sheet.h / box.sizeMm.h);
+    const sizeMm = { w: w * k, h: h * k };
+    return { positionMm: { x: (sheet.w - sizeMm.w) / 2, y: (sheet.h - sizeMm.h) / 2 }, sizeMm };
+  }
   const aspect = underlay.naturalHeightPx > 0 ? underlay.naturalWidthPx / underlay.naturalHeightPx : 1;
   const sheetAspect = sheet.w / sheet.h;
   // Within a percent of the sheet's aspect the source IS the sheet — cover it exactly so
