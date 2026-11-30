@@ -294,6 +294,17 @@ describe("images and covers", () => {
   });
 });
 
+describe("library symbol fill", () => {
+  it("sets, checks and removes the fill colour", () => {
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const g = handlers.add_floorplan_group({ pageId, label: "Kameras", symbolFill: "#ffcc00" }) as { groupId: string };
+    expect(floorplans()[0].groups.find((x) => x.id === g.groupId)?.symbolFill).toBe("#ffcc00");
+    expect(() => handlers.update_floorplan_group({ pageId, groupId: g.groupId, symbolFill: "gelb" })).toThrow();
+    const r = handlers.update_floorplan_group({ pageId, groupId: g.groupId, symbolFill: "" }) as { symbolFill: string | null };
+    expect(r.symbolFill).toBeNull();
+  });
+});
+
 describe("legend text from the library", () => {
   it("a group bound to a template inherits model, install cable and install note", () => {
     useSchematicStore.setState({

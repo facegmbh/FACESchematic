@@ -1260,6 +1260,10 @@ export interface FloorplanSymbolGroup {
    *  BHE symbol is defined as a black drawing, and that is how a plan handed over is read.
    *  Colour is for the screen and for telling trades apart. */
   tintSymbol?: boolean;
+  /** Fill the library symbol inside its outline with this colour, #rrggbb. The symbols
+   *  are open line art, so the inside is found in pixels (symbolFill.ts); a symbol with
+   *  no closed area stays unfilled. Undefined = no fill — the BHE symbol as defined. */
+  symbolFill?: string;
   /** Outline around the symbol body, #rrggbb. Undefined = the default dark ink. */
   outlineColor?: string;
   /** Outline thickness in paper mm. 0 = no outline at all; undefined = a line that scales

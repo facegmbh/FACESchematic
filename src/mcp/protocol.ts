@@ -546,6 +546,8 @@ export interface FloorplanGroupSpec {
   symbolLibraryId?: string;
   /** Draw the library symbol in the group's colour instead of black. */
   tintSymbol?: boolean;
+  /** Fill the library symbol inside its outline, #rrggbb. Empty string removes the fill. */
+  symbolFill?: string;
 }
 
 export interface SearchPlanSymbolsParams {

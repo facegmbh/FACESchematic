@@ -121,6 +121,10 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Its group is switched off — not on the sheet, not in the export":
     "Seine Gruppe ist ausgeschaltet — weder auf dem Blatt noch im Export",
   "hidden": "ausgeblendet",
+  "filled": "gefüllt",
+  "Fill colour": "Füllfarbe",
+  "Fill the symbol inside its outline. The library symbols are line drawings, so the inside is found from the drawing; a symbol without a closed outline stays empty.":
+    "Das Symbol innerhalb seines Umrisses füllen. Die Bibliothekssymbole sind Strichzeichnungen, die Innenfläche wird deshalb aus der Zeichnung ermittelt; ein Symbol ohne geschlossenen Umriss bleibt leer.",
   "Mounting note under this row in the legend": "Montagehinweis unter dieser Zeile in der Legende",
   // Spotlight on one device's coverage area, picked by its symbol in the plan list.
   "Only the area of {labels}": "Nur der Erfassungsbereich von {labels}",

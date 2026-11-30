@@ -1105,7 +1105,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       </select>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  {/* Wraps: with a library symbol, "in colour", "filled" and its colour need
+                      a second line in a narrow panel, which never scrolls sideways. */}
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
                       onClick={() => { symbolImageTargetRef.current = group.id; symbolImageInputRef.current?.click(); }}
@@ -1142,9 +1144,32 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                           />
                           <span style={{ fontSize: 10 }}>{t("in colour")}</span>
                         </label>
+                        {/* Filled inside its outline — the colour is picked next to it. */}
+                        <label
+                          className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
+                          title={t("Fill the symbol inside its outline. The library symbols are line drawings, so the inside is found from the drawing; a symbol without a closed outline stays empty.")}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(group.symbolFill)}
+                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.checked ? group.color : undefined })}
+                            data-symbol-fill-toggle={group.id}
+                          />
+                          <span style={{ fontSize: 10 }}>{t("filled")}</span>
+                        </label>
+                        {group.symbolFill && (
+                          <input
+                            type="color"
+                            className="w-6 h-5 p-0 border border-[var(--color-border)] rounded cursor-pointer"
+                            value={group.symbolFill}
+                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.value })}
+                            title={t("Fill colour")}
+                            data-symbol-fill-color={group.id}
+                          />
+                        )}
                         <button
                           className="px-1 py-0.5 text-[var(--color-text-muted)] hover:text-red-600"
-                          onClick={() => updateFloorplanGroup(page.id, group.id, { symbolLibraryId: undefined, tintSymbol: undefined })}
+                          onClick={() => updateFloorplanGroup(page.id, group.id, { symbolLibraryId: undefined, tintSymbol: undefined, symbolFill: undefined })}
                           title={t("Back to the drawn shape")}
                         >
                           ✕

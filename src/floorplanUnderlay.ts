@@ -7,6 +7,7 @@
  * pdfjs lazily so the main bundle is untouched for everyone who never opens a plan.
  */
 
+import { fillCanvasInsideOutline } from "./symbolFill";
 import { PT_TO_MM, rotatedSquareFactor } from "./floorplan";
 import type { DxfUnit, PdfLayerChoice } from "./types";
 import type { DxfRasterized } from "./dxfImport";
@@ -419,7 +420,7 @@ export async function importSymbolImage(file: File, maxEdgePx = 256): Promise<st
  * symbol used on the sheet into one PNG. 512 px over a symbol printed at 8 mm is about
  * 1600 dpi — far past what a plotter resolves, and still only a few KB of line art.
  */
-export async function rasterizeLibrarySymbol(url: string, edgePx = 512): Promise<string> {
+export async function rasterizeLibrarySymbol(url: string, edgePx = 512, fillColor?: string): Promise<string> {
   const img = await loadImageElement(url);
   // An SVG with only a viewBox reports no intrinsic size in Chromium; it fills the square.
   const naturalW = img.naturalWidth || img.width || edgePx;
@@ -433,6 +434,8 @@ export async function rasterizeLibrarySymbol(url: string, edgePx = 512): Promise
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error(t("Could not create a canvas to resize the image."));
   ctx.drawImage(img, (edgePx - w) / 2, (edgePx - h) / 2, w, h);
+  // Filled inside its outline when the group asks for it (symbolFill.ts).
+  if (fillColor) fillCanvasInsideOutline(ctx, edgePx, edgePx, fillColor);
   return canvas.toDataURL("image/png");
 }
 

@@ -580,9 +580,18 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omi
   if (spec.symbolLibraryId !== undefined) {
     const id = String(spec.symbolLibraryId).trim();
     patch.symbolLibraryId = id ? requirePlanSymbol(id) : undefined;
-    if (!id) patch.tintSymbol = undefined;
+    if (!id) { patch.tintSymbol = undefined; patch.symbolFill = undefined; }
   }
   if (spec.tintSymbol !== undefined) patch.tintSymbol = Boolean(spec.tintSymbol) || undefined;
+  if (spec.symbolFill !== undefined) {
+    const raw = String(spec.symbolFill).trim();
+    if (!raw) patch.symbolFill = undefined;
+    else {
+      const c = validateHexColor(raw);
+      if (!c.ok) throw new CommandError(c.error);
+      patch.symbolFill = c.color;
+    }
+  }
   return patch;
 }
 
@@ -673,7 +682,7 @@ function floorplanSummary(page: FloorplanPage) {
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,
       labelPrefix: g.labelPrefix, numbering: g.numbering ?? "sequence", templateId: g.templateId, hiddenInLegend: g.hiddenInLegend ?? false,
       imageUrl: g.imageUrl, hasUploadedImage: Boolean(g.imageSrc), imageCaption: g.imageCaption, glyph: g.glyph,
-      hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), tintSymbol: g.tintSymbol ?? false,
+      hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), tintSymbol: g.tintSymbol ?? false, symbolFill: g.symbolFill ?? null,
       rotationDeg: g.rotationDeg, hidden: g.hidden ?? false,
       outlineColor: g.outlineColor, outlineWidthMm: g.outlineWidthMm,
       trueSize: g.trueSize ?? false, footprint: g.footprint ?? "depth",
@@ -2077,7 +2086,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       }
     }
     const updated = requireGroup(requireFloorplan(page.id), group.id);
-    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, installNote: updated.installNote ?? null, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false };
+    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, installNote: updated.installNote ?? null, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false, symbolFill: updated.symbolFill ?? null };
   },
 
   search_plan_symbols: async (params) => {

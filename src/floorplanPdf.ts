@@ -1027,7 +1027,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         const plain = symbolLibraryUrl(group.symbolLibraryId);
         // Recoloured first, then rasterized — the print gets what the screen shows.
         const src = group.tintSymbol ? await tintSymbol(plain, group.color) : plain;
-        librarySymbols.set(group.id, await rasterizeLibrarySymbol(src));
+        librarySymbols.set(group.id, await rasterizeLibrarySymbol(src, 512, group.symbolFill));
       } catch {
         // Library not installed on this build: the group falls back to its drawn shape.
       }

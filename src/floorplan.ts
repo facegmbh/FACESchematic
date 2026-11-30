@@ -619,6 +619,8 @@ export interface LegendRow {
   /** And whether it is drawn in the group's colour — a legend that explains a red symbol
    *  with a black one explains nothing. */
   tintSymbol?: boolean;
+  /** And whether it is filled inside its outline, in which colour. */
+  symbolFill?: string;
   /** How many symbols of this group sit on the plan. */
   count: number;
 }
@@ -659,6 +661,7 @@ export function buildLegendRows(page: Pick<FloorplanPage, "groups" | "symbols" |
       symbolImageSrc: g.symbolImageSrc,
       symbolLibraryId: g.symbolLibraryId,
       tintSymbol: g.tintSymbol,
+      symbolFill: g.symbolFill,
       count: counts.get(g.id) ?? 0,
     }));
 }

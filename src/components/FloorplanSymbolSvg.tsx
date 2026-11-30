@@ -3,10 +3,12 @@ import { SYMBOL_INK, glyphColorOn, symbolGlyphOffset, symbolGlyphScale, symbolOu
 import { useEffect, useState } from "react";
 import { symbolLibraryUrl } from "../symbolLibrary";
 import { tintSymbol, tintedSymbolCached } from "../symbolTint";
+import { fillSymbol, filledSymbolCached } from "../symbolFill";
+import { rasterizeLibrarySymbol } from "../floorplanUnderlay";
 import type { FloorplanSymbolGroup } from "../types";
 
 interface Props {
-  group: Pick<FloorplanSymbolGroup, "shape" | "color" | "glyph" | "symbolImageSrc" | "symbolLibraryId" | "tintSymbol" | "outlineColor" | "outlineWidthMm">;
+  group: Pick<FloorplanSymbolGroup, "shape" | "color" | "glyph" | "symbolImageSrc" | "symbolLibraryId" | "tintSymbol" | "symbolFill" | "outlineColor" | "outlineWidthMm">;
   /** Side of the symbol square in CSS px. */
   sizePx: number;
   /** Clockwise rotation of the picture about its center, in degrees. The glyph stays
@@ -40,7 +42,9 @@ export default function FloorplanSymbolSvg({ group, sizePx, rotationDeg = 0, pad
   // recoloured when the group asks for that.
   const librarySrc = group.symbolLibraryId ? symbolLibraryUrl(group.symbolLibraryId) : undefined;
   const tinted = useTintedSymbol(librarySrc, group.color, Boolean(group.tintSymbol) && !group.symbolImageSrc);
-  const pictureSrc = group.symbolImageSrc || tinted || librarySrc;
+  // Filled inside its outline on top of that, when the group asks for it.
+  const filled = useFilledSymbol(tinted || librarySrc, group.symbolFill, !group.symbolImageSrc);
+  const pictureSrc = group.symbolImageSrc || filled || tinted || librarySrc;
   // A picture that does not load — the library is only served to a signed-in browser, and
   // the viewer Odoo embeds may not be one — leaves the drawn shape rather than a hole.
   const [failedSrc, setFailedSrc] = useState<string>();
@@ -115,6 +119,23 @@ export default function FloorplanSymbolSvg({ group, sizePx, rotationDeg = 0, pad
  * flash. Returns undefined whenever there is nothing to tint, and the caller falls back to
  * the plain symbol.
  */
+function useFilledSymbol(src: string | undefined, color: string | undefined, enabled: boolean): string | undefined {
+  const on = Boolean(src && color && enabled);
+  const cached = on ? filledSymbolCached(src!, color!) : undefined;
+  const [filled, setFilled] = useState(cached);
+
+  useEffect(() => {
+    if (!src || !color || !enabled) { setFilled(undefined); return; }
+    const ready = filledSymbolCached(src, color);
+    if (ready) { setFilled(ready); return; }
+    let live = true;
+    void fillSymbol(src, color, rasterizeLibrarySymbol).then((png) => { if (live) setFilled(png); });
+    return () => { live = false; };
+  }, [src, color, enabled]);
+
+  return on ? filled : undefined;
+}
+
 function useTintedSymbol(url: string | undefined, color: string, enabled: boolean): string | undefined {
   const cached = url && enabled ? tintedSymbolCached(url, color) : undefined;
   const [tinted, setTinted] = useState(cached);
