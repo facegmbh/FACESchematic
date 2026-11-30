@@ -1945,6 +1945,68 @@ export function symbolsWithCoverage(page: Pick<FloorplanPage, "coverages" | "sym
   return out;
 }
 
+// ── Keyboard: turn and nudge ─────────────────────────────────────────
+
+export const DEFAULT_ROTATE_STEP_DEG = 15;
+export const MIN_ROTATE_STEP_DEG = 1;
+export const MAX_ROTATE_STEP_DEG = 100;
+/** Arrow keys move by this much on paper, Shift by NUDGE_FAR_MM. */
+export const NUDGE_MM = 1;
+export const NUDGE_FAR_MM = 10;
+
+/** The plan's turn step, kept within 1–100°. */
+export function rotateStepOf(page: Pick<FloorplanPage, "rotateStepDeg">): number {
+  return clampRotateStep(page.rotateStepDeg ?? DEFAULT_ROTATE_STEP_DEG);
+}
+
+export function clampRotateStep(deg: number): number {
+  if (!Number.isFinite(deg)) return DEFAULT_ROTATE_STEP_DEG;
+  return Math.min(MAX_ROTATE_STEP_DEG, Math.max(MIN_ROTATE_STEP_DEG, Math.round(deg * 10) / 10));
+}
+
+/** A rotation turned on by `by` degrees, kept in 0–360 so repeated presses never pile up
+ *  to 3600°. */
+export function turnedBy(current: number | undefined, by: number): number {
+  const d = (((current ?? 0) + by) % 360 + 360) % 360;
+  return Math.round(d * 100) / 100;
+}
+
+/** The key event shape both helpers read — a React or a DOM event fits. */
+export interface PlanKey {
+  key: string;
+  code: string;
+  shiftKey: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+}
+
+/**
+ * Degrees a key press turns the selection by, or null when it is not a turn key.
+ *
+ * R turns clockwise by the plan's step, Shift+R the other way, Alt adds the fine 1° turn.
+ * Read from `code`, not `key`: on a Mac, Alt+R types "®". ⌘R and Ctrl+R are left alone —
+ * they reload the page.
+ */
+export function turnForKey(e: PlanKey, stepDeg: number): number | null {
+  if (e.code !== "KeyR" || e.metaKey || e.ctrlKey) return null;
+  const step = e.altKey ? 1 : clampRotateStep(stepDeg);
+  return e.shiftKey ? -step : step;
+}
+
+/** Paper-mm offset an arrow key moves the selection by, or null for any other key. */
+export function nudgeForKey(e: PlanKey): Vec2 | null {
+  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  const d = e.shiftKey ? NUDGE_FAR_MM : NUDGE_MM;
+  switch (e.key) {
+    case "ArrowLeft": return { x: -d, y: 0 };
+    case "ArrowRight": return { x: d, y: 0 };
+    case "ArrowUp": return { x: 0, y: -d };
+    case "ArrowDown": return { x: 0, y: d };
+    default: return null;
+  }
+}
+
 /** How an area reads in a legend or a list: "12.0 m / 90°", "R 8.0 m", "15.0 × 2.0 m",
  *  and for a camera the lens it follows from: "4 MP · 90° · 10.7 m (recognise)". */
 export function formatCoverageSpec(

@@ -195,8 +195,11 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Turn": "Drehen",
   "Turn the symbol; the number beside it stays upright.":
     "Das Symbol drehen; die Nummer daneben bleibt aufrecht.",
-  "Turn 45° counter-clockwise": "45° gegen den Uhrzeigersinn drehen",
-  "Turn 45° clockwise": "45° im Uhrzeigersinn drehen",
+  "Turn {deg}° counter-clockwise (Shift+R)": "{deg}° gegen den Uhrzeigersinn drehen (Shift+R)",
+  "Turn {deg}° clockwise (R)": "{deg}° im Uhrzeigersinn drehen (R)",
+  "Turn step": "Drehschritt",
+  "R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.":
+    "R dreht um diesen Schritt im Uhrzeigersinn, Shift+R dagegen, Alt+R um 1°. Die Pfeiltasten verschieben die Auswahl um 1 mm, mit Shift um 10 mm.",
   "Symbol rotation in degrees clockwise": "Symboldrehung in Grad im Uhrzeigersinn",
   "Put the number {dir} of the symbol": "Die Nummer {dir} vom Symbol setzen",
   "Number rotation in degrees (clockwise)": "Drehung der Nummer in Grad (im Uhrzeigersinn)",
@@ -390,8 +393,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "zum Entfernen. Eine Abdeckung drehen, wenn der Block darunter nicht parallel zum Blatt liegt, und abschwächen, um die Linien zu beruhigen statt sie zu tilgen.",
   "Cover {n}": "Abdeckung {n}",
   "Remove cover": "Abdeckung entfernen",
-  "Turn 15° counter-clockwise": "15° gegen den Uhrzeigersinn drehen",
-  "Turn 15° clockwise": "15° im Uhrzeigersinn drehen",
   "Rotation in degrees clockwise — an architect's title block is not always square to the sheet. Resize the cover before turning it: the corner handle measures in the cover's unturned frame.":
     "Drehung in Grad im Uhrzeigersinn — das Schriftfeld eines Architekten liegt nicht immer parallel zum Blatt. Die Abdeckung vor dem Drehen skalieren: der Eckgriff misst im ungedrehten Rahmen der Abdeckung.",
   "Below 1 the cover fades what is underneath instead of erasing it — a way to quiet the architect's linework without losing it.":

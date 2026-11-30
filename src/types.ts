@@ -2033,6 +2033,10 @@ export interface FloorplanPage {
    *  stay in the project: this is the switch for the sheet that goes to the electrician,
    *  who is looking for mounting points, not for fields of view. */
   hideCoverages?: boolean;
+  /** How far R / Shift+R and the ⟲ ⟳ buttons turn a symbol, in degrees (1–100).
+   *  Undefined = DEFAULT_ROTATE_STEP_DEG. Kept per plan: a plan of cameras on a skewed
+   *  building wants other steps than a ceiling grid of speakers. */
+  rotateStepDeg?: number;
   /** Execution plan: everything that only serves planning comes off this plan — cones,
    *  audience areas and their heatmaps, the Wi-Fi heatmap, coverage areas and the colour
    *  keys that explain them. What gets built stays: symbols, pictures, walls. One plan,

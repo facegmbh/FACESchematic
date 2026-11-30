@@ -5,6 +5,10 @@ import { clampMicSideM, coverageBoxWidthM, COVERAGE_ASPECT_PRESETS, COVERAGE_MAX
   coverageLabelOf, coverageColor, coverageOffersOptics, coveragePixelDensityAt, defaultCameraOptics, defaultCoverageForDevice, effectiveRangeM, formatCoverageSpec, isOwnLegendHeading, legendNotesTitleOf, legendShowsCompany, legendTitleOf, legendLinesTitleOf, DEFAULT_SYMBOL_OUTLINE, DEFAULT_SYMBOL_OUTLINE_RATIO, FLOORPLAN_GROUP_COLORS, FLOORPLAN_SYMBOL_SHAPE_LABELS, LABEL_POSITIONS, drawingAreaMm, effectiveLabelTemplate, formatPlanDate, labelPlacementFor, nextDrawingFieldId, nextRevisionIndex, type LabelPosition,
   defaultSymbolShapeFor,
   footprintSidesMm,
+  clampRotateStep,
+  rotateStepOf,
+  MAX_ROTATE_STEP_DEG,
+  MIN_ROTATE_STEP_DEG,
 } from "../floorplan";
 import { channelShortLabel, computeLineLoads, legendShowsLines, type LineLoadRow } from "../speakerLines";
 import { LINE_MODE_LABELS, LOAD_LIMITER_LABELS, LOAD_STATUS_LABELS, defaultTapW, formatHeadroom, formatOhm, formatWatt, type LoadStatus } from "../speakerLoad";
@@ -112,6 +116,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const removeFloorplanGroup = useSchematicStore((s) => s.removeFloorplanGroup);
   const renumberFloorplanGroup = useSchematicStore((s) => s.renumberFloorplanGroup);
   const updateFloorplanPage = useSchematicStore((s) => s.updateFloorplanPage);
+  const rotateStep = rotateStepOf(page);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
   const updateFloorplanSymbols = useSchematicStore((s) => s.updateFloorplanSymbols);
   const removeFloorplanSymbol = useSchematicStore((s) => s.removeFloorplanSymbol);
@@ -657,16 +662,34 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               {/* Which way it faces */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
                 <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - 45 })} title={t("Turn 45° counter-clockwise")}>⟲</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - rotateStep })} title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}>⟲</button>
                 <input
                   type="number"
-                  step={15}
+                  step={rotateStep}
                   className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                   value={turn}
                   onChange={(e) => patchAll({ rotationDeg: Number(e.target.value) || 0 })}
                   title={t("Symbol rotation in degrees clockwise")}
                 />
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + 45 })} title={t("Turn 45° clockwise")}>⟳</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + rotateStep })} title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}>⟳</button>
+              </label>
+              {/* The step R, Shift+R and the buttons above turn by — per plan. */}
+              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.")}>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn step")}</span>
+                <input
+                  type="number"
+                  min={MIN_ROTATE_STEP_DEG}
+                  max={MAX_ROTATE_STEP_DEG}
+                  step={1}
+                  className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                  value={rotateStep}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (e.target.value !== "" && Number.isFinite(v)) updateFloorplanPage(page.id, { rotateStepDeg: clampRotateStep(v) });
+                  }}
+                  data-rotate-step
+                />
+                <span>°</span>
               </label>
 
               {/* Where the number sits */}
@@ -1617,8 +1640,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 <span className="shrink-0" style={{ fontSize: 10 }}>{t("Turn")}</span>
                 <button
                   className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) - 15 })}
-                  title={t("Turn 15° counter-clockwise")}
+                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) - rotateStep })}
+                  title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}
                 >
                   ⟲
                 </button>
@@ -1632,8 +1655,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 />
                 <button
                   className="px-1 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) + 15 })}
-                  title={t("Turn 15° clockwise")}
+                  onClick={() => updateFloorplanMask(page.id, m.id, { rotationDeg: (m.rotationDeg ?? 0) + rotateStep })}
+                  title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}
                 >
                   ⟳
                 </button>

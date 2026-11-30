@@ -1266,6 +1266,9 @@ interface SchematicState {
   removeFloorplanLine: (pageId: string, lineNo: string) => void;
   /** Patch several symbols in one undo step (label placement presets). */
   updateFloorplanSymbols: (pageId: string, symbolIds: string[], patch: Partial<Omit<FloorplanSymbol, "id">>) => void;
+  /** A different patch per symbol in one step — the selection turned or nudged by a key,
+   *  each symbol from its own rotation and position, undone with one ⌘Z. */
+  patchFloorplanSymbols: (pageId: string, patches: Record<string, Partial<Omit<FloorplanSymbol, "id">>>) => void;
   removeFloorplanPage: (pageId: string) => void;
   renameFloorplanPage: (pageId: string, label: string) => void;
   duplicateFloorplanPage: (pageId: string) => string;
@@ -1273,7 +1276,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "rotateStepDeg">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -7932,6 +7935,20 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
         ...p,
         symbols: p.symbols.map((sym) => ids.has(sym.id) ? { ...sym, ...patch } : sym),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  patchFloorplanSymbols: (pageId, patches) => {
+    const state = get();
+    if (Object.keys(patches).length === 0) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        symbols: p.symbols.map((sym) => patches[sym.id] ? { ...sym, ...patches[sym.id] } : sym),
       })),
       undoSize: undoStack.length, redoSize: 0,
     });

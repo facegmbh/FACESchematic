@@ -6,6 +6,10 @@ import { buildLegendLineRows, computeLineLoads, legendShowsLines } from "../spea
 import {
   buildLegendRows,
   clampToSheet,
+  nudgeForKey,
+  rotateStepOf,
+  turnForKey,
+  turnedBy,
   drawingAreaMm,
   DIMENSION_COLOR,
   DIMENSION_LINE_MM,
@@ -184,6 +188,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const useShortNames = useSchematicStore((s) => s.useShortNames);
   const addFloorplanSymbol = useSchematicStore((s) => s.addFloorplanSymbol);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
+  const patchFloorplanSymbols = useSchematicStore((s) => s.patchFloorplanSymbols);
   const removeFloorplanSymbol = useSchematicStore((s) => s.removeFloorplanSymbol);
   const addFloorplanGroup = useSchematicStore((s) => s.addFloorplanGroup);
   const updateFloorplanUnderlay = useSchematicStore((s) => s.updateFloorplanUnderlay);
@@ -923,6 +928,70 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     setPanning(null);
     setDidMove(false);
   }, [dragging, page, addFloorplanMask, onToolChange]);
+
+  /**
+   * Turn (degrees) or nudge (paper mm) what is selected, from the keyboard. Each symbol
+   * turns about its own middle from its own rotation, and moves by the same offset. An
+   * area hung on a device turns and moves its device — the camera is what gets aimed,
+   * the area follows. Locked covers and areas stay put. Returns whether anything moved.
+   */
+  const applyKeyMove = useCallback((turn: number | null, nudge: Vec2 | null): boolean => {
+    const moved = (p: Vec2) => (nudge ? clampToSheet({ x: p.x + nudge.x, y: p.y + nudge.y }, page) : p);
+    const symbolPatches = (ids: string[]) => {
+      const patches: Record<string, Partial<FloorplanSymbol>> = {};
+      for (const sym of page.symbols) {
+        if (!ids.includes(sym.id)) continue;
+        patches[sym.id] = turn !== null ? { rotationDeg: turnedBy(sym.rotationDeg, turn) } : { positionMm: moved(sym.positionMm) };
+      }
+      patchFloorplanSymbols(page.id, patches);
+      return Object.keys(patches).length > 0;
+    };
+    switch (selection.kind) {
+      case "symbols":
+        return symbolPatches(selection.ids);
+      case "coverage": {
+        const area = page.coverages.find((c) => c.id === selection.id);
+        if (!area || area.locked) return false;
+        if (area.symbolId && page.symbols.some((s) => s.id === area.symbolId)) return symbolPatches([area.symbolId]);
+        updateFloorplanCoverage(page.id, area.id, turn !== null ? { rotationDeg: turnedBy(area.rotationDeg, turn) } : { positionMm: moved(area.positionMm) });
+        return true;
+      }
+      case "mask": {
+        const mask = page.masks.find((m) => m.id === selection.id);
+        if (!mask || mask.locked) return false;
+        updateFloorplanMask(page.id, mask.id, turn !== null ? { rotationDeg: turnedBy(mask.rotationDeg, turn) } : { positionMm: moved(mask.positionMm) });
+        return true;
+      }
+      case "note": {
+        const note = page.notes.find((n) => n.id === selection.id);
+        if (!note || !nudge) return false;
+        updateFloorplanNote(page.id, note.id, { positionMm: moved(note.positionMm) });
+        return true;
+      }
+      case "legend":
+        if (!nudge) return false;
+        updateFloorplanLegend(page.id, { positionMm: moved(page.legend.positionMm) });
+        return true;
+      default:
+        return false;
+    }
+  }, [page, selection, patchFloorplanSymbols, updateFloorplanCoverage, updateFloorplanMask, updateFloorplanNote, updateFloorplanLegend]);
+
+  // R turns, the arrow keys nudge. On the window, not the sheet: a symbol picked in the
+  // plan list on the left must turn too, and the focus is in the list then. Never while
+  // typing — a label, a note, a number in the side panel.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || editingNoteId !== null) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const turn = turnForKey(e, rotateStepOf(page));
+      const nudge = turn === null ? nudgeForKey(e) : null;
+      if ((turn !== null || nudge) && applyKeyMove(turn, nudge)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [page, applyKeyMove, editingNoteId]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
