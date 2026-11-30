@@ -1,0 +1,64 @@
+/**
+ * Weidmüller's CAD front views on the terminal templates (SPEC-verteiler-aufbau.md): the
+ * drawing's width must agree with the datasheet, fills a missing one, and pins reaching into
+ * the neighbouring terminal are cut off. Synthetic drawings only — Weidmüller's files stay
+ * outside the repo.
+ */
+import { describe, expect, it } from "vitest";
+import { cadEinarbeiten, ohneZapfen, TEILE, weidmuellerVorlagen } from "../../tools/weidmuellerTeile";
+import { klemmeProblem } from "../mcp/templateValidation";
+
+/** A DXF of LINE entities: each [x1, y1, x2, y2]. */
+function dxf(linien: number[][]): string {
+  const ents = linien.map(([a, b, c, d]) => `0\nLINE\n8\n0\n10\n${a}\n20\n${b}\n11\n${c}\n21\n${d}`).join("\n");
+  return `0\nSECTION\n2\nENTITIES\n${ents}\n0\nENDSEC\n0\nEOF\n`;
+}
+const rechteck = (x: number, w: number, h: number) => [[x, 0, x + w, 0], [x + w, 0, x + w, h], [x + w, h, x, h], [x, h, x, 0]];
+const teil = (nr: string) => TEILE.find((p) => p.spec.bestellNr === nr)!;
+
+describe("CAD front views of the Weidmüller parts", () => {
+  it("takes the view when its width agrees with the datasheet", () => {
+    const p = cadEinarbeiten(teil("2668900000"), dxf(rechteck(0, 5.1, 104.6)));
+    expect(p.cad).toBe(true);
+    expect(p.spec.breiteMm).toBe(5.1);
+    expect(p.spec.ansicht?.w).toBe(5.1);
+    expect(p.quelle).toMatch(/Ansicht aus Weidmüller-CAD$/);
+  });
+
+  it("refuses a drawing that disagrees with the datasheet", () => {
+    expect(() => cadEinarbeiten(teil("2668900000"), dxf(rechteck(0, 6.1, 104.6)))).toThrow(/CAD-Ansicht ist 6.1 mm breit, .* sagt 5.1 mm/);
+  });
+
+  it("fills a missing width from the drawing and closes the Klärpunkt", () => {
+    const offen = teil("2690440000");
+    expect(offen.spec.breiteMm).toBeUndefined();
+    const p = cadEinarbeiten(offen, dxf(rechteck(0, 5.1, 60)));
+    expect(p.spec.breiteMm).toBe(5.1);
+    expect(p.spec.klaerung).toBeUndefined();
+    expect(p.quelle).toMatch(/Ansicht und Breite aus Weidmüller-CAD$/);
+  });
+
+  it("cuts the end plate's pins off: 2 mm on the rail, though the drawing is 5 mm wide", () => {
+    const zeichnung = dxf([...rechteck(3, 2, 102.9), ...rechteck(0, 3, 4).map((l) => [l[0], l[1] + 30, l[2], l[3] + 30])]);
+    const p = cadEinarbeiten(teil("2668960000"), zeichnung);
+    expect(p.spec.ansicht?.w).toBe(2);
+    expect(p.spec.ansicht?.linien.flat().filter((_, i) => i % 2 === 0).every((x) => x >= 0 && x <= 2)).toBe(true);
+    // The same drawing without the pin note would disagree with the datasheet.
+    expect(() => cadEinarbeiten({ ...teil("2668960000"), zapfenLinksMm: undefined }, zeichnung)).toThrow(/5 mm breit/);
+    expect(ohneZapfen({ w: 5, h: 1, linien: [[0, 0, 3, 0], [3, 0, 5, 0]], flaechen: [], texte: [] }, 0)).toEqual({ w: 5, h: 1, linien: [[0, 0, 3, 0], [3, 0, 5, 0]], flaechen: [], texte: [] });
+  });
+
+  it("the library takes the views and checks them as templates", () => {
+    const t = weidmuellerVorlagen((nr) => (nr === "2668970000" ? dxf(rechteck(0, 3, 104.7)) : undefined));
+    expect(t.find((x) => x.id === "weidmueller-2668970000")?.klemme?.ansicht?.w).toBe(3);
+    expect(t.filter((x) => x.klemme?.ansicht)).toHaveLength(1);
+    expect(() => weidmuellerVorlagen((nr) => (nr === "2668970000" ? dxf(rechteck(0, 4, 104.7)) : undefined))).toThrow(/APP ITB 2.5 BB BL/);
+  });
+
+  it("a stored klemme refuses a view of another width than breiteMm", () => {
+    const ansicht = { w: 5.1, h: 100, linien: [[0, 0, 5.1, 0]], flaechen: [], texte: [] };
+    expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 5.1, etagen: ["L"], ansicht })).toBeNull();
+    expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 6.1, etagen: ["L"], ansicht })).toMatch(/Ansicht ist 5.1 mm breit, breiteMm sagt 6.1 mm/);
+    expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 5.1, etagen: ["L"], ansicht: { w: 5.1 } })).toMatch(/braucht w, h, linien/);
+  });
+});

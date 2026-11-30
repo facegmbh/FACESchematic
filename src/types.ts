@@ -716,6 +716,9 @@ export interface ReihenklemmeSpec {
   vpe?: number;
   /** What is still open about the data, e.g. sources that disagree. */
   klaerung?: string;
+  /** The part as seen from the front of the panel, off the maker's CAD file (Weidmüller's
+   *  "front" view: width along the rail × length across it). The Aufbauplan draws it. */
+  ansicht?: GeraeteAnsicht;
 }
 
 export interface DeviceTemplate {

@@ -145,8 +145,13 @@ klemme?: {
 ```
 Zubehör findet die Regel über `serien` und `art`, nicht über einen Verweis auf eine Vorlagen-id.
 Die Vorlagen haben den Gerätetyp `terminal-block` und keine Ports.
-Die Frontansicht zeichnet der Plan aus den Maßen. Liefert Weidmüller eine 2D-Ansicht (DXF),
-nimmt er wie bei MDT die Zeichnung. Bisher ist nur STEP (3D) sicher.
+Die Ansicht von vorn kommt aus Weidmüllers CAD-Paket (`<nr>_DXF.zip`, sechs Ansichten, davon
+`front`) als `klemme.ansicht`. Ihre Breite muss zur Breite aus dem Datenblatt passen (±0,05 mm),
+sonst bricht der Generator ab. Fehlt die Breite, kommt sie aus der Zeichnung und der Klärpunkt
+entfällt. Zapfen, die in die Nachbarklemme greifen (Abschlussplatte AEP ITB 2.5 BB: 2 mm Platte,
+3 mm Zapfen), stehen als `zapfenLinksMm` am Teil und werden aus der Ansicht geschnitten. Die
+Zeichnungen bleiben außerhalb des Repos; in die Bibliothek kommt nur die gelesene Geometrie, wie bei
+MDT. Ohne Zeichnung zeichnet der Plan ein schlichtes Gehäuse aus den Maßen.
 
 ## Daten am Verteiler
 

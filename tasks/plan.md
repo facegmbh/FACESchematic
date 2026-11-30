@@ -327,6 +327,9 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Prüfen: Unit-Tests.
   - Dateien: `aufbau.ts`, `types.ts`, `VerteilerProperties.tsx`, Test.
 - [ ] Task 70: Aufbauplan zeichnen.
+  - Klemmen als Weidmüller-CAD-Draufsicht (`klemme.ansicht`, seit 30.11. in der Bibliothek). Die
+    Zeichnungen haben keinen gemeinsamen Schienenbezug: die Lage der TS 35 aus der Seitenansicht
+    (Aussparung im Rastfuß) lesen und als Wert an der Vorlage speichern, nicht mitteln.
   - Umschalter Stromlaufplan | Aufbauplan.
   - Je Reihe die Hutschiene, die Geräte als CAD-Frontansicht oder schlichtes Gehäuse, die Klemmleisten in echter Breite mit Nummer, Ziel und Markierer, Maße und freie Stellen.
   - Ein Gerät lässt sich in eine andere Reihe oder an einen anderen Platz ziehen.

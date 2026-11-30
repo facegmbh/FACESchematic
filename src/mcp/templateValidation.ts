@@ -402,11 +402,16 @@ function klemme(value: unknown): Rec {
     },
     vpe: (x, f) => num(x, f, 1, 10_000, true),
     klaerung: (x, f) => text(x, f, 500),
+    ansicht: (x, f) => ansicht(x, f),
   });
   if (k.art === undefined || k.serien === undefined) fail("klemme braucht art und serien.");
   const art = k.art as string;
   if (AUF_SCHIENE.has(art) && k.breiteMm === undefined && !k.klaerung) {
     fail(`klemme (${art}) braucht breiteMm aus dem Datenblatt, oder unter klaerung, warum sie fehlt.`);
+  }
+  const a = k.ansicht as { w: number } | undefined;
+  if (a && typeof k.breiteMm === "number" && Math.abs(a.w - k.breiteMm) > 0.05) {
+    fail(`klemme: die Ansicht ist ${a.w} mm breit, breiteMm sagt ${k.breiteMm} mm.`);
   }
   if ((art === "klemme" || art === "einspeisung") && k.etagen === undefined) fail(`klemme (${art}) braucht etagen.`);
   if (art === "querbruecke" && (k.pole === undefined || k.rasterMm === undefined)) fail("klemme (querbruecke) braucht pole und rasterMm.");
