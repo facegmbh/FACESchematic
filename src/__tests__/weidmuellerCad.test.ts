@@ -25,15 +25,23 @@ describe("CAD front views of the Weidmüller parts", () => {
     expect(p.quelle).toMatch(/Ansicht aus Weidmüller-CAD$/);
   });
 
+  it("takes a drawing one reader step (0.05 mm) wider, and keeps the datasheet's width", () => {
+    const p = cadEinarbeiten(teil("2668950000"), dxf([...rechteck(0, 5.1, 104.6), [-0.05, 40, 0, 40]]));
+    expect(p.spec.ansicht?.w).toBe(5.15);
+    expect(p.spec.breiteMm).toBe(5.1);
+    expect(klemmeProblem(p.spec)).toBeNull();
+  });
+
   it("refuses a drawing that disagrees with the datasheet", () => {
     expect(() => cadEinarbeiten(teil("2668900000"), dxf(rechteck(0, 6.1, 104.6)))).toThrow(/CAD-Ansicht ist 6.1 mm breit, .* sagt 5.1 mm/);
   });
 
   it("fills a missing width from the drawing and closes the Klärpunkt", () => {
-    const offen = teil("2690440000");
+    const offen = teil("2669060000");
     expect(offen.spec.breiteMm).toBeUndefined();
-    const p = cadEinarbeiten(offen, dxf(rechteck(0, 5.1, 60)));
-    expect(p.spec.breiteMm).toBe(5.1);
+    expect(offen.spec.klaerung).toBeTruthy();
+    const p = cadEinarbeiten(offen, dxf(rechteck(0, 2, 100)));
+    expect(p.spec.breiteMm).toBe(2);
     expect(p.spec.klaerung).toBeUndefined();
     expect(p.quelle).toMatch(/Ansicht und Breite aus Weidmüller-CAD$/);
   });
@@ -46,6 +54,13 @@ describe("CAD front views of the Weidmüller parts", () => {
     // The same drawing without the pin note would disagree with the datasheet.
     expect(() => cadEinarbeiten({ ...teil("2668960000"), zapfenLinksMm: undefined }, zeichnung)).toThrow(/5 mm breit/);
     expect(ohneZapfen({ w: 5, h: 1, linien: [[0, 0, 3, 0], [3, 0, 5, 0]], flaechen: [], texte: [] }, 0)).toEqual({ w: 5, h: 1, linien: [[0, 0, 3, 0], [3, 0, 5, 0]], flaechen: [], texte: [] });
+  });
+
+  it("every width the CAD drawings gave is in the table, so the library has them without the files", () => {
+    const offen = TEILE.filter((p) => p.spec.klaerung).map((p) => p.typ);
+    expect(offen).toEqual(["AEP ITB 2.5"]);
+    expect(teil("2690440000").spec.breiteMm).toBe(6.1);
+    expect(teil("2669100000").spec.breiteMm).toBe(6.1);
   });
 
   it("the library takes the views and checks them as templates", () => {

@@ -76,9 +76,12 @@ wenn sich der Abgang ändert. Die Stückliste folgt der Wahl.
 Checkpoint N1 zur Prüfung):
 - Eine Sammelschiene trägt genau **ein N-Potential**. Jeder Lauf von Klemmen auf demselben N ist
   ein Abschnitt mit Einspeiseklemme Sammelschiene (NLO), eigenem Stück Schiene und
-  Abschlussplatte. Schaltet ein Stromkreis-Gerät das N (Schalter oder LS 1P+N), bekommen seine
-  Abgänge einen eigenen Abschnitt, und die Prüfung sagt das. Wechseln sich die Gruppen in den
-  Klemmennummern ab, entstehen mehrere Abschnitte desselben N, und die Prüfung meldet es.
+  Abschlussplatte. Wechseln sich die Gruppen in den Klemmennummern ab, entstehen mehrere
+  Abschnitte desselben N, und die Prüfung meldet es.
+- Schaltet ein Stromkreis-Gerät das N (Schalter oder LS 1P+N), kommen seine Abgänge auf die
+  **AITB 2.5 N-L-PE ohne Sammelschiene** (2669020000), weitere Phasen auf AITB 2.5 L-L, als eigener
+  Block mit Abschlussplatte AEP ITB 2.5 (2669060000). Die Sammelschiene läuft dort nicht durch
+  (Jean-Luc, 30.11.). Ab 4 mm² gibt es diese Klemme nicht in der Bibliothek; die Prüfung nennt das.
 - Ein Abgang ohne N bleibt im Abschnitt, in dem er steht.
 - Die Klemmen eines Abgangs stehen an der Stelle seiner kleinsten Klemmennummer.
 - Wechselt die Serie innerhalb eines Abschnitts (2,5 → 4), kommt dazwischen die Abschlussplatte der
@@ -94,9 +97,10 @@ Checkpoint N1 zur Prüfung):
   zu wählen sind.
 - Markierer: einer je Klemme und Einspeiseklemme, in der Serie der Klemme.
 - Sammelschiene: die Abschnittslängen werden auf Stäbe zu 1 m verteilt (First Fit Decreasing).
-- Von den Teilen gleicher Art nimmt die Regel das spezifischste, also das mit den wenigsten Serien,
-  sonst das erste der Bibliothek. Für 2,5 und 4 mm² ist das der Endwinkel AEB ITB 2.5/4 BB BL,
-  nicht der AEB 35 SCL/1.
+- Endwinkel an Leisten mit 2,5- und 4-mm²-Klemmen: **AEB 35 SCL/1 V0** (2661280000, 6 mm),
+  Jean-Luc, 30.11. Die Einspeiseleiste behält den AEB ITB 16 BB BL.
+- Sonst nimmt die Regel von den Teilen gleicher Art das spezifischste, also das mit den wenigsten
+  Serien, und bei Gleichstand das erste der Bibliothek.
 
 ## Weidmüller-Daten
 
@@ -227,6 +231,6 @@ VerteilerAbgang.klemmenWahl?: string[];    // Klemmen-Vorlagen von Hand, statt d
 
 ## Open Questions
 
-- Klärpunkte aus Task 67: die Breiten der AITB 4 NDT-L-PE, N-L-PE und L-L, der Abschlussplatte
-  AEP ITB 16 BB 2C BL und der Halteplatte APP ITB 4 BB BL fehlen. Beim Endwinkel AEB ITB 2.5/4 BB BL
-  widersprechen sich die Quellen (5,1 oder 6,1 mm). Die AEP ITB 4 BB (3 mm) stammt nur aus dem eShop.
+- Die Klärpunkte aus Task 67 sind mit Weidmüllers CAD-Zeichnungen erledigt (30.11.): AITB 4 je
+  6,1 mm, AEP ITB 16 BB 2C BL 2,1 mm, APP ITB 4 BB BL 3 mm, AEB ITB 2.5/4 BB BL 6,1 mm, AEP ITB 4 BB
+  3 mm bestätigt. Offen ist nur die Breite der AEP ITB 2.5 (2669060000), für die keine Zeichnung vorlag.

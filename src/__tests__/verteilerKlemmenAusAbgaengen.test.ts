@@ -86,14 +86,19 @@ describe("the rule, line by line", () => {
     expect(regelEtagen({ klemmen: [{ nr: "1", leiter: "L1" }, { nr: "2", leiter: "L2" }, { nr: "3", leiter: "L3" }] })).toEqual([["L", "L"], ["L", "L"]]);
   });
 
-  it("4 mm² and more: the same kinds as AITB 4, a width still open is named and not guessed", () => {
-    const r = klemmenAusAbgaengen(verteiler([[ls("Herd", [kabel("Herd", "-X2", ["1", "2", "3"], { mm2: 4, leiter: ["L1", "L2", "L3"] })], { pole: "3P" })]]), BIB, ohneReserve);
+  it("4 mm² and more: the same kinds as AITB 4", () => {
+    const herd = verteiler([[ls("Herd", [kabel("Herd", "-X2", ["1", "2", "3"], { mm2: 4, leiter: ["L1", "L2", "L3"] })], { pole: "3P" })]]);
+    const r = klemmenAusAbgaengen(herd, BIB, ohneReserve);
     const k = klemmen(leiste(r, "-X2"));
-    expect(k.map((p) => p.typ)).toEqual(["AITB 4 BB NDT-L-PE", "AITB 4 BB L-L"]);
-    expect(k.every((p) => p.breiteMm === undefined)).toBe(true);
-    expect(leiste(r, "-X2").unbekannteBreiten).toBeGreaterThanOrEqual(2);
-    expect(r.befunde.map((b) => b.text).join("\n")).toMatch(/AITB 4 BB NDT-L-PE: Breite offen/);
-    expect(r.stueckliste.find((z) => z.typ === "AITB 4 BB L-L")?.klaerung).toMatch(/Breite fehlt/);
+    expect(k.map((p) => [p.typ, p.breiteMm])).toEqual([["AITB 4 BB NDT-L-PE", 6.1], ["AITB 4 BB L-L", 6.1]]);
+    expect(leiste(r, "-X2").unbekannteBreiten).toBe(0);
+    // A width still open is named and not guessed.
+    const offen = BIB.map((t) => (t.id === "weidmueller-2669100000" ? { ...t, klemme: { ...t.klemme!, breiteMm: undefined, klaerung: "Breite fehlt (Test)" } } : t));
+    const o = klemmenAusAbgaengen(herd, offen, ohneReserve);
+    expect(klemmen(leiste(o, "-X2"))[0].breiteMm).toBeUndefined();
+    expect(leiste(o, "-X2").unbekannteBreiten).toBe(1);
+    expect(o.befunde.map((b) => b.text).join("\n")).toMatch(/AITB 4 BB NDT-L-PE: Breite offen \(Breite fehlt \(Test\)\)\. -X2 rechnet ohne sie/);
+    expect(o.stueckliste.find((z) => z.typ === "AITB 4 BB NDT-L-PE")?.klaerung).toBe("Breite fehlt (Test)");
     // 10 mm² does not fit an AITB 4.
     const dick = klemmenAusAbgaengen(verteiler([[ls("DLE", [kabel("DLE", "-X2", ["1"], { mm2: 10 })])]]), BIB, ohneReserve);
     expect(dick.befunde.map((b) => b.text).join("\n")).toMatch(/10 mm² passt nicht auf AITB 4 BB NDT-L-PE/);
@@ -111,10 +116,10 @@ describe("the rule, line by line", () => {
     expect(leiste(r, EINSPEISE_LEISTE).laengeMm).toBe(12 + 5 * 10 + 2.1 + 12);
     const x1 = leiste(r, "-X1");
     expect(typen(x1)).toEqual([
-      "AEB ITB 2.5/4 BB BL",
+      "AEB 35 SCL/1 V0",
       "AITB 16 BB NLO", "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
       "AITB 16 BB NLO", "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
-      "AEB ITB 2.5/4 BB BL",
+      "AEB 35 SCL/1 V0",
     ]);
     expect(x1.abschnitte).toEqual([{ potential: "N v. Q1", laengeMm: 17.1 }, { potential: "N v. Q2", laengeMm: 17.1 }]);
     expect(menge(r, "SSCH 10X3X1000 CU/SN")).toBe(1);
@@ -131,16 +136,31 @@ describe("the rule, line by line", () => {
     expect(texte).toMatch(/35 mm² passt nicht auf AITB 16/);
   });
 
-  it("an N switched by a circuit device gets a busbar section of its own and a finding", () => {
+  it("an N switched by a circuit device goes on an AITB 2.5 N-L-PE without busbar, in a block of its own", () => {
     const r = klemmenAusAbgaengen(
-      verteiler([[ls("A", [kabel("A", "-X1", ["1"])]), ls("B", [kabel("B", "-X1", ["2"])], { pole: "1P+N" }), ls("C", [kabel("C", "-X1", ["3"])])]]),
+      verteiler([[ls("A", [kabel("A", "-X1", ["1"])]), ls("B", [kabel("B", "-X1", ["2", "3"])], { pole: "1P+N" }), ls("C", [kabel("C", "-X1", ["4"])])]]),
       BIB,
       ohneReserve,
     );
-    expect(leiste(r, "-X1").abschnitte.map((a) => a.potential)).toEqual(["N v. Q1", "N v. F1.2", "N v. Q1"]);
-    const texte = r.befunde.map((b) => b.text).join("\n");
-    expect(texte).toMatch(/-F1\.2 schaltet N/);
+    const x1 = leiste(r, "-X1");
+    expect(typen(x1)).toEqual([
+      "AEB 35 SCL/1 V0",
+      "AITB 16 BB NLO", "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
+      "AITB 2.5 N-L-PE", "AITB 2.5 L-L", "AEP ITB 2.5",
+      "AITB 16 BB NLO", "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
+      "AEB 35 SCL/1 V0",
+    ]);
+    const b = x1.plaetze[4];
+    expect(b.belegung.map((x) => [x.etage, x.nr ?? x.leiter])).toEqual([["N", "N"], ["L", "2"], ["PE", "PE"]]);
+    expect(b.abschnitt).toBeUndefined();
+    // Two busbar pieces, both Q1; the N of F1.2 touches none.
+    expect(x1.abschnitte.map((a) => a.potential)).toEqual(["N v. Q1", "N v. Q1"]);
+    const texte = r.befunde.map((x) => x.text).join("\n");
+    expect(texte).toMatch(/-F1\.2 schaltet N: seine Abgänge liegen auf AITB 2\.5 ohne Sammelschiene/);
     expect(texte).toMatch(/Leiste -X1: N v\. Q1 liegt in 2 Abschnitten/);
+    // At 4 mm² there is no AITB 4 without busbar in the library: named, not substituted.
+    const dick = klemmenAusAbgaengen(verteiler([[ls("Herd", [kabel("Herd", "-X1", ["1"], { mm2: 4 })], { pole: "1P+N" })]]), BIB, ohneReserve);
+    expect(dick.befunde.map((x) => x.text).join("\n")).toMatch(/Herd: AITB 4 N-L-PE fehlt in der Bibliothek/);
   });
 
   it("a cable without N stays on the busbar section it sits in", () => {
@@ -196,8 +216,8 @@ describe("the rule, line by line", () => {
     const kreise = Array.from({ length: 40 }, (_, i) => ls(`K${i + 1}`, [kabel(`K${i + 1}`, "-X1", [String(i + 1)])]));
     const x1 = leiste(klemmenAusAbgaengen(verteiler([kreise]), BIB, ohneReserve), "-X1");
     const t = typen(x1);
-    expect(t[0]).toBe("AEB ITB 2.5/4 BB BL");
-    expect(t.at(-1)).toBe("AEB ITB 2.5/4 BB BL");
+    expect(t[0]).toBe("AEB 35 SCL/1 V0");
+    expect(t.at(-1)).toBe("AEB 35 SCL/1 V0");
     expect(t.at(-2)).toBe("AEP ITB 2.5 BB");
     // NLO 12 mm + 37 × 5.1 = 200.7 > 200: the plate goes before the 37th terminal.
     const platte = t.indexOf("APP ITB 2.5 BB BL");
@@ -213,11 +233,11 @@ describe("the rule, line by line", () => {
       ohneReserve,
     );
     expect(typen(leiste(r, "-X1"))).toEqual([
-      "AEB ITB 2.5/4 BB BL", "AITB 16 BB NLO",
+      "AEB 35 SCL/1 V0", "AITB 16 BB NLO",
       "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
       "AITB 4 BB NDT-L-PE", "AEP ITB 4 BB",
       "AITB 2.5 BB NDT-L-PE", "AEP ITB 2.5 BB",
-      "AEB ITB 2.5/4 BB BL",
+      "AEB 35 SCL/1 V0",
     ]);
   });
 
@@ -260,7 +280,7 @@ describe("Prüfstein 1002, counted by hand", () => {
   //   -X2  62, 29 (Q3)                                            2 NDT        → 1, 1
   //   -X3  12, 13, 14, 18, 21, 24, 25, 26, 3 | 6/8/11, 4/9/10     11 NDT, 2 LL → 3, 1
   //   -X4  40, 51, 46/47/48 (Q1) | 52 (Q3)                        4 NDT, 1 LL  → 1, 2
-  //   -X5  1, 2 behind 1P+N switches | 3–7 (Q2)                    7 NDT        → 2, 3
+  //   -X5  1, 2 behind 1P+N switches on 2 N-L-PE without busbar | 3–7 (Q2) 5 NDT → 2, 1
   //   -X6  1 | 3/4/5 (Q1)                                         2 NDT, 1 LL  → 1, 1
   //   -X7  1/2/3 (Q3)                                             1 NDT, 1 LL  → 1, 1
   const erwartet: Record<string, [ndt: number, ll: number, reserve: number, abschnitte: number]> = {
@@ -268,10 +288,16 @@ describe("Prüfstein 1002, counted by hand", () => {
     "-X2": [2, 0, 1, 1],
     "-X3": [11, 2, 3, 1],
     "-X4": [4, 1, 1, 2],
-    "-X5": [7, 0, 2, 3],
+    "-X5": [5, 0, 2, 1],
     "-X6": [2, 1, 1, 1],
     "-X7": [1, 1, 1, 1],
   };
+
+  it("puts -X5 1 and 2, behind switches that switch N, on N-L-PE without busbar", () => {
+    const x5 = leiste(r, "-X5");
+    expect(typen(x5).slice(0, 4)).toEqual(["AEB 35 SCL/1 V0", "AITB 2.5 N-L-PE", "AITB 2.5 N-L-PE", "AEP ITB 2.5"]);
+    expect(x5.plaetze.slice(1, 3).map((p) => p.belegung[1].nr)).toEqual(["1", "2"]);
+  });
 
   it("has the strips of the plan plus the supply, and the Kühlhaus cable without a strip", () => {
     expect(r.leisten.map((l) => l.name)).toEqual([EINSPEISE_LEISTE, ...Object.keys(erwartet)]);
@@ -291,29 +317,34 @@ describe("Prüfstein 1002, counted by hand", () => {
   });
 
   it("orders what the strips hold", () => {
-    expect(menge(r, "AITB 2.5 BB NDT-L-PE")).toBe(32 + 10);
+    expect(menge(r, "AITB 2.5 BB NDT-L-PE")).toBe(30 + 10);
+    expect(menge(r, "AITB 2.5 N-L-PE")).toBe(2);
     expect(menge(r, "AITB 2.5 BB L-L")).toBe(5);
-    expect(menge(r, "AITB 16 BB NLO")).toBe(10);
+    expect(menge(r, "AITB 16 BB NLO")).toBe(8);
     expect(menge(r, "AITB 16 BB 2C")).toBe(3);
     expect(menge(r, "AITB 16 BB 2C BL")).toBe(1);
     expect(menge(r, "AITB 16 BB 2C PE")).toBe(1);
-    expect(menge(r, "AEP ITB 2.5 BB")).toBe(10);
+    expect(menge(r, "AEP ITB 2.5 BB")).toBe(8);
+    expect(menge(r, "AEP ITB 2.5")).toBe(1);
     expect(menge(r, "AEP ITB 16 BB 2C")).toBe(1);
-    expect(menge(r, "AEB ITB 2.5/4 BB BL")).toBe(14);
+    expect(menge(r, "AEB 35 SCL/1 V0")).toBe(14);
+    expect(menge(r, "AEB ITB 2.5/4 BB BL")).toBe(0);
     expect(menge(r, "AEB ITB 16 BB BL")).toBe(2);
     expect(menge(r, "APP ITB 2.5 BB BL")).toBe(0);
     expect(menge(r, "SSCH 10X3X1000 CU/SN")).toBe(1);
     expect(menge(r, "DEK 5/5 MM WS")).toBe(47);
-    expect(menge(r, "WS-A 8/10 MM WS")).toBe(15);
+    expect(menge(r, "WS-A 8/10 MM WS")).toBe(13);
     const ndt = r.stueckliste.find((z) => z.typ === "AITB 2.5 BB NDT-L-PE")!;
     expect(ndt).toMatchObject({ bestellNr: "2668950000", vpe: 50, packungen: 1 });
     expect(r.stueckliste[0].art).toBe("klemme");
   });
 
-  it("names the open end bracket once, with the strips that count without it", () => {
+  it("names the one open width once, with the strip that counts without it", () => {
     const offen = r.befunde.filter((b) => /Breite offen/.test(b.text));
     expect(offen).toHaveLength(1);
-    expect(offen[0].text).toMatch(/^AEB ITB 2\.5\/4 BB BL: .*-X1, -X2, -X3, -X4, -X5, -X6, -X7 rechnet ohne sie\.$/);
-    expect(leiste(r, "-X3").laengeMm).toBe(12 + 16 * 5.1 + 2);
+    expect(offen[0].text).toMatch(/^AEP ITB 2\.5: .* -X5 rechnet ohne sie\.$/);
+    expect(leiste(r, "-X3").laengeMm).toBe(6 + 12 + 16 * 5.1 + 2 + 6);
+    expect(leiste(r, "-X3").unbekannteBreiten).toBe(0);
+    expect(leiste(r, "-X5").unbekannteBreiten).toBe(1);
   });
 });

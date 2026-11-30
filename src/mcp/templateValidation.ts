@@ -410,7 +410,7 @@ function klemme(value: unknown): Rec {
     fail(`klemme (${art}) braucht breiteMm aus dem Datenblatt, oder unter klaerung, warum sie fehlt.`);
   }
   const a = k.ansicht as { w: number } | undefined;
-  if (a && typeof k.breiteMm === "number" && Math.abs(a.w - k.breiteMm) > 0.05) {
+  if (a && typeof k.breiteMm === "number" && Math.abs(a.w - k.breiteMm) > 0.05 + 1e-9) {
     fail(`klemme: die Ansicht ist ${a.w} mm breit, breiteMm sagt ${k.breiteMm} mm.`);
   }
   if ((art === "klemme" || art === "einspeisung") && k.etagen === undefined) fail(`klemme (${art}) braucht etagen.`);

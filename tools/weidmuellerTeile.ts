@@ -18,7 +18,6 @@ const S4 = ["AITB 4 BB"];
 const S16 = ["AITB 16 BB"];
 /** Without busbar shaft: for an N of its own (behind a switch that switches it). */
 const S25_OHNE = ["AITB 2.5"];
-const NUR_CAD = "Breite kommt aus Weidmüllers CAD-Zeichnung (front); ohne sie offen.";
 const ALLE = [...S25, ...S4, ...S16];
 
 export interface Teil {
@@ -46,7 +45,6 @@ const teil = (typ: string, name: string, quelle: string, spec: Teil["spec"], mas
   ...x,
 });
 
-const AITB4_OFFEN = "Breite fehlt: kein Datenblatt dieser Variante lag vor. Die AITB 4 BB L-L-PE (2669080000) hat 6,1 mm.";
 
 export const TEILE: Teil[] = [
   // Etagenklemmen 2,5 mm²
@@ -57,23 +55,23 @@ export const TEILE: Teil[] = [
   teil("AITB 2.5 BB L-L", "Etagenklemme 2,5 mm², zwei Phasen", MUSTER,
     { art: "klemme", serien: S25, bestellNr: "2668900000", breiteMm: 5.1, etagen: ["L", "L"], querschnittMm2: 2.5, sammelschiene: true, vpe: 50 }, { h: 103, t: 50.1 }),
   // Etagenklemmen 2,5 mm² ohne Sammelschiene (Jean-Luc, 30.11., mit CAD-Daten geliefert)
-  teil("AITB 2.5 N-L-PE", "Etagenklemme 2,5 mm², N, L und PE, ohne Sammelschiene", "Weidmüller-Datenblatt 2669020000",
-    { art: "klemme", serien: S25_OHNE, bestellNr: "2669020000", etagen: ["N", "L", "PE"], querschnittMm2: 2.5, vpe: 50, klaerung: NUR_CAD }, { h: 104.6, t: 50.2 }),
-  teil("AITB 2.5 L-L-PE", "Etagenklemme 2,5 mm², zwei Phasen und PE, ohne Sammelschiene", "Weidmüller-eShop 2669010000",
-    { art: "klemme", serien: S25_OHNE, bestellNr: "2669010000", etagen: ["L", "L", "PE"], querschnittMm2: 2.5, vpe: 50, klaerung: NUR_CAD }, { h: 104.6, t: 50.2 }),
-  teil("AITB 2.5 L-L", "Etagenklemme 2,5 mm², zwei Phasen, ohne Sammelschiene", "Weidmüller-eShop 2669000000",
-    { art: "klemme", serien: S25_OHNE, bestellNr: "2669000000", etagen: ["L", "L"], querschnittMm2: 2.5, vpe: 50, klaerung: NUR_CAD }, { h: 104.6, t: 50.2 }),
-  teil("AITB 2.5 LDT-L", "Etagenklemme 2,5 mm², zwei Phasen, obere über Trennschlitten, ohne Sammelschiene", "Weidmüller-Datenblatt 2668980000",
-    { art: "klemme", serien: S25_OHNE, bestellNr: "2668980000", etagen: ["L", "L"], querschnittMm2: 2.5, klaerung: NUR_CAD }, { h: 104.6, t: 51.7 }),
+  teil("AITB 2.5 N-L-PE", "Etagenklemme 2,5 mm², N, L und PE, ohne Sammelschiene", "Weidmüller-Datenblatt 2669020000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S25_OHNE, bestellNr: "2669020000", breiteMm: 5.1, etagen: ["N", "L", "PE"], querschnittMm2: 2.5, vpe: 50 }, { h: 104.6, t: 50.2 }),
+  teil("AITB 2.5 L-L-PE", "Etagenklemme 2,5 mm², zwei Phasen und PE, ohne Sammelschiene", "Weidmüller-eShop 2669010000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S25_OHNE, bestellNr: "2669010000", breiteMm: 5.1, etagen: ["L", "L", "PE"], querschnittMm2: 2.5, vpe: 50 }, { h: 104.6, t: 50.2 }),
+  teil("AITB 2.5 L-L", "Etagenklemme 2,5 mm², zwei Phasen, ohne Sammelschiene", "Weidmüller-eShop 2669000000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S25_OHNE, bestellNr: "2669000000", breiteMm: 5.1, etagen: ["L", "L"], querschnittMm2: 2.5, vpe: 50 }, { h: 104.6, t: 50.2 }),
+  teil("AITB 2.5 LDT-L", "Etagenklemme 2,5 mm², zwei Phasen, obere über Trennschlitten, ohne Sammelschiene", "Weidmüller-Datenblatt 2668980000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S25_OHNE, bestellNr: "2668980000", breiteMm: 5.1, etagen: ["L", "L"], querschnittMm2: 2.5 }, { h: 104.6, t: 51.7 }),
   // Etagenklemmen 4 mm²
-  teil("AITB 4 BB NDT-L-PE", "Etagenklemme 4 mm², N über Trennschlitten an der Sammelschiene", "Bestellnummer aus dem Weidmüller-Katalog",
-    { art: "klemme", serien: S4, bestellNr: "2669100000", etagen: ["NT", "L", "PE"], querschnittMm2: 4, sammelschiene: true, klaerung: AITB4_OFFEN }),
-  teil("AITB 4 BB N-L-PE", "Etagenklemme 4 mm², N fest an der Sammelschiene", "Bestellnummer aus dem Weidmüller-Katalog",
-    { art: "klemme", serien: S4, bestellNr: "2669090000", etagen: ["N", "L", "PE"], querschnittMm2: 4, sammelschiene: true, klaerung: AITB4_OFFEN }),
+  teil("AITB 4 BB NDT-L-PE", "Etagenklemme 4 mm², N über Trennschlitten an der Sammelschiene", "Bestellnummer aus dem Weidmüller-Katalog; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S4, bestellNr: "2669100000", breiteMm: 6.1, etagen: ["NT", "L", "PE"], querschnittMm2: 4, sammelschiene: true }),
+  teil("AITB 4 BB N-L-PE", "Etagenklemme 4 mm², N fest an der Sammelschiene", "Bestellnummer aus dem Weidmüller-Katalog; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S4, bestellNr: "2669090000", breiteMm: 6.1, etagen: ["N", "L", "PE"], querschnittMm2: 4, sammelschiene: true }),
   teil("AITB 4 BB L-L-PE", "Etagenklemme 4 mm², zwei Phasen und PE", "Weidmüller-Datenblatt 2669080000 (02/2022)",
     { art: "klemme", serien: S4, bestellNr: "2669080000", breiteMm: 6.1, etagen: ["L", "L", "PE"], querschnittMm2: 4, sammelschiene: true }, { h: 110.2, t: 53.2 }),
-  teil("AITB 4 BB L-L", "Etagenklemme 4 mm², zwei Phasen", "Bestellnummer aus dem Weidmüller-Katalog",
-    { art: "klemme", serien: S4, bestellNr: "2669070000", etagen: ["L", "L"], querschnittMm2: 4, sammelschiene: true, klaerung: AITB4_OFFEN }),
+  teil("AITB 4 BB L-L", "Etagenklemme 4 mm², zwei Phasen", "Bestellnummer aus dem Weidmüller-Katalog; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "klemme", serien: S4, bestellNr: "2669070000", breiteMm: 6.1, etagen: ["L", "L"], querschnittMm2: 4, sammelschiene: true }),
   // Einspeiseklemmen 16 mm²
   teil("AITB 16 BB 2C", "Einspeiseklemme 16 mm², beige (L)", MUSTER,
     { art: "einspeisung", serien: S16, bestellNr: "2668740000", breiteMm: 10, etagen: ["L"], querschnittMm2: 16, sammelschiene: true, vpe: 20 }, { h: 84.6, t: 52.9 }),
@@ -81,8 +79,8 @@ export const TEILE: Teil[] = [
     { art: "einspeisung", serien: S16, bestellNr: "2668750000", breiteMm: 10, etagen: ["N"], querschnittMm2: 16, sammelschiene: true, vpe: 20 }, { h: 84.6, t: 52.9 }),
   teil("AITB 16 BB 2C PE", "Schutzleiterklemme 16 mm², grün-gelb", MUSTER,
     { art: "einspeisung", serien: S16, bestellNr: "2668760000", breiteMm: 10, etagen: ["PE"], querschnittMm2: 16, sammelschiene: true, vpe: 20 }, { h: 84.6, t: 52.9 }),
-  teil("AITB 16 BB NDT BL", "N-Klemme 16 mm², blau, über Trennschlitten an der Sammelschiene", "Weidmüller-Datenblatt 2668770000",
-    { art: "einspeisung", serien: S16, bestellNr: "2668770000", etagen: ["NT"], querschnittMm2: 16, sammelschiene: true, vpe: 20, klaerung: NUR_CAD }, { h: 84.6, t: 52.85 }),
+  teil("AITB 16 BB NDT BL", "N-Klemme 16 mm², blau, über Trennschlitten an der Sammelschiene", "Weidmüller-Datenblatt 2668770000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "einspeisung", serien: S16, bestellNr: "2668770000", breiteMm: 10, etagen: ["NT"], querschnittMm2: 16, sammelschiene: true, vpe: 20 }, { h: 84.6, t: 52.85 }),
   teil("AITB 16 BB NLO", "Einspeiseklemme Sammelschiene 16 mm², blau", MUSTER,
     { art: "einspeisung", serien: [...S16, ...S25, ...S4], bestellNr: "2669140000", breiteMm: 12, etagen: ["N"], querschnittMm2: 16, sammelschiene: true, vpe: 20 }, { h: 91.15, t: 52.9 }),
   // Abschlussplatten
@@ -90,24 +88,32 @@ export const TEILE: Teil[] = [
     { art: "abschlussplatte", serien: S25, bestellNr: "2668960000", breiteMm: 2, vpe: 20 }, { h: 102.9, t: 50.21 },
     // The CAD drawing is 5 mm wide: a 2 mm plate with 3 mm pins into the terminal beside it (seen 30.11.).
     { zapfenLinksMm: 3 }),
-  teil("AEP ITB 4 BB", "Abschlussplatte AITB 4 BB", "Weidmüller-eShop 2669110000",
-    { art: "abschlussplatte", serien: S4, bestellNr: "2669110000", breiteMm: 3, vpe: 20, klaerung: "Breite nur aus dem eShop gelesen, nicht aus dem Datenblatt." }),
+  teil("AEP ITB 2.5", "Abschlussplatte AITB 2.5 ohne Sammelschiene", "Zubehör im Weidmüller-Datenblatt, eShop 2669060000",
+    { art: "abschlussplatte", serien: S25_OHNE, bestellNr: "2669060000", vpe: 20, klaerung: "Breite fehlt: kein Datenblatt und keine CAD-Zeichnung dieser Platte lag vor." }),
+  teil("AEP ITB 4 BB", "Abschlussplatte AITB 4 BB", "Weidmüller-eShop 2669110000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "abschlussplatte", serien: S4, bestellNr: "2669110000", breiteMm: 3, vpe: 20 }, undefined,
+    // CAD front view: body from x = 3 mm, 3 mm pins into the terminal beside it (measured 30.11.).
+    { zapfenLinksMm: 3 }),
   teil("AEP ITB 16 BB 2C", "Abschlussplatte Einspeiseklemme 16 mm², beige", "Weidmüller-eShop 2668840000",
-    { art: "abschlussplatte", serien: S16, bestellNr: "2668840000", breiteMm: 2.1, vpe: 20 }),
-  teil("AEP ITB 16 BB 2C BL", "Abschlussplatte Einspeiseklemme 16 mm², blau", "Bestellnummer aus Weidmüllers Musterleiste",
-    { art: "abschlussplatte", serien: S16, bestellNr: "2668850000", vpe: 20, klaerung: "Breite fehlt: das vorliegende Datenblatt nennt keine Maße." }),
+    { art: "abschlussplatte", serien: S16, bestellNr: "2668840000", breiteMm: 2.1, vpe: 20 }, undefined,
+    // CAD front view: body from x = 3 mm, 3 mm pins into the terminal beside it (measured 30.11.).
+    { zapfenLinksMm: 3 }),
+  teil("AEP ITB 16 BB 2C BL", "Abschlussplatte Einspeiseklemme 16 mm², blau", "Bestellnummer aus Weidmüllers Musterleiste; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "abschlussplatte", serien: S16, bestellNr: "2668850000", breiteMm: 2.1, vpe: 20 }, undefined,
+    // CAD front view: body from x = 3 mm, 3 mm pins into the terminal beside it (measured 30.11.).
+    { zapfenLinksMm: 3 }),
   // Halteplatten der Sammelschiene, alle 20 cm
   teil("APP ITB 2.5 BB BL", "Halteplatte Sammelschiene, alle 20 cm, blau", "Weidmüller-Datenblatt 2668970000 (07/2022 und 02/2022)",
     { art: "halteplatte", serien: S25, bestellNr: "2668970000", breiteMm: 3, vpe: 20 }, { h: 102.9, t: 50.21 }),
-  teil("APP ITB 4 BB BL", "Halteplatte Sammelschiene AITB 4, blau", "Zubehör im Weidmüller-Datenblatt 2669080000",
-    { art: "halteplatte", serien: S4, bestellNr: "2669120000", vpe: 20, klaerung: "Breite fehlt: kein Datenblatt dieser Platte lag vor." }),
+  teil("APP ITB 4 BB BL", "Halteplatte Sammelschiene AITB 4, blau", "Zubehör im Weidmüller-Datenblatt 2669080000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "halteplatte", serien: S4, bestellNr: "2669120000", breiteMm: 3, vpe: 20 }),
   // Endwinkel
-  teil("AEB ITB 2.5/4 BB BL", "Endwinkel AITB 2.5/4 BB, blau", "Weidmüller-eShop und -Datenblätter 2690440000",
-    { art: "endwinkel", serien: [...S25, ...S4], bestellNr: "2690440000", vpe: 20, klaerung: "Quellen widersprechen sich: eShop und englisches Datenblatt 5,1 mm, deutsches Datenblatt und Ahlsell 6,1 mm." }),
+  teil("AEB ITB 2.5/4 BB BL", "Endwinkel AITB 2.5/4 BB, blau", "Weidmüller-eShop und -Datenblätter 2690440000; Breite aus Weidmüller-CAD (front), 30.11.",
+    { art: "endwinkel", serien: [...S25, ...S4], bestellNr: "2690440000", breiteMm: 6.1, vpe: 20 }),
   teil("AEB ITB 16 BB BL", "Endwinkel Einspeiseklemme 16 mm², blau", "Weidmüller-eShop und -Datenblätter 2669130000",
     { art: "endwinkel", serien: S16, bestellNr: "2669130000", breiteMm: 12, vpe: 20 }, { h: 91.15, t: 52.9 }),
   teil("AEB 35 SCL/1 V0", "Endwinkel TS 35, beige, schraubenlos", "Weidmüller-Datenblatt 2661280000 (08/2021)",
-    { art: "endwinkel", serien: ALLE, bestellNr: "2661280000", breiteMm: 6, vpe: 20 }, { h: 52.6, t: 36.5 }),
+    { art: "endwinkel", serien: [...ALLE, ...S25_OHNE], bestellNr: "2661280000", breiteMm: 6, vpe: 20 }, { h: 52.6, t: 36.5 }),
   // Sammelschiene
   teil("SSCH 10X3X1000 CU/SN", "N-Sammelschiene 10 × 3 mm, 1 m, 140 A", MUSTER,
     { art: "sammelschiene", serien: ALLE, bestellNr: "0348900000", laengeMm: 1000, vpe: 1 }),
@@ -122,7 +128,7 @@ export const TEILE: Teil[] = [
     { art: "querbruecke", serien: S16, bestellNr: "2497250000", pole: 2, rasterMm: 10, vpe: 25 }),
   // Markierer
   teil("DEK 5/5 MM WS", "Klemmenmarkierer 5 × 5 mm, weiß", MUSTER,
-    { art: "markierer", serien: S25, bestellNr: "2007110000", vpe: 800 }),
+    { art: "markierer", serien: [...S25, ...S25_OHNE], bestellNr: "2007110000", vpe: 800 }),
   teil("DEK 5/6 MM WS", "Klemmenmarkierer 5 × 6 mm, weiß", "Zubehör im Weidmüller-Datenblatt 2669080000",
     { art: "markierer", serien: S4, bestellNr: "2007120000", vpe: 600 }),
   teil("WS-A 8/10 MM WS", "Klemmenmarkierer 8 × 10 mm, weiß", MUSTER,
@@ -160,7 +166,9 @@ const CAD_TOLERANZ_MM = 0.05;
 export function cadEinarbeiten(p: Teil, frontDxf: string): Teil {
   const ansicht = ohneZapfen(ansichtAusDxf(frontDxf), p.zapfenLinksMm ?? 0);
   const s = p.spec;
-  if (s.breiteMm !== undefined && Math.abs(ansicht.w - s.breiteMm) > CAD_TOLERANZ_MM) {
+  // The rail spacing stays the datasheet's; a drawing up to one reader step wider (a rib of
+  // 0.05 mm on the NDT-L-PE) is the same part. 1e-9 keeps 5.15 − 5.1 from failing in floats.
+  if (s.breiteMm !== undefined && Math.abs(ansicht.w - s.breiteMm) > CAD_TOLERANZ_MM + 1e-9) {
     throw new Error(`${p.typ}: die CAD-Ansicht ist ${ansicht.w} mm breit, ${p.quelle} sagt ${s.breiteMm} mm.`);
   }
   const { klaerung: _, ...ohne } = s;

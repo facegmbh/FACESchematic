@@ -5,12 +5,14 @@
  * The rule proposes, a hand choice (`VerteilerAbgang.klemmenWahl`) wins:
  * - 1 phase + N + PE → one AITB BB NDT-L-PE; every two further phases one AITB BB L-L;
  * - a cable of 4 mm² or more takes the same kinds from the AITB 4 series;
- * - a busbar carries exactly one N potential: every run of terminals on one N (one FI, or the
- *   N behind a switch that switches it) is a section with its own feed terminal (NLO), its
- *   own piece of busbar and an end plate;
+ * - a busbar carries exactly one N potential: every run of terminals on one N (one FI) is a
+ *   section with its own feed terminal (NLO), its own piece of busbar and an end plate;
+ * - an N switched by a circuit device (a 1P+N switch or LS) goes on an AITB 2.5 N-L-PE without
+ *   busbar shaft, in a block of its own (Jean-Luc, 30.11.);
  * - the supply comes onto 16 mm² feed terminals on a strip of its own;
  * - per strip a reserve in percent of its terminals, rounded up, numbered on;
- * - end brackets at both ends, a retaining plate every 20 cm of busbar, cross-connectors
+ * - end brackets AEB 35 SCL/1 at both ends (Jean-Luc, 30.11.; the 16 mm² supply strip keeps
+ *   its AEB ITB 16), a retaining plate every 20 cm of busbar, cross-connectors
  *   where neighbouring terminals carry the same potential, a marker per terminal.
  *
  * Widths come only from the templates. A part without one is counted, named in the findings
@@ -32,6 +34,11 @@ import { alleAbgaenge, findElement, kennzeichen, potentiale, schaltetN, vorfahre
 export const SERIE_25 = "AITB 2.5 BB";
 export const SERIE_4 = "AITB 4 BB";
 export const SERIE_16 = "AITB 16 BB";
+/** The same terminals without busbar shaft, for an N of its own. */
+export const SERIE_25_OHNE = "AITB 2.5";
+export const SERIE_4_OHNE = "AITB 4";
+/** The end bracket FACE fits on 2.5 and 4 mm² strips: AEB 35 SCL/1 V0 (Jean-Luc, 30.11.). */
+export const ENDWINKEL_BESTELLNR = "2661280000";
 /** From this cross-section on the rule takes the AITB 4 (Jean-Luc, 29.11.). */
 export const AB_MM2_AITB4 = 4;
 /** A retaining plate holds the busbar every 20 cm (Weidmüller). */
@@ -146,6 +153,11 @@ class Bibliothek {
     const kandidaten = this.teile.filter((t) => t.k.art === art && t.k.serien.includes(serie) && passt(t.k));
     return kandidaten.sort((a, b) => a.k.serien.length - b.k.serien.length)[0];
   }
+
+  /** The part with this order number when it fits the series, else what `finde` takes. */
+  bevorzugt(art: ReihenklemmeArt, serie: string, bestellNr: string): Teil | undefined {
+    return this.teile.find((t) => t.k.art === art && t.k.bestellNr === bestellNr && t.k.serien.includes(serie)) ?? this.finde(art, serie);
+  }
 }
 
 const gleicheEtagen = (a: readonly KlemmenEtage[] | undefined, b: readonly KlemmenEtage[]) =>
@@ -195,18 +207,21 @@ function belegen(plaetze: KlemmenPlatz[], etagenJe: (KlemmenEtage[] | undefined)
   return offen;
 }
 
-function serieFuer(abgang: VerteilerAbgang): string {
-  return (abgang.leitung?.querschnittMm2 ?? 0) >= AB_MM2_AITB4 ? SERIE_4 : SERIE_25;
+function serieFuer(abgang: VerteilerAbgang, ohneSchiene = false): string {
+  const vier = (abgang.leitung?.querschnittMm2 ?? 0) >= AB_MM2_AITB4;
+  if (ohneSchiene) return vier ? SERIE_4_OHNE : SERIE_25_OHNE;
+  return vier ? SERIE_4 : SERIE_25;
 }
 
-/** The rule's terminals for one cable: which kinds, left to right. */
-export function regelEtagen(abgang: Pick<VerteilerAbgang, "klemmen">): KlemmenEtage[][] {
+/** The rule's terminals for one cable: which kinds, left to right. With `ohneSchiene` the N
+ *  sits on a plain N level (no busbar to disconnect from). */
+export function regelEtagen(abgang: Pick<VerteilerAbgang, "klemmen">, ohneSchiene = false): KlemmenEtage[][] {
   const phasen = abgang.klemmen.filter((k) => PHASEN_LEITER.includes(k.leiter)).length;
   const mitNoderPE = abgang.klemmen.some((k) => k.leiter === "N" || k.leiter === "PE");
   const out: KlemmenEtage[][] = [];
   let rest = phasen;
   if (mitNoderPE) {
-    out.push(["NT", "L", "PE"]);
+    out.push([ohneSchiene ? "N" : "NT", "L", "PE"]);
     rest = Math.max(0, phasen - 1);
   }
   for (let i = 0; i < rest; i += 2) out.push(["L", "L"]);
@@ -215,12 +230,14 @@ export function regelEtagen(abgang: Pick<VerteilerAbgang, "klemmen">): KlemmenEt
 
 interface AbgangKlemmen {
   plaetze: KlemmenPlatz[];
-  /** The N potential the busbar under it must carry; undefined = the Abgang has no N. */
+  /** The N potential the busbar under it must carry; undefined = the Abgang has no N, or sits off the busbar. */
   potential?: string;
+  /** Terminals without busbar shaft (an N switched by a circuit device): a block of their own. */
+  ohneSchiene: boolean;
   quelle: string;
 }
 
-function klemmenFuerAbgang(abgang: VerteilerAbgang, bib: Bibliothek, potential: string | undefined, quelle: string, befunde: Befund[]): AbgangKlemmen {
+function klemmenFuerAbgang(abgang: VerteilerAbgang, bib: Bibliothek, potential: string | undefined, quelle: string, befunde: Befund[], nGeschaltet = false): AbgangKlemmen {
   const leiter: Leiter[] = abgang.klemmen.map((k) => ({ nr: k.nr, leiter: k.leiter }));
   const plaetze: KlemmenPlatz[] = [];
   const etagenJe: (KlemmenEtage[] | undefined)[] = [];
@@ -235,8 +252,8 @@ function klemmenFuerAbgang(abgang: VerteilerAbgang, bib: Bibliothek, potential: 
       etagenJe.push(teil?.k.etagen);
     }
   } else {
-    const serie = serieFuer(abgang);
-    for (const etagen of regelEtagen(abgang)) {
+    const serie = serieFuer(abgang, nGeschaltet);
+    for (const etagen of regelEtagen(abgang, nGeschaltet)) {
       const teil = bib.finde("klemme", serie, (k) => gleicheEtagen(k.etagen, etagen));
       const typ = wunschTyp(serie, etagen);
       if (!teil) befunde.push({ abgangId: abgang.id, text: `${abgang.ziel}: ${typ} fehlt in der Bibliothek.` });
@@ -256,8 +273,11 @@ function klemmenFuerAbgang(abgang: VerteilerAbgang, bib: Bibliothek, potential: 
       text: `${abgang.ziel}: kein Platz für ${uebrig.map((l) => l.nr || l.leiter).join(", ")} auf den gewählten Klemmen.`,
     });
   const hatN = leiter.some((l) => l.leiter === "N");
-  for (const p of plaetze) p.abschnitt = hatN ? potential : undefined;
-  return { plaetze, potential: hatN ? potential : undefined, quelle };
+  // Off the busbar: every terminal of the Abgang lacks the shaft (the rule's for a switched N, or a hand choice).
+  const ohneSchiene = plaetze.length > 0 && plaetze.every((p) => p.vorlageId ? !bib.byId(p.vorlageId)?.k.sammelschiene : p.serie === SERIE_25_OHNE || p.serie === SERIE_4_OHNE);
+  const pot = hatN && !ohneSchiene ? potential : undefined;
+  for (const p of plaetze) p.abschnitt = pot;
+  return { plaetze, potential: pot, ohneSchiene, quelle };
 }
 
 // ── Strips ────────────────────────────────────────────────────────────────────────────
@@ -292,15 +312,16 @@ function leisteBauen(
 ): Klemmleiste {
   const sortiert = [...eintraege].sort((a, b) => nummer(a.abgang) - nummer(b.abgang));
 
-  // Sections: a new one wherever the N potential changes; Abgänge without N stay in the current one.
-  type Abschnitt = { potential?: string; eintraege: typeof sortiert };
+  // Sections: a new one wherever the N potential changes, and around terminals without busbar
+  // shaft (the busbar cannot pass them); Abgänge without N stay in the current one.
+  type Abschnitt = { potential?: string; ohneSchiene: boolean; eintraege: typeof sortiert };
   const abschnitte: Abschnitt[] = [];
   for (const e of sortiert) {
     const cur = abschnitte.at(-1);
-    if (cur && (e.k.potential === undefined || cur.potential === undefined || cur.potential === e.k.potential)) {
+    if (cur && cur.ohneSchiene === e.k.ohneSchiene && (e.k.potential === undefined || cur.potential === undefined || cur.potential === e.k.potential)) {
       cur.potential ??= e.k.potential;
       cur.eintraege.push(e);
-    } else abschnitte.push({ potential: e.k.potential, eintraege: [e] });
+    } else abschnitte.push({ potential: e.k.potential, ohneSchiene: e.k.ohneSchiene, eintraege: [e] });
   }
   const gesehen = new Map<string, number>();
   for (const a of abschnitte) if (a.potential) gesehen.set(a.potential, (gesehen.get(a.potential) ?? 0) + 1);
@@ -315,7 +336,7 @@ function leisteBauen(
     const vorbild = letzter.eintraege.flatMap((e) => e.k.plaetze).find((p) => p.art === "klemme" && p.herkunft === "regel")
       ?? sortiert.flatMap((e) => e.k.plaetze).find((p) => p.art === "klemme");
     const serie = vorbild?.serie || SERIE_25;
-    const etagen: KlemmenEtage[] = ["NT", "L", "PE"];
+    const etagen: KlemmenEtage[] = letzter.ohneSchiene ? ["N", "L", "PE"] : ["NT", "L", "PE"];
     const teil = bib.finde("klemme", serie, (k) => gleicheEtagen(k.etagen, etagen));
     let nr = hoechsteNummer(sortiert.map((e) => e.abgang));
     const plaetze: KlemmenPlatz[] = [];
@@ -325,7 +346,7 @@ function leisteBauen(
       p.abschnitt = letzter.potential;
       plaetze.push(p);
     }
-    letzter.eintraege.push({ abgang: { id: "", ziel: "Reserve", klemmen: [] }, k: { plaetze, potential: letzter.potential, quelle: "" } });
+    letzter.eintraege.push({ abgang: { id: "", ziel: "Reserve", klemmen: [] }, k: { plaetze, potential: letzter.potential, ohneSchiene: letzter.ohneSchiene, quelle: "" } });
   }
 
   // Lay the strip out: end bracket | per section: feed, terminals (plates every 20 cm), end plate | end bracket.
@@ -335,7 +356,8 @@ function leisteBauen(
   const abschnittLaengen: Sammelschienenabschnitt[] = [];
   const ersteSerie = abschnitte[0]?.eintraege[0]?.k.plaetze[0]?.serie || SERIE_25;
   const zubehoer = (art: ReihenklemmeArt, serie: string, typ: string) => {
-    plaetze.push(platzAus(bib.finde(art, serie), art, serie, typ, "zubehoer"));
+    const teil = art === "endwinkel" ? bib.bevorzugt(art, serie, ENDWINKEL_BESTELLNR) : bib.finde(art, serie);
+    plaetze.push(platzAus(teil, art, serie, typ, "zubehoer"));
     quellen.push({ quelle: "", abgangId: "" });
   };
   zubehoer("endwinkel", ersteSerie, `Endwinkel ${ersteSerie}`);
@@ -550,13 +572,14 @@ export function klemmenAusAbgaengen(page: VerteilerPage, vorlagen: readonly Devi
     }
     const n = pot.get(ref.elementId)?.N;
     const quelle = `${ref.elementId}#${ref.kanalNr ?? ""}`;
-    const k = klemmenFuerAbgang(ref.abgang, bib, n, quelle, befunde);
-    // An N switched by a circuit device (a 1P+N switch or LS) is not the group's N: its
-    // terminals need a busbar section of their own. Said once per device.
-    const schalter = k.potential ? nSchalter(page, ref.elementId) : undefined;
-    if (schalter && !nGemeldet.has(schalter.id)) {
+    // An N switched by a circuit device (a 1P+N switch or LS) is not the group's N: it may not
+    // touch the busbar, so the rule puts it on a terminal without shaft. Said once per device.
+    const mitN = ref.abgang.klemmen.some((k) => k.leiter === "N");
+    const schalter = mitN ? nSchalter(page, ref.elementId) : undefined;
+    const k = klemmenFuerAbgang(ref.abgang, bib, n, quelle, befunde, !!schalter);
+    if (schalter && !ref.abgang.klemmenWahl?.length && !nGemeldet.has(schalter.id)) {
       nGemeldet.add(schalter.id);
-      befunde.push({ elementId: schalter.id, text: `${kz.get(schalter.id) ?? schalter.id} schaltet N: seine Abgänge bekommen einen eigenen Sammelschienen-Abschnitt mit Einspeiseklemme.` });
+      befunde.push({ elementId: schalter.id, text: `${kz.get(schalter.id) ?? schalter.id} schaltet N: seine Abgänge liegen auf AITB 2.5 ohne Sammelschiene.` });
     }
     const liste = jeLeiste.get(name) ?? [];
     liste.push({ abgang: ref.abgang, k });
