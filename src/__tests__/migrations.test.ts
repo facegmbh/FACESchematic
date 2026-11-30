@@ -266,3 +266,43 @@ describe("v49→v50: a floorplan has no kind any more (SPEC-plan-gewerke.md)", (
     expect(out.groups[0].numbering).toBeUndefined();
   });
 });
+
+describe("v50→v51: a camera points where its area looks", () => {
+  const fp = (symbols: Record<string, unknown>[], coverages: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({
+    id: "floorplan-1", type: "floorplan", groups: [], symbols, coverages, legend: { notes: [] }, ...extra,
+  });
+  const run = (page: Record<string, unknown>) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw migrated page
+    (migrateSchematic({ version: 50, nodes: [], edges: [], pages: [page] }) as any).pages[0];
+  const sector = (id: string, symbolId: string, rotationDeg?: number, more: Record<string, unknown> = {}) =>
+    ({ id, symbolId, shape: "sector", positionMm: { x: 0, y: 0 }, rangeM: 10, apertureDeg: 60, ...(rotationDeg === undefined ? {} : { rotationDeg }), ...more });
+
+  it("moves an area's offset into its camera, so the area stays and the camera turns", () => {
+    const out = run(fp([{ id: "s1", rotationDeg: 30 }], [sector("c1", "s1", 90)]));
+    expect(out.symbols[0].rotationDeg).toBe(120);
+    expect(out.coverages[0].rotationDeg).toBeUndefined();
+  });
+
+  it("wraps past a full turn", () => {
+    const out = run(fp([{ id: "s1", rotationDeg: 300 }], [sector("c1", "s1", 90)]));
+    expect(out.symbols[0].rotationDeg).toBe(30);
+  });
+
+  it("leaves what is not unambiguous alone", () => {
+    const page = fp(
+      [{ id: "two" }, { id: "mic" }, { id: "proj" }, { id: "ring" }, { id: "aimed", rotationDeg: 45 }],
+      [
+        sector("a", "two", 90), sector("b", "two", 0),
+        { ...sector("m", "mic", 30), shape: "box", mic: { mountHeightM: 2.7 } },
+        sector("p", "proj", 20),
+        { ...sector("r", "ring", 40), shape: "circle" },
+        sector("ok", "aimed"),
+        { ...sector("free", "", 70), symbolId: undefined },
+      ],
+      { projections: [{ id: "pr1", symbolId: "proj" }] },
+    );
+    const out = run(page);
+    expect(out.symbols.map((s: { rotationDeg?: number }) => s.rotationDeg)).toEqual([undefined, undefined, undefined, undefined, 45]);
+    expect(out.coverages.map((c: { rotationDeg?: number }) => c.rotationDeg)).toEqual([90, 0, 30, 20, 40, undefined, 70]);
+  });
+});

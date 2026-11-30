@@ -19,7 +19,7 @@ import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
 
-export const CURRENT_SCHEMA_VERSION = 50;
+export const CURRENT_SCHEMA_VERSION = 51;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -735,7 +735,57 @@ const migrations: Record<number, Migration> = {
     data.version = 50;
     return data;
   },
+  50: (data) => {
+    // v50 → v51: a camera points where its area looks. Areas aimed over MCP or with the
+    // area's right-click menu turned only the area, as an offset on top of the device, and
+    // the camera symbol stayed put (reported 30.11.2026). Where that is unambiguous the
+    // offset moves into the symbol: the area stays exactly where it was, the camera turns.
+    if (Array.isArray(data.pages)) data.pages = data.pages.map(aimDevicesAtTheirAreas);
+    data.version = 51;
+    return data;
+  },
 };
+
+// ---------- v50 → v51 helpers ----------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed migration page */
+function aimDevicesAtTheirAreas(page: any): any {
+  if (page?.type !== "floorplan" || !Array.isArray(page.coverages) || !Array.isArray(page.symbols)) return page;
+  const areasBySymbol = new Map<string, any[]>();
+  for (const c of page.coverages) {
+    if (typeof c?.symbolId === "string") areasBySymbol.set(c.symbolId, [...(areasBySymbol.get(c.symbolId) ?? []), c]);
+  }
+  const withPicture = new Set((Array.isArray(page.projections) ? page.projections : []).map((p: any) => p?.symbolId));
+  const turnBy = new Map<string, number>();
+  const cleared = new Set<string>();
+  for (const sym of page.symbols) {
+    const areas = areasBySymbol.get(sym?.id) ?? [];
+    // Only the plain case: one directional area on the device, no microphone, no picture
+    // planned on it — a second area or a projection would swing along with the device.
+    if (areas.length !== 1 || withPicture.has(sym.id)) continue;
+    const area = areas[0];
+    const offset = Number(area.rotationDeg) || 0;
+    if (!offset || area.mic || (area.shape !== "sector" && area.shape !== "rect")) continue;
+    turnBy.set(sym.id, offset);
+    cleared.add(area.id);
+  }
+  if (turnBy.size === 0) return page;
+  const norm = (d: number) => {
+    const r = Math.round((((d % 360) + 360) % 360) * 100) / 100;
+    return r === 360 ? 0 : r;
+  };
+  return {
+    ...page,
+    symbols: page.symbols.map((s: any) => turnBy.has(s.id) ? { ...s, rotationDeg: norm((Number(s.rotationDeg) || 0) + turnBy.get(s.id)!) } : s),
+    coverages: page.coverages.map((c: any) => {
+      if (!cleared.has(c.id)) return c;
+      const { rotationDeg: _dropped, ...rest } = c;
+      void _dropped;
+      return rest;
+    }),
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------- v49 → v50 helpers ----------
 
