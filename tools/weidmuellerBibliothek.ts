@@ -153,21 +153,24 @@ const zeilen = TEILE.map((p) => {
 }).join("\n");
 const offen = TEILE.filter((p) => p.spec.klaerung).length;
 writeFileSync(outJson, JSON.stringify(templates));
-writeFileSync(outListe, `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weidmüller AITB Freigabe</title>
+writeFileSync(outListe, `<title>Weidmüller AITB Freigabe</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{--bg:#fff;--fg:#1d1d1f;--mute:#6e6e73;--line:#d2d2d7;--warn:#fff4d6;--warnfg:#7a5300}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1e;--fg:#f2f2f7;--mute:#a1a1a6;--line:#3a3a3c;--warn:#3a2f12;--warnfg:#ffd479}}
-:root[data-theme="dark"]{--bg:#1c1c1e;--fg:#f2f2f7;--mute:#a1a1a6;--line:#3a3a3c;--warn:#3a2f12;--warnfg:#ffd479}
-body{background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,system-ui,sans-serif;margin:0;padding:24px 16px;max-width:1200px;margin:auto}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1c1e;--fg:#f2f2f7;--mute:#a1a1a6;--line:#3a3a3c;--warn:#3a2f12;--warnfg:#ffd479;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1c1e;--fg:#f2f2f7;--mute:#a1a1a6;--line:#3a3a3c;--warn:#3a2f12;--warnfg:#ffd479;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 -apple-system,system-ui,sans-serif;margin:0}
+main{max-width:1200px;margin:0 auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1{font-size:22px;margin:0 0 4px}p{color:var(--mute);margin:4px 0 16px}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:860px}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{font-weight:600;color:var(--mute);font-size:12px}
 td.n{font-variant-numeric:tabular-nums;white-space:nowrap}small{color:var(--mute)}
 tr.offen td{background:var(--warn)}tr.offen b{color:var(--warnfg)}
-</style></head><body>
+</style>
+<main lang="de">
 <h1>Weidmüller AITB für die Bibliothek</h1>
 <p>${TEILE.length} Teile als Vorlagen (Gerätetyp „terminal-block“), ${offen} davon mit Klärpunkt. Breiten stammen aus Weidmüllers Datenblättern; wo keins vorlag oder Quellen sich widersprechen, steht keine Breite, sondern ein Klärpunkt.</p>
 <div class="wrap"><table><thead><tr><th>Art</th><th>Typ</th><th>Best.-Nr.</th><th>Breite</th><th>Etagen / Pole</th><th>Serie</th><th>VPE</th><th>Quelle</th></tr></thead><tbody>
 ${zeilen}
-</tbody></table></div></body></html>`);
+</tbody></table></div></main>`);
 console.log(`${templates.length} Vorlagen, ${offen} mit Klärpunkt`);
