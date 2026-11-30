@@ -592,8 +592,10 @@ export default function DeviceEditor() {
   // `overrides` carries the id (always) and, for updates/forks, version + a renamed label.
   // The object itself is assembled by the pure builder in deviceTemplateBuild.ts.
   const buildTemplateFromForm = useCallback(
-    (overrides: Partial<DeviceTemplate> & Pick<DeviceTemplate, "id">): DeviceTemplate =>
-      buildDeviceTemplate(
+    (overrides: Partial<DeviceTemplate> & Pick<DeviceTemplate, "id">): DeviceTemplate => {
+      // The editor has no fields for a terminal block's data (Aufbauplan); it rides along.
+      const klemme = node?.data.templateId ? getTemplateById(node.data.templateId, customTemplates)?.klemme : undefined;
+      return buildDeviceTemplate(
         {
           ports,
           label,
@@ -634,8 +636,9 @@ export default function DeviceEditor() {
           searchTermsRaw,
           existing: node?.data,
         },
-        overrides,
-      ),
+        { ...(klemme ? { klemme } : {}), ...overrides },
+      );
+    },
     [ports, label, shortName, hostname, node, customTemplates, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, deviceType, color, headerColorCapture, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, verteilerSpec, planSymbolSpec, category, auxiliaryData, searchTermsRaw],
   );
 

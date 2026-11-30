@@ -74,39 +74,51 @@ wenn sich der Abgang ändert. Die Stückliste folgt der Wahl.
 
 ## Weidmüller-Daten
 
-Aus dem Datenblatt der AITB 2.5 BB N-L-PE (2668940000) und der Musterleiste 8000122099:
+Aus Weidmüllers Datenblättern (Musterleiste 8000122099, Datenblätter der einzelnen Teile, eShop),
+erzeugt von `tools/weidmuellerBibliothek.ts` (Task 67, Stand 30.11.):
 
 | Teil | Typ | Best.-Nr. | Breite |
 |---|---|---|---|
 | Klemme 2,5 mm², N-Trenn | AITB 2.5 BB NDT-L-PE | 2668950000 | 5,1 mm |
 | Klemme 2,5 mm², ohne Trennung | AITB 2.5 BB N-L-PE | 2668940000 | 5,1 mm |
 | Klemme 2,5 mm², zwei Phasen | AITB 2.5 BB L-L | 2668900000 | 5,1 mm |
-| Klemme 4 mm² | AITB 4 BB NDT-L-PE / N-L-PE / L-L-PE / L-L | 2669100000 / 2669090000 / 2669080000 / 2669070000 | aus Datenblatt |
-| Einspeiseklemme Sammelschiene 16 mm² | | 2669140000 | aus Datenblatt |
-| Einspeiseklemme 16 mm² beige / blau / grün-gelb | | 2668740000 / 2668750000 / 2668760000 | aus Datenblatt |
-| Abschlussplatte | AEP ITB 2.5 BB | 2668960000 | aus Datenblatt |
-| Halteplatte für die Sammelschiene, alle 20 cm | APP ITB 2.5 BB BL | 2668970000 | aus Datenblatt |
-| Endwinkel | AEB ITB 2.5/4 BB BL bzw. AEB 35 SCL/1 V0 | 2690440000 / 2661280000 | aus Datenblatt |
-| N-Sammelschiene 10 × 3, 1 m | SSCH 10X3X1000 CU/SN | 0348900000 | Länge der Leiste |
-| Querbrücke 2/3/4/10-polig | ZQV 2.5N/n | 1527540000 / 1527570000 / 1527590000 / 1527690000 | Raster 5,1 mm |
-| Markierer | DEK 5/5 MM WS | 2007110000 | |
+| Klemme 4 mm², zwei Phasen und PE | AITB 4 BB L-L-PE | 2669080000 | 6,1 mm |
+| Klemme 4 mm² NDT-L-PE / N-L-PE / L-L | AITB 4 BB … | 2669100000 / 2669090000 / 2669070000 | **Klärpunkt** |
+| Einspeiseklemme 16 mm² beige / blau / grün-gelb | AITB 16 BB 2C / 2C BL / 2C PE | 2668740000 / 2668750000 / 2668760000 | 10 mm |
+| Einspeiseklemme Sammelschiene 16 mm² | AITB 16 BB NLO | 2669140000 | 12 mm |
+| Abschlussplatte 2,5 / 4 | AEP ITB 2.5 BB / AEP ITB 4 BB | 2668960000 / 2669110000 | 2 mm / 3 mm (nur eShop) |
+| Abschlussplatte 16 mm² beige / blau | AEP ITB 16 BB 2C / 2C BL | 2668840000 / 2668850000 | 2,1 mm / **Klärpunkt** |
+| Halteplatte Sammelschiene, alle 20 cm | APP ITB 2.5 BB BL / APP ITB 4 BB BL | 2668970000 / 2669120000 | 3 mm / **Klärpunkt** |
+| Endwinkel | AEB ITB 2.5/4 BB BL | 2690440000 | **Klärpunkt** (5,1 oder 6,1 mm) |
+| Endwinkel | AEB ITB 16 BB BL / AEB 35 SCL/1 V0 | 2669130000 / 2661280000 | 12 mm / 6 mm |
+| N-Sammelschiene 10 × 3, 1 m | SSCH 10X3X1000 CU/SN | 0348900000 | Länge 1000 mm |
+| Querbrücke 2/3/4/10-polig, Raster 5,1 | ZQV 2.5N/n | 1527540000 / 1527570000 / 1527590000 / 1527690000 | |
+| Querbrücke 2/3/4-polig, Raster 6,1 | ZQV 4N/n | 1527930000 / 1527940000 / 1527970000 | |
+| Querbrücke Einspeisung | ZQV 10N/2 | 2497250000 | |
+| Markierer 2,5 / 4 / 16 | DEK 5/5 MM WS / DEK 5/6 MM WS / WS-A 8/10 MM WS | 2007110000 / 2007120000 / 2619890000 | |
 
-Breiten, die hier „aus Datenblatt“ heißen, liest der Generator aus Weidmüllers Daten. Was er
-nicht findet, ist ein Klärpunkt und wird nicht geschätzt.
+Ein Klärpunkt trägt keine Breite. Der Aufbauplan meldet ihn, statt mit einer geschätzten Breite zu
+rechnen. Klären lässt er sich mit dem Datenblatt aus dem Weidmüller-eShop, von Hand geladen.
 
 Die Teile kommen als **Vorlagen in die zentrale Bibliothek**, wie die MDT-Geräte: eine Vorlage
 je Klemme und je Zubehörteil, mit dem neuen Feld `klemme`:
 ```ts
 klemme?: {
-  breiteMm: number;            // 5.1
-  etagen: ("L" | "N" | "NT" | "PE")[];  // von unten nach oben, NT = N über Trennschlitten
-  querschnittMm2: number;      // 2.5
+  art: "klemme" | "einspeisung" | "abschlussplatte" | "halteplatte" | "endwinkel" | "querbruecke" | "sammelschiene" | "markierer";
+  serien: string[];            // ["AITB 2.5 BB"]: zu welchem System das Teil gehört oder passt
+  breiteMm?: number;           // 5.1; fehlt sie, sagt klaerung warum
+  etagen?: ("L" | "N" | "NT" | "PE")[];  // in der Reihenfolge der Typbezeichnung, NT = N über Trennschlitten
+  querschnittMm2?: number;     // 2.5
   sammelschiene?: boolean;     // BB
-  art?: "klemme" | "einspeisung" | "abschlussplatte" | "halteplatte" | "endwinkel" | "querbruecke" | "sammelschiene" | "markierer";
-  pole?: number;               // Querbrücke
-  abschlussplatte?: string;    // Vorlagen-id der passenden Abschlussplatte
+  pole?: number; rasterMm?: number;  // Querbrücke
+  laengeMm?: number;           // Sammelschiene
+  bestellNr?: string;          // 2668950000, für die Stückliste
+  vpe?: number;                // Packungseinheit
+  klaerung?: string;           // was an den Daten offen ist
 }
 ```
+Zubehör findet die Regel über `serien` und `art`, nicht über einen Verweis auf eine Vorlagen-id.
+Die Vorlagen haben den Gerätetyp `terminal-block` und keine Ports.
 Die Frontansicht zeichnet der Plan aus den Maßen. Liefert Weidmüller eine 2D-Ansicht (DXF),
 nimmt er wie bei MDT die Zeichnung. Bisher ist nur STEP (3D) sicher.
 
@@ -184,6 +196,6 @@ VerteilerAbgang.klemmenWahl?: string[];    // Klemmen-Vorlagen von Hand, statt d
 
 ## Open Questions
 
-- Die Breiten von Einspeiseklemmen, Abschlussplatte, Halteplatte, Endwinkel und AITB 4 liest der
-  Generator (Task 67) aus Weidmüllers Datenblättern. Weidmüllers Datenblatt-Server sperrt
-  automatische Abrufe; notfalls lädst du die PDFs einmal von Hand herunter.
+- Klärpunkte aus Task 67: die Breiten der AITB 4 NDT-L-PE, N-L-PE und L-L, der Abschlussplatte
+  AEP ITB 16 BB 2C BL und der Halteplatte APP ITB 4 BB BL fehlen. Beim Endwinkel AEB ITB 2.5/4 BB BL
+  widersprechen sich die Quellen (5,1 oder 6,1 mm). Die AEP ITB 4 BB (3 mm) stammt nur aus dem eShop.

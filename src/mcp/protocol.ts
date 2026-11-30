@@ -202,6 +202,7 @@ export const DEVICE_TYPES_WIRE = [
   "subwoofer", "hdmi-extender", "audio-over-cat-extender", "audio-matrix", "streaming-decoder",
   "streaming-transceiver", "video-transceiver", "avoip-encoder", "avoip-decoder",
   "conferencing-bridge", "digital-signage-player", "power-supply", "fog-machine", "camera-tracker",
+  "terminal-block",
 ] as const;
 
 /** `SpeakerLoadProfile` in src/types.ts. */

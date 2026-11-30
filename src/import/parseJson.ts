@@ -2,7 +2,7 @@ import type { DeviceTemplate, FloorplanSymbolShape, Port } from "../types";
 import { FLOORPLAN_SYMBOL_SHAPES } from "../types";
 import { DEVICE_TYPE_TO_CATEGORY } from "../deviceTypeCategories";
 import { validateTemplate } from "./validate";
-import { verteilerProblem } from "../mcp/templateValidation";
+import { klemmeProblem, verteilerProblem } from "../mcp/templateValidation";
 import { generatePortId, generateTemplateId, type ParseResult, type ParsedTemplate } from "./types";
 
 /** Parse a JSON string into one or more device templates.
@@ -42,6 +42,15 @@ export function parseJsonImport(raw: string): ParseResult {
         validation.errors.push(`verteiler: ${problem}`);
         validation.ok = false;
       } else normalized.verteiler = structuredClone(verteiler) as DeviceTemplate["verteiler"];
+    }
+    // So does a terminal block's width and levels (Aufbauplan), when it would count and place.
+    const klemme = (item as Record<string, unknown>).klemme;
+    if (klemme !== undefined) {
+      const problem = klemmeProblem(klemme);
+      if (problem) {
+        validation.errors.push(`klemme: ${problem}`);
+        validation.ok = false;
+      } else normalized.klemme = structuredClone(klemme) as DeviceTemplate["klemme"];
     }
     templates.push({
       template: normalized as DeviceTemplate,

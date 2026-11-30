@@ -299,10 +299,11 @@ Gebaut im Branch `feat/stromlaufplan`.
 ### Phase 13: verteiler-aufbau (SPEC-verteiler-aufbau.md, Entwurf 29.11.)
 Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist für sich testbar; Task 69 und 70 brauchen 68.
 
-- [ ] Task 67: Weidmüller AITB in die Bibliothek. `DeviceTemplate.klemme` (Breite, Etagen, Querschnitt, Sammelschiene, Art, Pole, Abschlussplatte) mit strenger Prüfung in `templateValidation.ts`, und `tools/weidmuellerBibliothek.ts` erzeugt die Vorlagen und eine Freigabeliste. Abgedeckt sind AITB 2.5/4 (NDT-L-PE, N-L-PE, L-L-PE, L-L), Einspeiseklemmen, Abschlussplatte, Halteplatte, Endwinkel, Sammelschiene, ZQV und DEK.
+- [x] Task 67: Weidmüller AITB in die Bibliothek. `DeviceTemplate.klemme` (Breite, Etagen, Querschnitt, Sammelschiene, Art, Pole, Abschlussplatte) mit strenger Prüfung in `templateValidation.ts`, und `tools/weidmuellerBibliothek.ts` erzeugt die Vorlagen und eine Freigabeliste. Abgedeckt sind AITB 2.5/4 (NDT-L-PE, N-L-PE, L-L-PE, L-L), Einspeiseklemmen, Abschlussplatte, Halteplatte, Endwinkel, Sammelschiene, ZQV und DEK.
   - Akzeptanz: Die Maße stammen aus den Weidmüller-Datenblättern, was fehlt, ist als Klärpunkt markiert. Der JSON-Import behält `klemme`. Vor dem Schreiben nach Odoo zeige ich die Liste und warte auf deine Freigabe.
   - Prüfen: Unit-Tests für Prüfung und Import; Generator-Lauf.
   - Dateien: `types.ts`, `templateValidation.ts`, `parseJson.ts`, `tools/weidmuellerBibliothek.ts`, Test.
+  - Stand 30.11.: 32 Vorlagen (Gerätetyp `terminal-block`, ohne Ports), 7 mit Klärpunkt. `klemme` hat `art` und `serien` statt eines Verweises auf die Abschlussplatte, dazu `bestellNr` und `klaerung`. Claude darf Klemmen ohne Ports anlegen. Die Freigabeliste liegt beim Nutzer; Odoo bleibt bis zur Freigabe unberührt.
 - [ ] Task 68: Klemmen aus den Abgängen (`src/verteiler/klemmenAusAbgaengen.ts`). Regeln:
   - die Regel der Spec: NDT-L-PE, je zwei weitere Phasen L-L, ab 4 mm² AITB 4;
   - je FI-Gruppe eine N-Sammelschiene mit Einspeiseklemme, dazu Einspeiseklemmen der Hauptleitung;
