@@ -1,9 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { useSchematicStore } from "../store";
-import type { DeviceTemplate, VerteilerPage } from "../types";
+import type { VerteilerPage } from "../types";
 import { useT } from "../i18n";
-import { getKnownLibraryTemplates } from "../templateApi";
-import { useBibliothekStand, type VerteilerAuswahl } from "./VerteilerRenderer";
+import { useAlleVorlagen, type VerteilerAuswahl } from "./VerteilerRenderer";
 import { aufbauBerechnen, STANDARD_AUFBAU } from "../verteiler/aufbau";
 import { aufbauBild, aufbauZiel } from "../verteiler/aufbauSvg";
 
@@ -13,18 +12,6 @@ interface Props {
   onAuswahl: (a: VerteilerAuswahl) => void;
   /** The page's zoom: 3 = 100 %. The Aufbauplan is drawn in real millimetres at half of it. */
   zoom: number;
-}
-
-/** The templates the plan draws from: central library and the user's own. */
-export function useAlleVorlagen(): DeviceTemplate[] {
-  const custom = useSchematicStore((s) => s.customTemplates);
-  const stand = useBibliothekStand();
-  return useMemo(
-    () => [...getKnownLibraryTemplates(), ...custom],
-    // `stand` counts up when the central library has loaded.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [custom, stand],
-  );
 }
 
 /**

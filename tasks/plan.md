@@ -341,9 +341,12 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Stand 30.11.: gebaut als `aufbauSvg.ts` und `VerteilerAufbau.tsx`; Klemmenwahl und Platz von Hand
     in `VerteilerProperties.tsx`. Schienenlage `klemme.schieneMm` je Bauform aus der Seitenansicht
     gemessen (`SCHIENE_MM` in `tools/weidmuellerTeile.ts`). 8 Unit-Tests, 1 E2E-Test.
-- [ ] Task 71: PDF und Stückliste. Aufbaublätter mit Schriftfeld kommen hinter die Stromlaufplan-Blätter, dazu ein Blatt Stückliste mit Artikelnummer, Typ, Menge und Odoo-Artikel, wo verknüpft.
+- [x] Task 71: PDF und Stückliste. Aufbaublätter mit Schriftfeld kommen hinter die Stromlaufplan-Blätter, dazu ein Blatt Stückliste mit Artikelnummer, Typ, Menge und Odoo-Artikel, wo verknüpft.
   - Prüfen: PDF-Test.
   - Dateien: `verteilerPdf.ts`, `blaetter.ts`, Test.
+  - Stand 30.11.: gebaut in `aufbauBlaetter.ts`; Aufbauplan als Grundformen (`aufbauSvg.ts`), die SVG
+    und jsPDF gleich zeichnen. Folgeblätter nur mit eingerichtetem Gehäuse; „Blatt x / n“ zählt sie
+    auch am Bildschirm mit. 8 Unit-Tests, E2E zählt die PDF-Seiten vor und nach dem Einrichten.
 - [ ] Task 72: Handbuch „Aufbauplan“ (de/en), Capability-Map, E2E.
 
 ### Checkpoint N1 (Zwischenstand nach Task 68, kein Push)

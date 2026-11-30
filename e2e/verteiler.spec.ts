@@ -87,6 +87,14 @@ test("the Prüfstein draws as one band and every element can be selected", async
   expect((pdf.match(/\/Type \/Page[^s]/g) ?? []).length).toBeGreaterThanOrEqual(9);
 });
 
+/** Pages of the PDF the PDF button downloads (with Inter embedded, texts are glyph ids). */
+async function pdfSeiten(page: import("@playwright/test").Page): Promise<number> {
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PDF", exact: true }).click()]);
+  const { readFileSync } = await import("node:fs");
+  const pdf = readFileSync((await download.path())!).toString("latin1");
+  return (pdf.match(/\/Type \/Page[^s]/g) ?? []).length;
+}
+
 test("enclosure and rails: set up, lengthen a rail, see what is taken and free", async ({ page }) => {
   await page.evaluate(async () => {
     const { useSchematicStore } = await import("/src/store.ts");
@@ -95,6 +103,7 @@ test("enclosure and rails: set up, lengthen a rail, see what is taken and free",
     const others = useSchematicStore.getState().pages.filter((p) => p.id !== id);
     useSchematicStore.setState({ pages: [...others, { ...verteilerBeispiel(), id, label: "UV Beispiel" }], activePage: id });
   });
+  const ohneAufbau = await pdfSeiten(page);
   const aufbau = page.getByTestId("verteiler-aufbau");
   await aufbau.getByRole("button", { name: /^(Set up enclosure|Gehäuse einrichten)$/ }).click();
   for (const n of [1, 2, 3, 4]) await expect(aufbau.getByTestId(`aufbau-reihe-${n}`)).toBeVisible();
@@ -116,6 +125,9 @@ test("enclosure and rails: set up, lengthen a rail, see what is taken and free",
   await breite.fill("3");
   await breite.press("Enter");
   await expect(breite).toHaveValue("3");
+
+  // With the enclosure set up, the PDF goes on with the Aufbauplan and the Stückliste.
+  expect(await pdfSeiten(page)).toBeGreaterThanOrEqual(ohneAufbau + 2);
 });
 
 test("the Aufbauplan: devices and strips on the rails, a device dragged to the next rail, terminals by hand", async ({ page }) => {

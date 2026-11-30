@@ -11,6 +11,8 @@
 import { jsPDF } from "jspdf";
 import type { DeviceTemplate, VerteilerPage } from "./types";
 import { verteilerBlaetter, type BlattInfo } from "./verteiler/blaetter";
+import { folgeBlaetter, folgeBlattZahl } from "./verteiler/aufbauBlaetter";
+import type { AufbauForm } from "./verteiler/aufbauSvg";
 import { ANSICHT_KLEMME_MIN, layoutVerteiler, SCALE, type LAnsicht, type VerteilerBand } from "./verteiler/layout";
 import { schaltzeichen, type SchaltzeichenShape } from "./verteiler/schaltzeichen";
 import { LEITER_STIL } from "./verteiler/svg";
@@ -23,6 +25,11 @@ export interface VerteilerPdfOptionen {
   klaerpunkte?: boolean;
   /** Embed Inter (needs the font files over the network). Default on; Helvetica otherwise. */
   schrift?: boolean;
+  /** All templates (central library and own): with an enclosure set up, the Aufbauplan and
+   *  the Stückliste follow the plan's sheets. */
+  vorlagen?: readonly DeviceTemplate[];
+  /** The Odoo product a template is linked to, for the Stückliste. */
+  odooArtikel?: (vorlageId: string) => string | undefined;
 }
 
 const PT_PER_MM = 1 / 0.3528;
@@ -190,9 +197,41 @@ export function zeichneBand(doc: jsPDF, band: VerteilerBand, opts: { klaerpunkte
   doc.setLineDashPattern([], 0);
 }
 
+/** The Aufbauplan's shapes (aufbauSvg.ts), already in sheet millimetres. */
+export function zeichneFormen(doc: jsPDF, formen: AufbauForm[], family: string) {
+  for (const f of formen) {
+    switch (f.t) {
+      case "rect": {
+        stift(doc, { farbe: f.stroke ?? "#000000", breite: f.sw ?? 0.2, strich: f.dash });
+        if (f.fill) doc.setFillColor(f.fill);
+        const style = f.fill && f.stroke ? "FD" : f.fill ? "F" : "S";
+        if (f.fill || f.stroke) doc.rect(f.x, f.y, f.w, f.h, style);
+        break;
+      }
+      case "line":
+        stift(doc, { farbe: f.stroke, breite: f.sw, strich: f.dash });
+        doc.line(f.x1, f.y1, f.x2, f.y2);
+        break;
+      case "text":
+        text(doc, { x: f.x, y: f.y, text: f.text, size: f.size, anchor: f.anchor ?? "start", rot: f.rot, bold: f.bold, color: f.color }, family);
+        break;
+      case "ansicht":
+        ansicht(doc, { x: f.x, y: f.y, m: f.m ?? 1, ansicht: f.a } as LAnsicht, family);
+        break;
+      case "g":
+        zeichneFormen(doc, f.kinder, family);
+        break;
+    }
+  }
+  doc.setLineDashPattern([], 0);
+}
+
 /** The whole Verteilerdokumentation as a jsPDF document, a page per sheet. */
 export async function verteilerPdfDoc(page: VerteilerPage, opts: VerteilerPdfOptionen): Promise<jsPDF> {
-  const blaetter = verteilerBlaetter(page, opts.info, layoutVerteiler(page, { vorlage: opts.vorlage }));
+  const folge = opts.vorlagen ? { vorlagen: opts.vorlagen, odooArtikel: opts.odooArtikel } : undefined;
+  const nachher = folge ? folgeBlattZahl(page, folge) : 0;
+  const blaetter = verteilerBlaetter(page, opts.info, layoutVerteiler(page, { vorlage: opts.vorlage }), nachher);
+  const anhang = folge && nachher ? folgeBlaetter(page, opts.info, blaetter.length + 1, blaetter[0].gesamt, folge) : [];
   const first = blaetter[0];
   const orient = (w: number, h: number) => (w >= h ? "landscape" : "portrait");
   const doc = new jsPDF({ unit: "mm", format: [first.breite, first.hoehe], orientation: orient(first.breite, first.hoehe) });
@@ -210,6 +249,11 @@ export async function verteilerPdfDoc(page: VerteilerPage, opts: VerteilerPdfOpt
     if (i > 0) doc.addPage([b.breite, b.hoehe], orient(b.breite, b.hoehe));
     zeichneBand(doc, b.inhalt, { klaerpunkte: !!opts.klaerpunkte, family });
   });
+  for (const b of anhang) {
+    doc.addPage([b.breite, b.hoehe], orient(b.breite, b.hoehe));
+    zeichneBand(doc, b.rahmen, { klaerpunkte: !!opts.klaerpunkte, family });
+    zeichneFormen(doc, b.formen, family);
+  }
   return doc;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useBibliothekStand, useBlattInfo, useVorlagen } from "./VerteilerRenderer";
+import { useAlleVorlagen, useBibliothekStand, useBlattInfo, useVorlagen } from "./VerteilerRenderer";
 import { getKnownLibraryTemplates } from "../templateApi";
 import { useSchematicStore } from "../store";
 import type {
@@ -32,7 +32,7 @@ import { REVISIONEN_DECKBLATT } from "../verteiler/blaetter";
 import { nextRevisionIndex } from "../floorplan";
 import { aufbauBerechnen, reiheEntfernen, STANDARD_AUFBAU, TE_MM, teAusTabelle } from "../verteiler/aufbau";
 import { klemmenAusAbgaengen, type KlemmenErgebnis } from "../verteiler/klemmenAusAbgaengen";
-import { useAlleVorlagen } from "./VerteilerAufbau";
+
 
 interface Props {
   page: VerteilerPage;

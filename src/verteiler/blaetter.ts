@@ -286,7 +286,22 @@ function revisionsTabelle(inhalt: VerteilerBand, page: VerteilerPage, x1: number
   rows.forEach((r, i) => zeile(top + (i + 1) * rh, [r.index, datumText(r.date), r.description, r.author ?? "", r.checkedBy ?? ""], false));
 }
 
-export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: VerteilerBand = layoutVerteiler(page)): VerteilerBlatt[] {
+/** A sheet's frame, column grid and title block alone, for the sheets that follow the plan
+ *  (Aufbauplan, Stückliste — aufbauBlaetter.ts). */
+export function rahmenBand(page: VerteilerPage, info: BlattInfo, nr: number, gesamt: number): VerteilerBand {
+  const { w, h } = blattMasse(page);
+  const inhalt = leer({ breite: w, hoehe: h } as VerteilerBand);
+  inhalt.breite = w;
+  inhalt.hoehe = h;
+  rahmen(inhalt, w, h, page, info, nr, gesamt, true);
+  return inhalt;
+}
+
+/**
+ * The plan's sheets. `folge` counts the sheets that come after them in the same document
+ * (Aufbauplan and Stückliste), so "Blatt x / n" counts the whole document.
+ */
+export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: VerteilerBand = layoutVerteiler(page), folge = 0): VerteilerBlatt[] {
   const { w, h } = blattMasse(page);
   const ix1 = RAND.links + VERWEIS_RAUM;
   const ix2 = w - RAND.rechts - VERWEIS_RAUM;
@@ -294,7 +309,7 @@ export function verteilerBlaetter(page: VerteilerPage, info: BlattInfo, band: Ve
   const starts = schnitte(band, page, nutzbar);
   const ranges = starts.map((s, i) => ({ von: s, bis: i + 1 < starts.length ? starts[i + 1] : Math.max(band.breite, s + 1) }));
   const erste = page.deckblatt ? 2 : 1;
-  const gesamt = ranges.length + (page.deckblatt ? 1 : 0);
+  const gesamt = ranges.length + (page.deckblatt ? 1 : 0) + folge;
   const blattNr = (i: number) => i + erste;
   const blattVon = (x: number) => {
     const i = ranges.findIndex((r) => x >= r.von - 1e-6 && x < r.bis - 1e-6);

@@ -3,7 +3,7 @@ import { useSchematicStore } from "../store";
 import type { VerteilerPage as VerteilerPageType } from "../types";
 import { useT } from "../i18n";
 import VerteilerSidebar from "./VerteilerSidebar";
-import VerteilerRenderer, { useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
+import VerteilerRenderer, { useAlleVorlagen, useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
 import { exportVerteilerPdf } from "../verteilerPdf";
 import VerteilerProperties from "./VerteilerProperties";
 import VerteilerAufbau from "./VerteilerAufbau";
@@ -27,6 +27,8 @@ export default function VerteilerPage() {
   const [plan, setPlan] = useState<"stromlauf" | "aufbau">("stromlauf");
   const info = useBlattInfo();
   const vorlage = useVorlagen();
+  const vorlagen = useAlleVorlagen();
+  const libraryMeta = useSchematicStore((s) => s.libraryMeta);
   const addToast = useSchematicStore((s) => s.addToast);
   const setSelected = (id: string | null) => setAuswahl({ elementId: id, notizId: null });
 
@@ -96,7 +98,7 @@ export default function VerteilerPage() {
           onClick={async () => {
             setExportiert(true);
             try {
-              await exportVerteilerPdf(page, { info, vorlage, klaerpunkte: mitKlaerung });
+              await exportVerteilerPdf(page, { info, vorlage, klaerpunkte: mitKlaerung, vorlagen, odooArtikel: (id) => libraryMeta[id]?.productName ?? undefined });
             } catch (e) {
               addToast(`${t("PDF export failed:")} ${e instanceof Error ? e.message : String(e)}`, "error");
             } finally {

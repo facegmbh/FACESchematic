@@ -35,9 +35,14 @@ Erfolg heißt:
 - **Prüfung:** Ist eine Reihe zu voll, eine Leiste länger als ihr Platz oder die freie Fläche
   kleiner als die Reserve des Verteilers, zeigt die Prüfung das wie im Verteilerplan an.
 - **PDF:** wie der Verteilerplan, mit eigenen Blättern im selben Dokument hinter den
-  Stromlaufplan-Blättern und demselben Schriftfeld.
+  Stromlaufplan-Blättern und demselben Schriftfeld (Task 71). Maßstab: der kleinste aus 1:1, 1:1,5,
+  1:2, 1:2,5, 1:3, 1:4, 1:5, 1:7,5, 1:10, bei dem die breiteste Reihe aufs Blatt passt; eine Reihe
+  wird nie geteilt. Die Blätter kommen nur, wenn das Gehäuse eingerichtet ist; ein nie gewählter
+  Vorschlag gehört nicht in einen übergebenen Plan. „Blatt x / n“ zählt sie überall mit.
 - **Stückliste:** Weidmüller-Artikelnummer, Typ und Menge je Teil. Ist der Artikel in Odoo
-  verknüpft, steht er mit seinem Odoo-Namen da.
+  verknüpft, steht er mit seinem Odoo-Namen da. Spalten: Pos., Menge, Packungen × VPE, Typ,
+  Bezeichnung, Hersteller, Best.-Nr., Odoo-Artikel; darunter Zuschnitt der Sammelschiene, offene
+  Breiten und die enthaltene Reserve.
 
 ## Klemmen aus den Abgängen
 
