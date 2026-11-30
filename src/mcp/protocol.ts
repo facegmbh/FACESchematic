@@ -474,9 +474,10 @@ export interface FloorplanPageRef {
 export const FLOORPLAN_LABEL_POSITIONS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
 
 export interface CreateFloorplanParams {
-  /** "loudspeaker" numbers symbols per amplifier line (4.1, 4.2 …) and applies the
-   *  Beschallungsplan presets (German legend/drawing block headings); default "generic". */
-  kind?: "generic" | "loudspeaker";
+  /** Optional heading preset — a plan has no fixed type (SPEC-plan-gewerke.md).
+   *  "loudspeaker": Beschallungsplan headings, every group numbers per amplifier line.
+   *  "wifi": Wi-Fi headings, heatmap on. Default "generic". */
+  kind?: "generic" | "loudspeaker" | "wifi";
   /** Tab name and default drawing title, e.g. "Ground floor". Default "Floorplan N". */
   label?: string;
   /** Paper id as in the editor ("iso-a1", "iso-a0", "iso-a3", "letter", …). Default "iso-a1". */
@@ -487,9 +488,9 @@ export interface CreateFloorplanParams {
 }
 
 export interface UpdateFloorplanParams extends FloorplanPageRef {
-  /** Switching the kind resets legend title, notes heading, revision headers and field labels to the preset. */
-  kind?: "generic" | "loudspeaker";
-  /** Label template: {{line}}, {{n}}, {{group}}, {{device}}. Empty string → the kind's default. */
+  /** Apply a heading preset (see CreateFloorplanParams.kind); headings a person typed stay. */
+  kind?: "generic" | "loudspeaker" | "wifi";
+  /** Label template: {{line}}, {{n}}, {{group}}, {{device}}. Empty string → "{{line}}.{{n}}". */
   labelTemplate?: string;
   label?: string;
   paperId?: string;
@@ -507,8 +508,11 @@ export interface FloorplanGroupSpec {
   shape?: string;
   /** Legend sub-line, e.g. "Bose DM6SE black | cable 2×2.5 mm²". */
   description?: string;
-  /** Seed for auto-numbering: "1.1" numbers 1.1, 1.2 …; "SB." numbers SB.1, SB.2 … */
+  /** Seed for auto-numbering: "1.1" numbers 1.1, 1.2 …; "SB." numbers SB.1, SB.2 …; "AP" numbers AP1, AP2 … */
   labelPrefix?: string;
+  /** "line": per amplifier line (4.1, 4.2 …); "sequence": on from the group's last number.
+   *  Default from the template: speakers "line", access points "sequence" with prefix "AP". */
+  numbering?: "sequence" | "line";
   /** Device template this group stands for; devices of that template land in it. */
   templateId?: string;
   /** Caption next to the group's product image in the legend, e.g. "DM6SE". */

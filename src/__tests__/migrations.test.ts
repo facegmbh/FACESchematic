@@ -215,3 +215,54 @@ describe("custom types survive migration (upstream v44)", () => {
     expect("customTypes" in out).toBe(false);
   });
 });
+
+describe("v49→v50: a floorplan has no kind any more (SPEC-plan-gewerke.md)", () => {
+  const legend = { positionMm: { x: 0, y: 0 }, widthMm: 100, notes: [] };
+  const fp = (over: Record<string, unknown>) => ({
+    id: "floorplan-1", type: "floorplan", groups: [{ id: "g1", label: "LS" }], symbols: [], legend, ...over,
+  });
+  const run = (page: Record<string, unknown>) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw migrated page
+    (migrateSchematic({ version: 49, nodes: [], edges: [], pages: [page] }) as any).pages[0];
+
+  it("keeps a loudspeaker plan numbering per line, under its own heading", () => {
+    const out = run(fp({ kind: "loudspeaker", symbols: [{ id: "s1", groupId: "g1", lineNo: "4", label: "4.1" }] }));
+    expect(out.kind).toBeUndefined();
+    expect(out.groups[0].numbering).toBe("line");
+    expect(out.legend.title).toMatch(/SOUND SYSTEM|BESCHALLUNG/);
+    // Its line table printed before and still does — no switch needed.
+    expect(out.legend.showLines).toBeUndefined();
+    expect(out.labelTemplate).toBeUndefined();
+    expect(out.symbols[0].label).toBe("4.1");
+  });
+
+  it("keeps a Wi-Fi plan's heading and colour key", () => {
+    const out = run(fp({ kind: "wifi", heatmap: { visible: true } }));
+    expect(out.kind).toBeUndefined();
+    expect(out.legend.title).toMatch(/WI-FI|WLAN/);
+    expect(out.legend.showRssiScale).toBeUndefined(); // the new default shows it with the heatmap on
+    expect(out.groups[0].numbering).toBeUndefined();
+  });
+
+  it("keeps a heading someone typed", () => {
+    const out = run(fp({ kind: "loudspeaker", legend: { ...legend, title: "Schallplan Erdgeschoss" } }));
+    expect(out.legend.title).toBe("Schallplan Erdgeschoss");
+  });
+
+  it("does not add a line table or a colour key to a plan that never printed one", () => {
+    const out = run(fp({ heatmap: { visible: true }, lines: [{ lineNo: "1" }], symbols: [{ id: "s1", groupId: "g1", lineNo: "1", label: "1" }] }));
+    expect(out.legend.showLines).toBe(false);
+    expect(out.legend.showRssiScale).toBe(false);
+    // A symbol with a line kept the old plain template.
+    expect(out.labelTemplate).toBe("{{n}}");
+    expect(out.legend.title).toBeUndefined();
+  });
+
+  it("leaves a plain plan as it was, apart from the kind", () => {
+    const out = run(fp({ kind: "generic" }));
+    expect(out.kind).toBeUndefined();
+    expect(out.legend).toEqual(legend);
+    expect(out.labelTemplate).toBeUndefined();
+    expect(out.groups[0].numbering).toBeUndefined();
+  });
+});

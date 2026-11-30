@@ -194,6 +194,7 @@ import {
   labelPlacementFor,
   formatSymbolLabel,
   effectiveLabelTemplate,
+  numberingForDevice,
   nextDrawingFieldId,
   nextRevisionIndex,
   paperMmToRealMm,
@@ -509,8 +510,8 @@ function validateOrientation(o: unknown): "landscape" | "portrait" {
   return o;
 }
 
-function validateKind(k: unknown): "generic" | "loudspeaker" {
-  if (k !== "generic" && k !== "loudspeaker") throw new CommandError('kind must be "generic" or "loudspeaker".');
+function validateKind(k: unknown): "generic" | "loudspeaker" | "wifi" {
+  if (k !== "generic" && k !== "loudspeaker" && k !== "wifi") throw new CommandError('kind must be "generic", "loudspeaker" or "wifi".');
   return k;
 }
 
@@ -539,6 +540,10 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omi
   if (spec.shape !== undefined) patch.shape = validateShape(spec.shape);
   if (spec.description !== undefined) patch.description = String(spec.description);
   if (spec.labelPrefix !== undefined) patch.labelPrefix = String(spec.labelPrefix) || undefined;
+  if (spec.numbering !== undefined) {
+    if (spec.numbering !== "line" && spec.numbering !== "sequence") throw new CommandError('numbering must be "sequence" or "line".');
+    patch.numbering = spec.numbering === "line" ? "line" : undefined;
+  }
   if (spec.templateId !== undefined) patch.templateId = String(spec.templateId) || undefined;
   if (spec.imageCaption !== undefined) patch.imageCaption = String(spec.imageCaption) || undefined;
   if (spec.glyph !== undefined) patch.glyph = String(spec.glyph).trim().slice(0, 2) || undefined;
@@ -639,7 +644,6 @@ function floorplanSummary(page: FloorplanPage) {
     orientation: page.orientation,
     scale: `1:${page.scaleDenominator}`,
     scaleDenominator: page.scaleDenominator,
-    kind: page.kind ?? "generic",
     labelTemplate: effectiveLabelTemplate(page),
     /** Real-world extent the drawing area covers at this scale, in metres. */
     coversM: {
@@ -651,7 +655,7 @@ function floorplanSummary(page: FloorplanPage) {
       : { present: false },
     groups: page.groups.map((g) => ({
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,
-      labelPrefix: g.labelPrefix, templateId: g.templateId, hiddenInLegend: g.hiddenInLegend ?? false,
+      labelPrefix: g.labelPrefix, numbering: g.numbering ?? "sequence", templateId: g.templateId, hiddenInLegend: g.hiddenInLegend ?? false,
       imageUrl: g.imageUrl, hasUploadedImage: Boolean(g.imageSrc), imageCaption: g.imageCaption, glyph: g.glyph,
       hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), tintSymbol: g.tintSymbol ?? false,
       rotationDeg: g.rotationDeg, hidden: g.hidden ?? false,
@@ -1964,7 +1968,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const { pageId, label, paperId, orientation, scaleDenominator, kind, labelTemplate } = (params ?? {}) as unknown as UpdateFloorplanParams;
     const page = requireFloorplan(pageId);
     if (label !== undefined) st().renameFloorplanPage(page.id, requireText(label, "label"));
-    if (kind !== undefined && validateKind(kind) !== (page.kind ?? "generic")) st().setFloorplanKind(page.id, kind);
+    if (kind !== undefined) st().applyFloorplanPreset(page.id, validateKind(kind));
     if (labelTemplate !== undefined) st().updateFloorplanPage(page.id, { labelTemplate: String(labelTemplate).trim() || undefined });
     if (paperId !== undefined || orientation !== undefined) {
       const live = requireFloorplan(page.id);
@@ -1994,6 +1998,11 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (template) {
       if (patch.description === undefined) patch.description = legendDescriptionFor(template);
       if (patch.imageCaption === undefined && template.modelNumber) patch.imageCaption = template.modelNumber;
+      // Numbering follows the model, as when a device is dropped in the editor: speakers per
+      // amplifier line, access points AP1, AP2 … — unless the caller said otherwise.
+      if (p.numbering === undefined && p.labelPrefix === undefined) {
+        Object.assign(patch, numberingForDevice({ deviceType: template.deviceType, hasSpeakerLoad: Boolean(template.speakerLoad), hasWifi: Boolean(template.wifi) }));
+      }
       // The model's standing symbol, unless the caller chose shape/color/glyph explicitly.
       const symbol = planSymbolFor({ ...template, templateId: template.id });
       if (patch.shape === undefined) patch.shape = symbol.shape;

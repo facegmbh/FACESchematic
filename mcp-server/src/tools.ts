@@ -474,7 +474,7 @@ export const TOOLS: ToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
-        kind: { type: "string", enum: ["generic", "loudspeaker"], description: "\"loudspeaker\" numbers symbols per amplifier line (4.1, 4.2 …) and applies the Beschallungsplan presets (German legend and drawing block headings). Default generic." },
+        kind: { type: "string", enum: ["generic", "loudspeaker", "wifi"], description: "Optional heading preset. A plan has no fixed type: speakers, access points, cameras … can share one plan, each group with its own numbering. \"loudspeaker\" writes the Beschallungsplan headings and makes the groups number per amplifier line; \"wifi\" writes the Wi-Fi headings and switches the heatmap on. Default generic." },
         label: { type: "string", description: "Tab name and default drawing title, e.g. \"Erdgeschoss\" / \"Ground floor\"." },
         paperId: { type: "string", description: "Paper id: iso-a0, iso-a1 (default), iso-a2, iso-a3, iso-a4, letter, tabloid, ansi-c … arch-e." },
         orientation: { type: "string", enum: ["landscape", "portrait"], description: "Default landscape." },
@@ -491,8 +491,8 @@ export const TOOLS: ToolDef[] = [
       properties: {
         pageId: { type: "string", description: "Floorplan page id from list_floorplans." },
         label: { type: "string" },
-        kind: { type: "string", enum: ["generic", "loudspeaker"], description: "Switching resets legend title, notes heading, revision headers and drawing block field labels to the type's preset." },
-        labelTemplate: { type: "string", description: "How symbol labels are composed: {{line}}, {{n}}, {{group}}, {{device}}. Empty string restores the type's default ({{line}}.{{n}} on loudspeaker plans)." },
+        kind: { type: "string", enum: ["generic", "loudspeaker", "wifi"], description: "Apply a heading preset: legend title, notes heading, revision headers and drawing block field labels (headings a person typed stay). \"loudspeaker\" also makes every group number per amplifier line; \"wifi\" switches the heatmap on. The plan keeps no type." },
+        labelTemplate: { type: "string", description: "How symbol labels are composed: {{line}}, {{n}}, {{group}}, {{device}}. Empty string restores the default {{line}}.{{n}} (a symbol without a line is just its number)." },
         paperId: { type: "string" },
         orientation: { type: "string", enum: ["landscape", "portrait"] },
         scaleDenominator: { type: "number", description: "50 means 1:50." },
@@ -513,7 +513,8 @@ export const TOOLS: ToolDef[] = [
         color: { type: "string", description: "#rrggbb. Omit to take the next palette color." },
         shape: { type: "string", enum: ["circle", "square", "triangle", "diamond", "projector", "rack", "display", "camera"], description: "Default circle. projector / rack / display / camera are top-view pictograms." },
         description: { type: "string", description: "Legend sub-line: model, finish, cable spec." },
-        labelPrefix: { type: "string", description: "Numbering seed: \"1.1\" → 1.1, 1.2 …; \"SB.\" → SB.1, SB.2 …" },
+        labelPrefix: { type: "string", description: "Numbering seed: \"1.1\" → 1.1, 1.2 …; \"SB.\" → SB.1, SB.2 …; \"AP\" → AP1, AP2 …" },
+        numbering: { type: "string", enum: ["sequence", "line"], description: "How new symbols of the group are numbered: \"line\" per amplifier line (4.1, 4.2 …; a speaker wired to an amplifier channel takes its line by itself), \"sequence\" on from the group's last number. Default from the template: speakers \"line\", access points \"sequence\" with prefix AP, everything else \"sequence\"." },
         templateId: { type: "string", description: "Device template this group stands for (from search_templates / get_device). The template brings its legend line — manufacturer, model and the fixed install cable written on it — its product image and its standing install note (appended to the legend's notes), unless you pass description/imageUrl yourself." },
         imageCaption: { type: "string", description: "Caption for the group's product image in the legend, e.g. \"DM6SE\" (defaults to the template's model number)." },
         imageUrl: { type: "string", description: "https URL of the product shot for the legend. Defaults to the template's image when templateId is given." },
@@ -545,6 +546,7 @@ export const TOOLS: ToolDef[] = [
         shape: { type: "string", enum: ["circle", "square", "triangle", "diamond", "projector", "rack", "display", "camera"] },
         description: { type: "string" },
         labelPrefix: { type: "string" },
+        numbering: { type: "string", enum: ["sequence", "line"], description: "\"line\": per amplifier line (4.1, 4.2 …); \"sequence\": on from the group's last number. Symbols already placed keep their labels." },
         templateId: { type: "string" },
         imageCaption: { type: "string" },
         imageUrl: { type: "string", description: "https URL of the product shot; empty string removes it." },

@@ -40,7 +40,7 @@ import type { FloorplanSymbolShape,
   DetectionSpec,
   TitleBlock,
 } from "./types";
-import { DEFAULT_FLOORPLAN_SCALE, DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM, DORI_PX_PER_M, RSSI_STEPS, WALL_AP_APERTURE_DEG } from "./types";
+import { DEFAULT_FLOORPLAN_SCALE, DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM, DEFAULT_HEATMAP, DORI_PX_PER_M, RSSI_STEPS, WALL_AP_APERTURE_DEG } from "./types";
 import { VIEWING_KEY_LIMIT_AT, viewingKeyColors, viewingLacksResolution } from "./projectionViewing";
 import { visibleProjections } from "./projection";
 import { CONTRAST_BAND_COLORS, contrastApplication, formatContrast, pictureContrast, rateContrast, type ContrastApplication, type ContrastBand } from "./projectionContrast";
@@ -711,14 +711,14 @@ export const LEGEND_RSSI_ROW_MM = 4.2;
 export const LEGEND_RSSI_SWATCH_SHARE = 0.16;
 export const DEFAULT_RSSI_SCALE_TITLE = "SIGNALSTÄRKE";
 
-/** Does this plan print the Wi-Fi colour key? Explicit setting first, else a coverage
- *  plan with its heatmap switched on. */
+/** Does this plan print the Wi-Fi colour key? Explicit setting first, else whenever the
+ *  heatmap is switched on. */
 export function legendShowsRssiScale(
-  page: Pick<FloorplanPage, "legend" | "kind" | "heatmap" | "hidePlanning">,
+  page: Pick<FloorplanPage, "legend" | "heatmap" | "hidePlanning">,
 ): boolean {
   if (page.hidePlanning) return false;
   if (page.legend.showRssiScale !== undefined) return page.legend.showRssiScale;
-  return page.kind === "wifi" && Boolean(page.heatmap?.visible);
+  return Boolean(page.heatmap?.visible);
 }
 
 /** Coverage areas are off: switched off on their own, or with everything else that only
@@ -833,7 +833,7 @@ export function pictureContrastRows(
 /** The colour keys this plan's legend carries, in the order they are printed. The screen,
  *  the PDF and the legend's height all read this one list. */
 export function legendColorKeys(
-  page: Pick<FloorplanPage, "legend" | "kind" | "heatmap" | "projections" | "symbols" | "groups" | "scaleDenominator" | "hidePlanning">,
+  page: Pick<FloorplanPage, "legend" | "heatmap" | "projections" | "symbols" | "groups" | "scaleDenominator" | "hidePlanning">,
   locale: Locale = getLocale(),
 ): LegendColorKey[] {
   const keys: LegendColorKey[] = [];
@@ -2392,9 +2392,9 @@ export function floorplanKindPreset(kind: FloorplanKind | undefined, locale: Loc
  *  A stored heading that is one of these was never typed by a person, so it may follow the
  *  interface language instead of being frozen in the one it was created in. */
 const OWN_LEGEND_HEADINGS: ReadonlySet<string> = new Set(
-  [PRESETS_EN, PRESETS_DE].flatMap((table) =>
-    Object.values(table).flatMap((p) => [p.legendTitle, p.legendNotesTitle, p.legendLinesTitle]),
-  ),
+  // Only the plain defaults: a plan has no kind any more, so a sound-system or Wi-Fi
+  // heading on a page is one the migration or Claude wrote on purpose, and it stays.
+  [PRESETS_EN.generic, PRESETS_DE.generic].flatMap((p) => [p.legendTitle, p.legendNotesTitle, p.legendLinesTitle]),
 );
 
 /** True when this heading is one of ours rather than something a person typed. */
@@ -2402,31 +2402,122 @@ export function isOwnLegendHeading(text: string | undefined): boolean {
   return text !== undefined && OWN_LEGEND_HEADINGS.has(text.trim());
 }
 
-/** The legend's headline: what the user typed, else the plan kind's default in the
- *  interface language. */
-export function legendTitleOf(page: Pick<FloorplanPage, "kind" | "legend">, locale?: Locale): string {
+/** The legend's headline: what the user typed, else the default in the interface
+ *  language. */
+export function legendTitleOf(page: Pick<FloorplanPage, "legend">, locale?: Locale): string {
   const stored = page.legend.title?.trim();
   if (stored && !isOwnLegendHeading(stored)) return stored;
-  return floorplanKindPreset(page.kind, locale).legendTitle;
+  return floorplanKindPreset("generic", locale).legendTitle;
 }
 
 /** The heading over the legend's installation notes, same rule. */
-export function legendNotesTitleOf(page: Pick<FloorplanPage, "kind" | "legend">, locale?: Locale): string {
+export function legendNotesTitleOf(page: Pick<FloorplanPage, "legend">, locale?: Locale): string {
   const stored = page.legend.notesTitle?.trim();
   if (stored && !isOwnLegendHeading(stored)) return stored;
-  return floorplanKindPreset(page.kind, locale).legendNotesTitle;
+  return floorplanKindPreset("generic", locale).legendNotesTitle;
 }
 
 /** The heading over the legend's line table, same rule. */
-export function legendLinesTitleOf(page: Pick<FloorplanPage, "kind" | "legend">, locale?: Locale): string {
+export function legendLinesTitleOf(page: Pick<FloorplanPage, "legend">, locale?: Locale): string {
   const stored = page.legend.linesTitle?.trim();
   if (stored && !isOwnLegendHeading(stored)) return stored;
-  return floorplanKindPreset(page.kind, locale).legendLinesTitle;
+  return floorplanKindPreset("generic", locale).legendLinesTitle;
 }
 
-/** The label template a page numbers with, falling back to its kind's preset. */
-export function effectiveLabelTemplate(page: Pick<FloorplanPage, "kind" | "labelTemplate">): string {
-  return page.labelTemplate?.trim() || FLOORPLAN_KIND_PRESETS[page.kind ?? "generic"].labelTemplate;
+/** Every heading any preset ever wrote, in every language — what counts as written by the
+ *  app rather than typed, when a preset is laid over a page. */
+const PRESET_HEADINGS: ReadonlySet<string> = new Set(
+  [PRESETS_EN, PRESETS_DE].flatMap((table) =>
+    Object.values(table).flatMap((p) => [p.legendTitle, p.legendNotesTitle, p.legendLinesTitle]),
+  ),
+);
+
+/** True when this heading was written by a preset of any former plan kind, in any language. */
+export function isPresetHeading(text: string | undefined): boolean {
+  return text !== undefined && PRESET_HEADINGS.has(text.trim());
+}
+
+export interface KindPresetOptions {
+  locale?: Locale;
+  /** Also set the drawing block's subtitle, field labels and revision headers. */
+  drawingBlock?: boolean;
+  /** A Wi-Fi preset switches the heatmap on. */
+  switchHeatmapOn?: boolean;
+}
+
+/**
+ * Lay what a former plan kind stood for over a page that no longer has one
+ * (SPEC-plan-gewerke.md). Used for Claude's create/update_floorplan({ kind }).
+ *
+ * - Legend headings the app wrote are replaced with the kind's, in the given language, and
+ *   stored as text: they stay when the interface language changes. Headings a person typed
+ *   stay. "generic" hands them back to the plain defaults.
+ * - "loudspeaker": every group numbers per amplifier line.
+ * - "wifi": the heatmap goes on (when asked) with its colour key titled.
+ */
+export function applyKindPreset(page: FloorplanPage, kind: FloorplanKind, opts: KindPresetOptions = {}): FloorplanPage {
+  const preset = floorplanKindPreset(kind, opts.locale);
+  const heading = (stored: string | undefined, text: string): string | undefined => {
+    const appWritten = stored === undefined || PRESET_HEADINGS.has(stored.trim());
+    if (!appWritten) return stored;
+    return kind === "generic" ? undefined : text;
+  };
+  let next: FloorplanPage = {
+    ...page,
+    legend: {
+      ...page.legend,
+      title: heading(page.legend.title, preset.legendTitle),
+      notesTitle: heading(page.legend.notesTitle, preset.legendNotesTitle),
+      linesTitle: heading(page.legend.linesTitle, preset.legendLinesTitle),
+    },
+  };
+  if (kind === "loudspeaker") {
+    next = { ...next, groups: next.groups.map((g) => ({ ...g, numbering: "line" as const })) };
+  }
+  if (kind === "wifi" && opts.switchHeatmapOn) {
+    next = {
+      ...next,
+      heatmap: { ...DEFAULT_HEATMAP, ...(next.heatmap ?? {}), visible: true },
+      legend: { ...next.legend, rssiScaleTitle: next.legend.rssiScaleTitle ?? DEFAULT_RSSI_SCALE_TITLE },
+    };
+  }
+  if (opts.drawingBlock) {
+    next = {
+      ...next,
+      drawingBlock: {
+        ...next.drawingBlock,
+        revisionHeaders: [...preset.revisionHeaders] as FloorplanDrawingBlock["revisionHeaders"],
+        subtitle: preset.drawingSubtitle,
+        // Field labels are matched by position to the default field set; extra fields keep theirs.
+        fields: next.drawingBlock.fields.map((f, i) => (i < preset.fieldLabels.length ? { ...f, label: preset.fieldLabels[i] } : f)),
+      },
+    };
+  }
+  return next;
+}
+
+/** How a group made from this device numbers its symbols: loudspeakers per amplifier line
+ *  (4.1, 4.2 …), access points as AP1, AP2 …, everything else on from 1. Decided once,
+ *  when the group is made, and changeable in the group's box (SPEC-plan-gewerke.md). */
+export function numberingForDevice(device: {
+  deviceType?: string;
+  /** Load data of a speaker (device or template). */
+  hasSpeakerLoad?: boolean;
+  /** The model has a Wi-Fi radio. */
+  hasWifi?: boolean;
+}): Pick<FloorplanSymbolGroup, "numbering" | "labelPrefix"> {
+  if (device.hasWifi) return { labelPrefix: "AP" };
+  if (device.hasSpeakerLoad || device.deviceType === "speaker") return { numbering: "line" };
+  return {};
+}
+
+/** Labels read "line.number" — 4.1, 4.2 — and a symbol without a line drops the dot and is
+ *  just its number. One default for every trade on the plan. */
+export const DEFAULT_LABEL_TEMPLATE = "{{line}}.{{n}}";
+
+/** The label template a page numbers with. */
+export function effectiveLabelTemplate(page: Pick<FloorplanPage, "labelTemplate">): string {
+  return page.labelTemplate?.trim() || DEFAULT_LABEL_TEMPLATE;
 }
 
 export interface SymbolLabelFields {

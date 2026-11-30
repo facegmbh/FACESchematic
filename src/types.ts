@@ -1232,8 +1232,14 @@ export interface FloorplanSymbolGroup {
    *  whose templateId matches, so the legend stays in sync with the schematic. */
   templateId?: string;
   /** Seed for auto-numbering: the next symbol is numbered from the group's last one,
-   *  falling back to this prefix (e.g. "SB." → "SB.1"). */
+   *  falling back to this prefix (e.g. "SB." → "SB.1", "AP" → "AP1"). */
   labelPrefix?: string;
+  /** How new symbols of the group are numbered. "line": per amplifier line (4.1, 4.2 …),
+   *  and a device wired to an amplifier channel takes that channel's line by itself — what
+   *  loudspeakers want. Undefined = "sequence": on from the group's last number. Set from
+   *  the device when the group is made, so speakers and access points can share one plan
+   *  each with their own numbering (SPEC-plan-gewerke.md). */
+  numbering?: FloorplanNumbering;
   /** One or two characters drawn inside every symbol of the group, e.g. "S". */
   glyph?: string;
   /** An uploaded picture drawn instead of the shape, as a data URL (rasterized on import
@@ -2043,18 +2049,21 @@ export interface FloorplanPage {
   symbolSizeMm: number;
   /** Label font size in paper mm (cap height), drawn next to each symbol. */
   labelSizeMm: number;
-  /** What the plan documents. "loudspeaker" numbers symbols per amplifier line
-   *  (line.speaker), and its preset fills legend and drawing block the way a
-   *  Beschallungsplan reads. Undefined = generic. */
-  kind?: FloorplanKind;
   /** How a symbol's label is composed from its fields: {{line}}, {{n}}, {{group}},
-   *  {{device}}. Default "{{n}}" (generic) / "{{line}}.{{n}}" (loudspeaker). */
+   *  {{device}}. Default "{{line}}.{{n}}" — a symbol without a line drops the dot. */
   labelTemplate?: string;
   /** Amplifier lines: number ↔ amplifier channel binding and operating mode. Lines that
    *  only exist as a lineNo on symbols are implied; entries here add the wiring. */
   lines?: FloorplanLine[];
 }
 
+/** How a symbol group numbers its symbols — see FloorplanSymbolGroup.numbering. */
+export type FloorplanNumbering = "sequence" | "line";
+
+/** What a plan documented before v50, when a plan had exactly one kind. Gone from the page
+ *  (SPEC-plan-gewerke.md); still understood where it comes in from outside — Claude's
+ *  create/update_floorplan, and old files on their way through the migration — as a preset
+ *  for headings, numbering and the heatmap. */
 export type FloorplanKind = "generic" | "loudspeaker" | "wifi";
 export const FLOORPLAN_KINDS: FloorplanKind[] = ["generic", "loudspeaker", "wifi"];
 

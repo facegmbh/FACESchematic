@@ -313,7 +313,7 @@ export interface LineSyncOptions {
 }
 
 export function syncLinesFromSchematic(
-  page: Pick<FloorplanPage, "lines" | "symbols" | "kind" | "labelTemplate" | "groups">,
+  page: Pick<FloorplanPage, "lines" | "symbols" | "labelTemplate" | "groups">,
   nodes: SchematicNode[],
   edges: ConnectionEdge[],
   lookup: LoadSpecLookup,
@@ -324,7 +324,10 @@ export function syncLinesFromSchematic(
   const lines: FloorplanLine[] = planLines(page).map((l) => ({ ...l }));
   const addedLineNos: string[] = [];
   const boundLineNos = new Set(lines.filter((l) => l.ampNodeId).map((l) => l.lineNo));
-  const follows = (s: FloorplanSymbol) => Boolean(s.deviceNodeId) && (!options.live || boundLineNos.has((s.lineNo ?? "").trim()));
+  // Live following is for the groups that number per line — the speakers. A camera that
+  // happens to hang on the same plan never wanders onto an amplifier line.
+  const numbersPerLine = (s: FloorplanSymbol) => page.groups.find((g) => g.id === s.groupId)?.numbering === "line";
+  const follows = (s: FloorplanSymbol) => Boolean(s.deviceNodeId) && (!options.live || (numbersPerLine(s) && boundLineNos.has((s.lineNo ?? "").trim())));
 
   const addLine = (ch: AmplifierChannel) => {
     const ampNode = nodeById.get(ch.ampNodeId);
@@ -464,8 +467,9 @@ export function buildLegendLineRows(report: LineLoadReport): LegendLineRow[] {
     }));
 }
 
-/** Whether the legend prints its line table: switched on, or (default) a loudspeaker plan with lines. */
-export function legendShowsLines(page: Pick<FloorplanPage, "legend" | "kind" | "lines" | "symbols">): boolean {
+/** Whether the legend prints its line table: switched on, or (default) as soon as the plan
+ *  has lines — whatever else is on it. */
+export function legendShowsLines(page: Pick<FloorplanPage, "legend" | "lines" | "symbols">): boolean {
   if (page.legend.showLines !== undefined) return page.legend.showLines;
-  return page.kind === "loudspeaker" && planLines(page).length > 0;
+  return planLines(page).length > 0;
 }

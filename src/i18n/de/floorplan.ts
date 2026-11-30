@@ -20,14 +20,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "LINES / AMPLIFIER CHANNELS": "LINIEN / ENDSTUFENKANÄLE",
   // ─── Toolbar: plan type, paper, scale ──────────────────────────
   "Paper": "Papier",
-  "Generic plan": "Allgemeiner Plan",
-  "Loudspeaker plan": "Beschallungsplan",
   "Loudspeaker plans number symbols per amplifier line (4.1, 4.2 …) and carry the Beschallungsplan presets":
     "Beschallungspläne nummerieren die Symbole je Endstufenlinie (4.1, 4.2 …) und bringen die Voreinstellungen des Beschallungsplans mit",
-  "Switch to a loudspeaker plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset.":
-    "Zum Beschallungsplan wechseln? Legendentitel, Hinweisüberschrift, Revisionsspalten und die Feldbeschriftungen im Schriftfeld werden auf die Voreinstellung dieses Typs zurückgesetzt.",
-  "Switch to a generic plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset.":
-    "Zum allgemeinen Plan wechseln? Legendentitel, Hinweisüberschrift, Revisionsspalten und die Feldbeschriftungen im Schriftfeld werden auf die Voreinstellung dieses Typs zurückgesetzt.",
   "Drawing scale — 1:50 means 1 mm on paper is 50 mm on site":
     "Zeichnungsmaßstab — 1:50 heißt: 1 mm auf dem Papier sind 50 mm vor Ort",
   "Custom scale denominator": "Eigener Maßstabsnenner",
@@ -642,11 +636,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "dB/cm": "dB/cm",
 
   // ─── Plantyp WLAN-Ausleuchtung ─────────────────────────────────
-  "Wi-Fi coverage plan": "WLAN-Ausleuchtungsplan",
-  "Switch to a Wi-Fi coverage plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset, symbols are numbered AP1, AP2 … and the heatmap is switched on.":
-    "Auf WLAN-Ausleuchtungsplan umstellen? Legendentitel, Hinweis-Überschrift, Revisionsspalten und Plankopf-Felder werden auf die Vorgabe dieses Typs zurückgesetzt, Symbole heißen AP1, AP2 … und die Heatmap wird eingeschaltet.",
-  "Loudspeaker plans number symbols per amplifier line (4.1, 4.2 …) and carry the Beschallungsplan presets. A Wi-Fi coverage plan numbers access points AP1, AP2 …, switches the heatmap on and prints the signal colour key in the legend.":
-    "Lautsprecherpläne nummerieren je Endstufenlinie (4.1, 4.2 …) und tragen die Beschallungsplan-Vorgaben. Ein WLAN-Ausleuchtungsplan nummeriert Access Points AP1, AP2 …, schaltet die Heatmap ein und druckt die Signalfarbskala in die Legende.",
 
   // ─── Wände aus dem PDF ─────────────────────────────────────────
   "Walls from PDF": "Wände aus PDF",
@@ -901,7 +890,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Plan toolbar": "Plan-Werkzeugleiste",
   "Sheet": "Blatt",
   "Underlay": "Unterlage",
-  "Plan type, paper, scale and title block": "Planart, Papier, Maßstab und Schriftfeld",
   "The architect's plan under the symbols: import, layers, walls, turn, calibrate": "Der Architektenplan unter den Symbolen: importieren, Ebenen, Wände, drehen, kalibrieren",
   "Size of the symbols and their numbers on paper": "Größe der Symbole und ihrer Nummern auf dem Papier",
   "Fold the toolbar away": "Werkzeugleiste einklappen",
@@ -919,4 +907,10 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Nothing placed yet.": "Noch nichts gesetzt.",
   "Drag a device from the list below onto the sheet, or use the Place tool.": "Ein Gerät aus der Liste unten auf das Blatt ziehen oder das Werkzeug Setzen benutzen.",
   "Type at least two letters above.": "Mindestens zwei Buchstaben oben eingeben.",
+  // Mehrere Gewerke in einem Plan
+  "Paper, scale and title block": "Papier, Maßstab und Schriftfeld",
+  "Consecutive": "Fortlaufend",
+  "Per amplifier line": "Je Verstärkerlinie",
+  "Consecutive: 1, 2, 3 … or with the prefix below (AP1, AP2 …). Per amplifier line: 4.1, 4.2 … — a speaker wired to an amplifier channel takes that channel's line by itself. Symbols already placed keep their numbers.":
+    "Fortlaufend: 1, 2, 3 … oder mit dem Präfix darunter (AP1, AP2 …). Je Verstärkerlinie: 4.1, 4.2 … — ein Lautsprecher am Endstufenkanal übernimmt dessen Linie von selbst. Schon gesetzte Symbole behalten ihre Nummern.",
 };

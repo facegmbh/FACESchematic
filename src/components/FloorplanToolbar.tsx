@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useSchematicStore } from "../store";
-import type { FloorplanKind, FloorplanPage, FloorplanUnderlay, WallMaterial } from "../types";
+import type { FloorplanPage, FloorplanUnderlay, WallMaterial } from "../types";
 import { DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM, WALL_MATERIALS, WALL_MATERIAL_LABELS } from "../types";
 import {
   extractPdfGeometry, guessWallLayer, thicknessHistogram, toFloorplanWalls, wallsFromGeometry,
@@ -42,7 +42,6 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
   const setFloorplanUnderlay = useSchematicStore((s) => s.setFloorplanUnderlay);
   const updateFloorplanUnderlay = useSchematicStore((s) => s.updateFloorplanUnderlay);
   const updateFloorplanPage = useSchematicStore((s) => s.updateFloorplanPage);
-  const setFloorplanKind = useSchematicStore((s) => s.setFloorplanKind);
   const updateFloorplanLegend = useSchematicStore((s) => s.updateFloorplanLegend);
   const updateFloorplanDrawingBlock = useSchematicStore((s) => s.updateFloorplanDrawingBlock);
   const addToast = useSchematicStore((s) => s.addToast);
@@ -331,7 +330,7 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
     symbols: t("Symbols"),
   };
   const tabTitle: Record<FloorplanToolbarTab, string> = {
-    sheet: t("Plan type, paper, scale and title block"),
+    sheet: t("Paper, scale and title block"),
     underlay: t("The architect's plan under the symbols: import, layers, walls, turn, calibrate"),
     symbols: t("Size of the symbols and their numbers on paper"),
   };
@@ -373,32 +372,6 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
       <div className="flex-1 min-w-0 flex items-center gap-x-3 gap-y-1.5 flex-wrap min-h-[22px]">
       {open && prefs.tab === "sheet" && (
         <>
-        {/* Plan type */}
-        <label className="text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Type")}</label>
-        <select
-          className="bg-[var(--color-bg)] text-[var(--color-text)] border border-[var(--color-border)] rounded px-2 py-0.5 text-xs outline-none focus:border-emerald-400"
-          value={page.kind ?? "generic"}
-          onChange={(e) => {
-            const kind = e.target.value as FloorplanKind;
-            if (kind === (page.kind ?? "generic")) return;
-            const message = kind === "loudspeaker"
-              ? t("Switch to a loudspeaker plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset.")
-              : kind === "wifi"
-              ? t("Switch to a Wi-Fi coverage plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset, symbols are numbered AP1, AP2 … and the heatmap is switched on.")
-              : t("Switch to a generic plan? Legend title, notes heading, revision headers and drawing block field labels are reset to that type's preset.");
-            if (confirm(message)) {
-              setFloorplanKind(page.id, kind);
-            }
-          }}
-          title={t("Loudspeaker plans number symbols per amplifier line (4.1, 4.2 …) and carry the Beschallungsplan presets. A Wi-Fi coverage plan numbers access points AP1, AP2 …, switches the heatmap on and prints the signal colour key in the legend.")}
-        >
-          <option value="generic">{t("Generic plan")}</option>
-          <option value="loudspeaker">{t("Loudspeaker plan")}</option>
-          <option value="wifi">{t("Wi-Fi coverage plan")}</option>
-        </select>
-
-        <div className="border-l border-[var(--color-border)] h-4" />
-
         {/* Paper size */}
         <label className="text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Paper")}</label>
         <select

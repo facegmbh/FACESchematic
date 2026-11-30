@@ -13,13 +13,13 @@
 import { createDefaultLayout } from "./titleBlockLayout";
 import { migrateLegacyConnectorTypes } from "./connectorTypes";
 import { defaultStubPlacement } from "./stubPlacement";
-import { createDefaultDrawingBlock } from "./floorplan";
+import { createDefaultDrawingBlock, floorplanKindPreset, isPresetHeading } from "./floorplan";
 import { getPortAbsolutePositions } from "./snapUtils";
 import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
 
-export const CURRENT_SCHEMA_VERSION = 49;
+export const CURRENT_SCHEMA_VERSION = 50;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -727,7 +727,58 @@ const migrations: Record<number, Migration> = {
     data.version = 49;
     return data;
   },
+  49: (data) => {
+    // v49 → v50: a floorplan has no kind any more (SPEC-plan-gewerke.md) — speakers, access
+    // points and cameras share one plan, each group with its own numbering. What the kind
+    // used to decide is written down here, so an existing plan looks and numbers the same.
+    if (Array.isArray(data.pages)) data.pages = data.pages.map(migratePlanKind);
+    data.version = 50;
+    return data;
+  },
 };
+
+// ---------- v49 → v50 helpers ----------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed migration page */
+function migratePlanKind(page: any): any {
+  if (page?.type !== "floorplan") return page;
+  const kind: "generic" | "loudspeaker" | "wifi" =
+    page.kind === "loudspeaker" || page.kind === "wifi" ? page.kind : "generic";
+  const { kind: _dropped, ...next } = page;
+  void _dropped;
+  const legend = { ...(page.legend ?? {}) };
+  const symbols: any[] = Array.isArray(page.symbols) ? page.symbols : [];
+
+  // Headings the kind supplied are written out in the language of the moment, so a
+  // Beschallungsplan keeps "BESCHALLUNG - LEGENDE & MONTAGE". A heading a person typed stays.
+  if (kind !== "generic") {
+    const preset = floorplanKindPreset(kind);
+    const write = (stored: unknown, text: string) =>
+      typeof stored !== "string" || !stored.trim() || isPresetHeading(stored) ? text : stored;
+    legend.title = write(legend.title, preset.legendTitle);
+    legend.notesTitle = write(legend.notesTitle, preset.legendNotesTitle);
+    legend.linesTitle = write(legend.linesTitle, preset.legendLinesTitle);
+  }
+  // The line table used to print only on loudspeaker plans, the Wi-Fi key only on Wi-Fi
+  // plans. Both now follow the content; where that would add one, it is switched off.
+  const hasLines = (Array.isArray(page.lines) && page.lines.length > 0) || symbols.some((s) => typeof s?.lineNo === "string" && s.lineNo.trim());
+  if (kind !== "loudspeaker" && legend.showLines === undefined && hasLines) legend.showLines = false;
+  if (kind !== "wifi" && legend.showRssiScale === undefined && page.heatmap?.visible) legend.showRssiScale = false;
+  next.legend = legend;
+
+  // Every symbol of a loudspeaker plan numbered per line; that now belongs to the groups.
+  if (kind === "loudspeaker" && Array.isArray(page.groups)) {
+    next.groups = page.groups.map((g: any) => ({ ...g, numbering: "line" }));
+  }
+  // The old default templates, kept where a symbol with a line would otherwise read
+  // differently from now on ("{{line}}.{{n}}" is the new default).
+  const ownTemplate = typeof page.labelTemplate === "string" && page.labelTemplate.trim();
+  if (!ownTemplate && kind !== "loudspeaker" && symbols.some((s) => typeof s?.lineNo === "string" && s.lineNo.trim())) {
+    next.labelTemplate = kind === "wifi" ? "AP{{n}}" : "{{n}}";
+  }
+  return next;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------- v35 → v36 helpers ----------
 

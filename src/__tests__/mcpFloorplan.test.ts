@@ -5,7 +5,7 @@
  * bootstrap as mcpEditing.test.ts.
  */
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
-import { legendTitleOf } from "../floorplan";
+import { floorplanKindPreset } from "../floorplan";
 import type { DeviceData, FloorplanPage, SchematicNode } from "../types";
 
 class MemStorage {
@@ -344,16 +344,11 @@ describe("groups from a library model", () => {
 
 describe("loudspeaker plans: lines and label placement", () => {
   it("numbers per amplifier line on a loudspeaker plan and applies the preset", () => {
-    const res = handlers.create_floorplan({ label: "EG", kind: "loudspeaker" }) as Summary & { kind: string; labelTemplate: string };
-    expect(res.kind).toBe("loudspeaker");
+    const res = handlers.create_floorplan({ label: "EG", kind: "loudspeaker" }) as Summary & { kind?: string; labelTemplate: string };
+    // A plan keeps no kind (SPEC-plan-gewerke.md); the preset wrote its headings instead.
+    expect(res.kind).toBeUndefined();
     expect(res.labelTemplate).toBe("{{line}}.{{n}}");
-    // The legend heading is no longer baked in: undefined means "this kind's heading, in
-    // the interface language", which is what the sheet and the export then draw.
-    expect(res.legend.title).toBeUndefined();
-    expect(legendTitleOf({ kind: "loudspeaker", legend: { ...res.legend, title: undefined } } as never, "de"))
-      .toBe("BESCHALLUNG - LEGENDE & MONTAGE");
-    expect(legendTitleOf({ kind: "loudspeaker", legend: { ...res.legend, title: undefined } } as never, "en"))
-      .toBe("SOUND SYSTEM - LEGEND & MOUNTING");
+    expect(res.legend.title).toBe(floorplanKindPreset("loudspeaker").legendTitle);
     // The drawing block's labels are written into the page when it is created, so they do
     // carry the language of the moment.
     expect(res.drawingBlock.revisionHeaders).toHaveLength(5);
@@ -383,11 +378,17 @@ describe("loudspeaker plans: lines and label placement", () => {
     expect(bad.results[0].error).toMatch(/labelPosition/);
   });
 
-  it("update_floorplan switches kind and template", () => {
+  it("update_floorplan applies a heading preset and sets the template", () => {
     const { pageId } = handlers.create_floorplan({}) as Summary;
-    const res = handlers.update_floorplan({ pageId, kind: "loudspeaker", labelTemplate: "L{{line}}-{{n}}" }) as Summary & { kind: string; labelTemplate: string };
-    expect(res.kind).toBe("loudspeaker");
+    handlers.add_floorplan_group({ pageId, label: "LS" });
+    const res = handlers.update_floorplan({ pageId, kind: "loudspeaker", labelTemplate: "L{{line}}-{{n}}" }) as Summary & { labelTemplate: string; groups: { numbering: string }[] };
     expect(res.labelTemplate).toBe("L{{line}}-{{n}}");
+    expect(res.legend.title).toBe(floorplanKindPreset("loudspeaker").legendTitle);
+    // The loudspeaker preset makes the groups already on the plan number per line.
+    expect(res.groups[0].numbering).toBe("line");
+    const wifi = handlers.update_floorplan({ pageId, kind: "wifi" }) as Summary;
+    expect(wifi.legend.title).toBe(floorplanKindPreset("wifi").legendTitle);
+    expect(floorplans()[0].heatmap?.visible).toBe(true);
     expect(() => handlers.update_floorplan({ pageId, kind: "wiring" })).toThrow(/kind must be/);
   });
 });
@@ -422,7 +423,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   it("a speaker dropped on a loudspeaker plan lands on its amplifier channel's line automatically", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
     const res = handlers.place_floorplan_symbols({ pageId, symbols: [
       { groupId: g.groupId, deviceId: "s3", xM: 1, yM: 1 }, // CH3 → line 1 (first wired channel used)
       { groupId: g.groupId, deviceId: "s1", xM: 2, yM: 1 }, // CH1 → line 2
@@ -439,7 +440,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   it("list_floorplan_lines reports channel, counts and the load verdict; sync binds the rest", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
     // Place with an explicit line so nothing is bound yet, then sync.
     handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, deviceId: "s1", xM: 1, yM: 1, lineNo: "7" }, { groupId: g.groupId, deviceId: "s2", xM: 2, yM: 1, lineNo: "7" }] });
     const before = handlers.list_floorplan_lines({ pageId }) as LinesResult;
@@ -463,7 +464,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   it("update_floorplan_line wires, sets mode/tap/name, renames, and validates", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
     handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 1, lineNo: "4" }] });
     const wired = handlers.update_floorplan_line({ pageId, lineNo: "4", ampDeviceId: "amp-1", ampPort: "Speaker Out 3", name: "Terrasse" }) as LineRow & { name?: string };
     expect(wired).toMatchObject({ lineNo: "4", ampDeviceId: "amp-1", ampPortLabel: "Speaker Out 3", name: "Terrasse", wiredCount: 1 });
@@ -492,7 +493,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   it("a channel cannot feed two lines", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
     handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 1, lineNo: "1" }, { groupId: g.groupId, xM: 2, yM: 1, lineNo: "2" }] });
     handlers.update_floorplan_line({ pageId, lineNo: "1", ampDeviceId: "amp-1", ampPort: "amp-out1" });
     expect(() => handlers.update_floorplan_line({ pageId, lineNo: "2", ampDeviceId: "amp-1", ampPort: "amp-out1" })).toThrow(/already feeds line "1"/);
@@ -520,7 +521,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   it("rewiring a speaker on the schematic moves its symbol to the new channel's line at once", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
-    const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
     handlers.place_floorplan_symbols({ pageId, symbols: [
       { groupId: g.groupId, deviceId: "s1", xM: 1, yM: 1 }, // CH1 → line 1
       { groupId: g.groupId, deviceId: "s2", xM: 2, yM: 1 }, // CH1 → 1.2
@@ -931,5 +932,70 @@ describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => 
     expect(removed.symbolLibraryId).toBeUndefined();
     expect(removed.tintSymbol).toBe(false);
     expect(floorplans()[0].groups[0].symbolLibraryId).toBeUndefined();
+  });
+});
+
+describe("one plan, several trades (SPEC-plan-gewerke.md)", () => {
+  it("numbers speakers per line, access points AP1 … and cameras 1 … on the same plan, no type switched", async () => {
+    const { legendShowsRssiScale } = await import("../floorplan");
+    const { legendShowsLines } = await import("../speakerLines");
+    useSchematicStore.setState({
+      customTemplates: [
+        { id: "tpl-spk", deviceType: "speaker", label: "DM6SE", ports: [] },
+        { id: "tpl-ap", deviceType: "access-point", label: "U7 Pro", ports: [], wifi: { bands: ["5"], txDbm: { "5": 23 }, gainDbi: { "5": 6 } } },
+        { id: "tpl-cam", deviceType: "camera", label: "Dome", ports: [] },
+      ],
+      nodes: [
+        { id: "spk-1", type: "device", position: { x: 0, y: 0 }, data: { label: "LS 1", deviceType: "speaker", templateId: "tpl-spk", ports: [] } },
+        { id: "spk-2", type: "device", position: { x: 0, y: 0 }, data: { label: "LS 2", deviceType: "speaker", templateId: "tpl-spk", ports: [] } },
+        { id: "ap-1", type: "device", position: { x: 0, y: 0 }, data: { label: "AP 1", deviceType: "access-point", templateId: "tpl-ap", ports: [] } },
+        { id: "ap-2", type: "device", position: { x: 0, y: 0 }, data: { label: "AP 2", deviceType: "access-point", templateId: "tpl-ap", ports: [] } },
+        { id: "cam-1", type: "device", position: { x: 0, y: 0 }, data: { label: "Cam", deviceType: "camera", templateId: "tpl-cam", ports: [] } },
+      ] as SchematicNode[],
+    });
+    const { pageId } = handlers.create_floorplan({ label: "EG" }) as Summary;
+    const spk = handlers.add_floorplan_group({ pageId, label: "LS", templateId: "tpl-spk" }) as { groupId: string };
+    const ap = handlers.add_floorplan_group({ pageId, label: "WLAN", templateId: "tpl-ap" }) as { groupId: string };
+    const cam = handlers.add_floorplan_group({ pageId, label: "Kamera", templateId: "tpl-cam" }) as { groupId: string };
+    const groups = floorplans()[0].groups;
+    expect(groups.map((g) => [g.numbering, g.labelPrefix])).toEqual([["line", undefined], [undefined, "AP"], [undefined, undefined]]);
+    // Nothing touched the heatmap yet.
+    expect(floorplans()[0].heatmap).toBeUndefined();
+
+    const placed = handlers.place_floorplan_symbols({
+      pageId,
+      symbols: [
+        { groupId: spk.groupId, deviceId: "spk-1", lineNo: "4", xM: 1, yM: 1 },
+        { groupId: ap.groupId, deviceId: "ap-1", xM: 2, yM: 1 },
+        { groupId: spk.groupId, deviceId: "spk-2", lineNo: "4", xM: 3, yM: 1 },
+        { groupId: cam.groupId, deviceId: "cam-1", xM: 4, yM: 1 },
+        { groupId: ap.groupId, deviceId: "ap-2", xM: 5, yM: 1 },
+      ],
+    }) as { results: { result: { label: string } }[] };
+    expect(placed.results.map((r) => r.result.label)).toEqual(["4.1", "AP1", "4.2", "1", "AP2"]);
+
+    // The first access point switched the heatmap on; the legend carries both the line
+    // table and the signal colour key, side by side.
+    const page = floorplans()[0];
+    expect(page.heatmap?.visible).toBe(true);
+    expect(legendShowsLines(page)).toBe(true);
+    expect(legendShowsRssiScale(page)).toBe(true);
+
+    // Switched off by hand, the heatmap stays off when the next AP lands.
+    useSchematicStore.setState({ pages: useSchematicStore.getState().pages.map((p) => p.id === pageId ? { ...p, heatmap: { ...(p as FloorplanPage).heatmap!, visible: false } } : p) });
+    handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: ap.groupId, deviceId: "ap-1", xM: 6, yM: 1 }] });
+    expect(floorplans()[0].heatmap?.visible).toBe(false);
+    useSchematicStore.setState({ customTemplates: [] });
+  });
+
+  it("an explicit numbering beats the template's, and the group can be switched", () => {
+    useSchematicStore.setState({ customTemplates: [{ id: "tpl-spk", deviceType: "speaker", label: "DM6SE", ports: [] }] });
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const g = handlers.add_floorplan_group({ pageId, label: "LS", templateId: "tpl-spk", numbering: "sequence" }) as { groupId: string };
+    expect(floorplans()[0].groups[0].numbering).toBeUndefined();
+    handlers.update_floorplan_group({ pageId, groupId: g.groupId, numbering: "line" });
+    expect(floorplans()[0].groups[0].numbering).toBe("line");
+    expect(() => handlers.update_floorplan_group({ pageId, groupId: g.groupId, numbering: "zigzag" })).toThrow(/numbering must be/);
+    useSchematicStore.setState({ customTemplates: [] });
   });
 });

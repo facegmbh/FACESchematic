@@ -12,8 +12,8 @@ import type { FloorplanPage } from "../types";
 
 const paper = { paperId: "A1", orientation: "landscape" } as const;
 
-function page(over: Partial<FloorplanPage> = {}): Pick<FloorplanPage, "kind" | "legend"> {
-  return { kind: "generic", legend: createDefaultLegend(paper), ...over } as Pick<FloorplanPage, "kind" | "legend">;
+function page(over: Partial<FloorplanPage> = {}): Pick<FloorplanPage, "legend"> {
+  return { legend: createDefaultLegend(paper), ...over } as Pick<FloorplanPage, "legend">;
 }
 
 afterEach(() => setLocale("en"));
@@ -48,7 +48,8 @@ describe("legend headings follow the interface language", () => {
     // This is what lets an older project catch up: it was saved with our own English
     // heading, and nobody ever typed it.
     expect(isOwnLegendHeading("LEGEND")).toBe(true);
-    expect(isOwnLegendHeading("BESCHALLUNG - LEGENDE & MONTAGE")).toBe(true);
+    // A trade heading is no longer "ours": a plan has no kind, so it was put there on purpose.
+    expect(isOwnLegendHeading("BESCHALLUNG - LEGENDE & MONTAGE")).toBe(false);
     expect(isOwnLegendHeading("MONTAGEHINWEISE")).toBe(true);
     expect(isOwnLegendHeading("Schallplan Erdgeschoss")).toBe(false);
     expect(isOwnLegendHeading(undefined)).toBe(false);
@@ -58,15 +59,15 @@ describe("legend headings follow the interface language", () => {
     expect(legendTitleOf(old)).toBe("LEGENDE & MONTAGE");
   });
 
-  it("follows the plan kind as well as the language", () => {
-    setLocale("de");
-    expect(legendTitleOf(page({ kind: "loudspeaker" }))).toBe("BESCHALLUNG - LEGENDE & MONTAGE");
-    expect(legendTitleOf(page({ kind: "wifi" }))).toBe("WLAN-AUSLEUCHTUNG - LEGENDE & MONTAGE");
-    expect(legendLinesTitleOf(page({ kind: "loudspeaker" }))).toBe("LINIEN / ENDSTUFENKANÄLE");
-
+  it("keeps a trade heading that was written onto the page, in any language", () => {
+    // A plan has no kind any more; a sound-system heading on it was put there on purpose
+    // (migration or Claude's preset) and is not swapped for the plain default.
+    const legend = (title: string) => page({ legend: { ...createDefaultLegend(paper), title } } as Partial<FloorplanPage>);
     setLocale("en");
-    expect(legendTitleOf(page({ kind: "loudspeaker" }))).toBe("SOUND SYSTEM - LEGEND & MOUNTING");
-    expect(legendTitleOf(page({ kind: "wifi" }))).toBe("WI-FI COVERAGE - LEGEND & MOUNTING");
+    expect(legendTitleOf(legend("BESCHALLUNG - LEGENDE & MONTAGE"))).toBe("BESCHALLUNG - LEGENDE & MONTAGE");
+    expect(legendTitleOf(legend("WI-FI COVERAGE - LEGEND & MOUNTING"))).toBe("WI-FI COVERAGE - LEGEND & MOUNTING");
+    setLocale("de");
+    expect(legendLinesTitleOf(page())).toBe("LINIEN / ENDSTUFENKANÄLE");
   });
 
   it("gives every kind a full set of headings in both languages", () => {

@@ -810,10 +810,11 @@ describe("loudspeaker numbering", () => {
     expect(linesOnPage(out)).toEqual([{ lineNo: "4", count: 2 }, { lineNo: "5", count: 1 }]);
   });
 
-  it("uses the kind's template unless the page overrides it", () => {
-    expect(effectiveLabelTemplate({ kind: "loudspeaker" })).toBe("{{line}}.{{n}}");
-    expect(effectiveLabelTemplate({})).toBe("{{n}}");
-    expect(effectiveLabelTemplate({ kind: "loudspeaker", labelTemplate: "L{{line}}-{{n}}" })).toBe("L{{line}}-{{n}}");
+  it("numbers line.n by default, and a symbol without a line is just its number", () => {
+    expect(effectiveLabelTemplate({})).toBe("{{line}}.{{n}}");
+    expect(formatSymbolLabel(effectiveLabelTemplate({}), { line: "4", n: 2 })).toBe("4.2");
+    expect(formatSymbolLabel(effectiveLabelTemplate({}), { n: 3 })).toBe("3");
+    expect(effectiveLabelTemplate({ labelTemplate: "L{{line}}-{{n}}" })).toBe("L{{line}}-{{n}}");
   });
 
   it("places labels clear of the symbol on every side with a sensible alignment", () => {
@@ -1080,11 +1081,10 @@ describe("camera optics — reach from the lens", () => {
 });
 
 describe("the Wi-Fi coverage plan type", () => {
-  it("numbers access points AP1, AP2 … in either language", () => {
+  it("keeps the old access point template in the preset table", () => {
     const preset = FLOORPLAN_KIND_PRESETS.wifi;
     expect(preset.labelTemplate).toBe("AP{{n}}");
     expect(formatSymbolLabel(preset.labelTemplate, { n: 3 })).toBe("AP3");
-    expect(effectiveLabelTemplate({ kind: "wifi" })).toBe("AP{{n}}");
   });
 
   it("heads a coverage plan in the working language", () => {
@@ -1099,17 +1099,16 @@ describe("the Wi-Fi coverage plan type", () => {
     expect(en.revisionHeaders[0]).toBe("Rev");
   });
 
-  it("prints the signal colour key on a coverage plan whose heatmap is on", () => {
+  it("prints the signal colour key whenever the heatmap is on, whatever else is on the plan", () => {
     const legend = createDefaultLegend(paper);
     const heatOn = { visible: true, band: "5" as const, pathLossExponent: 2.6, opacity: 0.5, gridMm: 2.5 };
-    expect(legendShowsRssiScale({ legend, kind: "wifi", heatmap: heatOn })).toBe(true);
+    expect(legendShowsRssiScale({ legend, heatmap: heatOn })).toBe(true);
     // Heatmap off: nothing to key.
-    expect(legendShowsRssiScale({ legend, kind: "wifi", heatmap: { ...heatOn, visible: false } })).toBe(false);
-    // A loudspeaker plan with a heatmap on is not a coverage plan and gets no key by default …
-    expect(legendShowsRssiScale({ legend, kind: "loudspeaker", heatmap: heatOn })).toBe(false);
-    // … but an explicit choice always wins, in either direction.
-    expect(legendShowsRssiScale({ legend: { ...legend, showRssiScale: true }, kind: "generic" })).toBe(true);
-    expect(legendShowsRssiScale({ legend: { ...legend, showRssiScale: false }, kind: "wifi", heatmap: heatOn })).toBe(false);
+    expect(legendShowsRssiScale({ legend, heatmap: { ...heatOn, visible: false } })).toBe(false);
+    expect(legendShowsRssiScale({ legend })).toBe(false);
+    // An explicit choice always wins, in either direction.
+    expect(legendShowsRssiScale({ legend: { ...legend, showRssiScale: true } })).toBe(true);
+    expect(legendShowsRssiScale({ legend: { ...legend, showRssiScale: false }, heatmap: heatOn })).toBe(false);
   });
 
   it("carries a viewing key when an audience area shows its heatmap", () => {
