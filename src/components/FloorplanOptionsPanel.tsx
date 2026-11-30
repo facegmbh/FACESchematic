@@ -154,7 +154,11 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const imageTargetGroupRef = useRef<string | null>(null);
   const symbolImageInputRef = useRef<HTMLInputElement>(null);
   const symbolImageTargetRef = useRef<string | null>(null);
-  const isLoudspeaker = page.kind === "loudspeaker";
+  // Lines belong to the groups that number per line (the speakers) — and to any symbol
+  // that already carries one. Other trades on the same plan never see the field.
+  const anyLineGroup = page.groups.some((g) => g.numbering === "line");
+  const numbersPerLine = (sym: FloorplanSymbol) =>
+    Boolean(sym.lineNo) || page.groups.find((g) => g.id === sym.groupId)?.numbering === "line";
 
   const symbolCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -305,7 +309,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 </select>
               </label>
 
-              {isLoudspeaker && (
+              {selectedSymbols.some(numbersPerLine) && (
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>
                   <span className="shrink-0 w-12">{t("Line")}</span>
                   <input
@@ -1117,6 +1121,19 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       °
                     </label>
                   </div>
+                  <label className="flex items-center gap-1 text-[var(--color-text-muted)]">
+                    <span className="shrink-0">{t("Numbering")}</span>
+                    <select
+                      className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                      value={group.numbering ?? "sequence"}
+                      onChange={(e) => updateFloorplanGroup(page.id, group.id, { numbering: e.target.value === "line" ? "line" : undefined })}
+                      data-testid="floorplan-group-numbering"
+                    >
+                      <option value="sequence">{t("Consecutive")}</option>
+                      <option value="line">{t("Per amplifier line")}</option>
+                    </select>
+                    <HelpTip>{t("Consecutive: 1, 2, 3 … or with the prefix below (AP1, AP2 …). Per amplifier line: 4.1, 4.2 … — a speaker wired to an amplifier channel takes that channel's line by itself. Symbols already placed keep their numbers.")}</HelpTip>
+                  </label>
                   <input
                     className="w-full border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                     value={group.labelPrefix ?? ""}
@@ -1259,7 +1276,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           <input
             className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
             value={activeLine}
-            placeholder={isLoudspeaker ? t("e.g. 4 or SB") : t("optional")}
+            placeholder={anyLineGroup ? t("e.g. 4 or SB") : t("optional")}
             onChange={(e) => onActiveLineChange(e.target.value)}
             list="floorplan-lines"
           />
@@ -1277,7 +1294,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           />
           <HelpTip>
             {t("How labels are composed: {{line}}, {{n}}, {{group}}, {{device}}")}
-            {!isLoudspeaker && <><br /><br />{t("Leave the line empty to continue each group's own numbering (1.1 → 1.2). Set a line to number per amplifier line instead.")}</>}
+            <br /><br />{t("Leave the line empty to continue each group's own numbering (1.1 → 1.2). Set a line to number per amplifier line instead.")}
           </HelpTip>
         </label>
       </div>

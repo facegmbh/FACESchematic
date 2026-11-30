@@ -119,11 +119,10 @@ describe("plan lines", () => {
   });
 });
 
-function pageWith(symbols: Partial<FloorplanSymbol>[], lines?: FloorplanPage["lines"]): Pick<FloorplanPage, "lines" | "symbols" | "kind" | "labelTemplate" | "groups" | "legend"> {
+function pageWith(symbols: Partial<FloorplanSymbol>[], lines?: FloorplanPage["lines"]): Pick<FloorplanPage, "lines" | "symbols" | "labelTemplate" | "groups" | "legend"> {
   return {
-    kind: "loudspeaker",
     labelTemplate: undefined,
-    groups: [{ id: "g1", label: "LS", color: "#f00", shape: "circle" }],
+    groups: [{ id: "g1", label: "LS", color: "#f00", shape: "circle", numbering: "line" }],
     legend: { visible: true, title: "L", positionMm: { x: 0, y: 0 }, widthMm: 100, showImages: false, onlyUsedGroups: false },
     lines,
     symbols: symbols.map((s, i) => ({ id: `sym-${i}`, groupId: "g1", positionMm: { x: 0, y: 0 }, label: s.label ?? String(i + 1), ...s })),
@@ -205,12 +204,11 @@ describe("computeLineLoads / legend rows", () => {
     ]);
   });
 
-  it("legendShowsLines defaults to on for loudspeaker plans with lines, and honors the switch", () => {
+  it("legendShowsLines defaults to on as soon as the plan has lines, and honors the switch", () => {
     const page = pageWith([{ lineNo: "1" }]);
     expect(legendShowsLines(page)).toBe(true);
-    expect(legendShowsLines({ ...page, kind: "generic" })).toBe(false);
     expect(legendShowsLines({ ...page, legend: { ...page.legend, showLines: false } })).toBe(false);
-    expect(legendShowsLines({ ...page, kind: "generic", legend: { ...page.legend, showLines: true } })).toBe(true);
+    expect(legendShowsLines({ ...pageWith([]), legend: { ...page.legend, showLines: true } })).toBe(true);
     expect(legendShowsLines(pageWith([]))).toBe(false);
   });
 });

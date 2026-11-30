@@ -107,8 +107,7 @@ import { pairKey } from "./roomDistance";
 import { t } from "./i18n";
 import {
   FLOORPLAN_GROUP_COLORS,
-  floorplanKindPreset,
-  isOwnLegendHeading,
+  applyKindPreset,
   effectiveLabelTemplate,
   formatSymbolLabel,
   nextSeqInLine,
@@ -127,7 +126,6 @@ import {
 import type { Orientation } from "./printConfig";
 import { computeAlignment, resolveAlignmentOverlaps, type AlignOperation } from "./alignUtils";
 import { CURRENT_SCHEMA_VERSION, STUB_LABEL_Z_INDEX, migrateSchematic } from "./migrations";
-import { DEFAULT_RSSI_SCALE_TITLE } from "./floorplan";
 import { collectUnderlaySources, pruneUnderlaySources, restoreUnderlaySources } from "./underlaySource";
 import { healStaleWaypoints } from "./waypointHealing";
 import { newBundleId, gcBundles, reconcileBundleJunctions, bundleJunctionsFor, splitMemberWaypoints } from "./bundles";
@@ -1254,7 +1252,9 @@ interface SchematicState {
   addFloorplanPage: (label?: string, kind?: FloorplanKind) => string;
   /** Switch the plan type and apply its preset texts (legend title, notes heading,
    *  revision headers, drawing block field labels, label template). */
-  setFloorplanKind: (pageId: string, kind: FloorplanKind) => void;
+  /** Lay a former plan kind's preset over the page: headings, per-line numbering for every
+   *  group (loudspeaker), the heatmap (wifi). The page keeps no kind (SPEC-plan-gewerke.md). */
+  applyFloorplanPreset: (pageId: string, kind: FloorplanKind) => void;
   /** Renumber one amplifier line 1…n in placement order. */
   renumberFloorplanLine: (pageId: string, lineNo: string) => void;
   /** Bind the plan's lines to the schematic's amplifier channels: a line per channel with
@@ -1273,7 +1273,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "kind" | "hideCoverages" | "hidePlanning">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -7836,44 +7836,17 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       labelSizeMm: DEFAULT_FLOORPLAN_LABEL_SIZE_MM,
     };
     set({ pages: [...state.pages, page], activePage: id, undoSize: undoStack.length, redoSize: 0 });
-    if (kind && kind !== "generic") get().setFloorplanKind(id, kind);
+    if (kind && kind !== "generic") get().applyFloorplanPreset(id, kind);
     get().saveToLocalStorage();
     return id;
   },
 
-  setFloorplanKind: (pageId, kind) => {
+  applyFloorplanPreset: (pageId, kind) => {
     const state = get();
     pushUndo({ nodes: state.nodes, edges: state.edges });
-    const preset = floorplanKindPreset(kind);
     set({
-      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
-        ...p,
-        kind,
-        labelTemplate: undefined, // back to the kind's default template
-        // A coverage plan exists to show the heatmap, so switching to it switches that on;
-        // leaving the type would otherwise be the only visible change.
-        heatmap: kind === "wifi"
-          ? { ...DEFAULT_HEATMAP, ...(p.heatmap ?? {}), visible: true }
-          : p.heatmap,
-        legend: {
-          ...p.legend,
-          // Undefined means "this kind's heading, in the interface language". Only a
-          // heading a person typed is carried across the switch.
-          title: isOwnLegendHeading(p.legend.title) ? undefined : p.legend.title,
-          notesTitle: isOwnLegendHeading(p.legend.notesTitle) ? undefined : p.legend.notesTitle,
-          linesTitle: isOwnLegendHeading(p.legend.linesTitle) ? undefined : p.legend.linesTitle,
-          rssiScaleTitle: kind === "wifi" ? DEFAULT_RSSI_SCALE_TITLE : p.legend.rssiScaleTitle,
-          // Let the colour key follow the type rather than a stale explicit choice.
-          showRssiScale: undefined,
-        },
-        drawingBlock: {
-          ...p.drawingBlock,
-          revisionHeaders: [...preset.revisionHeaders] as FloorplanDrawingBlock["revisionHeaders"],
-          subtitle: preset.drawingSubtitle,
-          // Field labels are matched by position to the default field set; extra fields keep theirs.
-          fields: p.drawingBlock.fields.map((f, i) => (i < preset.fieldLabels.length ? { ...f, label: preset.fieldLabels[i] } : f)),
-        },
-      })),
+      pages: mapFloorplanPage(state.pages, pageId, (p) =>
+        applyKindPreset({ ...p, labelTemplate: undefined }, kind, { drawingBlock: true, switchHeatmapOn: true })),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();
@@ -8218,20 +8191,22 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => {
         const group = p.groups.find((g) => g.id === symbol.groupId);
-        // On a loudspeaker plan a device that hangs on an amplifier channel lands on that
-        // channel's line automatically — creating the line when the channel has none yet.
+        const numbersPerLine = group?.numbering === "line";
+        // In a group that numbers per line (the speakers) a device that hangs on an amplifier
+        // channel lands on that channel's line automatically — creating the line when the
+        // channel has none yet.
         let lineNo = symbol.lineNo;
         let lines = p.lines;
-        if (lineNo === undefined && p.kind === "loudspeaker" && symbol.deviceNodeId) {
+        if (lineNo === undefined && numbersPerLine && symbol.deviceNodeId) {
           const hit = lineForDevice(p, symbol.deviceNodeId, state.nodes, state.edges, loadSpecLookup(state));
           if (hit) {
             lineNo = hit.lineNo;
             if (hit.newLine) lines = [...planLines(p), hit.newLine].sort((a, b) => compareLineNo(a.lineNo, b.lineNo));
           }
         }
-        // Structured numbering (line.speaker) on loudspeaker plans or whenever a line is
-        // given; otherwise the classic "continue the group's last number".
-        const structured = lineNo !== undefined || p.kind === "loudspeaker";
+        // Structured numbering (line.speaker) for groups that number per line, or whenever a
+        // line is given; otherwise the classic "continue the group's last number".
+        const structured = lineNo !== undefined || numbersPerLine;
         let seq = symbol.seq;
         let label = symbol.label;
         if (structured) {
@@ -8244,7 +8219,12 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         // A new symbol starts turned the way its group is set up (a row of projectors all
         // facing the same wall), unless the caller already said which way this one faces.
         const rotationDeg = symbol.rotationDeg ?? group?.rotationDeg;
-        return { ...p, lines, symbols: [...p.symbols, { ...symbol, id, lineNo, seq, label, rotationDeg }] };
+        // The first access point on a plan whose heatmap was never touched switches it on,
+        // once: placing an AP is asking what it covers. Off stays off after that.
+        const device = symbol.deviceNodeId ? state.nodes.find((n) => n.id === symbol.deviceNodeId)?.data as DeviceData | undefined : undefined;
+        const radio = device?.templateId ? getTemplateById(device.templateId, state.customTemplates)?.wifi : undefined;
+        const heatmap = p.heatmap === undefined && radio ? { ...DEFAULT_HEATMAP, visible: true } : p.heatmap;
+        return { ...p, lines, heatmap, symbols: [...p.symbols, { ...symbol, id, lineNo, seq, label, rotationDeg }] };
       }),
       undoSize: undoStack.length, redoSize: 0,
     });
@@ -10512,7 +10492,7 @@ function followSchematicWiring(state: SchematicState) {
   const lookup = loadSpecLookup(state);
   let changed = false;
   const pages = state.pages.map((p) => {
-    if (p.type !== "floorplan" || p.kind !== "loudspeaker" || !(p.lines ?? []).some((l) => l.ampNodeId)) return p;
+    if (p.type !== "floorplan" || !(p.lines ?? []).some((l) => l.ampNodeId)) return p;
     const res = syncLinesFromSchematic(p, state.nodes, state.edges, lookup, { live: true });
     if (res.relabeledCount === 0 && res.addedLineNos.length === 0) return p;
     changed = true;

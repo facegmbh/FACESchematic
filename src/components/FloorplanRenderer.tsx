@@ -65,6 +65,7 @@ import {
   LEGEND_ROW_MM,
   LEGEND_ROW_WITH_IMAGE_MM,
   formatTurnDeg,
+  numberingForDevice,
   normalizeTurnDeg,
   straightenTurnDeg,
   type Vec2,
@@ -441,6 +442,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       templateId: data.templateId,
       imageUrl: template?.imageUrl || undefined,
       imageCaption: source.modelNumber ?? undefined,
+      // Speakers number per amplifier line, access points as AP1, AP2 … — each trade on
+      // the plan with its own numbering, no plan type to switch.
+      ...numberingForDevice({
+        deviceType: data.deviceType ?? template?.deviceType,
+        hasSpeakerLoad: Boolean(data.speakerLoad ?? template?.speakerLoad),
+        hasWifi: Boolean(template?.wifi),
+      }),
     });
     const note = legendInstallNoteFor(source);
     if (note) updateFloorplanLegend(page.id, { notes: appendLegendNote(page.legend.notes, note) });
