@@ -121,6 +121,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Its group is switched off — not on the sheet, not in the export":
     "Seine Gruppe ist ausgeschaltet — weder auf dem Blatt noch im Export",
   "hidden": "ausgeblendet",
+  "Mounting note under this row in the legend": "Montagehinweis unter dieser Zeile in der Legende",
   // Spotlight on one device's coverage area, picked by its symbol in the plan list.
   "Only the area of {labels}": "Nur der Erfassungsbereich von {labels}",
   "Show every coverage area again (Esc)": "Alle Erfassungsbereiche wieder zeigen (Esc)",

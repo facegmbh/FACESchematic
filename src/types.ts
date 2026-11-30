@@ -1220,6 +1220,12 @@ export interface FloorplanSymbolGroup {
   shape: FloorplanSymbolShape;
   /** Legend sub-line, e.g. "Bose DM6SE schwarz | Kabel: 2x2,5 mm²". */
   description?: string;
+  /** Mounting note for this model, printed under the group's legend row and wrapped to
+   *  the box ("Montagehöhe bis 3,7 m, Sprecherabstand bis 4,9 m"). Comes from the device
+   *  library's installNotes when the group is made for a model. It stands at the device
+   *  it is about rather than in the notes block at the foot of the legend, which keeps
+   *  the planner's own notes. */
+  installNote?: string;
   /** Product shot for the legend, as a data URL — the print-safe copy jsPDF can embed. */
   imageSrc?: string;
   /** Remote reference for the product shot: the device template's image today, the Odoo

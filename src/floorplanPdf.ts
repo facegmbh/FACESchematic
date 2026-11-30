@@ -70,6 +70,14 @@ import {
   LEGEND_NOTES_GAP_MM,
   LEGEND_NOTES_TITLE_MM,
   LEGEND_NOTE_LINE_MM,
+  LEGEND_NOTE_WRAP_MM,
+  LEGEND_LABEL_FONT_MM,
+  LEGEND_SMALL_FONT_MM,
+  LEGEND_LABEL_LINE_MM,
+  LEGEND_SMALL_LINE_MM,
+  LEGEND_IMAGE_COLUMN_MM,
+  legendRowLayout,
+  legendNoteLines,
   LEGEND_LINES_GAP_MM,
   LEGEND_LINES_TITLE_MM,
   LEGEND_RSSI_GAP_MM,
@@ -87,7 +95,6 @@ import {
   legendNotesTitleOf,
   legendTitleOf,
   LEGEND_PAD_MM,
-  LEGEND_ROW_MM,
   LEGEND_ROW_WITH_IMAGE_MM,
   LEGEND_TITLE_MM,
   PAGE_MARGIN_MM,
@@ -275,7 +282,7 @@ function pictureForSymbol(
 function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map()) {
   const colorKeys = legendColorKeys(page);
   const { positionMm: pos, widthMm } = page.legend;
-  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows));
+  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm);
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(68, 68, 68);
@@ -296,8 +303,11 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
   doc.line(innerX, y + LEGEND_TITLE_RULE_MM, innerX + innerW, y + LEGEND_TITLE_RULE_MM);
   y += LEGEND_TITLE_MM;
 
-  const rowH = page.legend.showImages ? LEGEND_ROW_WITH_IMAGE_MM : LEGEND_ROW_MM;
   for (const row of rows) {
+    // Wrapped by the same layout the screen uses, so a long mounting note breaks at the
+    // same words on paper as on the sheet.
+    const layout = legendRowLayout(row, page.legend, page.symbolSizeMm);
+    const rowH = layout.heightMm;
     const centerY = y + rowH / 2;
     const rowSymbol = librarySymbols.get(row.groupId);
     drawSymbol(doc, row, innerX + page.symbolSizeMm / 2, centerY, page.symbolSizeMm, 0,
@@ -305,26 +315,35 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
 
     const textX = innerX + page.symbolSizeMm + 2;
     const rowImage = images.get(row.groupId);
-    const imageW = page.legend.showImages && rowImage ? 22 : 0;
-    const textW = Math.max(10, innerW - (textX - innerX) - imageW - 2);
+    let lineY = y + layout.textTopMm;
 
     doc.setFont("Inter", "bold");
-    doc.setFontSize(3.2 * MM_TO_PT);
+    doc.setFontSize(LEGEND_LABEL_FONT_MM * MM_TO_PT);
     doc.setTextColor(17, 17, 17);
-    doc.text(row.label, textX, centerY - (row.description ? 0.6 : -1), { baseline: "middle", maxWidth: textW });
+    doc.text(row.label, textX, lineY + LEGEND_LABEL_LINE_MM / 2, { baseline: "middle" });
+    lineY += LEGEND_LABEL_LINE_MM;
 
-    if (row.description) {
-      doc.setFont("Inter", "normal");
-      doc.setFontSize(2.6 * MM_TO_PT);
-      doc.setTextColor(51, 51, 51);
-      doc.text(row.description, textX, centerY + 2.8, { baseline: "middle", maxWidth: textW });
+    doc.setFont("Inter", "normal");
+    doc.setFontSize(LEGEND_SMALL_FONT_MM * MM_TO_PT);
+    doc.setTextColor(51, 51, 51);
+    for (const line of layout.descriptionLines) {
+      doc.text(line, textX, lineY + LEGEND_SMALL_LINE_MM / 2, { baseline: "middle" });
+      lineY += LEGEND_SMALL_LINE_MM;
+    }
+    // The mounting note a shade lighter, so it reads as a remark on the model.
+    doc.setTextColor(85, 85, 85);
+    for (const line of layout.noteLines) {
+      doc.text(line, textX, lineY + LEGEND_SMALL_LINE_MM / 2, { baseline: "middle" });
+      lineY += LEGEND_SMALL_LINE_MM;
     }
 
     if (page.legend.showImages && rowImage) {
-      const imgH = rowH - 3;
+      const imageW = LEGEND_IMAGE_COLUMN_MM;
+      // The picture keeps its size when a long note makes the row taller, centred on it.
+      const imgH = LEGEND_ROW_WITH_IMAGE_MM - 3;
       const imgX = innerX + innerW - imageW;
       try {
-        doc.addImage(rowImage, imageFormat(rowImage), imgX, y + 1.5, imageW - 6, imgH, undefined, "FAST");
+        doc.addImage(rowImage, imageFormat(rowImage), imgX, centerY - imgH / 2, imageW - 6, imgH, undefined, "FAST");
       } catch {
         // A legend image that jsPDF can't decode must not take the whole export down.
       }
@@ -457,11 +476,13 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     y += LEGEND_NOTES_TITLE_MM;
 
     doc.setFont("Inter", "normal");
-    doc.setFontSize(2.6 * MM_TO_PT);
+    doc.setFontSize(LEGEND_SMALL_FONT_MM * MM_TO_PT);
     doc.setTextColor(34, 34, 34);
-    for (const note of notes) {
-      doc.text(note, innerX, y + LEGEND_NOTE_LINE_MM * 0.75, { maxWidth: innerW });
-      y += LEGEND_NOTE_LINE_MM;
+    for (const lines of legendNoteLines(page.legend)) {
+      lines.forEach((line, i) => {
+        doc.text(line, innerX, y + LEGEND_NOTE_LINE_MM * 0.75 + i * LEGEND_NOTE_WRAP_MM);
+      });
+      y += LEGEND_NOTE_LINE_MM + Math.max(0, lines.length - 1) * LEGEND_NOTE_WRAP_MM;
     }
   }
 

@@ -18,8 +18,6 @@ import {
   legendHeightMm,
   legendRowImage,
   legendDescriptionFor,
-  legendInstallNoteFor,
-  appendLegendNote,
   companyProfileLines,
   legendShowsCompany,
   hasCompanyProfile,
@@ -49,6 +47,13 @@ import {
   LEGEND_NOTES_GAP_MM,
   LEGEND_NOTES_TITLE_MM,
   LEGEND_NOTE_LINE_MM,
+  LEGEND_NOTE_WRAP_MM,
+  LEGEND_LABEL_FONT_MM,
+  LEGEND_SMALL_FONT_MM,
+  LEGEND_LABEL_LINE_MM,
+  LEGEND_SMALL_LINE_MM,
+  legendRowLayout,
+  legendNoteLines,
   LEGEND_LINES_GAP_MM,
   LEGEND_LINES_TITLE_MM,
   LEGEND_RSSI_GAP_MM,
@@ -62,7 +67,6 @@ import {
   LEGEND_LINE_COLS,
   DEFAULT_LEGEND_LINES_TITLE,
   LEGEND_PAD_MM,
-  LEGEND_ROW_MM,
   LEGEND_ROW_WITH_IMAGE_MM,
   formatTurnDeg,
   numberingForDevice,
@@ -458,6 +462,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       symbolLibraryId: symbol.libraryId,
       label: data.model ?? data.label,
       description: legendDescriptionFor(source),
+      // The model's mounting note stands at its own legend row, not in the notes block.
+      installNote: source.installNotes?.trim() || undefined,
       templateId: data.templateId,
       imageUrl: template?.imageUrl || undefined,
       imageCaption: source.modelNumber ?? undefined,
@@ -469,11 +475,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         hasWifi: Boolean(template?.wifi),
       }),
     });
-    const note = legendInstallNoteFor(source);
-    if (note) updateFloorplanLegend(page.id, { notes: appendLegendNote(page.legend.notes, note) });
     onActiveGroupChange(id);
     return id;
-  }, [page.groups, page.id, page.legend.notes, activeGroupId, addFloorplanGroup, updateFloorplanLegend, onActiveGroupChange, customTemplates]);
+  }, [page.groups, page.id, activeGroupId, addFloorplanGroup, onActiveGroupChange, customTemplates]);
 
   /** Place a symbol for a device that is on the schematic. */
   const placeDeviceSymbol = useCallback((nodeId: string, data: DeviceData | undefined, e: React.DragEvent) => {
@@ -1018,13 +1022,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     () => (legendShowsLines(page) ? buildLegendLineRows(computeLineLoads(page, nodes, edges, loadSpecLookup({ customTemplates }))) : []),
     [page, nodes, edges, customTemplates],
   );
-  const legendNotes = (page.legend.notes ?? []).filter((n) => n.trim().length > 0);
+  const legendNotes = legendNoteLines(page.legend);
   const showCompany = legendShowsCompany(page.legend) && hasCompanyProfile(companyProfile);
   // The signal colour key prints on a coverage plan whose heatmap is on — a heatmap
   // handed over without its scale cannot be read by the customer.
   // The same goes for the heatmap of a projection's audience area.
   const legendKeys = legendColorKeys(page);
-  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows));
+  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm);
 
   const blockLogo = titleBlock.logo || companyProfile.logo || undefined;
   const drawingLayout = useMemo(
@@ -1628,18 +1632,29 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 >
                   {legendTitleOf(page)}
                 </div>
-                {legendRows.map((row) => (
+                {legendRows.map((row) => {
+                  // Broken into lines by the same layout as the PDF, so the sheet shows
+                  // exactly where the printed legend wraps.
+                  const layout = legendRowLayout(row, page.legend, page.symbolSizeMm);
+                  const small = (color: string) => ({
+                    fontSize: mmToPx(LEGEND_SMALL_FONT_MM), height: mmToPx(LEGEND_SMALL_LINE_MM),
+                    lineHeight: `${mmToPx(LEGEND_SMALL_LINE_MM)}px`, color, whiteSpace: "nowrap" as const,
+                  });
+                  return (
                   <div
                     key={row.groupId}
                     className="flex items-center"
-                    style={{ height: mmToPx(page.legend.showImages ? LEGEND_ROW_WITH_IMAGE_MM : LEGEND_ROW_MM), gap: mmToPx(2) }}
+                    style={{ height: mmToPx(layout.heightMm), gap: mmToPx(2) }}
                   >
                     <SymbolGlyph group={row} sizePx={mmToPx(page.symbolSizeMm)} symbolSizeMm={page.symbolSizeMm} />
-                    <div className="flex-1 min-w-0">
-                      <div style={{ fontSize: mmToPx(3.2), fontWeight: 700 }}>{row.label}</div>
-                      {row.description && (
-                        <div style={{ fontSize: mmToPx(2.6), color: "#333" }} className="truncate">{row.description}</div>
-                      )}
+                    <div className="flex-1 min-w-0" style={{ maxWidth: mmToPx(layout.textWidthMm) }}>
+                      <div style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), height: mmToPx(LEGEND_LABEL_LINE_MM), lineHeight: `${mmToPx(LEGEND_LABEL_LINE_MM)}px`, fontWeight: 700, whiteSpace: "nowrap" }}>{row.label}</div>
+                      {layout.descriptionLines.map((line, i) => (
+                        <div key={`d${i}`} style={small("#333")}>{line}</div>
+                      ))}
+                      {layout.noteLines.map((line, i) => (
+                        <div key={`n${i}`} style={small("#555")} data-legend-install-note={row.groupId}>{line}</div>
+                      ))}
                     </div>
                     {page.legend.showImages && legendRowImage(row) && (
                       <div className="flex items-center shrink-0" style={{ gap: mmToPx(1.5) }}>
@@ -1652,7 +1667,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
                 {legendLineRows.length > 0 && (
                   <div style={{ marginTop: mmToPx(LEGEND_LINES_GAP_MM) }}>
                     <div style={{ fontSize: mmToPx(3), fontWeight: 700, height: mmToPx(LEGEND_LINES_TITLE_MM), borderTop: "0.5px solid #999", paddingTop: mmToPx(1.5) }}>
@@ -1727,9 +1743,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                     <div style={{ fontSize: mmToPx(3), fontWeight: 700, height: mmToPx(LEGEND_NOTES_TITLE_MM), borderTop: "0.5px solid #999", paddingTop: mmToPx(1.5) }}>
                       {legendNotesTitleOf(page)}
                     </div>
-                    {legendNotes.map((note, i) => (
-                      <div key={i} style={{ fontSize: mmToPx(2.6), height: mmToPx(LEGEND_NOTE_LINE_MM), color: "#222" }} className="truncate">
-                        {note}
+                    {legendNotes.map((lines, i) => (
+                      // A long note breaks onto further lines at a tighter pitch, the same
+                      // words as in the PDF; the gap to the next note stays the note pitch.
+                      <div key={i} style={{ fontSize: mmToPx(LEGEND_SMALL_FONT_MM), height: mmToPx(LEGEND_NOTE_LINE_MM + Math.max(0, lines.length - 1) * LEGEND_NOTE_WRAP_MM), color: "#222" }} data-legend-note>
+                        {lines.map((line, j) => (
+                          <div key={j} style={{ height: mmToPx(j === 0 ? LEGEND_NOTE_LINE_MM : LEGEND_NOTE_WRAP_MM), lineHeight: `${mmToPx(j === 0 ? LEGEND_NOTE_LINE_MM : LEGEND_NOTE_WRAP_MM)}px`, whiteSpace: "nowrap" }}>{line}</div>
+                        ))}
                       </div>
                     ))}
                   </div>

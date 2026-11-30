@@ -183,12 +183,10 @@ import {
   DEFAULT_COVERAGE_ASPECT_RATIO,
   DEFAULT_COVERAGE_WIDTH_M,
   DEFAULT_DORI_LEVEL,
-  appendLegendNote,
   drawingAreaMm,
   effectiveRangeM,
   formatPlanDate,
   legendDescriptionFor,
-  legendInstallNoteFor,
   legendShowsCompany,
   planSymbolFor,
   labelPlacementFor,
@@ -551,6 +549,7 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omi
   }
   if (spec.shape !== undefined) patch.shape = validateShape(spec.shape);
   if (spec.description !== undefined) patch.description = String(spec.description);
+  if (spec.installNote !== undefined) patch.installNote = String(spec.installNote).trim() || undefined;
   if (spec.labelPrefix !== undefined) patch.labelPrefix = String(spec.labelPrefix) || undefined;
   if (spec.numbering !== undefined) {
     if (spec.numbering !== "line" && spec.numbering !== "sequence") throw new CommandError('numbering must be "sequence" or "line".');
@@ -2038,6 +2037,8 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const template = p.templateId ? getTemplateById(String(p.templateId), st().customTemplates) : undefined;
     if (template) {
       if (patch.description === undefined) patch.description = legendDescriptionFor(template);
+      // The mounting note stands at the group's own legend row.
+      if (p.installNote === undefined && template.installNotes?.trim()) patch.installNote = template.installNotes.trim();
       if (patch.imageCaption === undefined && template.modelNumber) patch.imageCaption = template.modelNumber;
       // Numbering follows the model, as when a device is dropped in the editor: speakers per
       // amplifier line, access points AP1, AP2 … — unless the caller said otherwise.
@@ -2056,10 +2057,8 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       if (patch.outlineWidthMm === undefined && symbol.outlineWidthMm !== undefined) patch.outlineWidthMm = symbol.outlineWidthMm;
     }
     const groupId = st().addFloorplanGroup(page.id, patch);
-    const note = template ? legendInstallNoteFor(template) : undefined;
-    if (note) st().updateFloorplanLegend(page.id, { notes: appendLegendNote(requireFloorplan(page.id).legend.notes, note) });
     const group = requireGroup(requireFloorplan(page.id), groupId);
-    return { groupId, label: group.label, color: group.color, shape: group.shape, description: group.description, labelPrefix: group.labelPrefix, imageUrl: group.imageUrl, ...planSymbolSummary(group.symbolLibraryId), installNoteAdded: note ?? null };
+    return { groupId, label: group.label, color: group.color, shape: group.shape, description: group.description, installNote: group.installNote ?? null, labelPrefix: group.labelPrefix, imageUrl: group.imageUrl, ...planSymbolSummary(group.symbolLibraryId) };
   },
 
   update_floorplan_group: (params) => {
@@ -2078,7 +2077,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       }
     }
     const updated = requireGroup(requireFloorplan(page.id), group.id);
-    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false };
+    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, installNote: updated.installNote ?? null, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false };
   },
 
   search_plan_symbols: async (params) => {

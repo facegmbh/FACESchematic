@@ -69,8 +69,6 @@ import {
   LEGEND_RSSI_ROW_MM,
   rectFromDrag,
   legendDescriptionFor,
-  legendInstallNoteFor,
-  appendLegendNote,
   companyProfileLines,
   companyContactLine,
   planSymbolFor,
@@ -588,18 +586,6 @@ describe("legend text from the device library", () => {
     expect(legendDescriptionFor({ manufacturer: "Bose", model: "MB210" })).toBe("Bose MB210");
     expect(legendDescriptionFor({ label: "Sub links", installCable: "2x4 mm²" })).toBe("Sub links | 2x4 mm²");
     expect(legendDescriptionFor({})).toBeUndefined();
-  });
-
-  it("prefixes the installation note with the model", () => {
-    expect(legendInstallNoteFor({ modelNumber: "DM6SE", installNotes: "Montage an der Decke." })).toBe("DM6SE: Montage an der Decke.");
-    expect(legendInstallNoteFor({ modelNumber: "DM6SE" })).toBeUndefined();
-  });
-
-  it("appends a note once", () => {
-    expect(appendLegendNote(undefined, "a")).toEqual(["a"]);
-    expect(appendLegendNote(["a"], "a")).toEqual(["a"]);
-    expect(appendLegendNote(["a", ""], "b")).toEqual(["a", "b"]);
-    expect(appendLegendNote(["a"], undefined)).toEqual(["a"]);
   });
 });
 
