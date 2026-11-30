@@ -5,7 +5,7 @@
  * outside the repo.
  */
 import { describe, expect, it } from "vitest";
-import { cadEinarbeiten, ohneZapfen, TEILE, weidmuellerVorlagen } from "../../tools/weidmuellerTeile";
+import { cadEinarbeiten, ohneZapfen, SCHIENE_MM, TEILE, weidmuellerVorlagen } from "../../tools/weidmuellerTeile";
 import { klemmeProblem } from "../mcp/templateValidation";
 
 /** A DXF of LINE entities: each [x1, y1, x2, y2]. */
@@ -75,5 +75,23 @@ describe("CAD front views of the Weidmüller parts", () => {
     expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 5.1, etagen: ["L"], ansicht })).toBeNull();
     expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 6.1, etagen: ["L"], ansicht })).toMatch(/Ansicht ist 5.1 mm breit, breiteMm sagt 6.1 mm/);
     expect(klemmeProblem({ art: "klemme", serien: ["X"], breiteMm: 5.1, etagen: ["L"], ansicht: { w: 5.1 } })).toMatch(/braucht w, h, linien/);
+  });
+
+  it("the rail's middle comes with the view, read off the side view per family", () => {
+    const p = cadEinarbeiten(teil("2668950000"), dxf(rechteck(0, 5.1, 104.6)));
+    expect(p.spec.schieneMm).toBe(57.85);
+    // Every part with a known seat is one of the table's; parts of one family share it.
+    expect(SCHIENE_MM["2668900000"]).toBe(SCHIENE_MM["2669020000"]);
+    expect(SCHIENE_MM["2669100000"]).toBe(SCHIENE_MM["2669120000"]);
+    // Not taken when it would lie outside the drawing.
+    expect(cadEinarbeiten(teil("2668950000"), dxf(rechteck(0, 5.1, 40))).spec.schieneMm).toBeUndefined();
+  });
+
+  it("a stored klemme takes schieneMm only with a view and inside it", () => {
+    const ansicht = { w: 5.1, h: 100, linien: [[0, 0, 5.1, 0]], flaechen: [], texte: [] };
+    const k = { art: "klemme", serien: ["X"], breiteMm: 5.1, etagen: ["L"] };
+    expect(klemmeProblem({ ...k, ansicht, schieneMm: 57 })).toBeNull();
+    expect(klemmeProblem({ ...k, schieneMm: 57 })).toMatch(/schieneMm braucht eine ansicht/);
+    expect(klemmeProblem({ ...k, ansicht, schieneMm: 120 })).toMatch(/innerhalb ihrer Höhe/);
   });
 });

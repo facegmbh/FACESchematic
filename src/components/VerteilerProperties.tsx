@@ -31,6 +31,8 @@ import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular"
 import { REVISIONEN_DECKBLATT } from "../verteiler/blaetter";
 import { nextRevisionIndex } from "../floorplan";
 import { aufbauBerechnen, reiheEntfernen, STANDARD_AUFBAU, TE_MM, teAusTabelle } from "../verteiler/aufbau";
+import { klemmenAusAbgaengen, type KlemmenErgebnis } from "../verteiler/klemmenAusAbgaengen";
+import { useAlleVorlagen } from "./VerteilerAufbau";
 
 interface Props {
   page: VerteilerPage;
@@ -219,6 +221,7 @@ function ElementForm({ page, e, apply, onSelect }: {
         <Feld label={t("Remark")} value={k.text ?? ""} onCommit={(v) => kw({ text: v || undefined })} className="flex-1" />
       </Zeile>
       <BreiteTe e={e} apply={apply} />
+      <HandPlatz page={page} e={e} />
       {e.art === "aktor" && (
         <Zeile label={t("System")}>
           <select className={sel} value={e.system ?? ""} onChange={(ev) => apply({ system: (ev.target.value || undefined) as VerteilerElement["system"] })}>
@@ -287,6 +290,8 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
   const t = useT();
   const drei = phasenZahl(e.pole) === 3;
   const set = (i: number, patch: Partial<VerteilerAbgang>) => onChange(abgaenge.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  const vorlagen = useAlleVorlagen();
+  const klemmen = useMemo(() => klemmenAusAbgaengen(page, vorlagen, { reserveProzent: page.aufbau?.reserveProzent }), [page, vorlagen]);
   return (
     <div className="mt-2">
       <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
@@ -325,6 +330,7 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
               <Feld label={t("Cross-section (mm²)")} value={a.leitung?.querschnittMm2?.toString().replace(".", ",") ?? ""} onCommit={(v) => set(i, { leitung: { ...a.leitung, querschnittMm2: num(v) } })} className="w-12" />
               <span className="self-center">mm²</span>
             </Zeile>
+            {a.klemmleiste && <KlemmenWahl a={a} vorlagen={vorlagen} klemmen={klemmen} onChange={(klemmenWahl) => set(i, { klemmenWahl })} />}
           </div>
         );
       })}
@@ -418,6 +424,104 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
   );
 }
 
+/** A device moved by hand in the Aufbauplan: where, and back to automatic. */
+function HandPlatz({ page, e }: { page: VerteilerPage; e: VerteilerElement }) {
+  const t = useT();
+  const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
+  const p = page.aufbau?.platz[e.id];
+  if (!p || !page.aufbau) return null;
+  const a = page.aufbau;
+  const kz = kennzeichen(page);
+  return (
+    <Zeile label={t("Place")}>
+      <span className="self-center" data-testid="hand-platz">
+        {t("Rail {n} by hand", { n: p.reihe + 1 })}
+        {p.vor ? ` · ${t("before {kz}", { kz: kz.get(p.vor) ?? p.vor })}` : ""}
+      </span>
+      <button
+        type="button"
+        className="px-1.5 rounded border border-[var(--color-border)] hover:border-amber-500"
+        aria-label={t("Back to the automatic place")}
+        title={t("Back to the automatic place")}
+        onClick={() => {
+          const { [e.id]: _, ...platz } = a.platz;
+          updatePage(page.id, { aufbau: { ...a, platz } });
+        }}
+      >
+        {t("automatic")}
+      </button>
+    </Zeile>
+  );
+}
+
+/** The terminals of one cable: the rule's proposal, or chosen by hand from the library. */
+function KlemmenWahl({ a, vorlagen, klemmen, onChange }: {
+  a: VerteilerAbgang;
+  vorlagen: DeviceTemplate[];
+  klemmen: KlemmenErgebnis;
+  onChange: (wahl: string[] | undefined) => void;
+}) {
+  const t = useT();
+  const auswahl = useMemo(
+    () =>
+      vorlagen
+        .filter((v) => v.id && (v.klemme?.art === "klemme" || v.klemme?.art === "einspeisung"))
+        .sort((x, y) => (x.modelNumber ?? x.label).localeCompare(y.modelNumber ?? y.label, "de", { numeric: true })),
+    [vorlagen],
+  );
+  const plaetze = klemmen.leisten.flatMap((l) => l.plaetze).filter((p) => p.belegung.some((b) => b.abgangId === a.id));
+  const befunde = klemmen.befunde.filter((b) => b.abgangId === a.id);
+  const wahl = a.klemmenWahl;
+  const name = (id: string) => auswahl.find((v) => v.id === id)?.modelNumber ?? id;
+  return (
+    <div className="mt-0.5" data-testid="klemmen-wahl">
+      <Zeile label={t("Terminal blocks")}>
+        {!wahl ? (
+          <>
+            <span className="self-center flex-1 text-[var(--color-text-muted)]">
+              {plaetze.length ? plaetze.map((p) => p.typ).join(" + ") : "–"}
+            </span>
+            <button
+              type="button"
+              className="px-1.5 rounded border border-[var(--color-border)] hover:border-amber-500"
+              disabled={!auswahl.length}
+              aria-label={t("by hand")}
+              onClick={() => {
+                const ids = plaetze.map((p) => p.vorlageId).filter((id): id is string => !!id);
+                onChange(ids.length ? ids : [auswahl[0].id!]);
+              }}
+            >
+              {t("by hand")}
+            </button>
+          </>
+        ) : (
+          <span className="flex flex-col gap-0.5 flex-1 min-w-0">
+            {wahl.map((id, j) => (
+              <span key={j} className="flex gap-1">
+                <select
+                  className={`${sel} flex-1 min-w-0`}
+                  value={id}
+                  aria-label={t("Terminal block {n}", { n: j + 1 })}
+                  onChange={(ev) => onChange(wahl.map((x, k) => (k === j ? ev.target.value : x)))}
+                >
+                  {!auswahl.some((v) => v.id === id) && <option value={id}>{name(id)} (?)</option>}
+                  {auswahl.map((v) => <option key={v.id} value={v.id}>{v.modelNumber ?? v.label}</option>)}
+                </select>
+                <button type="button" className="px-1 text-red-700" aria-label={t("Remove terminal block {n}", { n: j + 1 })} onClick={() => onChange(wahl.length > 1 ? wahl.filter((_, k) => k !== j) : undefined)}>×</button>
+              </span>
+            ))}
+            <span className="flex gap-1">
+              <button type="button" className="px-1.5 rounded border border-[var(--color-border)]" aria-label={t("+ Terminal block")} onClick={() => onChange([...wahl, wahl[wahl.length - 1]])}>{t("+ Terminal block")}</button>
+              <button type="button" className="px-1.5 rounded border border-[var(--color-border)]" aria-label={t("Rule")} onClick={() => onChange(undefined)}>{t("Rule")}</button>
+            </span>
+          </span>
+        )}
+      </Zeile>
+      {befunde.length > 0 && <ul className="pl-24 text-red-700">{befunde.map((b, k) => <li key={k}>{b.text}</li>)}</ul>}
+    </div>
+  );
+}
+
 /** The width on the rail in TE: set here, else the template's, else the TE table. 0 = not on the rail. */
 function BreiteTe({ e, apply }: { e: VerteilerElement; apply: (patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void }) {
   const t = useT();
@@ -447,14 +551,7 @@ function BreiteTe({ e, apply }: { e: VerteilerElement; apply: (patch: Partial<Om
 function AufbauForm({ page }: { page: VerteilerPage }) {
   const t = useT();
   const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
-  const custom = useSchematicStore((s) => s.customTemplates);
-  const stand = useBibliothekStand();
-  const vorlagen: DeviceTemplate[] = useMemo(
-    () => [...getKnownLibraryTemplates(), ...custom],
-    // `stand` counts up when the central library has loaded.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [custom, stand],
-  );
+  const vorlagen = useAlleVorlagen();
   const ergebnis = useMemo(() => aufbauBerechnen(page, vorlagen), [page, vorlagen]);
   const a = page.aufbau;
   const set = (aufbau: VerteilerAufbau) => updatePage(page.id, { aufbau });

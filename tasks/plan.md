@@ -328,7 +328,7 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Dateien: `aufbau.ts`, `types.ts`, `VerteilerProperties.tsx`, Test.
   - Stand 30.11.: gebaut, 32 Unit-Tests und ein E2E-Test. Am Gerät gibt es das Feld „Breite (TE)“;
     0 heißt „nicht auf der Schiene“.
-- [ ] Task 70: Aufbauplan zeichnen.
+- [x] Task 70: Aufbauplan zeichnen.
   - Klemmen als Weidmüller-CAD-Draufsicht (`klemme.ansicht`, seit 30.11. in der Bibliothek). Die
     Zeichnungen haben keinen gemeinsamen Schienenbezug: die Lage der TS 35 aus der Seitenansicht
     (Aussparung im Rastfuß) lesen und als Wert an der Vorlage speichern, nicht mitteln.
@@ -338,6 +338,9 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
   - Je Abgang wählst du die Klemmen von Hand.
   - Prüfen: E2E und ein Bild am Prüfstein.
   - Dateien: `aufbauSvg.ts`, `VerteilerRenderer.tsx`, `VerteilerAbgangFields`.
+  - Stand 30.11.: gebaut als `aufbauSvg.ts` und `VerteilerAufbau.tsx`; Klemmenwahl und Platz von Hand
+    in `VerteilerProperties.tsx`. Schienenlage `klemme.schieneMm` je Bauform aus der Seitenansicht
+    gemessen (`SCHIENE_MM` in `tools/weidmuellerTeile.ts`). 8 Unit-Tests, 1 E2E-Test.
 - [ ] Task 71: PDF und Stückliste. Aufbaublätter mit Schriftfeld kommen hinter die Stromlaufplan-Blätter, dazu ein Blatt Stückliste mit Artikelnummer, Typ, Menge und Odoo-Artikel, wo verknüpft.
   - Prüfen: PDF-Test.
   - Dateien: `verteilerPdf.ts`, `blaetter.ts`, Test.

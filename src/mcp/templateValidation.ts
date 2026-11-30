@@ -403,8 +403,12 @@ function klemme(value: unknown): Rec {
     vpe: (x, f) => num(x, f, 1, 10_000, true),
     klaerung: (x, f) => text(x, f, 500),
     ansicht: (x, f) => ansicht(x, f),
+    schieneMm: (x, f) => num(x, f, 0, 1000),
   });
   if (k.art === undefined || k.serien === undefined) fail("klemme braucht art und serien.");
+  if (k.schieneMm !== undefined && (!k.ansicht || (k.schieneMm as number) > (k.ansicht as { h: number }).h)) {
+    fail("klemme: schieneMm braucht eine ansicht und liegt innerhalb ihrer Höhe.");
+  }
   const art = k.art as string;
   if (AUF_SCHIENE.has(art) && k.breiteMm === undefined && !k.klaerung) {
     fail(`klemme (${art}) braucht breiteMm aus dem Datenblatt, oder unter klaerung, warum sie fehlt.`);

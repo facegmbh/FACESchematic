@@ -719,6 +719,9 @@ export interface ReihenklemmeSpec {
   /** The part as seen from the front of the panel, off the maker's CAD file (Weidmüller's
    *  "front" view: width along the rail × length across it). The Aufbauplan draws it. */
   ansicht?: GeraeteAnsicht;
+  /** Where the DIN rail's middle lies on `ansicht`: mm from its top edge. Read off the foot in
+   *  the maker's side view; without it the Aufbauplan centres the part on the rail. */
+  schieneMm?: number;
 }
 
 export interface DeviceTemplate {

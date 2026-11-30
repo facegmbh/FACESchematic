@@ -203,4 +203,17 @@ export const DE_VERTEILER: Record<string, string> = {
   "+ Rail": "+ Reihe",
   "Width on the rail (TE)": "Breite auf der Schiene (TE)",
   "not on the rail": "nicht auf der Schiene",
+  // Aufbauplan (Task 70)
+  "Plan": "Plan",
+  "Circuit diagram": "Stromlaufplan",
+  "Aufbauplan": "Aufbauplan",
+  "Rail {n} by hand": "Reihe {n} von Hand",
+  "before {kz}": "vor {kz}",
+  "Back to the automatic place": "Zurück auf den automatischen Platz",
+  "Terminal blocks": "Klemmen",
+  "by hand": "von Hand",
+  "Terminal block {n}": "Klemme {n}",
+  "Remove terminal block {n}": "Klemme {n} entfernen",
+  "+ Terminal block": "+ Klemme",
+  "Rule": "Regel",
 };

@@ -157,6 +157,14 @@ entfällt. Zapfen, die in die Nachbarklemme greifen (Abschlussplatte AEP ITB 2.5
 Zeichnungen bleiben außerhalb des Repos; in die Bibliothek kommt nur die gelesene Geometrie, wie bei
 MDT. Ohne Zeichnung zeichnet der Plan ein schlichtes Gehäuse aus den Maßen.
 
+**Wo die Schiene sitzt** (Task 70): Weidmüller legt jede Zeichnung an ihre eigene Ecke, ohne
+gemeinsamen Bezug. Die Seitenansicht (`left`) zeigt den Rastfuß. Das Dach des oberen Hakens und
+die Spitze der unteren Rastnase liegen 35,2–35,8 mm auseinander, also TS 35 plus Spiel. Die Mitte
+dazwischen ist die Schienenmitte. Sie steht als `klemme.schieneMm` an der Vorlage (mm ab Oberkante
+der Ansicht), je Bauform gleich: AITB 2.5 57,85; AITB 4 59,6; AITB 16 46,2 (2C PE 47,3); NLO und
+AEB ITB 16 46,25; AEB ITB 2.5/4 56,6; AEB 35 SCL/1 24,7. Genauigkeit etwa ±1 mm. REG-Geräte sind
+nach DIN 43880 symmetrisch zur Schiene und werden mittig gesetzt.
+
 ## Daten am Verteiler
 
 ```ts

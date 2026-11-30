@@ -155,6 +155,28 @@ export function ohneZapfen(a: GeraeteAnsicht, mm: number): GeraeteAnsicht {
   };
 }
 
+/**
+ * Where the TS 35 rail's middle lies on each part's front view, mm from its top edge (30.11.).
+ * Read off Weidmüller's side view (`left`): the roof of the upper hook and the tip of the
+ * lower latch are 35.2–35.8 mm apart, the rail's width plus play; the rail's middle is halfway.
+ * Parts of one family share the hook (AITB 2.5 at 40.0 mm, AITB 4 at 41.8 mm). About ±1 mm.
+ */
+export const SCHIENE_MM: Record<string, number> = {
+  // AITB 2.5 (BB and without), APP 2.5, AEP 2.5 BB: hook 40.0, latch 75.7
+  "2668950000": 57.85, "2668940000": 57.85, "2668900000": 57.85, "2669020000": 57.85, "2669010000": 57.85,
+  "2669000000": 57.85, "2668980000": 57.85, "2668970000": 57.85, "2668960000": 57.85,
+  // AITB 4, APP 4, AEP 4: hook 41.8, latch 77.4
+  "2669100000": 59.6, "2669090000": 59.6, "2669080000": 59.6, "2669070000": 59.6, "2669120000": 59.6, "2669110000": 59.6,
+  // AITB 16: 2C, 2C BL, NDT BL hook 28.5, latch 63.9; 2C PE has a foot of its own (29.4 / 65.2)
+  "2668740000": 46.2, "2668750000": 46.2, "2668770000": 46.2, "2668760000": 47.3,
+  // NLO and AEB ITB 16: hook 29.2, latch 63.3
+  "2669140000": 46.25, "2669130000": 46.25,
+  // AEP 16 2C / 2C BL: latch only (63.2), the 16 mm² family's 17.7 mm above it
+  "2668840000": 45.5, "2668850000": 45.5,
+  // End brackets: AEB ITB 2.5/4 39.5 / 73.7, AEB 35 SCL/1 7.1 / 42.35
+  "2690440000": 56.6, "2661280000": 24.7,
+};
+
 /** Accepted difference between the drawing's width and the datasheet's (the reader rounds to 0.05 mm). */
 const CAD_TOLERANZ_MM = 0.05;
 
@@ -172,9 +194,10 @@ export function cadEinarbeiten(p: Teil, frontDxf: string): Teil {
     throw new Error(`${p.typ}: die CAD-Ansicht ist ${ansicht.w} mm breit, ${p.quelle} sagt ${s.breiteMm} mm.`);
   }
   const { klaerung: _, ...ohne } = s;
+  const schiene = SCHIENE_MM[s.bestellNr];
   return {
     ...p,
-    spec: { ...ohne, breiteMm: s.breiteMm ?? ansicht.w, ansicht },
+    spec: { ...ohne, breiteMm: s.breiteMm ?? ansicht.w, ansicht, ...(schiene !== undefined && schiene <= ansicht.h ? { schieneMm: schiene } : {}) },
     quelle: `${p.quelle}; Ansicht${s.breiteMm === undefined ? " und Breite" : ""} aus Weidmüller-CAD`,
     cad: true,
   };
