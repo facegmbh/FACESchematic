@@ -8,6 +8,7 @@ import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { useT } from "../i18n";
 import HelpTip from "./HelpTip";
+import { PanelResizeHandle, usePanelWidth } from "./PanelResizeHandle";
 
 /** MIME type carrying a device node id from this sidebar to the sheet. */
 export const FLOORPLAN_DEVICE_MIME = "application/x-floorplan-device-id";
@@ -31,6 +32,7 @@ interface Props {
  *  button, search on top, folding to a narrow rail. */
 export default function FloorplanSidebar({ page, selection, onSelectionChange }: Props) {
   const t = useT();
+  const [width, setWidth, resetWidth] = usePanelWidth("faceschematic.floorplanSidebarWidth", 224);
   const nodes = useSchematicStore((s) => s.nodes);
   const useShortNames = useSchematicStore((s) => s.useShortNames);
 
@@ -132,7 +134,8 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
   }
 
   return (
-    <div className="w-56 shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" data-print-hide>
+    <div className="relative shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" style={{ width }} data-print-hide>
+      <PanelResizeHandle side="left" width={width} onWidth={setWidth} onReset={resetWidth} />
       {/* Header */}
       <div className="px-3 py-2 border-b border-[var(--color-border)] flex items-center justify-between">
         <h2 className="text-xs font-semibold text-[var(--color-text-heading)] uppercase tracking-wider">
@@ -171,7 +174,8 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto" data-allow-scroll>
+      {/* Up and down only: nothing in the list may push it sideways (reported 30.11.2026). */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
         {/* ── On the plan ────────────────────────────────────────────── */}
         <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>
           <span className="flex items-center gap-1">

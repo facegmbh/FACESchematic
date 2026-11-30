@@ -27,6 +27,7 @@ import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
 import { useT } from "../i18n";
 import HelpTip from "./HelpTip";
+import { PanelResizeHandle, usePanelWidth } from "./PanelResizeHandle";
 
 interface Props {
   page: FloorplanPage;
@@ -83,6 +84,7 @@ function plansPicture(
 
 export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineChange, activeGroupId, onActiveGroupChange, selection, onSelectionChange }: Props) {
   const t = useT();
+  const [width, setWidth, resetWidth] = usePanelWidth("faceschematic.floorplanPanelWidth", 256);
   const nodes = useSchematicStore((s) => s.nodes);
   const edges = useSchematicStore((s) => s.edges);
   const syncFloorplanLines = useSchematicStore((s) => s.syncFloorplanLines);
@@ -264,7 +266,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </div>
 
           <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-            <span className="shrink-0 w-12">{t("Caption")}</span>
+            <span className="shrink-0 w-[5.25rem] leading-tight">{t("Caption")}</span>
             <input
               className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
               value={coverage.ownLabel ? coverage.label ?? "" : ""}
@@ -279,7 +281,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </label>
 
           {!isMic && <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-            <span className="shrink-0 w-12">{t("Shape")}</span>
+            <span className="shrink-0 w-[5.25rem] leading-tight">{t("Shape")}</span>
             <select
               className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
               value={coverage.shape}
@@ -323,7 +325,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             return (
               <>
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sensor resolution as the datasheet states it. More megapixels spread over the same angle reach further.")}>
-                  <span className="shrink-0 w-12">{t("Sensor")}</span>
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Sensor")}</span>
                   <input
                     type="number"
                     step={1}
@@ -361,7 +363,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 </div>
 
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("How much of the picture a person has to fill. Identify needs four times the pixel density of Observe, so it reaches half as far.")}>
-                  <span className="shrink-0 w-12">{t("Purpose")}</span>
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Purpose")}</span>
                   <select
                     className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                     value={optics.dori}
@@ -391,7 +393,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             );
           })() : (
             <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Reach on site, in metres — the number off the datasheet. It is converted through the drawing scale, so it stays true when the plan is re-scaled.")}>
-              <span className="shrink-0 w-12">{coverage.shape === "box" ? t("Length") : t("Range")}</span>
+              <span className="shrink-0 w-[5.25rem] leading-tight">{coverage.shape === "box" ? t("Length") : t("Range")}</span>
               <input
                 type="number"
                 step={0.5}
@@ -412,7 +414,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
           {coverage.shape === "sector" && (
             <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.")}>
-              <span className="shrink-0 w-12">{coverage.optics ? t("Lens") : t("Angle")}</span>
+              <span className="shrink-0 w-[5.25rem] leading-tight">{coverage.optics ? t("Lens") : t("Angle")}</span>
               <input
                 type="range"
                 min={5}
@@ -428,7 +430,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
           {(coverage.shape === "rect" || coverage.shape === "box") && (
             <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={coverage.shape === "box" ? t("How wide the area is, in metres on site.") : t("How wide the corridor is, in metres on site.")}>
-              <span className="shrink-0 w-12">{t("Width")}</span>
+              <span className="shrink-0 w-[5.25rem] leading-tight">{t("Width")}</span>
               <input
                 type="number"
                 step={0.5}
@@ -450,7 +452,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={anchoredTo
               ? t("Offset on top of the device's own rotation — 0° means the area faces exactly where the device faces.")
               : t("Direction the area faces, in degrees clockwise. 0° points to the right of the sheet.")}>
-              <span className="shrink-0 w-12">{anchoredTo ? t("Offset") : t("Facing")}</span>
+              <span className="shrink-0 w-[5.25rem] leading-tight">{anchoredTo ? t("Offset") : t("Facing")}</span>
               <input
                 type="number"
                 step={5}
@@ -465,7 +467,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           {isMic && <MicCoverageRows page={page} coverage={coverage} patch={patch} />}
 
           <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Areas overlap constantly — two detectors on one room is normal. A light fill keeps the overlap readable.")}>
-            <span className="shrink-0 w-12">{t("Opacity")}</span>
+            <span className="shrink-0 w-[5.25rem] leading-tight">{t("Opacity")}</span>
             <input
               type="range"
               min={0.05}
@@ -479,7 +481,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </label>
 
           <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Its own color, or the group's when left on automatic — that keeps the detector plan and the camera plan telling themselves apart.")}>
-            <span className="shrink-0 w-12">{t("Color")}</span>
+            <span className="shrink-0 w-[5.25rem] leading-tight">{t("Color")}</span>
             <input
               type="color"
               className="w-8 h-6 bg-transparent border border-[var(--color-border)] rounded cursor-pointer"
@@ -507,7 +509,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </label>
 
           <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Filing the area under a group makes it switch off with that group's layer, so one drawing yields a detector sheet and a camera sheet.")}>
-            <span className="shrink-0 w-12">{t("Layer")}</span>
+            <span className="shrink-0 w-[5.25rem] leading-tight">{t("Layer")}</span>
             <select
               className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
               value={coverage.groupId ?? ""}
@@ -553,7 +555,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   };
 
   return (
-    <div className="w-64 shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" data-print-hide>
+    <div className="relative shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" style={{ width }} data-print-hide>
+      <PanelResizeHandle side="right" width={width} onWidth={setWidth} onReset={resetWidth} />
       {/* Header */}
       <div className="px-3 py-2 border-b border-[var(--color-border)] flex items-center justify-between">
         <div className="flex items-center gap-0.5" role="tablist">
@@ -581,7 +584,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto" data-allow-scroll>
+      {/* Up and down only: nothing in the panel may push it sideways (reported 30.11.2026). */}
+      <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
       <div data-panel-section="options" style={{ display: tab === "options" ? undefined : "none" }}>
       {/* ── Selected symbol ───────────────────────────────────────── */}
       {selectedSymbols.length > 0 && (() => {
@@ -615,7 +619,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
               {!many && (
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                  <span className="shrink-0 w-12">{t("Number")}</span>
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Number")}</span>
                   <input
                     className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                     value={first.label}
@@ -627,7 +631,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
               {/* Which group it belongs to — this is what changes the symbol */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("The group decides how the symbol is drawn and which legend row it belongs to. Moving it here changes the symbol.")}>
-                <span className="shrink-0 w-12">{t("Group")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Group")}</span>
                 <select
                   className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                   value={many && new Set(selectedSymbols.map((s) => s.groupId)).size > 1 ? "" : first.groupId}
@@ -640,7 +644,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
               {selectedSymbols.some(numbersPerLine) && (
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>
-                  <span className="shrink-0 w-12">{t("Line")}</span>
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Line")}</span>
                   <input
                     className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                     value={first.lineNo ?? ""}
@@ -652,7 +656,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
               {/* Which way it faces */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
-                <span className="shrink-0 w-12">{t("Turn")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
                 <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - 45 })} title={t("Turn 45° counter-clockwise")}>⟲</button>
                 <input
                   type="number"
@@ -667,7 +671,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
               {/* Where the number sits */}
               <div className="flex items-start gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-12 pt-1">{t("Label")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight pt-1">{t("Label")}</span>
                 <div className="grid grid-cols-3 gap-0.5">
                   {LABEL_POSITIONS.map((pos, i) => (
                     <button
@@ -1693,7 +1697,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 {isSel && (
                   <>
                     <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-12">{t("Build-up")}</span>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Build-up")}</span>
                       <select
                         className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                         value={w.material}
@@ -1703,7 +1707,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       </select>
                     </label>
                     <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-12">{t("Thickness")}</span>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Thickness")}</span>
                       <input
                         type="number"
                         step={5}
@@ -1731,7 +1735,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       ))}
                     </div>
                     <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" onClick={(e) => e.stopPropagation()}>
-                      <span className="shrink-0 w-12">{t("Label")}</span>
+                      <span className="shrink-0 w-[5.25rem] leading-tight">{t("Label")}</span>
                       <input
                         className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                         value={w.label ?? ""}
@@ -1815,7 +1819,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               )}
 
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-12">{t("Band")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Band")}</span>
                 <select
                   className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                   value={cfg.band}
@@ -1826,7 +1830,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("2.0 is free space, 2.6 a normal office, 3.2 a subdivided or cluttered building. After the walls this is the biggest lever on the result.")}>
-                <span className="shrink-0 w-12">{t("Building")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Building")}</span>
                 <input
                   type="range"
                   min={2}
@@ -1840,7 +1844,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-12">{t("Opacity")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Opacity")}</span>
                 <input
                   type="range"
                   min={0.15}
@@ -1854,7 +1858,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sample spacing on paper. Finer is smoother and slower — the cost is samples × access points × walls.")}>
-                <span className="shrink-0 w-12">{t("Detail")}</span>
+                <span className="shrink-0 w-[5.25rem] leading-tight">{t("Detail")}</span>
                 <input
                   type="range"
                   min={1}

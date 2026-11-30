@@ -915,4 +915,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Fortlaufend: 1, 2, 3 … oder mit dem Präfix darunter (AP1, AP2 …). Je Verstärkerlinie: 4.1, 4.2 … — ein Lautsprecher am Endstufenkanal übernimmt dessen Linie von selbst. Schon gesetzte Symbole behalten ihre Nummern.",
   "Turn the device to face this way": "Gerät in diese Richtung drehen",
   "The area stays where it looks; the device symbol turns to face the same way.": "Der Bereich bleibt, wo er hinschaut; das Gerätesymbol dreht sich in dieselbe Richtung.",
+  "Panel width": "Breite der Seitenleiste",
+  "Drag to make the panel wider or narrower — double-click for the standard width": "Ziehen macht die Seitenleiste breiter oder schmaler — Doppelklick setzt die Standardbreite",
 };
