@@ -195,6 +195,7 @@ import {
   formatSymbolLabel,
   effectiveLabelTemplate,
   numberingForDevice,
+  coverageRotationDeg,
   nextDrawingFieldId,
   nextRevisionIndex,
   paperMmToRealMm,
@@ -527,6 +528,17 @@ function validateRotation(deg: unknown): number {
   return deg;
 }
 
+/** A direction on the sheet: clockwise degrees, 0 = to the right, kept in [0, 360). */
+function validateFacing(deg: unknown, name = "rotationDeg"): number {
+  if (typeof deg !== "number" || !Number.isFinite(deg)) throw new CommandError(`${name} must be a number of degrees, clockwise, 0 = to the right of the sheet.`);
+  return normalizeFacing(deg);
+}
+
+function normalizeFacing(deg: number): number {
+  const d = Math.round((((deg % 360) + 360) % 360) * 100) / 100;
+  return d === 360 ? 0 : d;
+}
+
 /** Group patch from an MCP spec: validates colors/shapes, drops undefined keys so a
  *  partial update never blanks a field the caller did not mention. */
 function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omit<FloorplanSymbolGroup, "id">> {
@@ -611,7 +623,12 @@ function coverageSummary(page: FloorplanPage, c: FloorplanCoverage) {
     rangeFrom: c.optics ? "optics" as const : "typed" as const,
     apertureDeg: c.apertureDeg, widthM: c.widthM,
     optics: c.optics ? { megapixels: c.optics.megapixels, dori: c.optics.dori, aspectRatio: c.optics.aspectRatio } : undefined,
-    rotationDeg: c.rotationDeg ?? 0, symbolId: c.symbolId, groupId: c.groupId, label: coverageLabelOf(c, page.symbols),
+    /** Where the area looks on the sheet (clockwise, 0 = right) — for an area on a symbol,
+     *  the symbol's turn plus offsetDeg. */
+    rotationDeg: normalizeFacing(coverageRotationDeg(c, page.symbols)),
+    /** An area on a symbol: how far it looks off the symbol's own direction (an off-axis lens). */
+    offsetDeg: c.symbolId ? normalizeFacing(c.rotationDeg ?? 0) : 0,
+    symbolId: c.symbolId, groupId: c.groupId, label: coverageLabelOf(c, page.symbols),
     xMm: c.positionMm.x, yMm: c.positionMm.y, hidden: c.hidden ?? false,
   };
 }
@@ -671,6 +688,8 @@ function floorplanSummary(page: FloorplanPage) {
       symbolId: sym.id, groupId: sym.groupId, label: sym.label, lineNo: sym.lineNo, seq: sym.seq, deviceId: sym.deviceNodeId,
       deviceLabel: deviceLabel(sym.deviceNodeId), ...paperToRealM(page, sym.positionMm), notes: sym.notes,
       labelRotationDeg: sym.labelRotationDeg ?? 0,
+      /** Which way the symbol faces: clockwise degrees, 0 = to the right of the sheet. */
+      rotationDeg: sym.rotationDeg ?? 0,
     })),
     legend: {
       visible: page.legend.visible, title: page.legend.title, notesTitle: page.legend.notesTitle,
@@ -722,10 +741,12 @@ function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec) {
     seq: spec.seq,
     ...placement,
     labelRotationDeg: spec.labelRotationDeg !== undefined ? validateRotation(spec.labelRotationDeg) : undefined,
+    // Unset, the symbol faces the way its group is set up (store.addFloorplanSymbol).
+    rotationDeg: spec.rotationDeg !== undefined ? validateFacing(spec.rotationDeg) : undefined,
     notes: spec.notes ? String(spec.notes) : undefined,
   });
   const placed = requireFloorplan(page.id).symbols.find((sym) => sym.id === symbolId);
-  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, deviceId: spec.deviceId ?? undefined, xM: pos.xM, yM: pos.yM };
+  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, deviceId: spec.deviceId ?? undefined, xM: pos.xM, yM: pos.yM, rotationDeg: placed?.rotationDeg ?? 0 };
 }
 
 function addNoteCore(page: FloorplanPage, spec: FloorplanNoteSpec) {
@@ -1758,7 +1779,24 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     }
     if (p.apertureDeg !== undefined) patch.apertureDeg = num(p.apertureDeg, "apertureDeg", 1, 360);
     if (p.widthM !== undefined) patch.widthM = num(p.widthM, "widthM", 0.1, COVERAGE_MAX_RANGE_M);
-    if (p.rotationDeg !== undefined) patch.rotationDeg = num(p.rotationDeg, "rotationDeg", -360, 360);
+    // Direction. A free-standing area carries its own. An area on a symbol looks where its
+    // device faces plus an offset, and aiming it turns the device — as dragging the aim dot
+    // does in the editor, so the camera on the sheet points where it looks.
+    const anchorSymbol = anchored ? (symbol ?? page.symbols.find((s) => s.id === existing!.symbolId)) : undefined;
+    let turnSymbolTo: number | undefined;
+    if (p.offsetDeg !== undefined) {
+      if (!anchored) throw new CommandError("offsetDeg is for an area on a symbol; a free-standing area takes rotationDeg alone.");
+      patch.rotationDeg = num(p.offsetDeg, "offsetDeg", -360, 360) || undefined;
+    }
+    if (p.rotationDeg !== undefined) {
+      const direction = num(p.rotationDeg, "rotationDeg", -360, 360);
+      if (anchored) {
+        const offset = p.offsetDeg !== undefined ? (patch.rotationDeg ?? 0) : (existing?.rotationDeg ?? 0);
+        turnSymbolTo = normalizeFacing(direction - offset);
+      } else {
+        patch.rotationDeg = direction;
+      }
+    }
     if (p.rangeM !== undefined && p.optics !== undefined) {
       throw new CommandError("Pass rangeM or optics, not both: with optics the reach is computed from the lens, a typed rangeM replaces the lens.");
     }
@@ -1791,12 +1829,15 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (p.hidden !== undefined) patch.hidden = p.hidden ? true : undefined;
 
     let coverageId: string;
+    if (turnSymbolTo !== undefined && anchorSymbol) {
+      st().updateFloorplanSymbol(page.id, anchorSymbol.id, { rotationDeg: turnSymbolTo });
+    }
     if (existing) {
-      if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one property of the area.");
+      if (Object.keys(patch).length === 0 && turnSymbolTo === undefined) throw new CommandError("Nothing to update — pass at least one property of the area.");
       // A shape that needs a measure the old one did not carry gets the default one.
       const shape = patch.shape ?? existing.shape;
       if (shape === "rect" && patch.widthM === undefined && existing.widthM === undefined) patch.widthM = DEFAULT_COVERAGE_WIDTH_M;
-      st().updateFloorplanCoverage(page.id, existing.id, patch);
+      if (Object.keys(patch).length > 0) st().updateFloorplanCoverage(page.id, existing.id, patch);
       coverageId = existing.id;
     } else {
       const deviceNode = symbol?.deviceNodeId ? st().nodes.find((n) => n.id === symbol!.deviceNodeId) : undefined;
@@ -2025,10 +2066,17 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const p = (params ?? {}) as unknown as UpdateFloorplanGroupParams;
     const page = requireFloorplan(p.pageId);
     const group = requireGroup(page, p.groupId);
-    const { pageId: _p, groupId: _g, ...spec } = p;
+    const { pageId: _p, groupId: _g, turnPlacedSymbols, ...spec } = p;
     const patch = groupPatchFromSpec(spec);
-    if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one group property.");
-    st().updateFloorplanGroup(page.id, group.id, patch);
+    if (Object.keys(patch).length === 0 && !turnPlacedSymbols) throw new CommandError("Nothing to update — pass at least one group property.");
+    if (Object.keys(patch).length > 0) st().updateFloorplanGroup(page.id, group.id, patch);
+    // The group's direction is where new symbols face; asked to, the placed ones turn too.
+    if (turnPlacedSymbols) {
+      const facing = normalizeFacing(requireGroup(requireFloorplan(page.id), group.id).rotationDeg ?? 0);
+      for (const sym of requireFloorplan(page.id).symbols.filter((s) => s.groupId === group.id)) {
+        st().updateFloorplanSymbol(page.id, sym.id, { rotationDeg: facing });
+      }
+    }
     const updated = requireGroup(requireFloorplan(page.id), group.id);
     return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false };
   },
@@ -2094,11 +2142,12 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     }
     if (p.labelPosition !== undefined) Object.assign(patch, labelPlacementFor(validateLabelPosition(p.labelPosition), page.symbolSizeMm, page.labelSizeMm));
     if (p.labelRotationDeg !== undefined) patch.labelRotationDeg = validateRotation(p.labelRotationDeg);
+    if (p.rotationDeg !== undefined) patch.rotationDeg = validateFacing(p.rotationDeg);
     if (p.notes !== undefined) patch.notes = String(p.notes) || undefined;
     if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one symbol property.");
     st().updateFloorplanSymbol(page.id, symbol.id, patch);
     const updated = requireSymbol(requireFloorplan(page.id), symbol.id);
-    return { symbolId: updated.id, groupId: updated.groupId, label: updated.label, lineNo: updated.lineNo, seq: updated.seq, deviceId: updated.deviceNodeId, ...paperToRealM(page, updated.positionMm) };
+    return { symbolId: updated.id, groupId: updated.groupId, label: updated.label, lineNo: updated.lineNo, seq: updated.seq, deviceId: updated.deviceNodeId, rotationDeg: updated.rotationDeg ?? 0, ...paperToRealM(page, updated.positionMm) };
   },
 
   remove_floorplan_symbol: (params) => {

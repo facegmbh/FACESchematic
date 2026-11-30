@@ -1731,13 +1731,56 @@ export function coverageOutlineMm(
 }
 
 /** Where the area sits on the sheet: its symbol's position when anchored, else its own. */
+/**
+ * Where a camera symbol's lens opens, as a fraction of the symbol's size from its middle,
+ * before the symbol is turned — every camera looks to the right at 0°, as a coverage area
+ * does. Measured off the BHE drawings (9.1 Kameras: the open end of the lens at the right of
+ * the upper half) and off the drawn camera pictogram (symbolPrimitives). Asked for
+ * 30.11.2026: "die Kameraöffnung vom BHE Symbol soll auch die Abdeckung sein".
+ */
+const BHE_LENS: Readonly<Record<string, Vec2>> = {
+  "9-1-kameras/fix-dome": { x: 0.35, y: -0.125 },
+  "9-1-kameras/speed-dome": { x: 0.37, y: -0.14 },
+  "9-1-kameras/boxkamera": { x: 0.425, y: -0.21 },
+  "9-1-kameras/bullet-kamera": { x: 0.41, y: -0.21 },
+  "9-1-kameras/schwenk-neige-kamera": { x: 0.395, y: -0.22 },
+  "9-1-kameras/thermal-kamera": { x: 0.425, y: -0.21 },
+};
+const DRAWN_CAMERA_LENS: Vec2 = { x: 0.45, y: 0 };
+
+/** The lens of a group's symbol, if it draws a camera whose lens we know. */
+export function symbolLensFraction(
+  group: Pick<FloorplanSymbolGroup, "shape" | "symbolLibraryId" | "symbolImageSrc" | "trueSize"> | undefined,
+): Vec2 | null {
+  // A true-size outline or an uploaded picture has no lens we could know of.
+  if (!group || group.trueSize || group.symbolImageSrc) return null;
+  if (group.symbolLibraryId) return BHE_LENS[group.symbolLibraryId] ?? null;
+  return group.shape === "camera" ? DRAWN_CAMERA_LENS : null;
+}
+
+type AnchorSymbol = Pick<FloorplanSymbol, "id" | "positionMm"> & Partial<Pick<FloorplanSymbol, "groupId" | "rotationDeg">>;
+type AnchorPage = {
+  symbols: readonly AnchorSymbol[];
+  groups?: readonly (Pick<FloorplanSymbolGroup, "id" | "shape"> & Partial<Pick<FloorplanSymbolGroup, "symbolLibraryId" | "symbolImageSrc" | "trueSize">>)[];
+  symbolSizeMm?: number;
+};
+
+/** Where an area starts: its own position, or — on a symbol — the symbol's middle, or the
+ *  open end of the camera's lens when the symbol draws one, turned with the symbol. */
 export function coverageAnchorMm(
   coverage: Pick<FloorplanCoverage, "symbolId" | "positionMm">,
-  symbols: readonly Pick<FloorplanSymbol, "id" | "positionMm">[],
+  on: readonly AnchorSymbol[] | AnchorPage,
 ): Vec2 {
+  const page: AnchorPage = Array.isArray(on) ? { symbols: on as readonly AnchorSymbol[] } : (on as AnchorPage);
   if (coverage.symbolId) {
-    const symbol = symbols.find((s) => s.id === coverage.symbolId);
-    if (symbol) return { ...symbol.positionMm };
+    const symbol = page.symbols.find((s) => s.id === coverage.symbolId);
+    if (symbol) {
+      const group = page.groups?.find((g) => g.id === symbol.groupId);
+      const lens = page.symbolSizeMm ? symbolLensFraction(group) : null;
+      if (!lens) return { ...symbol.positionMm };
+      const off = rotateVec({ x: lens.x * page.symbolSizeMm!, y: lens.y * page.symbolSizeMm! }, symbol.rotationDeg ?? 0);
+      return { x: symbol.positionMm.x + off.x, y: symbol.positionMm.y + off.y };
+    }
   }
   return { ...coverage.positionMm };
 }
@@ -1758,9 +1801,9 @@ export function coverageRotationDeg(
  *  paper mm, ready to draw. */
 export function coveragePointsOnSheet(
   coverage: FloorplanCoverage,
-  page: Pick<FloorplanPage, "symbols" | "scaleDenominator">,
+  page: Pick<FloorplanPage, "symbols" | "scaleDenominator" | "groups" | "symbolSizeMm">,
 ): Vec2[] {
-  const anchor = coverageAnchorMm(coverage, page.symbols);
+  const anchor = coverageAnchorMm(coverage, page);
   const turn = coverageRotationDeg(coverage, page.symbols);
   return coverageOutlineMm(coverage, page.scaleDenominator).map((p) => {
     const r = rotateVec(p, turn);
@@ -1902,9 +1945,9 @@ export function coverageOffersOptics(
  *  the text sits outside the fill instead of being swallowed by it. */
 export function coverageLabelAnchorMm(
   coverage: FloorplanCoverage,
-  page: Pick<FloorplanPage, "symbols" | "scaleDenominator">,
+  page: Pick<FloorplanPage, "symbols" | "scaleDenominator" | "groups" | "symbolSizeMm">,
 ): Vec2 {
-  const anchor = coverageAnchorMm(coverage, page.symbols);
+  const anchor = coverageAnchorMm(coverage, page);
   const turn = coverageRotationDeg(coverage, page.symbols);
   const r = realMmToPaperMm(effectiveRangeM(coverage) * 1000, page.scaleDenominator) + 2;
   // A circle has no direction to write along, so its caption drops below the ring.
@@ -2054,12 +2097,12 @@ export interface MicReachOnSheet {
  */
 export function micReachOnSheet(
   coverage: FloorplanCoverage,
-  page: Pick<FloorplanPage, "symbols" | "scaleDenominator">,
+  page: Pick<FloorplanPage, "symbols" | "scaleDenominator" | "groups" | "symbolSizeMm">,
 ): MicReachOnSheet | null {
   if (coverage.shape !== "box" || !coverage.mic) return null;
   const reachM = micReachM(coverage.mic);
   if (reachM === null) return null;
-  const center = coverageAnchorMm(coverage, page.symbols);
+  const center = coverageAnchorMm(coverage, page);
   const radiusMm = realMmToPaperMm(reachM * 1000, page.scaleDenominator);
   const area = coveragePointsOnSheet(coverage, page);
   const ring: Vec2[] = [];
@@ -2081,7 +2124,7 @@ export type MicCoverageIssue = "too-high" | "out-of-reach" | "partly-out-of-reac
 
 export function micCoverageIssues(
   coverage: FloorplanCoverage,
-  page: Pick<FloorplanPage, "symbols" | "scaleDenominator" | "coverages">,
+  page: Pick<FloorplanPage, "symbols" | "scaleDenominator" | "coverages" | "groups" | "symbolSizeMm">,
 ): MicCoverageIssue[] {
   const mic = coverage.mic;
   if (!mic) return [];

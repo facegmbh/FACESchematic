@@ -30,7 +30,8 @@ interface Props {
   sheetPx: { w: number; h: number };
   /** Only the select tool grabs areas; every other tool clicks straight through them. */
   interactive: boolean;
-  selectedId: string | null;
+  /** Areas drawn as selected: the one picked on its own, or those of the selected devices. */
+  selectedIds: ReadonlySet<string>;
   /** The area being aimed right now, drawn with its handle lit. */
   aimingId: string | null;
   onSelect: (id: string) => void;
@@ -51,7 +52,7 @@ interface Props {
  * small curtain lens inside it and make the smaller one unclickable.
  */
 export default function FloorplanCoverageLayer({
-  page, mmToPx, sheetPx, interactive, selectedId, aimingId,
+  page, mmToPx, sheetPx, interactive, selectedIds, aimingId,
   onSelect, onContextMenu, onMoveStart, onAimStart,
 }: Props) {
   const t = useT();
@@ -79,11 +80,11 @@ export default function FloorplanCoverageLayer({
         const points = coveragePointsOnSheet(coverage, page);
         if (points.length < 3) return null;
         const fill = coverageColor(coverage, page.groups);
-        const isSel = selectedId === coverage.id;
+        const isSel = selectedIds.has(coverage.id);
         const isAiming = aimingId === coverage.id;
         const opacity = coverage.opacity ?? DEFAULT_COVERAGE_OPACITY;
         const outline = coverage.showOutline !== false;
-        const anchor = coverageAnchorMm(coverage, page.symbols);
+        const anchor = coverageAnchorMm(coverage, page);
         const turn = coverageRotationDeg(coverage, page.symbols);
         const rPaper = realMmToPaperMm(effectiveRangeM(coverage) * 1000, page.scaleDenominator);
         const handle = handlePosMm(anchor, rPaper, turn);

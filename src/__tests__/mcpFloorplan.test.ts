@@ -999,3 +999,83 @@ describe("one plan, several trades (SPEC-plan-gewerke.md)", () => {
     useSchematicStore.setState({ customTemplates: [] });
   });
 });
+
+describe("turning symbols and aiming cameras over MCP (reported 30.11.2026)", () => {
+  // "wenn ich Symbole per MCP ausrichten lasse bzw. Kameras mit Abdeckung sind die Symbole
+  // nicht richtig ausgerichtet" — the bridge could not turn a symbol, and aiming a camera's
+  // area turned only the area, so the camera on the sheet looked somewhere else.
+  const camera = (id: string): SchematicNode => ({
+    id, type: "device", position: { x: 0, y: 0 },
+    data: { label: `Cam ${id}`, deviceType: "ptz-camera", ports: [] } as DeviceData,
+  } as SchematicNode);
+  type Listed = { symbols: { symbolId: string; rotationDeg: number }[]; coverages: { coverageId: string; rotationDeg: number; offsetDeg: number }[] };
+  const listed = (pageId: string) =>
+    (handlers.list_floorplans({}) as { pages: (Listed & { pageId: string })[] }).pages.find((p) => p.pageId === pageId)!;
+  const symbolOf = (id: string) => floorplans()[0].symbols.find((s) => s.id === id)!;
+
+  function plan() {
+    useSchematicStore.setState({ nodes: [camera("cam-1"), device("device-1")], edges: [], pages: [] });
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kamera" }) as { groupId: string };
+    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [
+      { groupId, xM: 5, yM: 5, deviceId: "cam-1", rotationDeg: 45 },
+      { groupId, xM: 8, yM: 5, deviceId: "device-1" },
+    ] }) as { results: { result: { symbolId: string; rotationDeg: number } }[] };
+    return { pageId, groupId, camId: placed.results[0].result.symbolId, otherId: placed.results[1].result.symbolId, placed };
+  }
+
+  it("places and turns a symbol, and reports which way it faces", () => {
+    const { pageId, camId, otherId, placed } = plan();
+    expect(placed.results[0].result.rotationDeg).toBe(45);
+    expect(symbolOf(camId).rotationDeg).toBe(45);
+    const upd = handlers.update_floorplan_symbol({ pageId, symbolId: otherId, rotationDeg: -90 }) as { rotationDeg: number };
+    expect(upd.rotationDeg).toBe(270);
+    expect(listed(pageId).symbols.map((s) => s.rotationDeg)).toEqual([45, 270]);
+    expect(() => handlers.update_floorplan_symbol({ pageId, symbolId: otherId, rotationDeg: "north" })).toThrow(/rotationDeg/);
+  });
+
+  it("aiming a camera's area turns the camera, as dragging the aim dot does in the editor", () => {
+    const { pageId, camId } = plan();
+    const c = handlers.set_floorplan_coverage({ pageId, symbolId: camId, apertureDeg: 90, rangeM: 10, rotationDeg: 90 }) as { coverageId: string; rotationDeg: number; offsetDeg: number };
+    // The area looks down the sheet, and so does the camera — no offset between them.
+    expect(c.rotationDeg).toBe(90);
+    expect(c.offsetDeg).toBe(0);
+    expect(symbolOf(camId).rotationDeg).toBe(90);
+    // Re-aimed: the camera follows again.
+    handlers.set_floorplan_coverage({ pageId, coverageId: c.coverageId, rotationDeg: 180 });
+    expect(symbolOf(camId).rotationDeg).toBe(180);
+    expect(listed(pageId).coverages[0].rotationDeg).toBe(180);
+  });
+
+  it("an off-axis lens keeps its offset and the camera takes the rest", () => {
+    const { pageId, camId } = plan();
+    const c = handlers.set_floorplan_coverage({ pageId, symbolId: camId, rangeM: 10, offsetDeg: 15, rotationDeg: 90 }) as { rotationDeg: number; offsetDeg: number };
+    expect(c.offsetDeg).toBe(15);
+    expect(c.rotationDeg).toBe(90);
+    expect(symbolOf(camId).rotationDeg).toBe(75);
+  });
+
+  it("an area without a rotation keeps the camera as it was placed", () => {
+    const { pageId, camId } = plan();
+    const c = handlers.set_floorplan_coverage({ pageId, symbolId: camId, rangeM: 10 }) as { rotationDeg: number };
+    expect(symbolOf(camId).rotationDeg).toBe(45);
+    expect(c.rotationDeg).toBe(45);
+  });
+
+  it("a free-standing area still carries its own direction", () => {
+    const { pageId } = plan();
+    const c = handlers.set_floorplan_coverage({ pageId, xM: 2, yM: 2, rangeM: 5, rotationDeg: 30 }) as { rotationDeg: number; offsetDeg: number };
+    expect(c.rotationDeg).toBe(30);
+    expect(c.offsetDeg).toBe(0);
+  });
+
+  it("turning a group can turn the symbols already placed", () => {
+    const { pageId, groupId, camId, otherId } = plan();
+    handlers.update_floorplan_group({ pageId, groupId, rotationDeg: 180 });
+    // By default only new symbols face the group's way …
+    expect(symbolOf(otherId).rotationDeg ?? 0).toBe(0);
+    handlers.update_floorplan_group({ pageId, groupId, rotationDeg: 180, turnPlacedSymbols: true });
+    expect(symbolOf(camId).rotationDeg).toBe(180);
+    expect(symbolOf(otherId).rotationDeg).toBe(180);
+  });
+});

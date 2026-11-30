@@ -27,9 +27,11 @@ const MXA901 = audio.find((t) => t.modelNumber === "MXA901")!.micCoverage!;
 const MXA902 = audio.find((t) => t.modelNumber === "MXA902")!.micCoverage!;
 
 /** 1:100 — one metre is 10 mm on paper. */
-function pageWith(coverages: FloorplanCoverage[]): Pick<FloorplanPage, "symbols" | "scaleDenominator" | "coverages"> {
+function pageWith(coverages: FloorplanCoverage[]): Pick<FloorplanPage, "symbols" | "scaleDenominator" | "coverages" | "groups" | "symbolSizeMm"> {
   return {
     scaleDenominator: 100,
+    groups: [],
+    symbolSizeMm: 6,
     symbols: [{ id: "s1", groupId: "g", positionMm: { x: 200, y: 150 }, label: "M1" }] as FloorplanPage["symbols"],
     coverages,
   };

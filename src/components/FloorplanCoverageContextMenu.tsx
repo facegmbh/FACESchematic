@@ -31,6 +31,7 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
   const { ref: menuRef, pos } = useContextMenuPosition(x, y);
   const nodes = useSchematicStore((s) => s.nodes);
   const updateFloorplanCoverage = useSchematicStore((s) => s.updateFloorplanCoverage);
+  const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
   const removeFloorplanCoverage = useSchematicStore((s) => s.removeFloorplanCoverage);
 
   useDismissMenu(onClose);
@@ -46,6 +47,19 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
 
   const act = (run: () => void) => { run(); onClose(); };
   const patch = (p: Parameters<typeof updateFloorplanCoverage>[2]) => act(() => updateFloorplanCoverage(page.id, coverageId, p));
+  // An area on a device turns with the device: turning it turns the camera, the way dragging
+  // its aim dot does, so the symbol on the sheet always points where it looks. Turning only
+  // the area left the camera facing elsewhere (reported 30.11.2026).
+  const turn = (deg: number) => {
+    if (!anchoredTo) { patch({ rotationDeg: turnBy + deg }); return; }
+    act(() => updateFloorplanSymbol(page.id, anchoredTo.id, { rotationDeg: ((((anchoredTo.rotationDeg ?? 0) + deg) % 360) + 360) % 360 }));
+  };
+  /** Take the area's offset into the device: the area stays, the camera turns to face it. */
+  const faceDeviceThisWay = () => act(() => {
+    if (!anchoredTo) return;
+    updateFloorplanSymbol(page.id, anchoredTo.id, { rotationDeg: ((((anchoredTo.rotationDeg ?? 0) + turnBy) % 360) + 360) % 360 });
+    updateFloorplanCoverage(page.id, coverageId, { rotationDeg: undefined });
+  });
 
   const shapeLabel: Record<CoverageShape, string> = {
     sector: t("Sector — detector or lens wedge"),
@@ -155,9 +169,16 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
 
       <Divider />
       <Section>{t("Turn")}</Section>
-      <Item label={t("15° clockwise")} onClick={() => patch({ rotationDeg: turnBy + 15 })} />
-      <Item label={t("15° counter-clockwise")} onClick={() => patch({ rotationDeg: turnBy - 15 })} />
-      <Item label={t("90° clockwise")} onClick={() => patch({ rotationDeg: turnBy + 90 })} />
+      <Item label={t("15° clockwise")} onClick={() => turn(15)} />
+      <Item label={t("15° counter-clockwise")} onClick={() => turn(-15)} />
+      <Item label={t("90° clockwise")} onClick={() => turn(90)} />
+      {anchoredTo && turnBy !== 0 && (
+        <Item
+          label={t("Turn the device to face this way")}
+          onClick={faceDeviceThisWay}
+          title={t("The area stays where it looks; the device symbol turns to face the same way.")}
+        />
+      )}
       {turnBy !== 0 && (
         <Item
           label={anchoredTo ? t("Aim it with the device again") : t("Square to the sheet again")}

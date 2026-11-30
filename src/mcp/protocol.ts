@@ -557,6 +557,8 @@ export interface AddFloorplanGroupParams extends FloorplanPageRef, FloorplanGrou
 
 export interface UpdateFloorplanGroupParams extends FloorplanPageRef, Partial<FloorplanGroupSpec> {
   groupId: string;
+  /** Also turn the group's symbols already on the plan to the group's rotationDeg. */
+  turnPlacedSymbols?: boolean;
 }
 
 export interface FloorplanSymbolSpec {
@@ -579,6 +581,9 @@ export interface FloorplanSymbolSpec {
   labelPosition?: (typeof FLOORPLAN_LABEL_POSITIONS)[number];
   /** Clockwise label rotation in degrees. */
   labelRotationDeg?: number;
+  /** Which way the symbol faces: clockwise degrees, 0 = to the right of the sheet. A camera,
+   *  projector or display points this way. Omit to take the group's direction. */
+  rotationDeg?: number;
   notes?: string;
 }
 
@@ -599,6 +604,8 @@ export interface UpdateFloorplanSymbolParams extends FloorplanPageRef {
   seq?: number;
   labelPosition?: (typeof FLOORPLAN_LABEL_POSITIONS)[number];
   labelRotationDeg?: number;
+  /** Which way the symbol faces: clockwise degrees, 0 = to the right of the sheet. */
+  rotationDeg?: number;
   notes?: string;
 }
 
@@ -744,9 +751,12 @@ export interface SetFloorplanCoverageParams extends FloorplanPageRef {
   rangeM?: number;
   /** Width of a "rect" in metres. */
   widthM?: number;
-  /** Direction in degrees clockwise, 0 = to the right of the sheet. On an anchored area
-   *  an offset on top of the symbol's own rotation. */
+  /** Where the area looks, in degrees clockwise, 0 = to the right of the sheet. On an area
+   *  on a symbol this turns the symbol (the camera) so it looks there too, keeping offsetDeg. */
   rotationDeg?: number;
+  /** Area on a symbol only: how far the area looks off the device's own direction — an
+   *  off-axis lens. Default 0. */
+  offsetDeg?: number;
   /** Camera optics; the reach then follows from megapixels, angle and DORI level. */
   optics?: FloorplanCoverageOpticsSpec;
   /** Position in metres, free-standing areas only — an anchored one follows its symbol. */

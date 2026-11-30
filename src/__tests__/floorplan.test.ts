@@ -34,6 +34,7 @@ import {
   coverageOutlineMm,
   coverageApertureDeg,
   coverageAnchorMm,
+  symbolLensFraction,
   coverageRotationDeg,
   coveragePointsOnSheet,
   coverageColor,
@@ -898,6 +899,32 @@ describe("coverage areas", () => {
     const free = makeCoverage({ positionMm: { x: 20, y: 30 }, rotationDeg: 45 });
     expect(coverageAnchorMm(free, symbols)).toEqual({ x: 20, y: 30 });
     expect(coverageRotationDeg(free, symbols)).toBe(45);
+  });
+
+  it("starts a camera's area at the open end of its lens, turned with the camera", () => {
+    // Reported 30.11.2026: "die Kameraöffnung vom BHE Symbol soll auch die Abdeckung sein".
+    const cam = makeSymbol({ id: "s1", groupId: "g", label: "K1", positionMm: { x: 100, y: 60 } });
+    const area = makeCoverage({ symbolId: "s1", positionMm: { x: 0, y: 0 } });
+    const page = (shape: "camera" | "circle", symbolLibraryId?: string, rotationDeg = 0) => ({
+      symbols: [{ ...cam, rotationDeg }],
+      groups: [{ id: "g", label: "Kamera", color: "#000", shape, symbolLibraryId }],
+      symbolSizeMm: 10,
+    });
+    // BHE box camera: the lens opens to the right in the upper half of the symbol.
+    const box = coverageAnchorMm(area, page("circle", "9-1-kameras/boxkamera"));
+    expect(box.x).toBeCloseTo(104.25, 5);
+    expect(box.y).toBeCloseTo(57.9, 5);
+    // Turned a quarter clockwise, the lens comes round to the bottom.
+    const down = coverageAnchorMm(area, page("circle", "9-1-kameras/boxkamera", 90));
+    expect(down.x).toBeCloseTo(102.1, 5);
+    expect(down.y).toBeCloseTo(64.25, 5);
+    // The drawn camera pictogram: lens at the right edge, on the middle line.
+    expect(coverageAnchorMm(area, page("camera"))).toEqual({ x: 104.5, y: 60 });
+    // Anything that is no camera, or a picture we cannot know, starts in the middle.
+    expect(coverageAnchorMm(area, page("circle"))).toEqual({ x: 100, y: 60 });
+    expect(coverageAnchorMm(area, page("circle", "1-einbruchmeldetechnik/pir"))).toEqual({ x: 100, y: 60 });
+    expect(symbolLensFraction({ shape: "camera", symbolImageSrc: "data:image/png;base64,x" })).toBeNull();
+    expect(symbolLensFraction({ shape: "camera", trueSize: true })).toBeNull();
   });
 
   it("falls back to its own position when the symbol it pointed at is gone", () => {

@@ -19,7 +19,7 @@ import FloorplanProjectionPanel from "./FloorplanProjectionPanel";
 import FloorplanDisplayPanel from "./FloorplanDisplayPanel";
 import { useFloorplanPanelTab } from "../floorplanPanelTab";
 import MicCoverageRows from "./MicCoverageRows";
-import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
+import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCoverage, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
@@ -222,6 +222,335 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       </div>
     );
   }
+
+  /** The settings of one coverage area. Shown with its device when the area hangs on one —
+   *  clicking an area selects the camera it belongs to, and what it sees is set right
+   *  there (asked for 30.11.2026: "die hängt ja immer an der Kamera") — and on the
+   *  Planning tab for a free-standing area. */
+  const renderCoverageEditor = (coverage: FloorplanCoverage, embedded = false) => {
+    const patch = (p: Parameters<typeof updateFloorplanCoverage>[2]) => updateFloorplanCoverage(page.id, coverage.id, p);
+    const anchoredTo = coverage.symbolId ? page.symbols.find((sym) => sym.id === coverage.symbolId) : undefined;
+    // What the area hangs on decides which controls make sense: an access point has
+    // no lens, so nothing about computing a reach from one belongs on its panel.
+    const anchoredDevice = anchoredTo?.deviceNodeId ? nodes.find((n) => n.id === anchoredTo.deviceNodeId) : undefined;
+    const anchoredType = (anchoredDevice?.data as DeviceData | undefined)?.deviceType;
+    const offersOptics = coverageOffersOptics(coverage, anchoredType);
+    const shapeLabels: Record<CoverageShape, string> = {
+      sector: t("Sector"),
+      circle: t("Circle"),
+      rect: t("Corridor"),
+      box: t("Rectangle"),
+    };
+    const isMic = coverage.shape === "box" && Boolean(coverage.mic);
+    const sizeLocked = isMic && Boolean(coverage.mic?.fixed);
+    return (
+      <details className="border-b-2 border-sky-400/60 bg-sky-500/5" open>
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          {embedded ? t("Coverage") : t("Selected coverage")}
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            <span
+              className="shrink-0 rounded-sm border border-[var(--color-border)]"
+              style={{ width: 18, height: 18, background: coverageColor(coverage, page.groups), opacity: coverage.opacity ?? DEFAULT_COVERAGE_OPACITY }}
+            />
+            <div className="min-w-0">
+              <div className="font-semibold text-[var(--color-text)] truncate">{coverageLabelOf(coverage, page.symbols) || t("Coverage")}</div>
+              <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
+                {formatCoverageSpec(coverage)}
+                {anchoredTo ? ` · ${t("follows")} ${anchoredTo.label}` : ` · ${t("free-standing")}`}
+              </div>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
+            <span className="shrink-0 w-12">{t("Caption")}</span>
+            <input
+              className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+              value={coverage.ownLabel ? coverage.label ?? "" : ""}
+              placeholder={anchoredTo ? anchoredTo.label : t("e.g. BM 1")}
+              onChange={(e) => patch(e.target.value
+                ? { label: e.target.value, ownLabel: true }
+                : { label: undefined, ownLabel: undefined })}
+              title={anchoredTo
+                ? t("Printed just past the area's far edge. Empty means it takes the device's number and keeps taking it — renumber the device and this follows.")
+                : t("Printed just past the area's far edge. Leave empty for an unlabelled area.")}
+            />
+          </label>
+
+          {!isMic && <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
+            <span className="shrink-0 w-12">{t("Shape")}</span>
+            <select
+              className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+              value={coverage.shape}
+              onChange={(e) => {
+                const shape = e.target.value as CoverageShape;
+                // A shape needs its own field filled, or it would draw nothing.
+                patch({
+                  shape,
+                  apertureDeg: shape === "sector" ? coverageApertureDeg(coverage) : coverage.apertureDeg,
+                  widthM: shape === "rect" ? (coverage.widthM ?? 2) : coverage.widthM,
+                  mic: shape === "box" ? coverage.mic : undefined,
+                });
+              }}
+            >
+              {COVERAGE_SHAPES.map((sh) => <option key={sh} value={sh}>{shapeLabels[sh]}</option>)}
+            </select>
+          </label>}
+
+          {/* A camera is set by its lens; everything else by a measured reach. */}
+          {offersOptics && !isMic && (
+            <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("A camera has no range of its own — it has pixels spread over an angle. Switch this on and the reach is computed from the megapixels, the opening angle and the DORI level you need.")}>
+              <input
+                type="checkbox"
+                checked={Boolean(coverage.optics)}
+                onChange={(e) => patch({ optics: e.target.checked ? defaultCameraOptics() : undefined })}
+              />
+              <span>{t("Camera — compute the reach from the lens")}</span>
+            </label>
+          )}
+
+          {coverage.optics ? (() => {
+            const optics = coverage.optics;
+            const hfov = coverageApertureDeg(coverage);
+            const reach = effectiveRangeM(coverage);
+            const doriLabels: Record<DoriLevel, string> = {
+              detect: t("Detect"),
+              observe: t("Observe"),
+              recognise: t("Recognise"),
+              identify: t("Identify"),
+            };
+            return (
+              <>
+                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sensor resolution as the datasheet states it. More megapixels spread over the same angle reach further.")}>
+                  <span className="shrink-0 w-12">{t("Sensor")}</span>
+                  <input
+                    type="number"
+                    step={1}
+                    min={0.3}
+                    max={64}
+                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={optics.megapixels}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v) && v > 0) patch({ optics: { ...optics, megapixels: v } });
+                    }}
+                  />
+                  <span style={{ fontSize: 10 }}>MP</span>
+                  <select
+                    className="min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={optics.aspectRatio ?? DEFAULT_COVERAGE_ASPECT_RATIO}
+                    onChange={(e) => patch({ optics: { ...optics, aspectRatio: Number(e.target.value) } })}
+                    title={t("Sensor aspect ratio — it decides how the megapixels split into width and height.")}
+                  >
+                    {COVERAGE_ASPECT_PRESETS.map((a) => <option key={a.label} value={a.value}>{a.label}</option>)}
+                  </select>
+                </label>
+
+                <div className="flex items-center gap-1 pl-14">
+                  {COVERAGE_MP_PRESETS.map((mp) => (
+                    <button
+                      key={mp}
+                      className={`px-1.5 py-0.5 rounded border ${Math.abs(optics.megapixels - mp) < 0.05 ? "border-sky-400 text-sky-700 bg-sky-500/10" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-300"}`}
+                      onClick={() => patch({ optics: { ...optics, megapixels: mp } })}
+                      style={{ fontSize: 10 }}
+                    >
+                      {mp}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("How much of the picture a person has to fill. Identify needs four times the pixel density of Observe, so it reaches half as far.")}>
+                  <span className="shrink-0 w-12">{t("Purpose")}</span>
+                  <select
+                    className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    value={optics.dori}
+                    onChange={(e) => patch({ optics: { ...optics, dori: e.target.value as DoriLevel } })}
+                  >
+                    {DORI_LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>{doriLabels[lvl]} — {DORI_PX_PER_M[lvl]} px/m</option>
+                    ))}
+                  </select>
+                </label>
+
+                {/* The computed reach, read-only on purpose: it is a result, not a field. */}
+                <div className="rounded border border-sky-300 bg-sky-500/5 px-1.5 py-1 text-[var(--color-text)]">
+                  <div className="flex items-baseline gap-1">
+                    <span className="font-semibold tabular-nums" style={{ fontSize: 13 }}>{reach.toFixed(1)} m</span>
+                    <span className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                      {t("at")} {Math.round(hfov)}° · {doriLabels[optics.dori]}
+                    </span>
+                  </div>
+                  <div className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                    {t("{n} px/m at 5 m", { n: Math.round(coveragePixelDensityAt(optics, hfov, 5)) })}
+                    {" · "}
+                    {t("{n} px/m at 10 m", { n: Math.round(coveragePixelDensityAt(optics, hfov, 10)) })}
+                  </div>
+                </div>
+              </>
+            );
+          })() : (
+            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Reach on site, in metres — the number off the datasheet. It is converted through the drawing scale, so it stays true when the plan is re-scaled.")}>
+              <span className="shrink-0 w-12">{coverage.shape === "box" ? t("Length") : t("Range")}</span>
+              <input
+                type="number"
+                step={0.5}
+                min={COVERAGE_MIN_RANGE_M}
+                max={COVERAGE_MAX_RANGE_M}
+                disabled={sizeLocked}
+                data-testid="coverage-length"
+                className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
+                value={coverage.rangeM}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) patch({ rangeM: isMic ? clampMicSideM(coverage.mic, v) : Math.min(COVERAGE_MAX_RANGE_M, Math.max(COVERAGE_MIN_RANGE_M, v)) });
+                }}
+              />
+              <span style={{ fontSize: 10 }}>m</span>
+            </label>
+          )}
+
+          {coverage.shape === "sector" && (
+            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.")}>
+              <span className="shrink-0 w-12">{coverage.optics ? t("Lens") : t("Angle")}</span>
+              <input
+                type="range"
+                min={5}
+                max={360}
+                step={5}
+                value={coverageApertureDeg(coverage)}
+                onChange={(e) => patch({ apertureDeg: Number(e.target.value) })}
+                className="flex-1 min-w-0"
+              />
+              <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(coverageApertureDeg(coverage))}°</span>
+            </label>
+          )}
+
+          {(coverage.shape === "rect" || coverage.shape === "box") && (
+            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={coverage.shape === "box" ? t("How wide the area is, in metres on site.") : t("How wide the corridor is, in metres on site.")}>
+              <span className="shrink-0 w-12">{t("Width")}</span>
+              <input
+                type="number"
+                step={0.5}
+                min={0.1}
+                disabled={sizeLocked}
+                data-testid="coverage-width"
+                className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
+                value={coverage.shape === "box" ? coverageBoxWidthM(coverage) : coverage.widthM ?? 2}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v) && v > 0) patch({ widthM: isMic ? clampMicSideM(coverage.mic, v) : v });
+                }}
+              />
+              <span style={{ fontSize: 10 }}>m</span>
+            </label>
+          )}
+
+          {coverage.shape !== "circle" && (
+            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={anchoredTo
+              ? t("Offset on top of the device's own rotation — 0° means the area faces exactly where the device faces.")
+              : t("Direction the area faces, in degrees clockwise. 0° points to the right of the sheet.")}>
+              <span className="shrink-0 w-12">{anchoredTo ? t("Offset") : t("Facing")}</span>
+              <input
+                type="number"
+                step={5}
+                className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                value={Math.round(coverage.rotationDeg ?? 0)}
+                onChange={(e) => patch({ rotationDeg: Number(e.target.value) || 0 })}
+              />
+              <span style={{ fontSize: 10 }}>°</span>
+            </label>
+          )}
+
+          {isMic && <MicCoverageRows page={page} coverage={coverage} patch={patch} />}
+
+          <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Areas overlap constantly — two detectors on one room is normal. A light fill keeps the overlap readable.")}>
+            <span className="shrink-0 w-12">{t("Opacity")}</span>
+            <input
+              type="range"
+              min={0.05}
+              max={0.8}
+              step={0.05}
+              value={coverage.opacity ?? DEFAULT_COVERAGE_OPACITY}
+              onChange={(e) => patch({ opacity: Number(e.target.value) })}
+              className="flex-1 min-w-0"
+            />
+            <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round((coverage.opacity ?? DEFAULT_COVERAGE_OPACITY) * 100)}%</span>
+          </label>
+
+          <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Its own color, or the group's when left on automatic — that keeps the detector plan and the camera plan telling themselves apart.")}>
+            <span className="shrink-0 w-12">{t("Color")}</span>
+            <input
+              type="color"
+              className="w-8 h-6 bg-transparent border border-[var(--color-border)] rounded cursor-pointer"
+              value={coverageColor(coverage, page.groups)}
+              onChange={(e) => patch({ color: e.target.value })}
+            />
+            {coverage.color && (
+              <button
+                className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
+                onClick={() => patch({ color: undefined })}
+                title={t("Back to the group's color")}
+              >
+                {t("Auto")}
+              </button>
+            )}
+          </label>
+
+          <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+            <input
+              type="checkbox"
+              checked={coverage.showOutline !== false}
+              onChange={(e) => patch({ showOutline: e.target.checked ? undefined : false })}
+            />
+            <span>{t("Draw the boundary line")}</span>
+          </label>
+
+          <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Filing the area under a group makes it switch off with that group's layer, so one drawing yields a detector sheet and a camera sheet.")}>
+            <span className="shrink-0 w-12">{t("Layer")}</span>
+            <select
+              className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+              value={coverage.groupId ?? ""}
+              onChange={(e) => patch({ groupId: e.target.value || undefined })}
+            >
+              <option value="">{t("— always shown —")}</option>
+              {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
+            </select>
+          </label>
+
+          <div className="flex items-center gap-1 pt-0.5">
+            <button
+              className={`px-1.5 py-0.5 rounded border ${coverage.locked ? "border-emerald-300 text-emerald-700" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-400"}`}
+              onClick={() => patch({ locked: coverage.locked ? undefined : true })}
+              title={coverage.locked ? t("Locked — click to let it be dragged and aimed again") : t("Lock it so placing symbols inside it cannot nudge it")}
+            >
+              {coverage.locked ? "🔒" : "🔓"}
+            </button>
+            {anchoredTo && (
+              <button
+                className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-400 hover:text-emerald-700"
+                onClick={() => patch({ symbolId: undefined, positionMm: { ...anchoredTo.positionMm } })}
+                title={t("The area stays where it is but stops following the device.")}
+              >
+                {t("Detach")}
+              </button>
+            )}
+            <button
+              className="ml-auto px-1.5 py-0.5 rounded border border-transparent text-red-600 hover:bg-red-500/10 hover:border-red-200"
+              onClick={() => {
+                removeFloorplanCoverage(page.id, coverage.id);
+                // On the device's panel the device stays selected; only the area goes.
+                if (!embedded) onSelectionChange({ kind: "none" });
+              }}
+              title={t("Remove coverage")}
+            >
+              {t("Delete")}
+            </button>
+          </div>
+        </div>
+      </details>
+    );
+  };
 
   return (
     <div className="w-64 shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-border)] flex flex-col h-full overflow-hidden text-xs" data-print-hide>
@@ -438,18 +767,15 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     .map((sym) => (page.coverages ?? []).find((c) => c.symbolId === sym.id))
                     .filter((c): c is NonNullable<typeof c> => Boolean(c));
                   const allCovered = existing.length === selectedSymbols.length;
+                  // A device that has its area shows it right below — nothing to open.
+                  if (allCovered) return null;
                   return (
                     <button
                       className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-sky-400 hover:text-sky-700"
                       onClick={() => {
-                        if (allCovered) {
-                          onSelectionChange({ kind: "coverage", id: existing[0].id });
-                          return;
-                        }
                         // One area per device that has none yet, anchored to it and filed
                         // under its own group so it switches with that layer. Aimed by the
                         // device from the start — the offset is 0.
-                        let last: string | null = null;
                         for (const sym of selectedSymbols) {
                           if ((page.coverages ?? []).some((c) => c.symbolId === sym.id)) continue;
                           // A camera arrives with a lens that computes its own reach, an
@@ -459,7 +785,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                           const devData = dev?.data as DeviceData | undefined;
                           const tpl = devData?.templateId ? lookupTemplate(devData.templateId, customTemplates) : undefined;
                           const cfgHm = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };
-                          last = addFloorplanCoverage(page.id, {
+                          addFloorplanCoverage(page.id, {
                             ...defaultCoverageForDevice(devData?.deviceType, {
                               rangeM: tpl?.wifi ? planningRadiusM(tpl.wifi, cfgHm.band, cfgHm.pathLossExponent) : undefined,
                               mount: tpl?.wifi?.mount,
@@ -471,13 +797,11 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                             positionMm: { ...sym.positionMm },
                           });
                         }
-                        if (last && !many) onSelectionChange({ kind: "coverage", id: last });
+                        // The device stays selected: its new area appears below, set right there.
                       }}
-                      title={allCovered
-                        ? t("Open the area this device already has. To give it a second one, right-click the symbol.")
-                        : t("Draw what this device covers — a camera's field of view, a detector's reach. It follows the device and turns with it.")}
+                      title={t("Draw what this device covers — a camera's field of view, a detector's reach. It follows the device and turns with it.")}
                     >
-                      ◔ {allCovered ? t("Edit coverage") : t("Coverage")}
+                      ◔ {t("Coverage")}
                     </button>
                   );
                 })()}
@@ -516,6 +840,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   {t("Plan the picture")} →
                 </button>
               )}
+              {/* What the device sees, set on the device it belongs to. */}
+              {!many && (page.coverages ?? []).filter((c) => c.symbolId === first.id).map((c) => (
+                <div key={c.id} className="-mx-2" data-testid="symbol-coverage">{renderCoverageEditor(c, true)}</div>
+              ))}
             </div>
           </details>
         );
@@ -564,328 +892,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Selected coverage area ────────────────────────────────── */}
       {selection.kind === "coverage" && (() => {
         const coverage = (page.coverages ?? []).find((c) => c.id === selection.id);
-        if (!coverage) return null;
-        const patch = (p: Parameters<typeof updateFloorplanCoverage>[2]) => updateFloorplanCoverage(page.id, coverage.id, p);
-        const anchoredTo = coverage.symbolId ? page.symbols.find((sym) => sym.id === coverage.symbolId) : undefined;
-        // What the area hangs on decides which controls make sense: an access point has
-        // no lens, so nothing about computing a reach from one belongs on its panel.
-        const anchoredDevice = anchoredTo?.deviceNodeId ? nodes.find((n) => n.id === anchoredTo.deviceNodeId) : undefined;
-        const anchoredType = (anchoredDevice?.data as DeviceData | undefined)?.deviceType;
-        const offersOptics = coverageOffersOptics(coverage, anchoredType);
-        const shapeLabels: Record<CoverageShape, string> = {
-          sector: t("Sector"),
-          circle: t("Circle"),
-          rect: t("Corridor"),
-          box: t("Rectangle"),
-        };
-        const isMic = coverage.shape === "box" && Boolean(coverage.mic);
-        const sizeLocked = isMic && Boolean(coverage.mic?.fixed);
-        return (
-          <details className="border-b-2 border-sky-400/60 bg-sky-500/5" open>
-            <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-              {t("Selected coverage")}
-            </summary>
-            <div className="px-2 pb-3 flex flex-col gap-1.5">
-              <div className="flex items-center gap-2">
-                <span
-                  className="shrink-0 rounded-sm border border-[var(--color-border)]"
-                  style={{ width: 18, height: 18, background: coverageColor(coverage, page.groups), opacity: coverage.opacity ?? DEFAULT_COVERAGE_OPACITY }}
-                />
-                <div className="min-w-0">
-                  <div className="font-semibold text-[var(--color-text)] truncate">{coverageLabelOf(coverage, page.symbols) || t("Coverage")}</div>
-                  <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
-                    {formatCoverageSpec(coverage)}
-                    {anchoredTo ? ` · ${t("follows")} ${anchoredTo.label}` : ` · ${t("free-standing")}`}
-                  </div>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-12">{t("Caption")}</span>
-                <input
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={coverage.ownLabel ? coverage.label ?? "" : ""}
-                  placeholder={anchoredTo ? anchoredTo.label : t("e.g. BM 1")}
-                  onChange={(e) => patch(e.target.value
-                    ? { label: e.target.value, ownLabel: true }
-                    : { label: undefined, ownLabel: undefined })}
-                  title={anchoredTo
-                    ? t("Printed just past the area's far edge. Empty means it takes the device's number and keeps taking it — renumber the device and this follows.")
-                    : t("Printed just past the area's far edge. Leave empty for an unlabelled area.")}
-                />
-              </label>
-
-              {!isMic && <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
-                <span className="shrink-0 w-12">{t("Shape")}</span>
-                <select
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={coverage.shape}
-                  onChange={(e) => {
-                    const shape = e.target.value as CoverageShape;
-                    // A shape needs its own field filled, or it would draw nothing.
-                    patch({
-                      shape,
-                      apertureDeg: shape === "sector" ? coverageApertureDeg(coverage) : coverage.apertureDeg,
-                      widthM: shape === "rect" ? (coverage.widthM ?? 2) : coverage.widthM,
-                      mic: shape === "box" ? coverage.mic : undefined,
-                    });
-                  }}
-                >
-                  {COVERAGE_SHAPES.map((sh) => <option key={sh} value={sh}>{shapeLabels[sh]}</option>)}
-                </select>
-              </label>}
-
-              {/* A camera is set by its lens; everything else by a measured reach. */}
-              {offersOptics && !isMic && (
-                <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("A camera has no range of its own — it has pixels spread over an angle. Switch this on and the reach is computed from the megapixels, the opening angle and the DORI level you need.")}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(coverage.optics)}
-                    onChange={(e) => patch({ optics: e.target.checked ? defaultCameraOptics() : undefined })}
-                  />
-                  <span>{t("Camera — compute the reach from the lens")}</span>
-                </label>
-              )}
-
-              {coverage.optics ? (() => {
-                const optics = coverage.optics;
-                const hfov = coverageApertureDeg(coverage);
-                const reach = effectiveRangeM(coverage);
-                const doriLabels: Record<DoriLevel, string> = {
-                  detect: t("Detect"),
-                  observe: t("Observe"),
-                  recognise: t("Recognise"),
-                  identify: t("Identify"),
-                };
-                return (
-                  <>
-                    <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Sensor resolution as the datasheet states it. More megapixels spread over the same angle reach further.")}>
-                      <span className="shrink-0 w-12">{t("Sensor")}</span>
-                      <input
-                        type="number"
-                        step={1}
-                        min={0.3}
-                        max={64}
-                        className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={optics.megapixels}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          if (Number.isFinite(v) && v > 0) patch({ optics: { ...optics, megapixels: v } });
-                        }}
-                      />
-                      <span style={{ fontSize: 10 }}>MP</span>
-                      <select
-                        className="min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={optics.aspectRatio ?? DEFAULT_COVERAGE_ASPECT_RATIO}
-                        onChange={(e) => patch({ optics: { ...optics, aspectRatio: Number(e.target.value) } })}
-                        title={t("Sensor aspect ratio — it decides how the megapixels split into width and height.")}
-                      >
-                        {COVERAGE_ASPECT_PRESETS.map((a) => <option key={a.label} value={a.value}>{a.label}</option>)}
-                      </select>
-                    </label>
-
-                    <div className="flex items-center gap-1 pl-14">
-                      {COVERAGE_MP_PRESETS.map((mp) => (
-                        <button
-                          key={mp}
-                          className={`px-1.5 py-0.5 rounded border ${Math.abs(optics.megapixels - mp) < 0.05 ? "border-sky-400 text-sky-700 bg-sky-500/10" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-sky-300"}`}
-                          onClick={() => patch({ optics: { ...optics, megapixels: mp } })}
-                          style={{ fontSize: 10 }}
-                        >
-                          {mp}
-                        </button>
-                      ))}
-                    </div>
-
-                    <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("How much of the picture a person has to fill. Identify needs four times the pixel density of Observe, so it reaches half as far.")}>
-                      <span className="shrink-0 w-12">{t("Purpose")}</span>
-                      <select
-                        className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                        value={optics.dori}
-                        onChange={(e) => patch({ optics: { ...optics, dori: e.target.value as DoriLevel } })}
-                      >
-                        {DORI_LEVELS.map((lvl) => (
-                          <option key={lvl} value={lvl}>{doriLabels[lvl]} — {DORI_PX_PER_M[lvl]} px/m</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {/* The computed reach, read-only on purpose: it is a result, not a field. */}
-                    <div className="rounded border border-sky-300 bg-sky-500/5 px-1.5 py-1 text-[var(--color-text)]">
-                      <div className="flex items-baseline gap-1">
-                        <span className="font-semibold tabular-nums" style={{ fontSize: 13 }}>{reach.toFixed(1)} m</span>
-                        <span className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
-                          {t("at")} {Math.round(hfov)}° · {doriLabels[optics.dori]}
-                        </span>
-                      </div>
-                      <div className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
-                        {t("{n} px/m at 5 m", { n: Math.round(coveragePixelDensityAt(optics, hfov, 5)) })}
-                        {" · "}
-                        {t("{n} px/m at 10 m", { n: Math.round(coveragePixelDensityAt(optics, hfov, 10)) })}
-                      </div>
-                    </div>
-                  </>
-                );
-              })() : (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Reach on site, in metres — the number off the datasheet. It is converted through the drawing scale, so it stays true when the plan is re-scaled.")}>
-                  <span className="shrink-0 w-12">{coverage.shape === "box" ? t("Length") : t("Range")}</span>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={COVERAGE_MIN_RANGE_M}
-                    max={COVERAGE_MAX_RANGE_M}
-                    disabled={sizeLocked}
-                    data-testid="coverage-length"
-                    className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
-                    value={coverage.rangeM}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v)) patch({ rangeM: isMic ? clampMicSideM(coverage.mic, v) : Math.min(COVERAGE_MAX_RANGE_M, Math.max(COVERAGE_MIN_RANGE_M, v)) });
-                    }}
-                  />
-                  <span style={{ fontSize: 10 }}>m</span>
-                </label>
-              )}
-
-              {coverage.shape === "sector" && (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.")}>
-                  <span className="shrink-0 w-12">{coverage.optics ? t("Lens") : t("Angle")}</span>
-                  <input
-                    type="range"
-                    min={5}
-                    max={360}
-                    step={5}
-                    value={coverageApertureDeg(coverage)}
-                    onChange={(e) => patch({ apertureDeg: Number(e.target.value) })}
-                    className="flex-1 min-w-0"
-                  />
-                  <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(coverageApertureDeg(coverage))}°</span>
-                </label>
-              )}
-
-              {(coverage.shape === "rect" || coverage.shape === "box") && (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={coverage.shape === "box" ? t("How wide the area is, in metres on site.") : t("How wide the corridor is, in metres on site.")}>
-                  <span className="shrink-0 w-12">{t("Width")}</span>
-                  <input
-                    type="number"
-                    step={0.5}
-                    min={0.1}
-                    disabled={sizeLocked}
-                    data-testid="coverage-width"
-                    className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
-                    value={coverage.shape === "box" ? coverageBoxWidthM(coverage) : coverage.widthM ?? 2}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v > 0) patch({ widthM: isMic ? clampMicSideM(coverage.mic, v) : v });
-                    }}
-                  />
-                  <span style={{ fontSize: 10 }}>m</span>
-                </label>
-              )}
-
-              {coverage.shape !== "circle" && (
-                <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={anchoredTo
-                  ? t("Offset on top of the device's own rotation — 0° means the area faces exactly where the device faces.")
-                  : t("Direction the area faces, in degrees clockwise. 0° points to the right of the sheet.")}>
-                  <span className="shrink-0 w-12">{anchoredTo ? t("Offset") : t("Facing")}</span>
-                  <input
-                    type="number"
-                    step={5}
-                    className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                    value={Math.round(coverage.rotationDeg ?? 0)}
-                    onChange={(e) => patch({ rotationDeg: Number(e.target.value) || 0 })}
-                  />
-                  <span style={{ fontSize: 10 }}>°</span>
-                </label>
-              )}
-
-              {isMic && <MicCoverageRows page={page} coverage={coverage} patch={patch} />}
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Areas overlap constantly — two detectors on one room is normal. A light fill keeps the overlap readable.")}>
-                <span className="shrink-0 w-12">{t("Opacity")}</span>
-                <input
-                  type="range"
-                  min={0.05}
-                  max={0.8}
-                  step={0.05}
-                  value={coverage.opacity ?? DEFAULT_COVERAGE_OPACITY}
-                  onChange={(e) => patch({ opacity: Number(e.target.value) })}
-                  className="flex-1 min-w-0"
-                />
-                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round((coverage.opacity ?? DEFAULT_COVERAGE_OPACITY) * 100)}%</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Its own color, or the group's when left on automatic — that keeps the detector plan and the camera plan telling themselves apart.")}>
-                <span className="shrink-0 w-12">{t("Color")}</span>
-                <input
-                  type="color"
-                  className="w-8 h-6 bg-transparent border border-[var(--color-border)] rounded cursor-pointer"
-                  value={coverageColor(coverage, page.groups)}
-                  onChange={(e) => patch({ color: e.target.value })}
-                />
-                {coverage.color && (
-                  <button
-                    className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700"
-                    onClick={() => patch({ color: undefined })}
-                    title={t("Back to the group's color")}
-                  >
-                    {t("Auto")}
-                  </button>
-                )}
-              </label>
-
-              <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
-                <input
-                  type="checkbox"
-                  checked={coverage.showOutline !== false}
-                  onChange={(e) => patch({ showOutline: e.target.checked ? undefined : false })}
-                />
-                <span>{t("Draw the boundary line")}</span>
-              </label>
-
-              <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Filing the area under a group makes it switch off with that group's layer, so one drawing yields a detector sheet and a camera sheet.")}>
-                <span className="shrink-0 w-12">{t("Layer")}</span>
-                <select
-                  className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-                  value={coverage.groupId ?? ""}
-                  onChange={(e) => patch({ groupId: e.target.value || undefined })}
-                >
-                  <option value="">{t("— always shown —")}</option>
-                  {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
-                </select>
-              </label>
-
-              <div className="flex items-center gap-1 pt-0.5">
-                <button
-                  className={`px-1.5 py-0.5 rounded border ${coverage.locked ? "border-emerald-300 text-emerald-700" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-400"}`}
-                  onClick={() => patch({ locked: coverage.locked ? undefined : true })}
-                  title={coverage.locked ? t("Locked — click to let it be dragged and aimed again") : t("Lock it so placing symbols inside it cannot nudge it")}
-                >
-                  {coverage.locked ? "🔒" : "🔓"}
-                </button>
-                {anchoredTo && (
-                  <button
-                    className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-400 hover:text-emerald-700"
-                    onClick={() => patch({ symbolId: undefined, positionMm: { ...anchoredTo.positionMm } })}
-                    title={t("The area stays where it is but stops following the device.")}
-                  >
-                    {t("Detach")}
-                  </button>
-                )}
-                <button
-                  className="ml-auto px-1.5 py-0.5 rounded border border-transparent text-red-600 hover:bg-red-500/10 hover:border-red-200"
-                  onClick={() => {
-                    removeFloorplanCoverage(page.id, coverage.id);
-                    onSelectionChange({ kind: "none" });
-                  }}
-                  title={t("Remove coverage")}
-                >
-                  {t("Delete")}
-                </button>
-              </div>
-            </div>
-          </details>
-        );
+        return coverage ? renderCoverageEditor(coverage) : null;
       })()}
       </div>
 
@@ -1976,12 +1983,17 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           )}
           {(page.coverages ?? []).map((c) => {
             const anchoredTo = c.symbolId ? page.symbols.find((sym) => sym.id === c.symbolId) : undefined;
-            const isSel = selection.kind === "coverage" && selection.id === c.id;
+            const isSel = (selection.kind === "coverage" && selection.id === c.id)
+              || (anchoredTo !== undefined && selection.kind === "symbols" && selection.ids.includes(anchoredTo.id));
             return (
               <div
                 key={c.id}
                 className={`border rounded px-1.5 py-1 flex items-center gap-1.5 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
-                onClick={() => onSelectionChange({ kind: "coverage", id: c.id })}
+                onClick={() => {
+                  // An area on a device is set on the device; a free-standing one on its own.
+                  if (anchoredTo) { onSelectionChange({ kind: "symbols", ids: [anchoredTo.id] }); setTab("options"); }
+                  else onSelectionChange({ kind: "coverage", id: c.id });
+                }}
               >
                 <span
                   className="shrink-0 rounded-sm border border-[var(--color-border)]"

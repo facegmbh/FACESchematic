@@ -64,10 +64,11 @@ test("floorplan: a Shure MXA920 arrives with its coverage area and its reach", a
   await expect(page.locator(`[data-coverage-reach="${id}"]`)).toBeAttached();
   await expect(page.locator(`[data-coverage-within="${id}"]`)).toBeAttached();
 
-  // Selecting the area opens its figures under Planning. A corner, clear of the symbol.
+  // Clicking the area picks the microphone, and its area's figures are on its panel.
+  // A corner, clear of the symbol.
   const ab = (await area.boundingBox())!;
   await page.mouse.click(ab.x + 6, ab.y + 6);
-  await expect(page.getByText("Selected coverage")).toBeVisible();
+  await expect(page.getByTestId("symbol-coverage")).toBeVisible();
   await expect(page.getByTestId("mic-mount-height")).toHaveValue("2.70");
   // 2.7 m up, mouth at 1.2 m: 4.7 m along the floor, and the corners of 9 × 9 m are out.
   await expect(page.getByTestId("mic-reach")).toContainText("4.7 m");

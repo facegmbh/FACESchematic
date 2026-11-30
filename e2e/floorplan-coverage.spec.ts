@@ -60,12 +60,21 @@ test("floorplan: a device keeps one coverage area, and turning it turns what is 
   await coverBtn.click();
   await expect(wedges).toHaveCount(1);
 
-  // Re-select the symbol, then press again: it must OPEN that area, not add a second.
+  // Re-select the symbol: the area's settings are right there on the device's panel, and
+  // there is no button left that could stack a second area on top of it.
   await page.mouse.click(sx, sy);
-  await expect(coverBtn).toHaveText(/Edit coverage/);
-  await coverBtn.click();
+  await expect(coverBtn).toHaveCount(0);
+  await expect(page.getByTestId("symbol-coverage")).toBeVisible();
   await expect(wedges).toHaveCount(1);
-  await expect(page.getByText("Selected coverage")).toBeVisible();
+
+  // Clicking the area picks the camera it belongs to (asked for 30.11.2026), not the area alone.
+  await page.mouse.click(sx - 200, sy - 200);
+  await expect(page.getByTestId("symbol-coverage")).toHaveCount(0);
+  const mid = geom((await wedges.first().getAttribute("d")) ?? "").mid * Math.PI / 180;
+  await page.mouse.click(sx + Math.cos(mid) * 25, sy + Math.sin(mid) * 25);
+  await expect(page.getByText("Selected symbol")).toBeVisible();
+  await expect(page.getByTestId("symbol-coverage")).toBeVisible();
+  await expect(page.getByText("Selected coverage")).toHaveCount(0);
 
   // Turning it moves the one wedge that exists — nothing keeps an old angle behind it.
   const before = geom((await wedges.first().getAttribute("d")) ?? "");

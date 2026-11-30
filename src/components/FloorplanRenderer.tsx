@@ -317,6 +317,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const selectionRef = useRef<Selection>(selection);
   useEffect(() => { selectionRef.current = selection; }, [selection]);
 
+  /** Picking an area: one on a device picks the device — the area belongs to it, and what
+   *  it sees is set on the device's panel (asked for 30.11.2026). A free-standing area is
+   *  picked on its own. */
+  const selectCoverage = useCallback((id: string) => {
+    const coverage = (page.coverages ?? []).find((c) => c.id === id);
+    const device = coverage?.symbolId ? page.symbols.find((s) => s.id === coverage.symbolId) : undefined;
+    if (device) {
+      const next: Selection = { kind: "symbols", ids: [device.id] };
+      setSelection(next);
+      selectionRef.current = next;
+      setPanelTab("options");
+      return;
+    }
+    setSelection({ kind: "coverage", id });
+    showPlanning();
+  }, [page.coverages, page.symbols, setSelection, setPanelTab, showPlanning]);
+
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [hoverMaskId, setHoverMaskId] = useState<string | null>(null);
   const [symbolMenu, setSymbolMenu] = useState<{ x: number; y: number; ids: string[] } | null>(null);
@@ -838,7 +855,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       } else if (dragging.kind === "coverage-aim") {
         const coverage = (page.coverages ?? []).find((c) => c.id === dragging.coverageId);
         if (coverage) {
-          const anchor = coverageAnchorMm(coverage, page.symbols);
+          const anchor = coverageAnchorMm(coverage, page);
           const at = clientToPaperMm(e.clientX, e.clientY);
           const dx = at.x - anchor.x, dy = at.y - anchor.y;
           // Reach comes out of the pointer distance measured in the building, not on paper.
@@ -1014,6 +1031,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   );
 
   const selectedSymbolIds = selection.kind === "symbols" ? selection.ids : [];
+  const selectedCoverageIds = useMemo(() => {
+    if (selection.kind === "coverage") return new Set([selection.id]);
+    if (selection.kind !== "symbols") return new Set<string>();
+    return new Set((page.coverages ?? []).filter((c) => c.symbolId && selection.ids.includes(c.symbolId)).map((c) => c.id));
+  }, [selection, page.coverages]);
   const isPanning = panning !== null && didMove;
   const underlay = page.underlay;
 
@@ -1272,9 +1294,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             mmToPx={mmToPx}
             sheetPx={{ w: pageWPx, h: pageHPx }}
             interactive={tool === "select"}
-            selectedId={selection.kind === "coverage" ? selection.id : null}
+            selectedIds={selectedCoverageIds}
             aimingId={dragging?.kind === "coverage-aim" ? dragging.coverageId : null}
-            onSelect={(id) => { setSelection({ kind: "coverage", id }); showPlanning(); }}
+            onSelect={selectCoverage}
             onContextMenu={(e, id) => setCoverageMenu({ x: e.clientX, y: e.clientY, id })}
             onMoveStart={(e, coverage) => {
               didMoveRef.current = false;
@@ -1291,7 +1313,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             }}
             onAimStart={(_e, coverage) => {
               didMoveRef.current = false;
-              setSelection({ kind: "coverage", id: coverage.id });
+              selectCoverage(coverage.id);
               setDragging({ kind: "coverage-aim", coverageId: coverage.id });
             }}
           />
@@ -1913,7 +1935,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           x={symbolMenu.x}
           y={symbolMenu.y}
           ids={symbolMenu.ids}
-          onSelectCoverage={(id) => { setSelection({ kind: "coverage", id }); showPlanning(); }}
+          onSelectCoverage={selectCoverage}
           onSelectDuplicates={(ids) => setSelection({ kind: "symbols", ids })}
           onClose={() => setSymbolMenu(null)}
         />
