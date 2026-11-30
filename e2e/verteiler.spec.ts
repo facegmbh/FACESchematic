@@ -87,6 +87,96 @@ test("the Prüfstein draws as one band and every element can be selected", async
   expect((pdf.match(/\/Type \/Page[^s]/g) ?? []).length).toBeGreaterThanOrEqual(9);
 });
 
+/** Pages of the PDF the PDF button downloads (with Inter embedded, texts are glyph ids). */
+async function pdfSeiten(page: import("@playwright/test").Page): Promise<number> {
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PDF", exact: true }).click()]);
+  const { readFileSync } = await import("node:fs");
+  const pdf = readFileSync((await download.path())!).toString("latin1");
+  return (pdf.match(/\/Type \/Page[^s]/g) ?? []).length;
+}
+
+test("enclosure and rails: set up, lengthen a rail, see what is taken and free", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const { verteilerBeispiel } = await import("/src/__tests__/fixtures/verteilerBeispiel.ts");
+    const id = useSchematicStore.getState().addVerteilerPage("UV Beispiel");
+    const others = useSchematicStore.getState().pages.filter((p) => p.id !== id);
+    useSchematicStore.setState({ pages: [...others, { ...verteilerBeispiel(), id, label: "UV Beispiel" }], activePage: id });
+  });
+  const ohneAufbau = await pdfSeiten(page);
+  const aufbau = page.getByTestId("verteiler-aufbau");
+  await aufbau.getByRole("button", { name: /^(Set up enclosure|Gehäuse einrichten)$/ }).click();
+  for (const n of [1, 2, 3, 4]) await expect(aufbau.getByTestId(`aufbau-reihe-${n}`)).toBeVisible();
+  // The Prüfstein does not fit 3 × 12 TE: the check says so, with TE and mm.
+  await expect(aufbau.getByTestId("aufbau-befunde")).toContainText(/(Kein Platz in den Gerätereihen|Kein Platz).*TE.*mm/);
+  const laenge = aufbau.getByLabel(/^(Rail 1 length \(TE\)|Länge Reihe 1 \(TE\))$/);
+  await laenge.fill("48");
+  await laenge.press("Enter");
+  await expect(aufbau.getByTestId("aufbau-reihe-1")).toContainText(/(of|von) 48 TE/);
+  // A rail more, a rail less.
+  await aufbau.getByRole("button", { name: /^\+ (Rail|Reihe)$/ }).click();
+  await expect(aufbau.getByTestId("aufbau-reihe-5")).toBeVisible();
+  await aufbau.getByRole("button", { name: /^(Remove rail 5|Reihe 5 entfernen)$/ }).click();
+  await expect(aufbau.getByTestId("aufbau-reihe-5")).toHaveCount(0);
+  // A device's width on the rail, in its properties.
+  await page.getByTestId("verteiler-sidebar").getByRole("treeitem").filter({ hasText: "-F1" }).first().click();
+  const breite = page.getByTestId("verteiler-properties").getByLabel(/^(Width on the rail \(TE\)|Breite auf der Schiene \(TE\))$/);
+  await expect(breite).toHaveAttribute("placeholder", /(unknown|unbekannt)/);
+  await breite.fill("3");
+  await breite.press("Enter");
+  await expect(breite).toHaveValue("3");
+
+  // With the enclosure set up, the PDF goes on with the Aufbauplan and the Stückliste.
+  expect(await pdfSeiten(page)).toBeGreaterThanOrEqual(ohneAufbau + 2);
+});
+
+test("the Aufbauplan: devices and strips on the rails, a device dragged to the next rail, terminals by hand", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const { verteilerBeispiel } = await import("/src/__tests__/fixtures/verteilerBeispiel.ts");
+    const { weidmuellerVorlagen } = await import("/tools/weidmuellerTeile.ts");
+    const id = useSchematicStore.getState().addVerteilerPage("UV Beispiel");
+    const others = useSchematicStore.getState().pages.filter((p) => p.id !== id);
+    useSchematicStore.setState({ pages: [...others, { ...verteilerBeispiel(), id, label: "UV Beispiel" }], activePage: id, customTemplates: weidmuellerVorlagen() });
+  });
+  await page.getByRole("button", { name: /^Aufbauplan$/ }).click();
+  const plan = page.getByTestId("verteiler-aufbauplan");
+  await expect(plan.locator("svg")).toBeVisible();
+  await expect(plan.locator("text", { hasText: /^-X1$/ }).first()).toBeAttached();
+  // The proposed 1 × 12 TE terminal rail cannot take -X3: the plan says so.
+  await expect(plan.locator("text", { hasText: /^Ohne Platz: .*-X3/ })).toBeAttached();
+  await expect(plan.locator("text", { hasText: /^-F1\.3$/ }).first()).toBeAttached();
+  if (process.env.AUFBAU_SHOT) await page.screenshot({ path: process.env.AUFBAU_SHOT, fullPage: false });
+
+  // -F1.3 sits on rail 1; drop it onto -F1.9 on rail 2.
+  const kz = async (k: string) => {
+    const id = await plan.locator("text", { hasText: new RegExp(`^${k.replace(/\./g, "\\.")}$`) }).first().getAttribute("data-element");
+    return plan.locator(`g[data-element="${id}"]`).first();
+  };
+  const von = await (await kz("-F1.3")).boundingBox();
+  const nach = await (await kz("-F1.9")).boundingBox();
+  await page.mouse.move(von!.x + von!.width / 2, von!.y + von!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(nach!.x + 3, nach!.y + nach!.height / 2, { steps: 8 });
+  await expect(page.getByTestId("aufbau-ziel")).toBeVisible();
+  await page.mouse.up();
+  const props = page.getByTestId("verteiler-properties");
+  await expect(props.getByTestId("hand-platz")).toContainText(/(Rail 2 by hand|Reihe 2 von Hand).*(-F1\.9)/);
+  await props.getByRole("button", { name: /^(Back to the automatic place|Zurück auf den automatischen Platz)$/ }).click();
+  await expect(props.getByTestId("hand-platz")).toHaveCount(0);
+
+  // -F1.9 (Licht Büro) has a cable on -X3: the rule's NDT-L-PE, then by hand an N-L-PE.
+  await (await kz("-F1.9")).click();
+  await expect(props).toContainText("-F1.9");
+  const wahl = props.getByTestId("klemmen-wahl").first();
+  await expect(wahl).toContainText("AITB 2.5 BB NDT-L-PE");
+  await wahl.getByRole("button", { name: /^(by hand|von Hand)$/ }).click();
+  await wahl.getByLabel(/^(Terminal block 1|Klemme 1)$/).selectOption({ label: "AITB 2.5 BB N-L-PE" });
+  await expect(wahl.getByLabel(/^(Terminal block 1|Klemme 1)$/)).toHaveValue("weidmueller-2668940000");
+  await wahl.getByRole("button", { name: /^(Rule|Regel)$/ }).click();
+  await expect(wahl).toContainText("AITB 2.5 BB NDT-L-PE");
+});
+
 test("hand changes in the plan: drag a circuit, drag its label, put and move a note", async ({ page }) => {
   await page.evaluate(async () => {
     const { useSchematicStore } = await import("/src/store.ts");
@@ -141,6 +231,7 @@ test("hand changes in the plan: drag a circuit, drag its label, put and move a n
   await expect(page.getByTestId("verteiler-properties").getByLabel(/Note text|Notiztext/)).toBeVisible();
   const n0 = (await state()).notizen[0];
   const note = plan.locator(`[data-notiz="${n0.id}"]`).first();
+  await expect(note).toBeVisible();
   const nb = await note.boundingBox();
   await page.mouse.move(nb!.x + nb!.width / 2, nb!.y + nb!.height / 2);
   await page.mouse.down();

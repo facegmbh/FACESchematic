@@ -128,7 +128,7 @@ const SHORT_TEXT = ["manufacturer", "modelNumber", "shortName"] as const;
 const LONG_TEXT = ["voltage", "installCable", "installNotes"] as const;
 const NUMBERS = ["powerDrawW", "poeBudgetW", "poeDrawW", "unitCost", "heightMm", "widthMm", "depthMm", "weightKg"] as const;
 const LINKS = ["referenceUrl", "imageUrl"] as const;
-const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage", "verteiler"] as const;
+const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage", "verteiler", "klemme"] as const;
 const FROM_BASE_ONLY = new Set(["slots", "wifi", "planSymbol", "auxiliaryData", "slotFamily", "category", "color", "headerColor", "id", "version"]);
 const PORT_FIELDS = new Set(["id", "label", "signalType", "direction", "connectorType", "section", "multiConnect", "poeDrawW", "notes"]);
 
@@ -361,7 +361,80 @@ export function verteilerProblem(value: unknown): string | null {
   }
 }
 
-const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage, verteiler };
+// Kept equal to REIHENKLEMMEN_ARTEN and KLEMMEN_ETAGEN in src/types.ts (this file takes no app imports).
+const REIHENKLEMMEN_ARTEN = ["klemme", "einspeisung", "abschlussplatte", "halteplatte", "endwinkel", "querbruecke", "sammelschiene", "markierer"] as const;
+const KLEMMEN_ETAGEN = ["L", "N", "NT", "PE"] as const;
+const AUF_SCHIENE = new Set(["klemme", "einspeisung", "abschlussplatte", "halteplatte", "endwinkel"]);
+
+/** A terminal block or accessory for the Aufbauplan (SPEC-verteiler-aufbau.md). A part on the
+ *  rail without a width must say why under klaerung: widths come off datasheets, never guessed. */
+function klemme(value: unknown): Rec {
+  const k = block(value, "klemme", {
+    art: (x, f) => {
+      if (!(REIHENKLEMMEN_ARTEN as readonly unknown[]).includes(x)) fail(`${f} muss einer von ${REIHENKLEMMEN_ARTEN.join(", ")} sein.`);
+      return x;
+    },
+    serien: (x, f) => {
+      if (!Array.isArray(x) || x.length === 0 || x.length > 8) fail(`${f} muss eine Liste mit 1 bis 8 Serien sein.`);
+      return (x as unknown[]).map((s, i) => {
+        const t = text(s, `${f}[${i}]`, 40);
+        if (!t) fail(`${f}[${i}] darf nicht leer sein.`);
+        return t;
+      });
+    },
+    breiteMm: (x, f) => num(x, f, 0.5, 100),
+    etagen: (x, f) => {
+      if (!Array.isArray(x) || x.length === 0 || x.length > 5) fail(`${f} muss eine Liste mit 1 bis 5 Etagen sein.`);
+      return (x as unknown[]).map((e, i) => {
+        if (!(KLEMMEN_ETAGEN as readonly unknown[]).includes(e)) fail(`${f}[${i}] muss einer von ${KLEMMEN_ETAGEN.join(", ")} sein.`);
+        return e;
+      });
+    },
+    querschnittMm2: (x, f) => num(x, f, 0.14, 300),
+    sammelschiene: bool,
+    pole: (x, f) => num(x, f, 2, 50, true),
+    rasterMm: (x, f) => num(x, f, 1, 50),
+    laengeMm: (x, f) => num(x, f, 10, 5000),
+    bestellNr: (x, f) => {
+      const t = text(x, f, 40);
+      if (!/^[A-Za-z0-9][A-Za-z0-9 ./-]*$/.test(t)) fail(`${f} darf nur Buchstaben, Ziffern, Leerzeichen und . / - enthalten.`);
+      return t;
+    },
+    vpe: (x, f) => num(x, f, 1, 10_000, true),
+    klaerung: (x, f) => text(x, f, 500),
+    ansicht: (x, f) => ansicht(x, f),
+    schieneMm: (x, f) => num(x, f, 0, 1000),
+  });
+  if (k.art === undefined || k.serien === undefined) fail("klemme braucht art und serien.");
+  if (k.schieneMm !== undefined && (!k.ansicht || (k.schieneMm as number) > (k.ansicht as { h: number }).h)) {
+    fail("klemme: schieneMm braucht eine ansicht und liegt innerhalb ihrer Höhe.");
+  }
+  const art = k.art as string;
+  if (AUF_SCHIENE.has(art) && k.breiteMm === undefined && !k.klaerung) {
+    fail(`klemme (${art}) braucht breiteMm aus dem Datenblatt, oder unter klaerung, warum sie fehlt.`);
+  }
+  const a = k.ansicht as { w: number } | undefined;
+  if (a && typeof k.breiteMm === "number" && Math.abs(a.w - k.breiteMm) > 0.05 + 1e-9) {
+    fail(`klemme: die Ansicht ist ${a.w} mm breit, breiteMm sagt ${k.breiteMm} mm.`);
+  }
+  if ((art === "klemme" || art === "einspeisung") && k.etagen === undefined) fail(`klemme (${art}) braucht etagen.`);
+  if (art === "querbruecke" && (k.pole === undefined || k.rasterMm === undefined)) fail("klemme (querbruecke) braucht pole und rasterMm.");
+  if (art === "sammelschiene" && k.laengeMm === undefined) fail("klemme (sammelschiene) braucht laengeMm.");
+  return k;
+}
+
+/** Why a terminal block entry would not count or place, as a German sentence — or null. */
+export function klemmeProblem(value: unknown): string | null {
+  try {
+    klemme(value);
+    return null;
+  } catch (e) {
+    if (e instanceof InputError) return e.message;
+    throw e;
+  }
+}
+
+const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage, verteiler, klemme };
 
 /** Port fields as given; `full` demands label, signalType and direction (a new port). */
 function portFields(port: Rec, n: number, full: boolean): Rec {
@@ -534,14 +607,20 @@ export function parseTemplateInput(params: unknown, opts: { mode: "create" | "up
 
     let addedPorts: string[] = [];
     let removedPorts: string[] = [];
-    if (input.ports !== undefined) {
+    // A terminal block or accessory (klemme) is an article, not a device: it may have no ports.
+    const klemmenTeil = template.klemme !== undefined;
+    if (klemmenTeil && Array.isArray(input.ports) && input.ports.length === 0) {
+      removedPorts = (Array.isArray(template.ports) ? (template.ports as Rec[]) : []).map((p) => String(p.id));
+      template.ports = [];
+    } else if (input.ports !== undefined) {
       const existing = mode === "update" && Array.isArray(template.ports) ? (template.ports as Rec[]) : null;
       const built = buildPorts(input.ports, existing);
       template.ports = built.ports;
       addedPorts = built.added;
       removedPorts = built.removed;
     } else if (!Array.isArray(template.ports)) {
-      fail("ports fehlt – die Anschlüsse der Vorlage.");
+      if (klemmenTeil) template.ports = [];
+      else fail("ports fehlt – die Anschlüsse der Vorlage.");
     }
 
     const problem = checkStoredTemplate({ ...template, id: template.id ?? "custom-check" });

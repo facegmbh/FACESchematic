@@ -716,6 +716,46 @@ export interface VerteilerGeraetSpec {
   kanaele?: { nr: string; art: "schliesser" | "wechsler" | "dimmer" | "jalousie" | "eingang" }[];
 }
 
+/** FACE: what a terminal block or one of its accessories is on the rail (SPEC-verteiler-aufbau.md).
+ *  The Aufbauplan takes widths from here and the Stückliste counts by it. */
+export const REIHENKLEMMEN_ARTEN = ["klemme", "einspeisung", "abschlussplatte", "halteplatte", "endwinkel", "querbruecke", "sammelschiene", "markierer"] as const;
+export type ReihenklemmeArt = (typeof REIHENKLEMMEN_ARTEN)[number];
+/** One level of a multi-level terminal. NT is N connected to the busbar over a disconnect slide. */
+export const KLEMMEN_ETAGEN = ["L", "N", "NT", "PE"] as const;
+export type KlemmenEtage = (typeof KLEMMEN_ETAGEN)[number];
+/** Parts that sit on the rail and need a width. */
+export const REIHENKLEMMEN_AUF_SCHIENE: readonly ReihenklemmeArt[] = ["klemme", "einspeisung", "abschlussplatte", "halteplatte", "endwinkel"];
+
+export interface ReihenklemmeSpec {
+  art: ReihenklemmeArt;
+  /** Systems the part belongs to or fits, e.g. ["AITB 2.5 BB"]. Accessories are found by it. */
+  serien: string[];
+  /** Width on the rail in mm, off the datasheet. Missing means not known yet; `klaerung` says why. */
+  breiteMm?: number;
+  /** Levels in the order of the type designation: N-L-PE is ["N", "L", "PE"]. */
+  etagen?: KlemmenEtage[];
+  querschnittMm2?: number;
+  /** Has the shaft for the N busbar (BB), or feeds it. */
+  sammelschiene?: boolean;
+  /** Cross-connector: number of poles and pitch. Marker: pitch. */
+  pole?: number;
+  rasterMm?: number;
+  /** Busbar: length of one piece. */
+  laengeMm?: number;
+  /** The maker's order number, for the Stückliste (Weidmüller: 2668950000). */
+  bestellNr?: string;
+  /** Pieces per pack. */
+  vpe?: number;
+  /** What is still open about the data, e.g. sources that disagree. */
+  klaerung?: string;
+  /** The part as seen from the front of the panel, off the maker's CAD file (Weidmüller's
+   *  "front" view: width along the rail × length across it). The Aufbauplan draws it. */
+  ansicht?: GeraeteAnsicht;
+  /** Where the DIN rail's middle lies on `ansicht`: mm from its top edge. Read off the foot in
+   *  the maker's side view; without it the Aufbauplan centres the part on the rail. */
+  schieneMm?: number;
+}
+
 export interface DeviceTemplate {
   id?: string;
   version?: number;
@@ -762,6 +802,8 @@ export interface DeviceTemplate {
   detection?: DetectionSpec;
   /** FACE: as a DIN-rail device in the Verteilerplan — TE width and terminal layout. */
   verteiler?: VerteilerGeraetSpec;
+  /** FACE: as a terminal block or accessory in the Aufbauplan — width, levels, series. */
+  klemme?: ReihenklemmeSpec;
   slots?: SlotDefinition[];
   slotFamily?: string;           // only set on expansion card templates
   powerDrawW?: number;           // Max power consumption in watts
@@ -2069,6 +2111,9 @@ export interface VerteilerAbgang {
   klemmen: VerteilerKlemme[];
   leitung?: VerteilerLeitung;
   stufe?: VerteilerStufe;
+  /** Terminal templates chosen by hand, left to right, instead of the rule of
+   *  src/verteiler/klemmenAusAbgaengen.ts. Kept when the Abgang changes. */
+  klemmenWahl?: string[];
 }
 
 export interface VerteilerAktorKanal {
@@ -2141,6 +2186,27 @@ export interface VerteilerLayoutOverrides {
   textVersatzMm?: Record<string, { x: number; y: number }>;
 }
 
+/** One DIN rail of the enclosure (SPEC-verteiler-aufbau.md): devices or terminal strips. */
+export interface VerteilerReihe {
+  /** Length in TE (module widths of 18 mm). */
+  teLaenge: number;
+  art: "geraete" | "klemmen";
+  name?: string;
+}
+
+/** The Aufbauplan's own data: enclosure, rails, reserve, and the devices moved by hand.
+ *  Everything else comes from the Verteilerplan; data flows one way. */
+export interface VerteilerAufbau {
+  /** "Hager Volta VA48N, 4 Reihen" */
+  gehaeuse?: string;
+  reihen: VerteilerReihe[];
+  /** Free space asked for: per terminal strip in reserve terminals, on the device rails in TE. */
+  reserveProzent: number;
+  /** Devices placed by hand: rail index (0-based) and the device they stand before (none = at
+   *  the end). Only the deviation from the automatic filling is stored. */
+  platz: Record<string, { reihe: number; vor?: string }>;
+}
+
 export interface VerteilerPage {
   id: string;
   label: string;
@@ -2165,6 +2231,9 @@ export interface VerteilerPage {
   knxLinien: KnxLinie[];
   notizen: VerteilerNotiz[];
   layout: VerteilerLayoutOverrides;
+  /** Enclosure and rails for the Aufbauplan; undefined = not set up (the plan proposes
+   *  STANDARD_AUFBAU from src/verteiler/aufbau.ts). */
+  aufbau?: VerteilerAufbau;
 }
 
 export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage | VerteilerPage;

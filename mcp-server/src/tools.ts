@@ -1270,6 +1270,10 @@ export const TOOLS: ToolDef[] = [
           type: ["object", "null"],
           description: "DIN-rail device as the Verteilerplan (distribution board diagram) draws it: teBreite (width in TE/SU, 0.5–48) and klemmen [{ name as printed (\"A\", \"A'\", \"L\", \"Bus+\"), seite oben | unten, pos (place from the left, 1-based), funktion L | N | PE | kanal-ein | kanal-aus | bus+ | bus- | eingang | sonstiges, kanal for channel terminals }], kanaele [{ nr, art schliesser | wechsler | dimmer | jalousie | eingang }]. From the datasheet's terminal diagram or the manufacturer's CAD front view; every channel terminal names a channel in kanaele.",
         },
+        klemme: {
+          type: ["object", "null"],
+          description: "Terminal block or accessory as the Aufbauplan (distribution board layout) places and counts it: art klemme | einspeisung | abschlussplatte | halteplatte | endwinkel | querbruecke | sammelschiene | markierer, serien (systems it belongs to or fits, e.g. [\"AITB 2.5 BB\"]), breiteMm (width on the rail, off the datasheet — never guessed; if unknown, say why under klaerung), etagen (levels in the order of the type name, L | N | NT | PE, NT = N over a disconnect slide to the busbar; required for klemme and einspeisung), querschnittMm2, sammelschiene (busbar shaft), pole and rasterMm (cross-connector), laengeMm (busbar), bestellNr (maker's order number), vpe (pieces per pack), ansicht (front view off the maker's CAD file, same shape as verteiler.ansicht; width must match breiteMm), schieneMm (mm from the view's top edge to the DIN rail's middle, read off the side view's foot; needs ansicht).",
+        },
         productId: { type: "number", description: "Odoo product (product.product id) to link the template to — find it with the Odoo connector's search_records; only when maker and model match or the user says so." },
         allowDuplicate: { type: "boolean", description: "Create even though a template with this maker and model exists — only when the user wants a second one." },
       },
@@ -1330,6 +1334,10 @@ export const TOOLS: ToolDef[] = [
         verteiler: {
           type: ["object", "null"],
           description: "DIN-rail device as the Verteilerplan (distribution board diagram) draws it: teBreite (width in TE/SU, 0.5–48) and klemmen [{ name as printed (\"A\", \"A'\", \"L\", \"Bus+\"), seite oben | unten, pos (place from the left, 1-based), funktion L | N | PE | kanal-ein | kanal-aus | bus+ | bus- | eingang | sonstiges, kanal for channel terminals }], kanaele [{ nr, art schliesser | wechsler | dimmer | jalousie | eingang }]. From the datasheet's terminal diagram or the manufacturer's CAD front view; every channel terminal names a channel in kanaele.",
+        },
+        klemme: {
+          type: ["object", "null"],
+          description: "Terminal block or accessory as the Aufbauplan (distribution board layout) places and counts it: art klemme | einspeisung | abschlussplatte | halteplatte | endwinkel | querbruecke | sammelschiene | markierer, serien (systems it belongs to or fits, e.g. [\"AITB 2.5 BB\"]), breiteMm (width on the rail, off the datasheet — never guessed; if unknown, say why under klaerung), etagen (levels in the order of the type name, L | N | NT | PE, NT = N over a disconnect slide to the busbar; required for klemme and einspeisung), querschnittMm2, sammelschiene (busbar shaft), pole and rasterMm (cross-connector), laengeMm (busbar), bestellNr (maker's order number), vpe (pieces per pack), ansicht (front view off the maker's CAD file, same shape as verteiler.ansicht; width must match breiteMm), schieneMm (mm from the view's top edge to the DIN rail's middle, read off the side view's foot; needs ansicht).",
         },
         productId: { type: ["number", "null"], description: "Odoo product (product.product id) to link the template to — find it with the Odoo connector's search_records; only when maker and model match or the user says so." },
       },

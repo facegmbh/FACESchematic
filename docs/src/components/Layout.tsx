@@ -17,6 +17,7 @@ const navItems = [
     { hash: "print-sheets", label: "Print Sheets" },
     { hash: "floorplans", label: "Floorplans" },
     { hash: "distribution-boards", label: "Distribution Boards" },
+    { hash: "board-layout", label: "Board Layout" },
     { hash: "notes", label: "Notes & Annotations" },
     { hash: "device-library", label: "Device Library" },
   ]},

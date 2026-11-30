@@ -3,9 +3,10 @@ import { useSchematicStore } from "../store";
 import type { VerteilerPage as VerteilerPageType } from "../types";
 import { useT } from "../i18n";
 import VerteilerSidebar from "./VerteilerSidebar";
-import VerteilerRenderer, { useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
+import VerteilerRenderer, { useAlleVorlagen, useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
 import { exportVerteilerPdf } from "../verteilerPdf";
 import VerteilerProperties from "./VerteilerProperties";
+import VerteilerAufbau from "./VerteilerAufbau";
 
 /**
  * A Verteiler page (SPEC-verteilerplan.md): the tree of the distribution board on the left,
@@ -22,8 +23,12 @@ export default function VerteilerPage() {
   const [zoom, setZoom] = useState(3);
   const [mitKlaerung, setMitKlaerung] = useState(false);
   const [exportiert, setExportiert] = useState(false);
+  /** Circuit diagram or the enclosure's layout (Task 70); the data is the same. */
+  const [plan, setPlan] = useState<"stromlauf" | "aufbau">("stromlauf");
   const info = useBlattInfo();
   const vorlage = useVorlagen();
+  const vorlagen = useAlleVorlagen();
+  const libraryMeta = useSchematicStore((s) => s.libraryMeta);
   const addToast = useSchematicStore((s) => s.addToast);
   const setSelected = (id: string | null) => setAuswahl({ elementId: id, notizId: null });
 
@@ -36,6 +41,20 @@ export default function VerteilerPage() {
     <div className="flex flex-1 overflow-hidden flex-col" data-testid="verteiler-page">
       <div className="flex items-center gap-3 px-3 py-1.5 border-b border-[var(--color-border)] bg-[var(--color-surface)] text-xs">
         <span className="font-semibold text-[var(--color-text-heading)]">{page.label}</span>
+        <div className="flex rounded border border-[var(--color-border)] overflow-hidden" role="group" aria-label={t("Plan")}>
+          {(["stromlauf", "aufbau"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={plan === p}
+              className={`px-2 py-0.5 ${plan === p ? "bg-amber-500/15 text-[var(--color-text)]" : "text-[var(--color-text-muted)]"}`}
+              onClick={() => setPlan(p)}
+            >
+              {p === "stromlauf" ? t("Circuit diagram") : t("Aufbauplan")}
+            </button>
+          ))}
+        </div>
+        {plan === "stromlauf" && (<>
         <div className="flex rounded border border-[var(--color-border)] overflow-hidden" role="group" aria-label={t("Representation")}>
           {(["allpolig", "einpolig"] as const).map((d) => (
             <button
@@ -71,6 +90,7 @@ export default function VerteilerPage() {
         >
           {t("+ Note")}
         </button>
+        </>)}
         <button
           type="button"
           disabled={exportiert}
@@ -78,7 +98,7 @@ export default function VerteilerPage() {
           onClick={async () => {
             setExportiert(true);
             try {
-              await exportVerteilerPdf(page, { info, vorlage, klaerpunkte: mitKlaerung });
+              await exportVerteilerPdf(page, { info, vorlage, klaerpunkte: mitKlaerung, vorlagen, odooArtikel: (id) => libraryMeta[id]?.productName ?? undefined });
             } catch (e) {
               addToast(`${t("PDF export failed:")} ${e instanceof Error ? e.message : String(e)}`, "error");
             } finally {
@@ -100,7 +120,11 @@ export default function VerteilerPage() {
       </div>
       <div className="flex flex-1 overflow-hidden">
         <VerteilerSidebar page={page} selected={sel} onSelect={setSelected} />
-        <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} />
+        {plan === "aufbau" ? (
+          <VerteilerAufbau page={page} auswahl={{ elementId: sel, notizId: null }} onAuswahl={setAuswahl} zoom={zoom} />
+        ) : (
+          <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} />
+        )}
         <VerteilerProperties page={page} selected={sel} onSelect={setSelected} notizId={notiz} onNotizClose={() => setAuswahl({ elementId: null, notizId: null })} />
       </div>
     </div>

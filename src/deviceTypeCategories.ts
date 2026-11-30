@@ -198,6 +198,8 @@ export const DEVICE_TYPE_TO_CATEGORY: Record<string, string> = {
   // Sources follows the camera-ccu precedent for camera-chain support gear
   // that carries no video itself.
   "power-supply": "Infrastructure",
+  // FACE: Reihenklemmen and their accessories for the Aufbauplan (SPEC-verteiler-aufbau.md).
+  "terminal-block": "Infrastructure",
   "fog-machine": "Lighting",
   "camera-tracker": "Sources",
   // Standalone wireless DMX transceivers (LumenRadio CRMX, W-DMX). Fixtures

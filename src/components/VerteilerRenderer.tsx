@@ -7,6 +7,7 @@ import { layoutVerteiler } from "../verteiler/layout";
 import { findElement, kinder, VerteilerFehler } from "../verteiler/model";
 import { fetchTemplates, getKnownLibraryTemplates } from "../templateApi";
 import { verteilerBandSvg } from "../verteiler/svg";
+import { folgeBlattZahl } from "../verteiler/aufbauBlaetter";
 import { useT } from "../i18n";
 
 export type VerteilerWerkzeug = "auswahl" | "notiz";
@@ -55,6 +56,18 @@ export function useBibliothekStand(): number {
     };
   }, []);
   return stand;
+}
+
+/** The templates the plans draw from: central library and the user's own. */
+export function useAlleVorlagen(): DeviceTemplate[] {
+  const custom = useSchematicStore((s) => s.customTemplates);
+  const stand = useBibliothekStand();
+  return useMemo(
+    () => [...getKnownLibraryTemplates(), ...custom],
+    // `stand` counts up when the central library has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [custom, stand],
+  );
 }
 
 export function useVorlagen(): (id: string) => DeviceTemplate | undefined {
@@ -117,13 +130,16 @@ export default function VerteilerRenderer({ page, auswahl, onAuswahl, werkzeug, 
   const [marke, setMarke] = useState<{ left: number; top: number; height: number } | null>(null);
   const [geist, setGeist] = useState<{ left: number; top: number } | null>(null);
 
+  const vorlagen = useAlleVorlagen();
+  // The Aufbauplan and Stückliste sheets follow in the PDF: "Blatt x / n" counts them here too.
+  const folge = useMemo(() => folgeBlattZahl(page, { vorlagen }), [page, vorlagen]);
   const result = useMemo(() => {
     try {
-      return { blaetter: verteilerBlaetter(page, info, layoutVerteiler(page, { vorlage })), error: null as string | null };
+      return { blaetter: verteilerBlaetter(page, info, layoutVerteiler(page, { vorlage }), folge), error: null as string | null };
     } catch (e) {
       return { blaetter: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [page, info, vorlage]);
+  }, [page, info, vorlage, folge]);
   const abgangZuElement = useMemo(() => {
     const m = new Map<string, string>();
     for (const e of page.elemente) {

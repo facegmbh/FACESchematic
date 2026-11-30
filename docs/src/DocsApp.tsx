@@ -22,6 +22,7 @@ import RacksPage from "./pages/Racks";
 import PrintSheetsPage from "./pages/PrintSheets";
 import FloorplansPage from "./pages/Floorplans";
 import DistributionBoardsPage from "./pages/DistributionBoards";
+import BoardLayoutPage from "./pages/BoardLayout";
 import PatchPanelsPage from "./pages/PatchPanels";
 
 const routes: Record<string, { title: string; component: React.FC }> = {
@@ -37,6 +38,7 @@ const routes: Record<string, { title: string; component: React.FC }> = {
   "print-sheets": { title: "Print Sheets", component: PrintSheetsPage },
   floorplans: { title: "Floorplans", component: FloorplansPage },
   "distribution-boards": { title: "Distribution Boards", component: DistributionBoardsPage },
+  "board-layout": { title: "Board Layout", component: BoardLayoutPage },
   notes: { title: "Notes & Annotations", component: NotesPage },
   "device-library": { title: "Device Library", component: DeviceLibraryPage },
   "pack-list": { title: "Pack List & Reports", component: PackListPage },
