@@ -26,6 +26,7 @@ import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
 import { useT } from "../i18n";
+import HelpTip from "./HelpTip";
 
 interface Props {
   page: FloorplanPage;
@@ -888,7 +889,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Symbol groups ─────────────────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open>
         <summary className="px-2 pt-2 pb-1 flex items-center justify-between font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-        <span>{t("Symbol Groups")}</span>
+        <span className="flex items-center gap-1">
+          {t("Symbol Groups")}
+          <HelpTip>{t("A group is one legend row — a color, a shape and the model it stands for. Add one, then drag devices onto the plan.")}</HelpTip>
+        </span>
         <button
           className="px-1.5 py-0.5 rounded text-emerald-700 hover:bg-emerald-500/100/10 border border-transparent hover:border-emerald-200"
           onClick={(e) => { e.preventDefault(); handleAddGroup(); }}
@@ -899,9 +903,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         </summary>
 
       {page.groups.length === 0 && (
-        <p className="px-2 pb-2 text-[var(--color-text-muted)] leading-relaxed">
-          {t("A group is one legend row — a color, a shape and the model it stands for. Add one, then drag devices onto the plan.")}
-        </p>
+        <p className="px-2 pb-2 text-[var(--color-text-muted)] leading-relaxed">{t("No groups yet.")}</p>
       )}
 
       <div className="px-1">
@@ -1273,10 +1275,11 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             placeholder={effectiveLabelTemplate(page)}
             onChange={(e) => updateFloorplanPage(page.id, { labelTemplate: e.target.value || undefined })}
           />
+          <HelpTip>
+            {t("How labels are composed: {{line}}, {{n}}, {{group}}, {{device}}")}
+            {!isLoudspeaker && <><br /><br />{t("Leave the line empty to continue each group's own numbering (1.1 → 1.2). Set a line to number per amplifier line instead.")}</>}
+          </HelpTip>
         </label>
-        {!isLoudspeaker && !activeLine && (
-          <p className="text-[var(--color-text-muted)] leading-snug">{t("Leave the line empty to continue each group's own numbering (1.1 → 1.2). Set a line to number per amplifier line instead.")}</p>
-        )}
       </div>
       </details>
       </div>
@@ -1296,8 +1299,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         </summary>
       <div className="px-2 pb-2 flex flex-col gap-1.5">
         {lines.length === 0 && (
-          <p className="text-[var(--color-text-muted)] leading-snug">
-            {t("No lines yet. Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.")}
+          <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+            {t("No lines yet.")}
+            <HelpTip>{t("Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.")}</HelpTip>
           </p>
         )}
         {lines.map((row) => (
@@ -1467,8 +1471,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </button>
             </div>
           ))}
-          <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
-            {t("Tokens: {tokens} — resolved from the project title block and the page.", { tokens: FLOORPLAN_TOKENS.map((tok) => `{{${tok}}}`).join(" ") })}
+          <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1" style={{ fontSize: 10 }}>
+            {t("Placeholders")}
+            <HelpTip>{t("Tokens: {tokens} — resolved from the project title block and the page.", { tokens: FLOORPLAN_TOKENS.map((tok) => `{{${tok}}}`).join(" ") })}</HelpTip>
           </p>
 
           <div className="flex items-center justify-between pt-1">
@@ -1547,15 +1552,17 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Covers (erased parts of the underlay) ─────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={selection.kind === "mask"}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          {t("Erased areas ({n})", { n: page.masks.length })}
+          <span className="inline-flex items-center gap-1">
+            {t("Erased areas ({n})", { n: page.masks.length })}
+            <HelpTip>
+              {t("White covers over the architect's plan — use")} <strong>▭ {t("Erase")}</strong>{" "}
+              {t("on the sheet to drag one out over a legend, a note or a title block you want gone. Drag to move, corner to resize,")}{" "}
+              <kbd>{t("Delete::key")}</kbd>{" "}
+              {t("to remove. Turn one when the block underneath is not square to the sheet, and fade it to quiet the linework instead of erasing it.")}
+            </HelpTip>
+          </span>
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1">
-          <p className="text-[var(--color-text-muted)] leading-snug">
-            {t("White covers over the architect's plan — use")} <strong>▭ {t("Erase")}</strong>{" "}
-            {t("on the sheet to drag one out over a legend, a note or a title block you want gone. Drag to move, corner to resize,")}{" "}
-            <kbd>{t("Delete::key")}</kbd>{" "}
-            {t("to remove. Turn one when the block underneath is not square to the sheet, and fade it to quiet the linework instead of erasing it.")}
-          </p>
           {page.masks.map((m, i) => (
             <div key={m.id} className="border border-[var(--color-border)] rounded px-1.5 py-1 flex flex-col gap-1">
               <div className="flex items-center justify-between text-[var(--color-text)]">
@@ -1618,13 +1625,15 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Walls ─────────────────────────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={(page.walls ?? []).length > 0}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          {t("Walls ({n})", { n: (page.walls ?? []).length })}
+          <span className="inline-flex items-center gap-1">
+            {t("Walls ({n})", { n: (page.walls ?? []).length })}
+            <HelpTip>
+              {t("Trace the building with")} <strong>▨ {t("Wall")}</strong>{" "}
+              {t("on the sheet: click along a run, click the last point again or press Enter to finish. Thickness is real millimetres — it is what the Wi-Fi heatmap attenuates through.")}
+            </HelpTip>
+          </span>
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1">
-          <p className="text-[var(--color-text-muted)] leading-snug">
-            {t("Trace the building with")} <strong>▨ {t("Wall")}</strong>{" "}
-            {t("on the sheet: click along a run, click the last point again or press Enter to finish. Thickness is real millimetres — it is what the Wi-Fi heatmap attenuates through.")}
-          </p>
           {(page.walls ?? []).map((w, i) => {
             const isSel = selection.kind === "wall" && selection.id === w.id;
             const band = (page.heatmap ?? DEFAULT_HEATMAP).band;
@@ -1770,8 +1779,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               {aps.length === 0 ? (
-                <p className="text-[var(--color-text-muted)] leading-snug">
-                  {t("No access points on this plan yet. Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.")}
+                <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+                  {t("No access points on this plan yet.")}
+                  <HelpTip>{t("Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.")}</HelpTip>
                 </p>
               ) : (
                 <p className="text-[var(--color-text-muted)] leading-snug">
@@ -1859,12 +1869,12 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Measured wall attenuation ─────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]">
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          {t("Calibrate materials")}
+          <span className="inline-flex items-center gap-1">
+            {t("Calibrate materials")}
+            <HelpTip>{t("The starting values are calibrated to typical measurements. Once you have measured on site, correct them here — a wall costs a fixed amount plus a share per centimetre, and the figures travel in the project file.")}</HelpTip>
+          </span>
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1">
-          <p className="text-[var(--color-text-muted)] leading-snug">
-            {t("The starting values are calibrated to typical measurements. Once you have measured on site, correct them here — a wall costs a fixed amount plus a share per centimetre, and the figures travel in the project file.")}
-          </p>
           {WALL_MATERIALS.map((m) => {
             const spec = wallMaterials?.[m] ?? WALL_MATERIAL_DEFAULTS[m];
             const overridden = Boolean(wallMaterials?.[m]);
@@ -1922,7 +1932,14 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       {/* ── Coverage areas ────────────────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]" open={(page.coverages ?? []).length > 0}>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
-          {t("Coverage areas ({n})", { n: (page.coverages ?? []).length })}
+          <span className="inline-flex items-center gap-1">
+            {t("Coverage areas ({n})", { n: (page.coverages ?? []).length })}
+            <HelpTip>
+              {t("What the cameras see and the detectors reach. Select a device above and hit")} <strong>◔ {t("Coverage")}</strong>{" "}
+              {t("to give it an area that follows and turns with it, or use")} <strong>◔ {t("Coverage")}</strong>{" "}
+              {t("on the sheet for a free-standing one. Drag the dot on its far edge to aim it and set the reach; ranges are metres on site.")}
+            </HelpTip>
+          </span>
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1">
           {/* One plan, two readings: the customer wants to see what is covered, the
@@ -1936,17 +1953,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   onChange={(e) => updateFloorplanPage(page.id, { hideCoverages: e.target.checked || undefined })}
                 />
                 {t("Hide every coverage area on this plan")}
+                <HelpTip>{t("Takes them off the sheet and the export in one go — the areas stay in the project. A single group's areas switch off with that group's layer, and one area alone from its right-click menu.")}</HelpTip>
               </label>
-              <p className="text-[var(--color-text-muted)] leading-snug mb-1">
-                {t("Takes them off the sheet and the export in one go — the areas stay in the project. A single group's areas switch off with that group's layer, and one area alone from its right-click menu.")}
-              </p>
             </>
           )}
-          <p className="text-[var(--color-text-muted)] leading-snug">
-            {t("What the cameras see and the detectors reach. Select a device above and hit")} <strong>◔ {t("Coverage")}</strong>{" "}
-            {t("to give it an area that follows and turns with it, or use")} <strong>◔ {t("Coverage")}</strong>{" "}
-            {t("on the sheet for a free-standing one. Drag the dot on its far edge to aim it and set the reach; ranges are metres on site.")}
-          </p>
           {(page.coverages ?? []).map((c) => {
             const anchoredTo = c.symbolId ? page.symbols.find((sym) => sym.id === c.symbolId) : undefined;
             const isSel = selection.kind === "coverage" && selection.id === c.id;

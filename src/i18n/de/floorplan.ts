@@ -122,8 +122,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Anzeigen, was auf dem Plan liegt und welche Geräte noch zu setzen sind",
   "Search plan and devices…": "Plan und Geräte durchsuchen…",
   "On the plan ({n})": "Auf dem Plan ({n})",
-  "Nothing placed yet. Drag a device from the list below onto the sheet, or use the Place tool.":
-    "Noch nichts gesetzt. Ein Gerät aus der Liste unten auf das Blatt ziehen oder das Werkzeug Setzen benutzen.",
   "No symbol matches the search.": "Kein Symbol passt zur Suche.",
   "group switched off": "Gruppe ausgeschaltet",
   "Its group is switched off — not on the sheet, not in the export":
@@ -289,8 +287,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Read the amplifier channels off the schematic: one line per channel with speakers, placed symbols moved onto their channel's line":
     "Die Endstufenkanäle aus dem Schaltplan lesen: eine Linie je Kanal mit Lautsprechern, gesetzte Symbole wandern auf die Linie ihres Kanals",
   "Sync from schematic": "Aus dem Schaltplan übernehmen",
-  "No lines yet. Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.":
-    "Noch keine Linien. Lautsprecher setzen, die im Schaltplan an einer Endstufe hängen — im Beschallungsplan übernehmen sie die Linie ihres Kanals automatisch — oder die Übernahme anstoßen.",
   "No amplifier with speaker-level outputs on the schematic.":
     "Keine Endstufe mit Lautsprecherausgängen im Schaltplan.",
   "Lines already match the schematic.": "Die Linien stimmen bereits mit dem Schaltplan überein.",
@@ -633,8 +629,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "2,0 ist Freifeld, 2,6 ein normales Büro, 3,2 ein stark unterteiltes oder verbautes Gebäude. Nach den Wänden ist das der größte Hebel am Ergebnis.",
   "Sample spacing on paper. Finer is smoother and slower — the cost is samples × access points × walls.":
     "Abtastweite auf dem Papier. Feiner ist glatter und langsamer — der Aufwand ist Abtastpunkte × Access Points × Wände.",
-  "No access points on this plan yet. Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.":
-    "Noch keine Access Points auf diesem Plan. Einen UniFi-AP aus der Gerätebibliothek auf das Blatt ziehen — ein Symbol mit verknüpftem Funkmodell zählt als AP.",
   "{n} access point(s) on this band": "{n} Access Point(s) auf diesem Band",
   "at -67 dBm or better": "bei -67 dBm oder besser",
   "Free-run reach to -67 dBm, no walls:": "Freie Reichweite bis -67 dBm, ohne Wände:",
@@ -912,4 +906,17 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Size of the symbols and their numbers on paper": "Größe der Symbole und ihrer Nummern auf dem Papier",
   "Fold the toolbar away": "Werkzeugleiste einklappen",
   "Show the toolbar": "Werkzeugleiste zeigen",
+  // Erklärtexte hinter „?“
+  "Help": "Hilfe",
+  "No groups yet.": "Noch keine Gruppe.",
+  "Placeholders": "Platzhalter",
+  "No lines yet.": "Noch keine Linien.",
+  "Drop speakers that are wired to an amplifier on the schematic — they take their channel's line automatically on a loudspeaker plan — or press Sync.":
+    "Lautsprecher setzen, die im Schaltplan an einer Endstufe hängen — im Beschallungsplan übernehmen sie die Linie ihres Kanals automatisch — oder die Übernahme anstoßen.",
+  "No access points on this plan yet.": "Noch keine Access Points auf diesem Plan.",
+  "Drop a UniFi AP from the device library onto the sheet — a symbol linked to a model with a radio counts as one.":
+    "Einen UniFi-AP aus der Gerätebibliothek auf das Blatt ziehen — ein Symbol mit verknüpftem Funkmodell zählt als AP.",
+  "Nothing placed yet.": "Noch nichts gesetzt.",
+  "Drag a device from the list below onto the sheet, or use the Place tool.": "Ein Gerät aus der Liste unten auf das Blatt ziehen oder das Werkzeug Setzen benutzen.",
+  "Type at least two letters above.": "Mindestens zwei Buchstaben oben eingeben.",
 };

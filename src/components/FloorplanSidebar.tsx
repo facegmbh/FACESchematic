@@ -7,6 +7,7 @@ import type { DeviceData, FloorplanPage } from "../types";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { useT } from "../i18n";
+import HelpTip from "./HelpTip";
 
 /** MIME type carrying a device node id from this sidebar to the sheet. */
 export const FLOORPLAN_DEVICE_MIME = "application/x-floorplan-device-id";
@@ -173,13 +174,14 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
       <div className="flex-1 overflow-y-auto" data-allow-scroll>
         {/* ── On the plan ────────────────────────────────────────────── */}
         <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>
-          {t("On the plan ({n})", { n: page.symbols.length })}
+          <span className="flex items-center gap-1">
+            {t("On the plan ({n})", { n: page.symbols.length })}
+            <HelpTip>{t("Drag a device from the list below onto the sheet, or use the Place tool.")}</HelpTip>
+          </span>
         </div>
         <div className="px-1 pb-2">
           {page.symbols.length === 0 ? (
-            <p className="px-1 text-[var(--color-text-muted)] leading-snug">
-              {t("Nothing placed yet. Drag a device from the list below onto the sheet, or use the Place tool.")}
-            </p>
+            <p className="px-1 text-[var(--color-text-muted)] leading-snug">{t("Nothing placed yet.")}</p>
           ) : placed.length === 0 ? (
             <p className="px-1 text-[var(--color-text-muted)]">{t("No symbol matches the search.")}</p>
           ) : placed.map((sym) => {
@@ -248,13 +250,14 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange }:
 
         {/* ── Library: models the schematic does not have yet ─────────── */}
         <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider border-t border-[var(--color-border)]" style={{ fontSize: 9 }}>
-          {t("Library — search to place a new device")}
+          <span className="flex items-center gap-1">
+            {t("Library — search to place a new device")}
+            <HelpTip>{t("Type at least two letters above to search the device library. Dropping a model on the plan creates the device on the schematic too, in a room named after this plan.")}</HelpTip>
+          </span>
         </div>
         <div className="px-1 pb-4">
           {query.length < 2 ? (
-            <p className="px-1 text-[var(--color-text-muted)] leading-snug">
-              {t("Type at least two letters above to search the device library. Dropping a model on the plan creates the device on the schematic too, in a room named after this plan.")}
-            </p>
+            <p className="px-1 text-[var(--color-text-muted)] leading-snug">{t("Type at least two letters above.")}</p>
           ) : libraryHits.length === 0 ? (
             <p className="px-1 text-[var(--color-text-muted)]">{t("No model matches the search.")}</p>
           ) : libraryHits.map((tpl) => (
