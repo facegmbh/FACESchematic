@@ -29,6 +29,8 @@ import { useT } from "../i18n";
 import { FACE_BACKEND } from "../faceBackend";
 import { openFeedback } from "../feedback";
 import FeedbackDialog from "./FeedbackDialog";
+import WhatsNewDialog from "./WhatsNewDialog";
+import { RELEASE_NOTES, markReleaseNotesSeen, pendingReleaseNotes, type ReleaseNote } from "../releaseNotes";
 import OdooDialogs, { OdooViewers, saveToOdooIfLinked, showOdooDialog } from "./OdooDialogs";
 import { docsUrl } from "../docsUrl";
 
@@ -164,6 +166,16 @@ export default function MenuBar() {
   const [showCloudLogin, setShowCloudLogin] = useState(false);
   const [cloudSaving, setCloudSaving] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // FACE: what changed since the last visit, shown once on start (SPEC-release-notes.md).
+  const [whatsNew, setWhatsNew] = useState<{ notes: ReleaseNote[]; sinceLastVisit: boolean } | null>(() => {
+    if (!FACE_BACKEND) return null;
+    const notes = pendingReleaseNotes();
+    return notes.length > 0 ? { notes, sinceLastVisit: true } : null;
+  });
+  const closeWhatsNew = useCallback(() => {
+    markReleaseNotesSeen();
+    setWhatsNew(null);
+  }, []);
 
   // Check login state on mount
   useEffect(() => {
@@ -783,6 +795,7 @@ export default function MenuBar() {
             { type: "item", label: t("Report a bug…"), onClick: () => openFeedback("bug") },
             { type: "item", label: t("Suggest a wish…"), onClick: () => openFeedback("wish") },
             { type: "item", label: t("My reports…"), onClick: () => openFeedback("list") },
+            { type: "item", label: t("What's new…"), onClick: () => setWhatsNew({ notes: RELEASE_NOTES, sinceLastVisit: false }) },
             { type: "separator" },
           ] as MenuEntry[])
         : []),
@@ -1178,6 +1191,9 @@ export default function MenuBar() {
       )}
       {FACE_BACKEND && <OdooDialogs />}
       {FACE_BACKEND && <FeedbackDialog />}
+      {whatsNew && (
+        <WhatsNewDialog notes={whatsNew.notes} sinceLastVisit={whatsNew.sinceLastVisit} onClose={closeWhatsNew} />
+      )}
       {showSchematicBrowser && (
         <SchematicBrowser onClose={() => setShowSchematicBrowser(false)} />
       )}

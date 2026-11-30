@@ -67,6 +67,11 @@ export const DE_MENU: Record<string, string> = {
   "Landing Page": "Startseite",
   "About FACESchematic": "Über FACESchematic",
   "Device Library ↗": "Gerätebibliothek ↗",
+  "What's new…": "Neuigkeiten…",
+  "What's new": "Neuigkeiten",
+  "What's new since your last visit": "Neu seit deinem letzten Besuch",
+  "You can find this again under Help → What's new.": "Du findest das jederzeit unter Hilfe → Neuigkeiten.",
+  "Got it": "Verstanden",
 
   // ─── Title bar & toolbar ─────────────────────────────────────────
   "Offline — cloud sync paused": "Offline — Cloud-Sync pausiert",

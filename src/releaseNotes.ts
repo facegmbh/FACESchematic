@@ -1,0 +1,152 @@
+/**
+ * "What's new" — what changed for the user since they last opened the app (SPEC-release-notes.md).
+ *
+ * The list is written by hand, in the user's words, not generated from commits: a commit says
+ * "Migration v52" or "Task 69", the user wants to know what they can do now. Add an entry with
+ * every change a user would notice, newest first.
+ *
+ * Ids are the release date, `YYYY-MM-DD`; a second release on the same day gets a letter,
+ * `2026-11-30b`. They compare as strings, which is how "after the last seen one" is decided.
+ */
+
+export interface ReleaseNoteItem {
+  /** Where in the app, e.g. "Grundriss", "Verteiler", "Claude". */
+  area: string;
+  /** One or two sentences, in German, addressing the user with "du". */
+  text: string;
+}
+
+export interface ReleaseNote {
+  id: string;
+  items: ReleaseNoteItem[];
+}
+
+/** Newest first. */
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    id: "2026-11-30b",
+    items: [
+      { area: "Allgemein", text: "Dieses Fenster: Beim Öffnen zeigt dir die App, was seit deinem letzten Besuch neu ist." },
+      { area: "Allgemein", text: "Fehler melden und Wünsche äußern direkt aus der App, unter Hilfe. Daraus wird ein Ticket im Odoo-Kundendienst, Team „Intern“, unter deinem Namen. Unter „Meine Meldungen“ siehst du, was daraus geworden ist." },
+      { area: "Grundriss", text: "Symbole aus der Bibliothek werden farbig gefüllt; die Füllfarbe kannst du wählen." },
+      { area: "Grundriss", text: "Mit R drehst du das gewählte Symbol, den Schritt stellst du ein. Mit den Pfeiltasten verschiebst du es." },
+      { area: "Grundriss", text: "Kameras zeigen, wohin ihr Erfassungsbereich schaut, und lassen sich hervorheben." },
+      { area: "Grundriss", text: "Die Legende bricht um und zeigt den Montagehinweis an der Gerätezeile. Die Seitenleisten lassen sich breiter ziehen." },
+    ],
+  },
+  {
+    id: "2026-11-30",
+    items: [
+      { area: "Grundriss", text: "Ein Plan kann jetzt mehrere Gewerke enthalten; die Planart gibt es nicht mehr." },
+      { area: "Grundriss", text: "Die Werkzeugleiste hat Reiter und lässt sich einklappen. Erklärungen stehen hinter dem „?“." },
+      { area: "Grundriss", text: "Die Planunterlage lässt sich drehen, frei oder per Ausrichten an einer Linie." },
+      { area: "Verteiler", text: "Aufbauplan: Klemmen entstehen aus den Abgängen, Gehäuse und Reihen werden geplant, Aufbaublätter und Stückliste kommen ins PDF. Weidmüller-AITB-Klemmen sind als Vorlagen da." },
+    ],
+  },
+  {
+    id: "2026-11-29",
+    items: [
+      { area: "Verteiler", text: "Neue Seite Verteiler: Baum, Plan und Eigenschaften nebeneinander, einpolige Darstellung nach DIN 18015-1, Blätter mit Querverweisen, Deckblatt und Schriftfeld, PDF als Vektor." },
+      { area: "Verteiler", text: "REG-Geräte erscheinen mit ihrer echten Frontansicht aus den Hersteller-CAD-Daten, die Leiter enden an den echten Klemmen. MDT-Geräte lassen sich als Vorlagen einlesen." },
+      { area: "Grundriss", text: "Zwei Bibliotheken für Plansymbole, darunter Elektro-Installationssymbole nach EN 60617-11." },
+    ],
+  },
+  {
+    id: "2026-11-27",
+    items: [
+      { area: "Gerätebibliothek", text: "Eigene Geräte liegen jetzt zentral in Odoo und stehen allen zur Verfügung. Geräte, die nur in deinem Browser lagen, kannst du dorthin hochladen. Vorlagen lassen sich mit einem Odoo-Artikel verknüpfen." },
+      { area: "Claude", text: "Claude kann Gerätevorlagen lesen, anlegen und ändern." },
+    ],
+  },
+  {
+    id: "2026-11-26",
+    items: [
+      { area: "Grundriss", text: "Maßstab aus dem PDF übernehmen, messen, Maßlinien setzen und einrasten." },
+      { area: "Gerätebibliothek", text: "Telenot und Ajax mit BHE-Symbol und Abdeckung, dazu Blaze- und Audac-Endstufen." },
+      { area: "Handbuch", text: "Das Handbuch gibt es auf Deutsch, direkt in der App unter Hilfe → Dokumentation." },
+    ],
+  },
+  {
+    id: "2026-11-25",
+    items: [
+      { area: "Grundriss", text: "Abdeckung für die Shure-Deckenmikrofone MXA920, MXA901 und MXA902." },
+      { area: "Projektion", text: "Kontrast-Skala nach Epson mit Legende und Ausführungsplan." },
+    ],
+  },
+  {
+    id: "2026-11-23",
+    items: [
+      { area: "Projektion", text: "Beamer und Displays als Objekte im Grundriss: Kegel und Bildfläche in echter Größe, Betrachtungsabstand nach AVIXA mit Heatmap, Schnittansicht, Modelle aus den Epson-Daten, PDF-Export." },
+      { area: "Allgemein", text: "„Jetzt neu laden“ nach einem Update lädt jetzt zuverlässig neu." },
+    ],
+  },
+  {
+    id: "2026-11-21",
+    items: [
+      { area: "Claude", text: "Claude zeichnet Schaltpläne über den Odoo-Connector: ordnet nach Orten, prüft das Layout, legt Leitungen und schaut sich das Ergebnis an. Einschalten unter Einstellungen → KI (Beta)." },
+    ],
+  },
+];
+
+/** localStorage: id of the newest note this browser has seen. */
+export const LAST_SEEN_KEY = "face-release-notes-seen";
+/** Present once someone has used the app (store.ts autosave). */
+const RETURNING_USER_KEY = "easyschematic-autosave";
+/** A returning user without a marker (the day this feature ships) sees this many days back. */
+const FIRST_LOOK_DAYS = 14;
+
+export function noteDate(id: string): string {
+  return id.slice(0, 10);
+}
+
+export function newestNoteId(notes: ReleaseNote[]): string | null {
+  return notes[0]?.id ?? null;
+}
+
+/**
+ * The notes to show on opening the app. `lastSeen` is the newest id the user has seen, null if
+ * none; `today` is `YYYY-MM-DD`. Someone opening the app for the first time sees nothing — the
+ * history of a tool they have never used means nothing to them.
+ */
+export function notesToShow(
+  notes: ReleaseNote[],
+  lastSeen: string | null,
+  returningUser: boolean,
+  today: string,
+): ReleaseNote[] {
+  if (lastSeen !== null) return notes.filter((n) => n.id > lastSeen);
+  if (!returningUser) return [];
+  const cutoff = new Date(`${today}T00:00:00Z`);
+  cutoff.setUTCDate(cutoff.getUTCDate() - FIRST_LOOK_DAYS);
+  const from = cutoff.toISOString().slice(0, 10);
+  return notes.filter((n) => noteDate(n.id) >= from);
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** What to show this browser now; marks a first-time user as up to date right away. */
+export function pendingReleaseNotes(): ReleaseNote[] {
+  const lastSeen = readStorage(LAST_SEEN_KEY);
+  const returning = readStorage(RETURNING_USER_KEY) !== null;
+  const today = new Date().toISOString().slice(0, 10);
+  const show = notesToShow(RELEASE_NOTES, lastSeen, returning, today);
+  if (show.length === 0) markReleaseNotesSeen();
+  return show;
+}
+
+export function markReleaseNotesSeen(): void {
+  const newest = newestNoteId(RELEASE_NOTES);
+  if (!newest) return;
+  try {
+    const current = localStorage.getItem(LAST_SEEN_KEY);
+    if (current === null || current < newest) localStorage.setItem(LAST_SEEN_KEY, newest);
+  } catch {
+    /* private mode / storage disabled */
+  }
+}
