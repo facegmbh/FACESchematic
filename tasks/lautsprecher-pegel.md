@@ -56,7 +56,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
 
 ### Phase 2: Auf dem Plan
 
-- [ ] Task 4: Datenmodell, Zuordnung, erste Daten
+- [x] Task 4: Datenmodell, Zuordnung, erste Daten
   - `speakerAcoustics` an Vorlage und Geräteknoten (vererbt wie `speakerLoad`),
     `FloorplanSymbol.speaker`, `FloorplanPage.splMap`, `listeningAreas`; Store-Aktionen;
     `src/speakerAcousticsData.ts` (Lader, `speakerAcousticsFor`); `audac.json` zunächst nur
@@ -66,6 +66,11 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     `collectSpeakers` liefert für eine VIRO5 an einer 100-V-Linie mit 15 W die richtige Spannung.
   - Prüfen: vitest, `tsc -b`, `npm test` gesamt.
   - Dateien: `src/types.ts`, `src/store.ts`, `src/speakerAcousticsData.ts`, `src/devices/acoustics/audac.json`, Vorlagenprüfung, Tests.
+  - Ergebnis: Akustikdaten werden nicht auf das Gerät kopiert, sondern beim Rechnen
+    nachgeschlagen (Gerät → Vorlage → Herstellerdatei). Die Aufstellung steht in
+    `src/speakerPlacement.ts`. `build-acoustics.ts` ist aus Task 11 vorgezogen. Hörflächen
+    haben den Typ, ihre Store-Aktionen kommen mit Task 8. Über den Connector lässt sich ein
+    Richtdiagramm nicht eintippen, es bleibt aber bei Änderungen an der Vorlage erhalten.
 - [ ] Task 5: `FloorplanSplLayer.tsx` — Pegelkarte
   - Canvas nach dem Muster `FloorplanHeatmapLayer.tsx`, 3-dB-Stufen, eigene Ebene mit Auge
     in der rechten Leiste, `hidePlanning` blendet aus, gröberes Raster während des Ziehens.

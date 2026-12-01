@@ -338,6 +338,10 @@ export interface DeviceData {
   planSymbol?: PlanSymbolSpec;
   /** Electrical load data of a loudspeaker, inherited from the template (see DeviceTemplate.speakerLoad). */
   speakerLoad?: SpeakerLoadSpec;
+  /** This one device's own acoustic data. Normally unset: the data is looked up through the
+   *  template and the maker's data files when a level map needs it, not copied onto every
+   *  device (see DeviceTemplate.speakerAcoustics). */
+  speakerAcoustics?: SpeakerAcousticSpec;
   /** Output capability of an amplifier, inherited from the template (see DeviceTemplate.ampLoad). */
   ampLoad?: AmplifierLoadSpec;
   /** FACE: DIN-rail terminal layout, from the template (Verteilerplan). */
@@ -795,6 +799,10 @@ export interface DeviceTemplate {
    *  power, transformer taps and spectral profile. Feeds the line load calculation on
    *  loudspeaker plans (see src/speakerLoad.ts). */
   speakerLoad?: SpeakerLoadSpec;
+  /** Sensitivity and directivity, imported from the EASE GLL Viewer's tables or entered off
+   *  the datasheet. Feeds the level map on loudspeaker plans (src/speakerSpl.ts). Models of
+   *  the makers we keep data files for need nothing here — see src/speakerAcousticsData.ts. */
+  speakerAcoustics?: SpeakerAcousticSpec;
   /** What the amplifier can deliver per channel and in total. Same purpose. */
   ampLoad?: AmplifierLoadSpec;
   /** What an access point radiates, per band. Feeds the Wi-Fi heatmap on floorplans. */
@@ -1373,6 +1381,20 @@ export interface FloorplanSymbol {
   rotationDeg?: number;
   /** Per-symbol note, surfaced in the floorplan schedule. */
   notes?: string;
+  /** How this loudspeaker is mounted, for the level map. Undefined fields fall back to the
+   *  model's default (src/speakerPlacement.ts). */
+  speaker?: FloorplanSpeakerMount;
+}
+
+/** A loudspeaker's mounting on the plan. */
+export interface FloorplanSpeakerMount {
+  /** Acoustic centre above the floor, metres. */
+  mountHeightM?: number;
+  /** A box: tilt of the axis below the horizon. A ceiling speaker: tilt off the vertical,
+   *  towards the symbol's heading. Degrees. */
+  tiltDeg?: number;
+  /** "down" = radiates at the floor, "horizontal" = along the symbol's heading. */
+  aim?: "down" | "horizontal";
 }
 
 /** The "LEGENDE & MONTAGE" box: generated rows per symbol group plus free-text
@@ -1756,6 +1778,41 @@ export const DEFAULT_HEATMAP: FloorplanHeatmap = {
   gridMm: 2.5,
   showThresholdLine: true,
 };
+
+/** How the loudspeaker level map is drawn on a plan (SPEC-lautsprecher-pegel.md). */
+export interface FloorplanSplMap {
+  visible: boolean;
+  /** What the picture shows: the A-weighted level of pink noise, or one octave band. One
+   *  at a time, like the Wi-Fi heatmap's band. */
+  quantity: "A" | 500 | 1000 | 2000 | 4000;
+  /** Listening plane above the floor, metres: 1.2 seated, 1.7 standing. */
+  earHeightM: number;
+  /** Fill opacity over the architect's drawing. */
+  opacity: number;
+  /** Grid pitch in paper mm. Smaller is smoother and slower. */
+  gridMm: number;
+}
+
+export const DEFAULT_SPL_MAP: FloorplanSplMap = {
+  visible: false,
+  quantity: "A",
+  earHeightM: 1.2,
+  opacity: 0.55,
+  gridMm: 2.5,
+};
+
+/** Mounting height assumed for a loudspeaker nobody has given one: a ceiling speaker in an
+ *  ordinary room, a box above head height. */
+export const DEFAULT_SPEAKER_HEIGHT_M = { down: 3, horizontal: 2.5 } as const;
+
+/** An area the level map's figures are taken over: where people actually sit or stand. */
+export interface FloorplanListeningArea {
+  id: string;
+  /** Outline in paper mm; a rectangle is four points. */
+  pointsMm: { x: number; y: number }[];
+  /** Free text, e.g. "Gastraum". */
+  name?: string;
+}
 
 /** RSSI bands a heatmap is coloured by, strongest first. The -67 dBm step is the one
  *  installations are actually signed off against. */
@@ -2183,6 +2240,10 @@ export interface FloorplanPage {
   projections?: FloorplanProjection[];
   /** Wi-Fi heatmap settings. Undefined counts as DEFAULT_HEATMAP (off). */
   heatmap?: FloorplanHeatmap;
+  /** Level map of the loudspeakers. Undefined counts as DEFAULT_SPL_MAP (off). */
+  splMap?: FloorplanSplMap;
+  /** Listening areas the level map is evaluated in. Undefined counts as none. */
+  listeningAreas?: FloorplanListeningArea[];
   /** Show the fixed project title block in the sheet corner as well. Off by default on
    *  floorplans — the drawing block carries the same information and can be moved. */
   showTitleBlock: boolean;

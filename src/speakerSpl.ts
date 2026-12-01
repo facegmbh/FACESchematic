@@ -552,7 +552,8 @@ export function datasheetAcoustics(sheet: {
   for (let a = 0; a < 360; a += POLAR_STEP_DEG) {
     const off = a <= 180 ? a : 360 - a;
     const db = Math.max(DATASHEET_FLOOR_DB, -6 * (off / half) ** 2);
-    cut.push(Math.round(db * 100) / 100);
+    // "+ 0" turns the -0 of the axis into 0: a pattern must come back from JSON as it went in.
+    cut.push(Math.round(db * 100) / 100 + 0);
   }
   const bands = SPEAKER_BANDS_HZ.length;
   return {

@@ -67,6 +67,7 @@ import type {
   FloorplanStructure,
   FloorplanDimension,
   FloorplanHeatmap,
+  FloorplanSplMap,
   WallMaterial,
   WallMaterialSpec,
   CompanyProfile,
@@ -88,6 +89,7 @@ import { DEFAULT_SCROLL_CONFIG, DEFAULT_LABEL_CASE, DEFAULT_DISTANCE_SETTINGS, D
 import {
   DEFAULT_FLOORPLAN_SCALE,
   DEFAULT_HEATMAP,
+  DEFAULT_SPL_MAP,
   DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM,
   DEFAULT_FLOORPLAN_LABEL_SIZE_MM,
   DEFAULT_FLOORPLAN_NOTE_FONT_MM,
@@ -151,7 +153,9 @@ import { DEVICE_TEMPLATES } from "./deviceLibrary";
 import { createDefaultLayout } from "./titleBlockLayout";
 import { sanitizeNoteHtml } from "./sanitizeHtml";
 import { getTemplateById } from "./templateApi";
-import { compareLineNo, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
+import { compareLineNo, isSpeakerDevice, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
+import { speakerAcousticsFor } from "./speakerAcousticsData";
+import type { SpeakerDeviceInfo } from "./speakerPlacement";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
 import { syncDeviceWithTemplate, type SyncResult } from "./templateSync";
@@ -1347,6 +1351,8 @@ interface SchematicState {
   addFloorplanDimension: (pageId: string, dim: Omit<FloorplanDimension, "id">) => string | null;
   removeFloorplanDimension: (pageId: string, dimensionId: string) => void;
   updateFloorplanHeatmap: (pageId: string, patch: Partial<FloorplanHeatmap>) => void;
+  /** Settings of the loudspeaker level map (SPEC-lautsprecher-pegel.md). */
+  updateFloorplanSplMap: (pageId: string, patch: Partial<FloorplanSplMap>) => void;
   /** Move a rack (and all its placements + accessories) from one rack-elevation page to another. */
   moveRackToPage: (srcPageId: string, rackId: string, dstPageId: string) => void;
 
@@ -1460,6 +1466,27 @@ export function loadSpecLookup(state: Pick<SchematicState, "customTemplates">): 
   return {
     speakerSpecFor: (node) => (node.data as DeviceData).speakerLoad ?? tpl(node)?.speakerLoad,
     ampSpecFor: (node) => (node.data as DeviceData).ampLoad ?? tpl(node)?.ampLoad,
+  };
+}
+
+/** What the level map needs to know about the device behind a symbol: whether it is a
+ *  loudspeaker, its acoustic data (own, template's, or the maker's file), its load data
+ *  and how its plan symbol lies — the device's own values first, else its template's. */
+export function speakerDeviceLookup(
+  state: Pick<SchematicState, "customTemplates" | "nodes">,
+): (deviceNodeId: string) => SpeakerDeviceInfo | undefined {
+  const byId = new Map(state.nodes.map((n) => [n.id, n]));
+  return (deviceNodeId) => {
+    const node = byId.get(deviceNodeId);
+    if (!node || node.type !== "device") return undefined;
+    const data = node.data as DeviceData;
+    const template = data.templateId ? getTemplateById(data.templateId, state.customTemplates) : undefined;
+    return {
+      isSpeaker: isSpeakerDevice(data),
+      acoustics: speakerAcousticsFor(data, template),
+      load: data.speakerLoad ?? template?.speakerLoad,
+      planSymbol: data.planSymbol ?? template?.planSymbol,
+    };
   };
 }
 
@@ -8695,6 +8722,19 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
         ...p,
         heatmap: { ...DEFAULT_HEATMAP, ...(p.heatmap ?? {}), ...patch },
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  updateFloorplanSplMap: (pageId, patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        splMap: { ...DEFAULT_SPL_MAP, ...(p.splMap ?? {}), ...patch },
       })),
       undoSize: undoStack.length, redoSize: 0,
     });

@@ -3,6 +3,7 @@ import { FLOORPLAN_SYMBOL_SHAPES } from "../types";
 import { DEVICE_TYPE_TO_CATEGORY } from "../deviceTypeCategories";
 import { validateTemplate } from "./validate";
 import { sanitizeSlotId } from "../slotDefinitions";
+import { sanitizeSpeakerAcoustics } from "../speakerAcousticsData";
 import { klemmeProblem, verteilerProblem } from "../mcp/templateValidation";
 import { generatePortId, generateTemplateId, type ParseResult, type ParsedTemplate } from "./types";
 
@@ -109,6 +110,7 @@ function normalizeTemplate(raw: Record<string, unknown>): Partial<DeviceTemplate
     installNotes: str(raw.installNotes),
     planSymbol: isPlanSymbol(raw.planSymbol) ? { shape: raw.planSymbol.shape, color: str(raw.planSymbol.color), glyph: str(raw.planSymbol.glyph), imageSrc: str(raw.planSymbol.imageSrc), outlineColor: str(raw.planSymbol.outlineColor), outlineWidthMm: typeof raw.planSymbol.outlineWidthMm === "number" ? raw.planSymbol.outlineWidthMm : undefined, trueSize: raw.planSymbol.trueSize === true || undefined, footprint: raw.planSymbol.footprint === "height" ? "height" : undefined, view: planView(raw.planSymbol.view) } : undefined,
     speakerLoad: speakerLoad(raw.speakerLoad),
+    speakerAcoustics: sanitizeSpeakerAcoustics(raw.speakerAcoustics),
     ampLoad: ampLoad(raw.ampLoad),
     color: str(raw.color),
     // Passed through as written so the validator can report a bad hex the way it does for

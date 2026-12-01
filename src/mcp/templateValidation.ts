@@ -129,7 +129,7 @@ const LONG_TEXT = ["voltage", "installCable", "installNotes"] as const;
 const NUMBERS = ["powerDrawW", "poeBudgetW", "poeDrawW", "unitCost", "heightMm", "widthMm", "depthMm", "weightKg"] as const;
 const LINKS = ["referenceUrl", "imageUrl"] as const;
 const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage", "verteiler", "klemme"] as const;
-const FROM_BASE_ONLY = new Set(["slots", "wifi", "planSymbol", "auxiliaryData", "slotFamily", "category", "color", "headerColor", "id", "version"]);
+const FROM_BASE_ONLY = new Set(["slots", "wifi", "planSymbol", "speakerAcoustics", "auxiliaryData", "slotFamily", "category", "color", "headerColor", "id", "version"]);
 const PORT_FIELDS = new Set(["id", "label", "signalType", "direction", "connectorType", "section", "multiConnect", "poeDrawW", "notes"]);
 
 class InputError extends Error {}
