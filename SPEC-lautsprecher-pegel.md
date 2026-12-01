@@ -31,7 +31,9 @@ Daten kommen als Texttabellen aus dem kostenlosen EASE GLL Viewer (AFMG), der si
 2. **Import der Viewer-Tabellen**: im Gerätedialog „Akustikdaten importieren…“ — die
    Textdateien eines Lautsprechers auswählen (Polar je Band, Empfindlichkeit, Maximalpegel).
    Der Import prüft jede Datei an ihrer Kopfzeile (Modell, Frequenz, Bandbreite), nicht am
-   Dateinamen, und sagt, was fehlt.
+   Dateinamen, und sagt, was fehlt. Jeder Schnitt wird auf 0 dB in der Achse gesetzt: der
+   Viewer normiert jeden Schnitt auf sein eigenes Maximum (VIRO5 bei 63 Hz: horizontal
+   −3,6 dB, vertikal −1,7 dB für denselben Punkt), die Empfindlichkeit gilt aber für die Achse.
 3. **Stapel-Export** (`tools/gll-export/`, PowerShell, Windows): bedient den GLL Viewer für
    eine Liste von GLL-Dateien und legt je Lautsprecher die Tabellen ab. Arbeitet ohne
    Tastatur und Fokus, prüft jede Ausgabe an der Kopfzeile und räumt offene Dialoge ab.

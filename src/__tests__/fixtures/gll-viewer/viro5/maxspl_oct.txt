@@ -1,0 +1,16 @@
+Maximum SPL (Vrms 1 min, 1m)
+
+Data Shown:    VIRO5 (Audac)
+Display Parameters:   Frequency: 63Hz (1/1 Octave)   Mer: 0°  Par: 0°  
+
+Freq [Hz]	Maximum SPL [dBSPL]
+31,5	61,4
+63	84,1
+125	92,4
+250	93,8
+500	92,4
+1000	94,1
+2000	94,7
+4000	98,2
+8000	97,9
+16000	94,2

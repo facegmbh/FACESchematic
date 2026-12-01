@@ -43,12 +43,14 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterium 7; Kriterium 8 als Zeittest (A1, 2,5 mm, 20 Lautsprecher < 1 s).
   - Prüfen: vitest, `tsc -b`.
   - Dateien: `src/speakerSpl.ts`, Test.
-- [ ] Task 3: `src/gllViewerImport.ts` — Tabellen des GLL Viewers lesen (Tests zuerst)
+- [x] Task 3: `src/gllViewerImport.ts` — Tabellen des GLL Viewers lesen (Tests zuerst)
   - Polar-, Empfindlichkeits- und Maximalpegel-Tabellen; Dezimalkomma, CRLF, Kopfzeile;
     Zusammenbau zu `SpeakerAcousticSpec`; Meldungen für fehlendes Band, falsches Modell,
     falsche Bandbreite.
   - Prüfdaten: die elf Tabellen der VIRO5 vom 01.12. unter `src/__tests__/fixtures/gll-viewer/viro5/`.
   - Akzeptanz: Kriterium 5.
+  - Ergebnis: Der Import liefert Problem-Codes (`wrong-model`, `wrong-bandwidth`, …); den
+    deutschen Wortlaut bekommt der Gerätedialog in Task 9 und der Bericht in Task 11.
   - Prüfen: `npx vitest run src/__tests__/gllViewerImport.test.ts`.
   - Dateien: `src/gllViewerImport.ts`, Test, Fixtures.
 
