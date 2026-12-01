@@ -38,6 +38,8 @@ Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → 
 - Backend erweitert das Paket `mcp-server/` (zweiter Einstiegspunkt), damit die
   Werkzeugliste und die Playbooks nur einmal existieren.
 - Es gelten die Odoo-Rechte des angemeldeten Nutzers; das Backend vergibt keine eigenen.
+  Ausnahme ab 01.12.: Wer ein Projekt lesen darf, darf dort Zeichnungen speichern. Das prüft
+  das Odoo-Modul `face_schematic_library`, nicht das Backend (Nachtrag in `SPEC-odoo-drawings.md`).
 - ~~Speichern überschreibt den Anhang — keine Versionshistorie.~~ Abgelöst 30.11.: Versionen liegen als Anhänge an der Zeichnung in Odoo (`zeichnung-versionen`); die Zeichnung selbst bleibt vollständig.
 - Das Backend legt Zeichnungen nicht auf seiner Platte ab. Ausnahme ab `zeichnung-mitlesen`: der Live-Stand einer gesperrten Zeichnung im Arbeitsspeicher, solange die Sperre hält.
 - Fremde Sperre: man wartet, oder speichert unter neuem Namen. Niemand übernimmt die

@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01b",
+    items: [
+      { area: "Odoo", text: "Zeichnungen in Odoo speichern kann jetzt jeder, der das Projekt sehen darf, nicht nur Projekt-Administratoren. Am Projekt selbst ändern darfst du dadurch nichts weiter." },
+    ],
+  },
+  {
     id: "2026-12-01",
     items: [
       { area: "Claude", text: "Setzt Claude Symbole auf einen Grundriss, steht jedes für ein Gerät im Schaltplan. Fehlt das Gerät, legt Claude es aus der Vorlage mit an — reine Symbole ohne Gerät gibt es von Claude nicht mehr." },

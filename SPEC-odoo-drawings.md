@@ -114,3 +114,50 @@ Wie `SPEC-backend-deploy.md`. Neu: `mcp-server/src/cloud/drawings.ts` (+ Tests),
 ## Open Questions
 
 Keine.
+
+## Nachtrag 01.12.2026: Speichern mit Leserecht auf das Projekt
+
+Freigegeben von Jean-Luc am 01.12.: Projekt-Benutzer sollen Zeichnungen speichern können, und zwar
+auf dem schmalen Weg über ein Odoo-Modul, nicht über mehr Projektrechte.
+
+**Warum:** Odoo prüft einen Anhang über den Datensatz, an dem er hängt. Anlegen und Ändern
+verlangen deshalb Schreibrecht auf das Projekt. Dieses Recht hat nur *Projekt / Administrator*.
+*Projekt / Benutzer* darf Projekte nur lesen und kann deshalb keine Zeichnung speichern. Mehr
+Projektrechte würden auch das Anlegen, Umbenennen und Archivieren von Projekten erlauben.
+
+**Odoo** (Modul `face_schematic_library`, neue Version, Repo `facegmbh/Odoo`): ein abstraktes
+Modell `face.schematic.drawing.store` mit drei Methoden, die das Backend per RPC als
+angemeldeter Nutzer aufruft.
+
+| Methode | Erlaubt |
+|---|---|
+| `create_file(vals)` | `.faceschematic.json` an `project.project`; `.faceschematic-version.json` und `.faceschematic-blob` an einem `.faceschematic.json`-Anhang. Felder: `name`, `res_model`, `res_id`, `datas`, `mimetype`, `description` |
+| `write_file(ids, vals)` | nur `datas`, `description`, `name`; die Endung bleibt gleich |
+| `unlink_file(ids)` | nur Versionen und Inhalte. Benannte Versionen werden abgelehnt, ebenso Inhalte, auf die eine Version noch verweist. Zeichnungen lassen sich so nicht löschen |
+
+Jede Methode prüft vor dem Schreiben, in dieser Reihenfolge:
+1. Der Nutzer ist interner Nutzer. Portal-Nutzer dürfen manche Projekte lesen und werden hier abgelehnt.
+2. Name und Ziel passen zu den Regeln der Tabelle.
+3. Der Nutzer darf das Projekt lesen (`check_access("read")` als er selbst).
+
+Erst dann schreibt die Methode mit `sudo()`. `create_uid` und `write_uid` bleiben der Nutzer.
+Wer heute schon Schreibrecht hat, merkt keinen Unterschied.
+
+**Backend:** `drawings.ts` legt Zeichnungen über `create_file` an und schreibt sie über
+`write_file`. Die Versionen (Tasks 75 und 76) nutzen dieselben Methoden. Meldet Odoo, dass es
+das Modell nicht gibt, weil das Modul noch nicht aktualisiert ist, nimmt das Backend den
+direkten Weg wie bisher. So können Backend und Odoo-Modul unabhängig voneinander live gehen.
+Lesen bleibt unverändert.
+
+**Tests:**
+- Odoo: `TransactionCase` mit einem Nutzer nur in *Projekt / Benutzer*.
+  - Er kann eine Zeichnung, eine Version und einen Inhalt anlegen und überschreiben.
+  - Abgelehnt werden: ein Portal-Nutzer, eine fremde Endung, ein Projekt nur für Follower,
+    das er nicht sieht, das Ändern von `res_model`, das Löschen einer Zeichnung, das Löschen
+    einer benannten Version und das Löschen eines Inhalts, auf den noch verwiesen wird.
+- Backend: Mock-Odoo mit einem Nutzer, der nur lesen darf. Speichern geht. Ohne Modell greift
+  der direkte Weg.
+
+**Grenzen:** Der Branch im Repo `facegmbh/Odoo` entsteht in einem eigenen Worktree von
+`origin/main`, weil im Checkout eine andere Sitzung arbeitet. Gemergt wird nach `main` erst
+nach Rückfrage (Odoo.sh baut nur `main`). Die Odoo-Tests laufen nur auf Odoo.sh.

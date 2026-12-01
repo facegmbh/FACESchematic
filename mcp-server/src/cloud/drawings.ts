@@ -1,7 +1,8 @@
 /**
  * Drawings live in Odoo, as attachments on the project (`project.project`) they belong to
  * (SPEC-odoo-drawings.md). Every call runs with the signed-in user's own Odoo key, so Odoo's
- * access rules decide who sees which project — this backend adds none of its own.
+ * access rules decide who sees which project — this backend adds none of its own. Writing goes
+ * through drawingFiles.ts, so that reading a project is enough to save there.
  *
  * A drawing is an `ir.attachment` named "<name>.faceschematic.json". The suffix is how this
  * API tells its own files from the project's other attachments; it never reads or
@@ -9,6 +10,7 @@
  */
 import express from "express";
 import { OdooError, type OdooClient } from "./odoo.js";
+import { createFile, writeFile } from "./drawingFiles.js";
 import type { UserRecord } from "./store.js";
 import type { Presence } from "./presence.js";
 
@@ -149,9 +151,9 @@ export async function createDrawing(odoo: OdooClient, projectId: number, name: s
   if (taken) {
     throw new ConflictError("Eine Zeichnung mit diesem Namen gibt es in diesem Projekt schon.", { reason: "exists" });
   }
-  const id = await odoo.call<number>("ir.attachment", "create", [
-    { name: fileName, res_model: "project.project", res_id: projectId, mimetype: "application/json", datas: encode(data) },
-  ]);
+  const id = await createFile(odoo, {
+    name: fileName, res_model: "project.project", res_id: projectId, mimetype: "application/json", datas: encode(data),
+  });
   return { ...toSummary(await readDrawingRow(odoo, id, false)), projectName: project };
 }
 
@@ -167,7 +169,7 @@ export async function saveDrawing(odoo: OdooClient, id: number, data: unknown, b
       writeDate: current.write_date,
     });
   }
-  await odoo.call("ir.attachment", "write", [[id], { datas: encode(data) }]);
+  await writeFile(odoo, [id], { datas: encode(data) });
   return toSummary(await readDrawingRow(odoo, id, false));
 }
 

@@ -378,6 +378,20 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: Rundreise byte-gleich; kleine Daten-URLs bleiben drin; Grenzen 24 h / 30 Tage / Woche.
   - Prüfen: vitest + node:test.
   - Dateien: `drawingBlobs.ts`, `versionsKeep.ts`, `sync-protocol.mjs`, zwei Tests.
+- [~] Task 74a (01.12. gebaut, Branch feat/schematic-drawing-store a490b3ad lokal; Odoo-Tests erst nach Merge auf Odoo.sh): Odoo — Speichern mit Leserecht (SPEC-odoo-drawings.md, Nachtrag 01.12.).
+  - `face_schematic_library`: `face.schematic.drawing.store` mit `create_file`, `write_file` und `unlink_file`.
+    Geprüft werden interner Nutzer, Name und Ziel sowie das Leserecht auf das Projekt; danach `sudo()`.
+  - Akzeptanz: Odoo-Tests mit einem Projekt-Benutzer wie im Nachtrag; Version des Moduls erhöht.
+  - Prüfen: Tests auf Odoo.sh (Branch), danach Rückfrage vor dem Merge nach `main`.
+  - Dateien (Repo facegmbh/Odoo, eigener Worktree): `models/drawing_store.py`, `models/__init__.py`,
+    `__manifest__.py`, `tests/test_drawing_store.py`.
+- [x] Task 74b (01.12.): Backend — Zeichnungen über `face.schematic.drawing.store` anlegen und schreiben.
+  - Fehlt das Modell, gilt der direkte Weg wie bisher. Das Mock-Odoo bekommt das Modell und einen
+    Nutzer, der nur lesen darf.
+  - Akzeptanz: Ein Nutzer mit Leserecht speichert gegen das Mock; ohne Modell bleibt alles wie bisher;
+    `drawings.test.ts` ist weiter grün.
+  - Prüfen: node:test.
+  - Dateien: `cloud/drawings.ts`, `cloud/mockOdoo.ts`, `drawings.test.ts`.
 - [ ] Task 75: Backend — Punkte anlegen, auflisten, laden.
   - `POST /drawings/:id/versions` (Sperre; `409 { missing }` → `PUT /blobs/:hash` mit Hash-Prüfung),
     `GET …/versions`, `GET …/versions/:vid` (Blobs wieder eingesetzt), unverändert → `{ unchanged }`.

@@ -322,3 +322,50 @@ test("a drawing deleted in Odoo meanwhile is 404, and internal errors stay inter
   assert.equal(broken.status, 502);
   assert.ok(!JSON.stringify(broken.body).includes("secret internal detail"));
 });
+
+// --- Nachtrag 01.12.2026: saving with read access to the project ---------------------
+
+/** Restart against a mock Odoo where Max is a project reader, with or without the store. */
+async function restartWith(options: Parameters<typeof startMockOdoo>[2], errors: Record<string, [string, string]> = {}) {
+  server.close();
+  await odoo.close();
+  odoo = await startMockOdoo({}, errors, options);
+  const config = loadConfig({ FACE_SECRET: "s".repeat(40), FACE_PUBLIC_URL: "http://localhost:5173", ODOO_URL: odoo.url, DATA_DIR: mkdtempSync(path.join(tmpdir(), "face-drawings-")) });
+  server = createApp(config, { now: () => clock.now }).listen(0);
+  base = `http://[::1]:${(server.address() as AddressInfo).port}`;
+}
+
+test("a project reader saves and creates drawings through face.schematic.drawing.store", async () => {
+  await restartWith({ drawingStore: true, projectReaders: [MOCK_USER_2.uid] });
+  const max = await signIn(MOCK_USER_2);
+  await post(max, "/drawings/501/lock", { tabId: "max-A" });
+  const saved = await put(max, "/drawings/501", { data: DATA, tabId: "max-A", baseWriteDate: "2026-10-21 16:40:00" });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.writtenBy, MOCK_USER_2.name);
+  const created = await post(max, "/projects/102/drawings", { name: "Neu", data: DATA, tabId: "max-B" });
+  assert.equal(created.status, 201);
+  const att = odoo.attachments.find((a) => a.id === created.body.id)!;
+  assert.deepEqual([att.name, att.res_model, att.res_id], ["Neu.faceschematic.json", "project.project", 102]);
+  assert.deepEqual(att.write_uid, [MOCK_USER_2.uid, MOCK_USER_2.name]);
+});
+
+test("without the store a project reader is refused as before, and an administrator still saves", async () => {
+  await restartWith({ drawingStore: false, projectReaders: [MOCK_USER_2.uid] });
+  const max = await signIn(MOCK_USER_2);
+  await post(max, "/drawings/501/lock", { tabId: "max-A" });
+  const refused = await put(max, "/drawings/501", { data: DATA, tabId: "max-A", baseWriteDate: "2026-10-21 16:40:00" });
+  assert.equal(refused.status, 403);
+  await post(max, "/drawings/501/unlock", { tabId: "max-A" });
+  const jl = await signIn(MOCK_USER);
+  await post(jl, "/drawings/501/lock", { tabId: "jl-A" });
+  const saved = await put(jl, "/drawings/501", { data: DATA, tabId: "jl-A", baseWriteDate: "2026-10-21 16:40:00" });
+  assert.equal(saved.status, 200);
+});
+
+test("when Odoo will not say whether the store exists, saving takes the direct way", async () => {
+  await restartWith({ drawingStore: true }, { "ir.model.search_count": ["odoo.exceptions.AccessError", "Kein Zugriff auf Modelle."] });
+  const jl = await signIn(MOCK_USER);
+  await post(jl, "/drawings/501/lock", { tabId: "jl-A" });
+  const saved = await put(jl, "/drawings/501", { data: DATA, tabId: "jl-A", baseWriteDate: "2026-10-21 16:40:00" });
+  assert.equal(saved.status, 200);
+});
