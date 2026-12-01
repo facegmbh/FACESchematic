@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01g",
+    items: [
+      { area: "Odoo", text: "Versionen: Jede Zeichnung in Odoo hebt frühere Stände auf — bei jedem Speichern, vor großen Änderungen wie Seite löschen oder Planunterlage ersetzen, und bevor Claude etwas ändert. Unter Datei → Versionen… stellst du einen alten Stand wieder her (⌘Z nimmt das zurück), benennst ihn oder speicherst ihn als neue Zeichnung." },
+      { area: "Odoo", text: "Mit Datei → Version jetzt anlegen… hältst du einen Stand mit Namen fest, z. B. „vor Umbau Bühne“. Benannte Versionen bleiben immer." },
+    ],
+  },
+  {
     id: "2026-12-01f",
     items: [
       { area: "Grundriss", text: "Die Legende zeigt bei maßstäblich gezeichneten Lautsprechern dieselbe CAD-Draufsicht wie der Plan, am Bildschirm und im PDF." },
