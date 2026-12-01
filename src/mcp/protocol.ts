@@ -569,8 +569,15 @@ export interface UpdateFloorplanGroupParams extends FloorplanPageRef, Partial<Fl
 export interface FloorplanSymbolSpec {
   /** The group (legend row) the symbol belongs to. */
   groupId: string;
-  /** Schematic device this symbol stands for (from get_schematic). Optional. */
+  /** Schematic device this symbol stands for (from get_schematic). Every symbol Claude places
+   *  stands for a device on the schematic (asked for 01.12.2026): pass deviceId for one that
+   *  exists, or templateId to have the device added to the schematic with the symbol. With
+   *  neither, the group's templateId is used; a group without one refuses the symbol. */
   deviceId?: string;
+  /** Device template to add to the schematic for this symbol when there is no deviceId. */
+  templateId?: string;
+  /** Label of the device added from templateId (default: the template's, numbered by the schematic). */
+  deviceLabel?: string;
   /** Real-world position in metres from the drawing area's top-left corner. */
   xM: number;
   yM: number;

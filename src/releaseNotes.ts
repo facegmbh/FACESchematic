@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01",
+    items: [
+      { area: "Claude", text: "Setzt Claude Symbole auf einen Grundriss, steht jedes für ein Gerät im Schaltplan. Fehlt das Gerät, legt Claude es aus der Vorlage mit an — reine Symbole ohne Gerät gibt es von Claude nicht mehr." },
+    ],
+  },
+  {
     id: "2026-11-30b",
     items: [
       { area: "Allgemein", text: "Dieses Fenster: Beim Öffnen zeigt dir die App, was seit deinem letzten Besuch neu ist." },

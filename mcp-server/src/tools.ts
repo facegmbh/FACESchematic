@@ -588,7 +588,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "place_floorplan_symbols",
     description:
-      "Place device symbols on a floorplan in one call (best-effort, per-item results, applied in array order). Each symbol belongs to a group (its legend row) and may link a schematic device (deviceId from get_schematic) so the plan and the signal flow describe the same gear. Positions are real-world METRES from the drawing area's top-left corner; a position beyond what the sheet covers at its scale is rejected (list_floorplans reports the covered extent). Numbering: pass lineNo (the amplifier line / circuit, e.g. \"4\" or \"SB\") and the symbol is labelled line.n with n continuing that line (4.1, 4.2 …) — the way loudspeaker plans read; without a line, a generic plan continues the group's own numbering. labelPosition puts the label N/NE/E/SE/S/SW/W/NW of the symbol, labelRotationDeg turns it.",
+      "Place device symbols on a floorplan in one call (best-effort, per-item results, applied in array order). Each symbol belongs to a group (its legend row) and ALWAYS stands for a device on the schematic, so the plan and the signal flow describe the same gear: pass deviceId for a device that exists (get_schematic), or templateId to add the device to the schematic together with the symbol (deviceLabel names it). With neither, the group's templateId is used; a group without one refuses the symbol. Never place a bare symbol — the result reports deviceId and deviceCreated for each. Positions are real-world METRES from the drawing area's top-left corner; a position beyond what the sheet covers at its scale is rejected (list_floorplans reports the covered extent). Numbering: pass lineNo (the amplifier line / circuit, e.g. \"4\" or \"SB\") and the symbol is labelled line.n with n continuing that line (4.1, 4.2 …) — the way loudspeaker plans read; without a line, a generic plan continues the group's own numbering. labelPosition puts the label N/NE/E/SE/S/SW/W/NW of the symbol, labelRotationDeg turns it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -601,7 +601,9 @@ export const TOOLS: ToolDef[] = [
             type: "object",
             properties: {
               groupId: { type: "string", description: "Group id from list_floorplans / add_floorplan_group." },
-              deviceId: { type: "string", description: "Schematic device id this symbol stands for (optional)." },
+              deviceId: { type: "string", description: "Schematic device id this symbol stands for (get_schematic)." },
+              templateId: { type: "string", description: "Without deviceId: device template to add to the schematic for this symbol (search_templates). Defaults to the group's templateId." },
+              deviceLabel: { type: "string", description: "Label for the device added from templateId, e.g. \"Kamera Eingang\". Omit for the template's label." },
               xM: { type: "number", description: "Metres from the drawing area's left edge." },
               yM: { type: "number", description: "Metres from the drawing area's top edge." },
               label: { type: "string", description: "Symbol number, e.g. \"4.1\". Omit to auto-number." },
@@ -623,14 +625,14 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "update_floorplan_symbol",
-    description: "Move, renumber, regroup, relink or re-label one symbol. Positions in metres as in place_floorplan_symbols; pass deviceId null to unlink the device. Changing lineNo/seq rebuilds the label from the page's template; labelPosition and labelRotationDeg place and turn the label around the symbol.",
+    description: "Move, renumber, regroup, relink or re-label one symbol. Positions in metres as in place_floorplan_symbols; deviceId links another schematic device (a symbol cannot be unlinked — remove it instead). Changing lineNo/seq rebuilds the label from the page's template; labelPosition and labelRotationDeg place and turn the label around the symbol.",
     inputSchema: {
       type: "object",
       properties: {
         pageId: { type: "string" },
         symbolId: { type: "string", description: "Symbol id from list_floorplans / place_floorplan_symbols." },
         groupId: { type: "string" },
-        deviceId: { type: ["string", "null"], description: "Link another device, or null to unlink." },
+        deviceId: { type: "string", description: "Link another schematic device." },
         xM: { type: "number" },
         yM: { type: "number" },
         label: { type: "string" },

@@ -730,7 +730,42 @@ function floorplanSummary(page: FloorplanPage) {
   };
 }
 
-function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec) {
+/** Where the devices added for one batch of floorplan symbols land on the schematic: a grid
+ *  below everything already there, six to a row, so they neither stack on one spot nor sit
+ *  on top of the existing signal flow. */
+function schematicSpots(): () => { x: number; y: number } {
+  const devices = st().nodes.filter((n) => !n.parentId);
+  const left = devices.length ? Math.min(...devices.map((n) => n.position.x)) : 0;
+  const top = devices.length ? Math.max(...devices.map((n) => n.position.y + nodeSize(n).height)) + 80 : 0;
+  let i = 0;
+  return () => {
+    const spot = { x: left + (i % 6) * 200, y: top + Math.floor(i / 6) * 100 };
+    i += 1;
+    return spot;
+  };
+}
+
+/** The device a placed symbol stands for: the one named, or one added to the schematic from
+ *  the symbol's or its group's template. Claude never places a symbol without a device. */
+function deviceForSymbol(spec: FloorplanSymbolSpec, group: FloorplanSymbolGroup, source: DeviceSource): { id: string; created: boolean } {
+  if (spec.deviceId !== undefined && spec.deviceId !== null) return { id: requireDevice(spec.deviceId).id, created: false };
+  const templateId = spec.templateId ?? group.templateId;
+  if (!templateId) {
+    throw new CommandError(
+      `A symbol has to stand for a device on the schematic. Pass deviceId (from get_schematic, or add_device first), ` +
+      `or templateId to add the device with the symbol — or give group "${group.label}" a templateId (update_floorplan_group).`,
+    );
+  }
+  if (!source) throw new CommandError("Templates are not loaded.");
+  const added = addDeviceCore({ templateId, label: spec.deviceLabel, ...source.nextSpot() }, source.templates);
+  return { id: added.nodeId, created: true };
+}
+
+/** Templates and schematic spots for symbols that bring their device along; null when every
+ *  symbol of the batch names an existing device. */
+type DeviceSource = { templates: DeviceTemplate[]; nextSpot: () => { x: number; y: number } } | null;
+
+function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec, source: DeviceSource) {
   const live = requireFloorplan(page.id); // re-read: earlier batch items change numbering
   const group = requireGroup(live, spec.groupId);
   if (spec.deviceId !== undefined && spec.deviceId !== null) requireDevice(spec.deviceId);
@@ -740,9 +775,11 @@ function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec) {
   const label = spec.label !== undefined ? requireText(spec.label, "label") : undefined;
   if (spec.seq !== undefined && (!Number.isInteger(spec.seq) || spec.seq < 1)) throw new CommandError("seq must be a whole number ≥ 1.");
   const placement = spec.labelPosition !== undefined ? labelPlacementFor(validateLabelPosition(spec.labelPosition), live.symbolSizeMm, live.labelSizeMm) : {};
+  // Last, once everything else has been checked: a refused symbol must not leave a device behind.
+  const device = deviceForSymbol(spec, group, source);
   const symbolId = st().addFloorplanSymbol(live.id, {
     groupId: group.id,
-    deviceNodeId: spec.deviceId ?? undefined,
+    deviceNodeId: device.id,
     positionMm,
     label,
     lineNo: spec.lineNo !== undefined ? String(spec.lineNo).trim() || undefined : undefined,
@@ -754,7 +791,7 @@ function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec) {
     notes: spec.notes ? String(spec.notes) : undefined,
   });
   const placed = requireFloorplan(page.id).symbols.find((sym) => sym.id === symbolId);
-  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, deviceId: spec.deviceId ?? undefined, xM: pos.xM, yM: pos.yM, rotationDeg: placed?.rotationDeg ?? 0 };
+  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, deviceId: device.id, ...(device.created ? { deviceCreated: true } : {}), xM: pos.xM, yM: pos.yM, rotationDeg: placed?.rotationDeg ?? 0 };
 }
 
 function addNoteCore(page: FloorplanPage, spec: FloorplanNoteSpec) {
@@ -2116,9 +2153,17 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
   place_floorplan_symbols: (params) => {
     const { pageId, symbols } = (params ?? {}) as unknown as PlaceFloorplanSymbolsParams;
     const page = requireFloorplan(pageId);
-    const outcome = runBatch<FloorplanSymbolSpec, ReturnType<typeof placeSymbolCore>>(symbols, MAX_BATCH_ITEMS, (spec) => placeSymbolCore(page, spec));
-    if (!outcome.ok) throw new CommandError(outcome.error);
-    return { pageId: page.id, results: outcome.results, succeeded: outcome.succeeded, failed: outcome.failed };
+    const place = (source: DeviceSource) => {
+      const outcome = runBatch<FloorplanSymbolSpec, ReturnType<typeof placeSymbolCore>>(symbols, MAX_BATCH_ITEMS, (spec) => placeSymbolCore(page, spec, source));
+      if (!outcome.ok) throw new CommandError(outcome.error);
+      return { pageId: page.id, results: outcome.results, succeeded: outcome.succeeded, failed: outcome.failed };
+    };
+    // The templates are fetched only when a symbol brings its device along — and only a
+    // symbol whose group or own spec names a template can, so the rest refuse without it.
+    const needsTemplates = Array.isArray(symbols) && symbols.some((s) => s && (s.deviceId === undefined || s.deviceId === null)
+      && (s.templateId || page.groups.find((g) => g.id === s.groupId)?.templateId));
+    if (!needsTemplates) return place(null);
+    return allTemplates().then((templates) => place({ templates, nextSpot: schematicSpots() }));
   },
 
   update_floorplan_symbol: (params) => {
@@ -2127,8 +2172,9 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const symbol = requireSymbol(page, p.symbolId);
     const patch: Partial<Omit<FloorplanSymbol, "id">> = {};
     if (p.groupId !== undefined) patch.groupId = requireGroup(page, p.groupId).id;
-    if (p.deviceId === null) patch.deviceNodeId = undefined;
-    else if (p.deviceId !== undefined) patch.deviceNodeId = requireDevice(p.deviceId).id;
+    // A symbol Claude touches keeps standing for a device: relinking is fine, unlinking is not.
+    if (p.deviceId === null) throw new CommandError("A symbol cannot be unlinked from its device — link another deviceId, or remove the symbol (remove_floorplan_symbol).");
+    if (p.deviceId !== undefined) patch.deviceNodeId = requireDevice(p.deviceId).id;
     if (p.xM !== undefined || p.yM !== undefined) {
       const current = paperToRealM(page, symbol.positionMm);
       const pos = validateRealPosition(p.xM ?? current.xM, p.yM ?? current.yM);

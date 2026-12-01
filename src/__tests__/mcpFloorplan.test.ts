@@ -27,6 +27,12 @@ beforeAll(async () => {
   ({ handlers } = await import("../mcpBridge"));
 });
 
+/** A device that is no speaker: its symbol keeps the line it is given instead of taking its
+ *  amplifier channel's. */
+function plainDevice(id: string): SchematicNode {
+  return { id, type: "device", position: { x: 0, y: 0 }, data: { label: `Box ${id}`, deviceType: "other", ports: [] } as DeviceData } as SchematicNode;
+}
+
 function device(id: string): SchematicNode {
   return {
     id,
@@ -53,7 +59,7 @@ type Summary = {
 };
 
 beforeEach(() => {
-  useSchematicStore.setState({ nodes: [device("device-1"), device("device-2")], edges: [], pages: [] });
+  useSchematicStore.setState({ nodes: [device("device-1"), device("device-2"), plainDevice("plain-1")], edges: [], pages: [] });
 });
 
 describe("create_floorplan / list_floorplans / update_floorplan", () => {
@@ -105,8 +111,8 @@ describe("symbol groups and symbols", () => {
       symbols: [
         { groupId: g.groupId, deviceId: "device-1", xM: 5, yM: 3 },
         { groupId: g.groupId, deviceId: "device-2", xM: 8.5, yM: 3 },
-        { groupId: g.groupId, xM: 12, yM: 6, label: "2.1" },
-        { groupId: g.groupId, xM: 14, yM: 6 },
+        { deviceId: "device-1", groupId: g.groupId, xM: 12, yM: 6, label: "2.1" },
+        { deviceId: "device-1", groupId: g.groupId, xM: 14, yM: 6 },
       ],
     }) as { succeeded: number; failed: number; results: { ok: boolean; result?: { symbolId: string; label: string } }[] };
     expect(res.succeeded).toBe(4);
@@ -126,17 +132,60 @@ describe("symbol groups and symbols", () => {
     expect(list.pages[0].groups[0].symbolCount).toBe(4);
   });
 
+  it("never places a bare symbol: without a device or a template it is refused, and nothing is added", () => {
+    // Reported 01.12.2026: "Der MCP soll Geräte nie ohne Geräte im Schema anlegen."
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const g = handlers.add_floorplan_group({ pageId, label: "Kameras" }) as { groupId: string };
+    const nodesBefore = useSchematicStore.getState().nodes.length;
+    const res = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 1 }] }) as { failed: number; results: { error?: string }[] };
+    expect(res.failed).toBe(1);
+    expect(res.results[0].error).toMatch(/has to stand for a device on the schematic/);
+    expect(floorplans()[0].symbols).toHaveLength(0);
+    expect(useSchematicStore.getState().nodes).toHaveLength(nodesBefore);
+  });
+
+  it("adds the device to the schematic with the symbol — from the symbol's template or its group's", async () => {
+    // Existing gear under ids the store's own counter cannot hand out again.
+    useSchematicStore.setState({
+      nodes: [{ ...device("amp-main"), position: { x: 100, y: 40 } }],
+      customTemplates: [{ id: "tpl-dome", label: "Dome X", deviceType: "camera", ports: [] }] as never,
+    });
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const plain = handlers.add_floorplan_group({ pageId, label: "Kameras" }) as { groupId: string };
+    const withTemplate = handlers.add_floorplan_group({ pageId, label: "Dome", templateId: "tpl-dome" }) as { groupId: string };
+    const res = await handlers.place_floorplan_symbols({ pageId, symbols: [
+      { groupId: plain.groupId, templateId: "tpl-dome", deviceLabel: "Kamera Eingang", xM: 1, yM: 1 },
+      { groupId: withTemplate.groupId, xM: 2, yM: 1 },
+      { groupId: withTemplate.groupId, xM: 5000, yM: 1 }, // refused before a device is added
+    ] }) as { succeeded: number; results: { ok: boolean; result?: { deviceId: string; deviceCreated?: boolean } }[] };
+    expect(res.results.map((r) => (r as { error?: string }).error ?? "ok")).toEqual(["ok", "ok", expect.stringMatching(/millimetres|off the sheet/)]);
+    expect(res.succeeded).toBe(2);
+    const [a, b] = res.results.map((r) => r.result);
+    expect(a?.deviceCreated).toBe(true);
+    expect(b?.deviceCreated).toBe(true);
+    const nodes = useSchematicStore.getState().nodes;
+    const devA = nodes.find((n) => n.id === a!.deviceId)!;
+    const devB = nodes.find((n) => n.id === b!.deviceId)!;
+    expect((devA.data as DeviceData).label).toBe("Kamera Eingang");
+    expect(devB).toBeDefined();
+    // Side by side below the existing gear, not stacked on one spot.
+    expect(devA.position).not.toEqual(devB.position);
+    expect(devA.position.y).toBeGreaterThan(40);
+    expect(nodes.filter((n) => (n.data as DeviceData).deviceType === "camera")).toHaveLength(2);
+    expect(floorplans()[0].symbols.map((s) => s.deviceNodeId)).toEqual([a!.deviceId, b!.deviceId]);
+  });
+
   it("rejects per item without aborting the batch: bad group, unknown device, off-sheet, millimetre typo", () => {
     const { pageId } = handlers.create_floorplan({}) as Summary;
     const g = handlers.add_floorplan_group({ pageId, label: "Subs" }) as { groupId: string };
     const res = handlers.place_floorplan_symbols({
       pageId,
       symbols: [
-        { groupId: "fpgroup-nope", xM: 1, yM: 1 },
+        { deviceId: "device-1", groupId: "fpgroup-nope", xM: 1, yM: 1 },
         { groupId: g.groupId, deviceId: "device-99", xM: 1, yM: 1 },
-        { groupId: g.groupId, xM: 60, yM: 1 }, // A1 landscape at 1:50 covers ~41 m
-        { groupId: g.groupId, xM: 5000, yM: 1 },
-        { groupId: g.groupId, xM: 2, yM: 2 },
+        { deviceId: "device-1", groupId: g.groupId, xM: 60, yM: 1 }, // A1 landscape at 1:50 covers ~41 m
+        { deviceId: "device-1", groupId: g.groupId, xM: 5000, yM: 1 },
+        { deviceId: "device-1", groupId: g.groupId, xM: 2, yM: 2 },
       ],
     }) as { succeeded: number; failed: number; results: { ok: boolean; error?: string }[] };
     expect(res.succeeded).toBe(1);
@@ -155,16 +204,18 @@ describe("symbol groups and symbols", () => {
     expect(() => handlers.add_floorplan_group({ pageId, label: "  " })).toThrow(/label is required/);
   });
 
-  it("update_floorplan_symbol moves, renumbers and unlinks; remove_floorplan_symbol deletes", () => {
+  it("update_floorplan_symbol moves, renumbers and relinks; remove_floorplan_symbol deletes", () => {
     const { pageId } = handlers.create_floorplan({}) as Summary;
     const g = handlers.add_floorplan_group({ pageId, label: "LS" }) as { groupId: string };
     const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, deviceId: "device-1", xM: 1, yM: 1 }] }) as { results: { result: { symbolId: string } }[] };
     const symbolId = placed.results[0].result.symbolId;
-    const upd = handlers.update_floorplan_symbol({ pageId, symbolId, xM: 4, label: "7.3", deviceId: null }) as { xM: number; yM: number; label: string; deviceId?: string };
+    const upd = handlers.update_floorplan_symbol({ pageId, symbolId, xM: 4, label: "7.3", deviceId: "device-2" }) as { xM: number; yM: number; label: string; deviceId?: string };
     expect(upd.xM).toBeCloseTo(4);
     expect(upd.yM).toBeCloseTo(1); // untouched axis keeps its value
     expect(upd.label).toBe("7.3");
-    expect(upd.deviceId).toBeUndefined();
+    expect(upd.deviceId).toBe("device-2");
+    // A symbol keeps standing for a device: relinking yes, unlinking no (asked for 01.12.2026).
+    expect(() => handlers.update_floorplan_symbol({ pageId, symbolId, deviceId: null })).toThrow(/cannot be unlinked/);
     expect(() => handlers.update_floorplan_symbol({ pageId, symbolId })).toThrow(/Nothing to update/);
     handlers.remove_floorplan_symbol({ pageId, symbolId });
     expect(floorplans()[0].symbols).toHaveLength(0);
@@ -372,10 +423,10 @@ describe("loudspeaker plans: lines and label placement", () => {
     const placed = handlers.place_floorplan_symbols({
       pageId: res.pageId,
       symbols: [
-        { groupId: g.groupId, lineNo: "4", xM: 1, yM: 1 },
-        { groupId: g.groupId, lineNo: "4", xM: 2, yM: 1, labelPosition: "w", labelRotationDeg: 90 },
-        { groupId: g.groupId, lineNo: "SB", xM: 3, yM: 1 },
-        { groupId: g.groupId, lineNo: "4", xM: 4, yM: 1 },
+        { deviceId: "device-1", groupId: g.groupId, lineNo: "4", xM: 1, yM: 1 },
+        { deviceId: "device-1", groupId: g.groupId, lineNo: "4", xM: 2, yM: 1, labelPosition: "w", labelRotationDeg: 90 },
+        { deviceId: "device-1", groupId: g.groupId, lineNo: "SB", xM: 3, yM: 1 },
+        { deviceId: "device-1", groupId: g.groupId, lineNo: "4", xM: 4, yM: 1 },
       ],
     }) as { results: { result: { label: string; lineNo?: string; seq?: number } }[] };
     expect(placed.results.map((r) => r.result.label)).toEqual(["4.1", "4.2", "SB.1", "4.3"]);
@@ -387,8 +438,8 @@ describe("loudspeaker plans: lines and label placement", () => {
     // Moving a speaker to another line rebuilds its label; explicit labels still win.
     const upd = handlers.update_floorplan_symbol({ pageId: res.pageId, symbolId: page.symbols[3].id, lineNo: "5" }) as { label: string; lineNo?: string; seq?: number };
     expect(upd.label).toBe("5.3"); // seq kept until renumbered
-    expect(() => handlers.place_floorplan_symbols({ pageId: res.pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 2, labelPosition: "up" }] })).not.toThrow();
-    const bad = handlers.place_floorplan_symbols({ pageId: res.pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 2, labelPosition: "up" }] }) as { failed: number; results: { error?: string }[] };
+    expect(() => handlers.place_floorplan_symbols({ pageId: res.pageId, symbols: [{ deviceId: "device-1", groupId: g.groupId, xM: 1, yM: 2, labelPosition: "up" }] })).not.toThrow();
+    const bad = handlers.place_floorplan_symbols({ pageId: res.pageId, symbols: [{ deviceId: "device-1", groupId: g.groupId, xM: 1, yM: 2, labelPosition: "up" }] }) as { failed: number; results: { error?: string }[] };
     expect(bad.failed).toBe(1);
     expect(bad.results[0].error).toMatch(/labelPosition/);
   });
@@ -430,7 +481,7 @@ describe("amplifier lines & load (Ship 11)", () => {
 
   beforeEach(() => {
     useSchematicStore.setState({
-      nodes: [ampNode, spk("s1"), spk("s2"), spk("s3"), spk("s4")],
+      nodes: [ampNode, spk("s1"), spk("s2"), spk("s3"), spk("s4"), plainDevice("plain-1")],
       edges: [wire("e1", "amp-1", "amp-out1", "s1", "s1-in"), wire("e2", "s1", "s1-loop", "s2", "s2-in"), wire("e3", "amp-1", "amp-out3", "s3", "s3-in")] as unknown as typeof useSchematicStore extends never ? never : ReturnType<typeof useSchematicStore.getState>["edges"],
       pages: [],
     });
@@ -480,7 +531,7 @@ describe("amplifier lines & load (Ship 11)", () => {
   it("update_floorplan_line wires, sets mode/tap/name, renames, and validates", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
     const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
-    handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 1, lineNo: "4" }] });
+    handlers.place_floorplan_symbols({ pageId, symbols: [{ deviceId: "plain-1", groupId: g.groupId, xM: 1, yM: 1, lineNo: "4" }] });
     const wired = handlers.update_floorplan_line({ pageId, lineNo: "4", ampDeviceId: "amp-1", ampPort: "Speaker Out 3", name: "Terrasse" }) as LineRow & { name?: string };
     expect(wired).toMatchObject({ lineNo: "4", ampDeviceId: "amp-1", ampPortLabel: "Speaker Out 3", name: "Terrasse", wiredCount: 1 });
     expect(wired.load?.status).toBe("ok");
@@ -509,7 +560,7 @@ describe("amplifier lines & load (Ship 11)", () => {
   it("a channel cannot feed two lines", () => {
     const { pageId } = handlers.create_floorplan({ kind: "loudspeaker" }) as Summary;
     const g = handlers.add_floorplan_group({ pageId, label: "LS", numbering: "line" }) as { groupId: string };
-    handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId: g.groupId, xM: 1, yM: 1, lineNo: "1" }, { groupId: g.groupId, xM: 2, yM: 1, lineNo: "2" }] });
+    handlers.place_floorplan_symbols({ pageId, symbols: [{ deviceId: "plain-1", groupId: g.groupId, xM: 1, yM: 1, lineNo: "1" }, { deviceId: "plain-1", groupId: g.groupId, xM: 2, yM: 1, lineNo: "2" }] });
     handlers.update_floorplan_line({ pageId, lineNo: "1", ampDeviceId: "amp-1", ampPort: "amp-out1" });
     expect(() => handlers.update_floorplan_line({ pageId, lineNo: "2", ampDeviceId: "amp-1", ampPort: "amp-out1" })).toThrow(/already feeds line "1"/);
   });
@@ -708,7 +759,7 @@ describe("list_floorplans reports displays", () => {
     const { defaultDisplayFor } = await import("../projection");
     const { pageId } = handlers.create_floorplan({ label: "Besprechung" }) as Summary;
     const { groupId } = handlers.add_floorplan_group({ pageId, label: "Display", shape: "display" }) as { groupId: string };
-    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, xM: 4, yM: 2 }] }) as { results: { result: { symbolId: string } }[] };
+    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, deviceId: "device-1", xM: 4, yM: 2 }] }) as { results: { result: { symbolId: string } }[] };
     const symbolId = placed.results[0].result.symbolId;
     const symbol = floorplans()[0].symbols.find((s) => s.id === symbolId)!;
     useSchematicStore.getState().addFloorplanProjection(pageId, { ...defaultDisplayFor(symbol, 75), screenBottomM: 1.1 });
@@ -727,7 +778,7 @@ describe("set_floorplan_display / remove_floorplan_display", () => {
   function plan() {
     const { pageId } = handlers.create_floorplan({ label: "Besprechung" }) as Summary;
     const { groupId } = handlers.add_floorplan_group({ pageId, label: "Display", shape: "display" }) as { groupId: string };
-    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, xM: 6, yM: 2 }] }) as { results: { result: { symbolId: string } }[] };
+    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, deviceId: "device-1", xM: 6, yM: 2 }] }) as { results: { result: { symbolId: string } }[] };
     return { pageId, symbolId: placed.results[0].result.symbolId };
   }
   const displays = (pageId: string) =>
@@ -844,7 +895,7 @@ describe("symbol groups in true size", () => {
     const placed = handlers.place_floorplan_symbols({ pageId, symbols: [
       { groupId, xM: 2, yM: 2, deviceId: "amp-1" },
       { groupId, xM: 4, yM: 2, deviceId: "device-1" },
-      { groupId, xM: 6, yM: 2 },
+      { groupId, deviceId: "device-1", xM: 6, yM: 2 },
     ] }) as { results: { result: { symbolId: string } }[] };
     const [, noSize, noDevice] = placed.results.map((r) => r.result.symbolId);
 
