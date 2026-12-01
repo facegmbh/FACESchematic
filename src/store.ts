@@ -1360,7 +1360,22 @@ interface SchematicState {
    *  because the sources live in IndexedDB. Cloud saves keep using exportToJSON: that path
    *  has a 10 MB ceiling one architect's PDF would blow on its own. */
   exportToJSONWithSources: () => Promise<SchematicFile>;
-  importFromJSON: (data: SchematicFile) => void;
+  /** `keep` (versions only, see replaceContent): fields that stay as they are instead of the
+   *  usual reset of a fresh load — the Odoo link, its load sequence, the name. */
+  importFromJSON: (data: SchematicFile, keep?: ContentKeep) => void;
+  /**
+   * Put another state of the same drawing in place — a version from Odoo
+   * (SPEC-zeichnung-versionen.md). Runs the same migrations as opening, but keeps the Odoo link,
+   * the lock (the link never changes, so nothing lets go of it), the name and the load sequence,
+   * and is one step for ⌘Z: undo brings back the content as it was before.
+   */
+  replaceContent: (data: SchematicFile) => void;
+  /**
+   * Called by big actions right before they change the drawing, with what they are about to do
+   * ("Anordnen", "Seite löschen" …). The FACE build hooks a version point in here (see
+   * drawingVersions.ts); elsewhere it does nothing. Never throws, never waits.
+   */
+  beforeBigAction: (action: string) => void;
   importCsvData: (newNodes: SchematicNode[], newEdges: ConnectionEdge[]) => void;
   newSchematic: (templateData?: SchematicFile) => void;
   setSchematicName: (name: string) => void;
@@ -1705,6 +1720,18 @@ if (typeof window !== "undefined") {
 let _reconnectingEdgeId: string | null = null;
 export function setReconnectingEdgeId(id: string | null) {
   _reconnectingEdgeId = id;
+}
+
+/** What replaceContent keeps across the load (see importFromJSON's `keep`). */
+export type ContentKeep = Pick<
+  SchematicState,
+  "odooDrawing" | "cloudSchematicId" | "cloudSavedAt" | "fileHandle" | "loadSeq" | "schematicName"
+>;
+
+/** The FACE build's version point before big actions (drawingVersions.ts); null elsewhere. */
+let bigActionHook: ((action: string) => void) | null = null;
+export function setBigActionHook(hook: ((action: string) => void) | null): void {
+  bigActionHook = hook;
 }
 
 function pushUndo(partial: { nodes: SchematicNode[]; edges: ConnectionEdge[]; autoRoute?: boolean }) {
@@ -9181,7 +9208,32 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     };
   },
 
-  importFromJSON: (rawData) => {
+  replaceContent: (data) => {
+    const s = get();
+    const before: Snapshot = structuredClone({ nodes: s.nodes, edges: s.edges, pages: s.pages, bundles: s.bundles, autoRoute: s.autoRoute });
+    get().importFromJSON(data, {
+      odooDrawing: s.odooDrawing,
+      cloudSchematicId: s.cloudSchematicId,
+      cloudSavedAt: s.cloudSavedAt,
+      fileHandle: s.fileHandle,
+      loadSeq: s.loadSeq,
+      schematicName: s.schematicName,
+    });
+    undoStack.push(before);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+    set({ undoSize: undoStack.length, redoSize: 0 });
+  },
+
+  beforeBigAction: (action) => {
+    try {
+      bigActionHook?.(action);
+    } catch (err) {
+      console.error("beforeBigAction:", err);
+    }
+  },
+
+  importFromJSON: (rawData, keep) => {
     rawData = repairMojibake(rawData) as SchematicFile;
     const data = migrateSchematic(rawData) as SchematicFile;
     let nodes = data.nodes ?? [];
@@ -9299,6 +9351,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       odooDrawing: null,
       fileHandle: null,
       loadSeq: get().loadSeq + 1,
+      // …except another state of the same drawing (replaceContent): one set, so nothing
+      // watching the link ever sees it drop.
+      ...(keep ?? {}),
     });
     // Re-arm autosave for this just-loaded document. If the initial localStorage
     // hydrate failed, `hydrated` is still false; without this an opened / imported

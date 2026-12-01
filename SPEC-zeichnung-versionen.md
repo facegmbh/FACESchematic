@@ -126,6 +126,9 @@ Nutzer: alle mit Zugriff auf das Odoo-Projekt der Zeichnung (Planer, Techniker, 
   ändernden Befehl mit `reason: "claude"`.
 - Wiederherstellen: neue Store-Aktion `replaceContent(file)` — ein Undo-Schritt, behält
   Odoo-Verknüpfung und Sperre, setzt „geändert seit Speichern“.
+  ⌘Z nimmt wie jeder Undo-Schritt Geräte, Leitungen, Seiten und Bündel zurück; Einstellungen
+  der Zeichnung (Schriftfeld, Druck, Farben) bleiben auf dem wiederhergestellten Stand. Den
+  vollständigen Stand davor hält der Punkt „Vor Wiederherstellen“.
 - `src/components/VersionsDialog.tsx` im Stil der Odoo-Dialoge (Rolle dialog, Tastatur),
   Menüpunkt Datei → „Versionen…“ und „Version jetzt anlegen…“, nur im FACE-Build und nur
   mit verknüpfter Odoo-Zeichnung (sonst ausgegraut mit Hinweis).

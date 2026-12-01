@@ -15,6 +15,7 @@
 import { create } from "zustand";
 import { faceApi, FaceApiError } from "./faceBackend";
 import { useSchematicStore } from "./store";
+import { t } from "./i18n";
 import type { SchematicFile } from "./types";
 
 const HEARTBEAT_MS = 30_000;
@@ -322,10 +323,12 @@ async function putDrawing(force: boolean, mayReclaim: boolean): Promise<void> {
   const asked = snapshot();
   const data = store().exportToJSON();
   try {
-    const d = await faceApi<DrawingSummary>(`/face/api/drawings/${ref.drawingId}`, {
+    const d = await faceApi<DrawingSummary & { versionError?: string }>(`/face/api/drawings/${ref.drawingId}`, {
       method: "PUT",
       body: { data, tabId: getTabId(), baseWriteDate: ref.baseWriteDate, force },
     });
+    // Saved — but the point in its history was not made (SPEC-zeichnung-versionen.md).
+    if (d.versionError) store().addToast(t("Saved to Odoo, but no version point was created: {reason}", { reason: d.versionError }), "info");
     if (!unchanged(asked)) return; // saved; the editor has moved on to something else
     store().setOdooDrawing({ ...ref, baseWriteDate: d.writeDate });
     savedFingerprint = fingerprintOf(data);

@@ -366,6 +366,11 @@ export const DE_SYSTEM: Record<string, string> = {
   "Thank you": "Danke",
   "Ticket {ref} is in the helpdesk.": "Ticket {ref} liegt im Kundendienst.",
   "Open in Odoo ↗": "In Odoo öffnen ↗",
+  // ─── Versions of Odoo drawings (SPEC-zeichnung-versionen.md) ────────
+  "Could not create a version point — saving still works.": "Versionspunkt ließ sich nicht anlegen — Speichern geht weiterhin.",
+  "Only the tab editing this drawing can create versions.": "Versionen anlegen kann nur der Tab, der die Zeichnung bearbeitet.",
+  "Only the tab editing this drawing can restore versions.": "Wiederherstellen kann nur der Tab, der die Zeichnung bearbeitet.",
+  "Saved to Odoo, but no version point was created: {reason}": "In Odoo gespeichert, aber ohne Versionspunkt: {reason}",
   "Loading…": "Wird geladen…",
   "Loading failed.": "Laden fehlgeschlagen.",
   "Nothing reported yet.": "Noch nichts gemeldet.",

@@ -2,6 +2,7 @@ import { useEffect, useId } from "react";
 import { create } from "zustand";
 import { FaceApiError, useFaceSession } from "../faceBackend";
 import { LockedError, StaleError, saveOdooDrawing, startOdooPresence, useOdooPresence } from "../faceDrawings";
+import { startDrawingVersions } from "../drawingVersions";
 import { useSchematicStore } from "../store";
 import { t, useT } from "../i18n";
 import FaceLoginDialog from "./FaceLoginDialog";
@@ -144,6 +145,7 @@ export default function OdooDialogs() {
 
   useEffect(() => {
     startOdooPresence();
+    startDrawingVersions();
   }, []);
 
   if (stale) return <StaleDialog stale={stale} onClose={() => useOdooDialogs.setState({ stale: null })} />;

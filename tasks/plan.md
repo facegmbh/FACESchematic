@@ -412,7 +412,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
 - [ ] Backend-Tests grün; lokal gegen Mock-Odoo: speichern → Punkt; 30 Punkte über simulierte Tage →
   ausgedünnt. Kurzbericht an Jean-Luc, wie groß eine Version mit Unterlage ist.
 
-- [ ] Task 77: Client und Store.
+- [x] Task 77 (01.12.): Client und Store.
   - `src/drawingVersions.ts`: Punkt anlegen (Blobs herauslösen, fehlende nachreichen), Drossel
     (2 min für große Aktionen, Claude-Fenster 10 min), Liste, Laden, Benennen, Kopie.
   - Store: `beforeBigAction(action)` — klont den Stand synchron, lädt im Hintergrund hoch, tut nichts
