@@ -431,7 +431,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: je Aktion ein Test, dass der Punkt vor der Änderung entsteht und den alten Inhalt trägt.
   - Prüfen: vitest.
   - Dateien: `store.ts`, `mcpBridge.ts`, die UI-Aufrufer von Anordnen/Leitungen, Test.
-- [ ] Task 79: Versionen-Dialog.
+- [x] Task 79 (01.12.): Versionen-Dialog.
   - `VersionsDialog.tsx`: nach Tagen gruppiert, Uhrzeit, wer, Anlass, Größe; Wiederherstellen (nur mit
     Sperre, vorher Punkt „Vor Wiederherstellen“), Als neue Zeichnung speichern…, Benennen.
   - Datei → „Versionen…“ und „Version jetzt anlegen…“, nur FACE-Build und verknüpfte Odoo-Zeichnung,
