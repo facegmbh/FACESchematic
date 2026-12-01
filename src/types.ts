@@ -1786,9 +1786,10 @@ export const DEFAULT_HEATMAP: FloorplanHeatmap = {
 /** How the loudspeaker level map is drawn on a plan (SPEC-lautsprecher-pegel.md). */
 export interface FloorplanSplMap {
   visible: boolean;
-  /** What the picture shows: the A-weighted level of pink noise, or one octave band. One
-   *  at a time, like the Wi-Fi heatmap's band. */
-  quantity: "A" | 500 | 1000 | 2000 | 4000;
+  /** What the picture shows: the A-weighted level of pink noise, or one octave band — the
+   *  low ones included, which is where a subwoofer shows at all. One at a time, like the
+   *  Wi-Fi heatmap's band. */
+  quantity: "A" | SpeakerBandHz;
   /** Listening plane above the floor, metres: 1.2 seated, 1.7 standing. */
   earHeightM: number;
   /** Fill opacity over the architect's drawing. */

@@ -26,10 +26,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     id: "2026-12-01m",
     items: [
-      { area: "Grundriss", text: "Neu: Simulationsplan für Lautsprecher. Im Grundriss im Reiter „Planung“ auf „Simulationsplan anlegen“ — es entsteht ein eigener Plan, der Gebäude und Lautsprecher aus dem Grundriss übernimmt und jeder Änderung dort folgt. Er zeigt den Direktschall als Pegelkarte, gerechnet aus Richtwirkung, Abgriff und Montagehöhe; der Grundriss selbst bleibt frei davon. Nur Direktschall, kein Nachhall." },
+      { area: "Grundriss", text: "Neu: Simulationsplan für Lautsprecher. Im Grundriss im Reiter „Planung“ auf „Simulationsplan anlegen“ — es entsteht ein eigener Plan, der Gebäude und Lautsprecher aus dem Grundriss übernimmt und jeder Änderung dort folgt. Er zeigt den Direktschall als Pegelkarte, gerechnet aus Richtwirkung, Abgriff und Montagehöhe, breitbandig oder je Oktavband von 63 Hz bis 16 kHz; der Grundriss selbst bleibt frei davon. Nur Direktschall, kein Nachhall." },
       { area: "Grundriss", text: "Im Simulationsplan schaltest du zwischen Draufsicht und Seitenschnitt um. Die Schnittlinie A–B ziehst du in der Draufsicht; im Schnitt stellst du die Montagehöhe durch Ziehen am Lautsprecher und die Neigung durch Ziehen an seiner Achse. Drehen geht mit R. Verschieben kannst du Lautsprecher nur im Grundriss." },
       { area: "Grundriss", text: "Hörflächen im Simulationsplan: Fläche anlegen, auf dem Blatt an Umriss und Ecken zurechtziehen, und du siehst Mittel, leiseste und lauteste Stelle und den Anteil innerhalb ±3 dB. Das PDF druckt Draufsicht und Seitenschnitt als zwei Blätter." },
-      { area: "Gerätebibliothek", text: "Lautsprecher haben im Gerätedialog einen Abschnitt „Akustikdaten“: Tabellen aus dem EASE GLL Viewer importieren oder Empfindlichkeit und Abstrahlwinkel aus dem Datenblatt eintragen. Gemessene Daten bringt bisher nur die Audac VIRO5 mit; weitere Modelle folgen." },
+      { area: "Gerätebibliothek", text: "Lautsprecher haben im Gerätedialog einen Abschnitt „Akustikdaten“: Tabellen aus dem EASE GLL Viewer importieren oder Empfindlichkeit und Abstrahlwinkel aus dem Datenblatt eintragen. Gemessene Daten aus den Hersteller-GLLs bringen 83 Audac-, 16 Bose- und 9 Voice-Acoustic-Modelle schon mit, Subwoofer eingeschlossen; für sie muss nichts importiert werden." },
     ],
   },
   {

@@ -15,7 +15,7 @@ import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type Ac
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
 import { getTemplateById } from "../templateApi";
-import { DEFAULT_SPL_MAP, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
+import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
 import { FIELD, NumberField, ROW } from "./ProjectionViewingRows";
 
@@ -26,7 +26,7 @@ interface Props {
   selectedSymbols: readonly FloorplanSymbol[];
 }
 
-const QUANTITIES: FloorplanSplMap["quantity"][] = ["A", 500, 1000, 2000, 4000];
+const QUANTITIES: FloorplanSplMap["quantity"][] = ["A", ...SPEAKER_BANDS_HZ];
 const LABEL = "shrink-0 w-[5.25rem] leading-tight";
 
 /**

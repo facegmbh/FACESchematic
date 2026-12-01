@@ -1,0 +1,160 @@
+{
+ "ATEO2-V10": [
+  "ATEO2",
+  "ATEO2D"
+ ],
+ "ATEO4": null,
+ "ATEO6": [
+  "ATEO6DM",
+  "ATEO6M"
+ ],
+ "AUDAC - CHA530": "CHA530",
+ "AUDAC - CHA660": "CHA660",
+ "AUDAC-ALTI4-Focus-Address": [
+  "ALTI4",
+  "ALTI4M"
+ ],
+ "AUDAC-ALTI6-Focus-Address": [
+  "ALTI6",
+  "ALTI6M"
+ ],
+ "AUDAC-ARCHI10-Focus": "ARCHI10",
+ "AUDAC-ARCHI10X-Focus": "ARCHI10X",
+ "AUDAC-ARCHI210-Focus": "ARCHI210",
+ "AUDAC-ASP20": "ASP20",
+ "AUDAC-ATEO2-Focus-Address": null,
+ "AUDAC-ATEO4-Focus-Address": null,
+ "AUDAC-ATEO4-MKII-V10": [
+  "ATEO4DM",
+  "ATEO4M"
+ ],
+ "AUDAC-ATEO6-Focus-Address": null,
+ "AUDAC-BASO18-Focus": null,
+ "AUDAC-BASO18": "BASO18",
+ "AUDAC-BASSO112-Focus": [
+  "BASSO112",
+  "BASSO112/OB"
+ ],
+ "AUDAC-BASSO115-Focus": [
+  "BASSO115",
+  "BASSO115/OB"
+ ],
+ "AUDAC-BASSO118-Focus": [
+  "BASSO118",
+  "BASSO118/OB"
+ ],
+ "AUDAC-CALI424I-Focus": "CALI424",
+ "AUDAC-CALI660I-Focus": "CALI660",
+ "AUDAC-CELO2-Focus-Address": null,
+ "AUDAC-CELO2": null,
+ "AUDAC-CELO5-Focus-Address": null,
+ "AUDAC-CELO5": "CELO5",
+ "AUDAC-CELO6-Focus-Address": null,
+ "AUDAC-CELO6": "CELO6",
+ "AUDAC-CELO8-Focus-Address": null,
+ "AUDAC-CELO8": "CELO8",
+ "AUDAC-CENA3-Focus-Address": null,
+ "AUDAC-CENA306": "CENA306",
+ "AUDAC-CENA5-Focus-Address": null,
+ "AUDAC-CENA506": [
+  "CENA506",
+  "CENA510D"
+ ],
+ "AUDAC-CENA7-Focus-Address": null,
+ "AUDAC-CENA706": [
+  "CENA706",
+  "CENA710D"
+ ],
+ "AUDAC-CENA8-Focus-Address": null,
+ "AUDAC-CENA812": [
+  "CENA812",
+  "CENA820D"
+ ],
+ "AUDAC-CHA530-Focus": null,
+ "AUDAC-CHA660-Focus": null,
+ "AUDAC-CIRA5-Focus-Address": null,
+ "AUDAC-CIRA506": [
+  "CIRA506",
+  "CIRA524",
+  "CIRA530D"
+ ],
+ "AUDAC-CIRA7-Focus-Address": null,
+ "AUDAC-CIRA724": [
+  "CIRA724",
+  "CIRA730D"
+ ],
+ "AUDAC-CIRA8-Focus-Address": null,
+ "AUDAC-CIRA824": [
+  "CIRA824",
+  "CIRA840D"
+ ],
+ "AUDAC-KYRA12-Focus": [
+  "KYRA12",
+  "KYRA12/O"
+ ],
+ "AUDAC-KYRA24-Focus": "KYRA24",
+ "AUDAC-KYRA6-Focus": "KYRA6",
+ "AUDAC-LINO10-Focus": "LINO10",
+ "AUDAC-LINO4-Focus": "LINO4",
+ "AUDAC-MERO2": null,
+ "AUDAC-MERO5": null,
+ "AUDAC-MERO6": null,
+ "AUDAC-NELO706-Focus": "NELO706",
+ "AUDAC-NOBA8-Focus": "NOBA8",
+ "AUDAC-VEXO106-Focus": "VEXO106",
+ "AUDAC-VEXO108-Focus": "VEXO108",
+ "AUDAC-VEXO110-Focus": "VEXO110",
+ "AUDAC-VEXO112-Focus": "VEXO112",
+ "AUDAC-VEXO115-Focus": "VEXO115",
+ "AUDAC-VEXO206-Focus": "VEXO206",
+ "AUDAC-VEXO208-Focus": null,
+ "AUDAC-VIRO-C1601-Focus": "VIRO-C1601",
+ "AUDAC-VIRO-C201-Focus": "VIRO-C201",
+ "AUDAC-VIRO-C801-Focus": "VIRO-C801",
+ "AUDAC-WX302-Focus-Address": "WX302MK2/O",
+ "AUDAC-WX302": "WX302MK2",
+ "AUDAC-WX502-Focus": [
+  "WX502MK2",
+  "WX502MK2/O"
+ ],
+ "AUDAC-WX802-Focus-Address": [
+  "WX802MK2",
+  "WX802MK2/O"
+ ],
+ "AUDAC-XENO6-Focus-Address": null,
+ "AUDAC-XENO6": "XENO6",
+ "AUDAC-XENO8-Focus-Address": null,
+ "AUDAC-XENO8": "XENO8",
+ "Audac-VEXO208": [
+  "VEXO208",
+  "VEXO208I"
+ ],
+ "CELO2-V10": [
+  "CELO2",
+  "CELO2D"
+ ],
+ "CELO6": null,
+ "Celo5": null,
+ "Celo8": null,
+ "FX3-15-V10": "FX3.15",
+ "HS121": "HS121",
+ "HS208-MK2-V11": "HS208MK2",
+ "HS212-MK2-V11": [
+  "HS212MK2",
+  "HS212TMK2"
+ ],
+ "MERO2-V10": [
+  "MERO2",
+  "MERO2D"
+ ],
+ "MERO5-V10": "MERO5",
+ "MERO6-V10": "MERO6",
+ "VEXO8": "VEXO8",
+ "VIRO5-V10": [
+  "VIRO5",
+  "VIRO5D"
+ ],
+ "WX302": null,
+ "XENO6": null,
+ "XENO8": null
+}

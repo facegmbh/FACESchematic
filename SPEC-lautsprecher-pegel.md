@@ -311,6 +311,9 @@ sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
 5. **Export-Rechner** bleibt FACE-CPC-240225.
 6. **Hersteller:** Audac, Bose Professional und Voice-Acoustic.
 7. Claude über den Connector: nicht Teil dieses Moduls.
+8. **Subwoofer gehören dazu** (Jean-Luc, 01.12.: „Warum Subwoofer nicht“). Ihre Daten gehen in
+   die Herstellerdateien, und die Karte lässt sich je Oktavband ab 63 Hz anzeigen. Mehrere
+   Subs summieren energetisch; ein Bass-Array mit Phasenlage rechnet die Karte nicht.
 
 ## Open Questions
 

@@ -201,14 +201,14 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterium 11, erster Teil (fünf Audac-GLLs hintereinander, keine offenen Dialoge).
   - Prüfen: Lauf auf dem Rechner, Protokoll, Stichprobe von Hand im Viewer.
   - Dateien: `tools/gll-export/*.ps1`, `tools/gll-export/README.md`.
-- [ ] Task 11: Audac — GLLs holen, exportieren, `audac.json` erzeugen
+- [x] Task 11: Audac — GLLs holen, exportieren, `audac.json` erzeugen
   - GLL-Dateien von audac.eu je Modell der Bibliothek; `tools/gll-export/build-acoustics.mjs`
     liest die Tabellen mit `gllViewerImport` und schreibt die JSON-Datei; Bericht je Modell.
   - Akzeptanz: Bericht nennt für jedes Audac-Modell in `audac-speakers.ts` den Stand; ein
     Test prüft, dass jeder Eintrag der JSON-Datei zu einem Modell der Bibliothek passt.
   - Prüfen: vitest, Bericht durchsehen.
   - Dateien: `build-acoustics.mjs`, `src/devices/acoustics/audac.json`, Test.
-- [ ] Task 12: Bose Professional und Voice-Acoustic
+- [x] Task 12: Bose Professional und Voice-Acoustic
   - GLLs von den Herstellerseiten, Zuordnung zu den 46 und 35 Einträgen in
     `face-library.json`; bei GLLs mit mehreren Konfigurationen (Arrays) die einzelne Box in
     der Grundkonfiguration; Subwoofer und reine Array-Elemente ohne sinnvolle Einzeldaten
