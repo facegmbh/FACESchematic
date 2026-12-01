@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
-import { useSchematicStore, loadSpecLookup } from "../store";
+import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "../store";
 import { resolveDeviceLabel } from "../displayName";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines } from "../speakerLines";
 import {
@@ -95,11 +95,14 @@ import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
+import FloorplanSplLayer from "./FloorplanSplLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
 import { DEFAULT_HEATMAP, DEFAULT_TRUSS_TYPE, DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM } from "../types";
 import { collectAccessPoints } from "../wifiCoverage";
+import { collectSpeakers } from "../speakerPlacement";
+import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
 import type { WallCandidateSet } from "../pdfWalls";
 import { getTemplateById } from "../templateApi";
 import type { FloorplanTool } from "./FloorplanPage";
@@ -569,6 +572,35 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       return templateId ? getTemplateById(templateId, customTemplates)?.wifi : undefined;
     });
   }, [heatmapCfg.visible, heatmapCfg.band, page, deviceDataMap, customTemplates]);
+
+  // The loudspeakers of the level map. Only worked out while the map is on: the makers'
+  // data files are fetched on demand, and a plan without a map never asks for them.
+  const splVisible = Boolean(page.splMap?.visible) && !page.hidePlanning;
+  const [acousticsLoaded, setAcousticsLoaded] = useState(0);
+  useEffect(() => {
+    if (!splVisible) return;
+    const wanted = new Set<AcousticsBrand>();
+    for (const symbol of page.symbols) {
+      const data = symbol.deviceNodeId ? deviceDataMap.get(symbol.deviceNodeId) : undefined;
+      if (!data) continue;
+      const template = data.templateId ? getTemplateById(data.templateId, customTemplates) : undefined;
+      const brand = acousticsBrandOf(template?.manufacturer ?? data.manufacturer);
+      if (brand && !speakerAcousticsLoaded(brand)) wanted.add(brand);
+    }
+    if (wanted.size === 0) return;
+    let live = true;
+    // A file that fails to load leaves its loudspeakers reported as "without data";
+    // there is nothing else to do about it here.
+    void loadSpeakerAcoustics(wanted).then(() => { if (live) setAcousticsLoaded((n) => n + 1); }, () => undefined);
+    return () => { live = false; };
+  }, [splVisible, page.symbols, deviceDataMap, customTemplates]);
+  const splSpeakers = useMemo(() => {
+    if (!splVisible) return [];
+    // The lookup reads the data files' cache, which React cannot see: the counter is what
+    // brings the loudspeakers back in once a file has arrived.
+    void acousticsLoaded;
+    return collectSpeakers(page, speakerDeviceLookup({ customTemplates, nodes })).speakers;
+  }, [splVisible, page, customTemplates, nodes, acousticsLoaded]);
 
   const snapVec = useCallback((p: Vec2, free: boolean): Vec2 => ({ x: snap(p.x, free), y: snap(p.y, free) }), []);
 
@@ -1366,6 +1398,15 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             mmToPx={mmToPx}
             aps={accessPoints}
             materialOverrides={wallMaterials}
+          />
+
+          {/* The loudspeaker level map: direct sound on the listening plane. The ground of a
+              loudspeaker plan, as the Wi-Fi heatmap is of a coverage plan. */}
+          <FloorplanSplLayer
+            page={page}
+            mmToPx={mmToPx}
+            speakers={splSpeakers}
+            coarse={dragging?.kind === "symbols"}
           />
 
           {/* Beams and trusses: what is built or hung, at its real width. */}

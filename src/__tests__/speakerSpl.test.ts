@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
   A_WEIGHTING_DB,
+  SPL_STEPS,
   areaStats,
+  splColor,
+  splScaleRows,
+  splTopDb,
   computeSplGrid,
   datasheetAcoustics,
   directivityDb,
@@ -467,5 +471,46 @@ describe("areaStats", () => {
       samples: 4, silentFraction: 1, minDb: -Infinity, maxDb: -Infinity, meanDb: -Infinity,
       spreadDb: 0, within3DbFraction: 0,
     });
+  });
+});
+
+describe("the colour scale of the map", () => {
+  const gridOf = (values: number[]) => ({
+    cols: values.length, rows: 1, pitchMm: 10, originMm: { x: 0, y: 0 }, db: Float32Array.from(values),
+  });
+
+  it("starts at the map's loudest level, rounded up to a full 3 dB", () => {
+    expect(splTopDb(gridOf([70, 91.2, 88]))).toBe(93);
+    expect(splTopDb(gridOf([90, 60]))).toBe(90);
+    expect(splTopDb(gridOf([-Infinity, 84.1]))).toBe(87);
+  });
+
+  it("has no scale for a map nothing reaches", () => {
+    expect(splTopDb(gridOf([-Infinity, -Infinity]))).toBeNull();
+    expect(splTopDb(gridOf([]))).toBeNull();
+  });
+
+  it("colours in 3 dB steps below the top, coarser where it is quiet, and ends 24 dB down", () => {
+    const top = 93;
+    expect(splColor(93, top)).toBe(SPL_STEPS[0].color);
+    expect(splColor(90.1, top)).toBe(SPL_STEPS[0].color);
+    expect(splColor(90, top)).toBe(SPL_STEPS[0].color); // the step's lower edge belongs to it
+    expect(splColor(89.9, top)).toBe(SPL_STEPS[1].color);
+    expect(splColor(84.5, top)).toBe(SPL_STEPS[2].color);
+    expect(splColor(81.5, top)).toBe(SPL_STEPS[3].color);
+    expect(splColor(69, top)).toBe(SPL_STEPS[SPL_STEPS.length - 1].color);
+    // 24 dB down the scale ends: further out the sheet stays blank.
+    expect(splColor(68.9, top)).toBeNull();
+    expect(splColor(40, top)).toBeNull();
+    // Steps are distinct colours, loudest first.
+    expect(new Set(SPL_STEPS.map((s) => s.color)).size).toBe(SPL_STEPS.length);
+    expect(SPL_STEPS.map((s) => s.downToDb)).toEqual([3, 6, 9, 12, 18, 24]);
+  });
+
+  it("names its steps in absolute levels for the colour key", () => {
+    expect(splScaleRows(93).map((r) => r.label)).toEqual([
+      "90 … 93 dB", "87 … 90 dB", "84 … 87 dB", "81 … 84 dB", "75 … 81 dB", "69 … 75 dB",
+    ]);
+    expect(splScaleRows(93)[0].color).toBe(SPL_STEPS[0].color);
   });
 });

@@ -447,6 +447,55 @@ export function computeSplGrid(
   return { cols, rows, pitchMm: pitch, originMm: origin, db };
 }
 
+/**
+ * The colours of the level map, loudest first: `downToDb` is how far below the scale's top
+ * a step reaches.
+ *
+ * The scale hangs from the map's own loudest level rather than from fixed levels: what a
+ * planner reads off the map is how far the level falls away from the loudspeakers, and a
+ * fixed scale wide enough for a 15 W ceiling speaker and a 500 W box alike would give
+ * either of them two colours. The colour key prints the absolute levels.
+ *
+ * Red for loud through to blue for quiet is the convention of every sound-system tool;
+ * unlike the Wi-Fi key, no colour here means "bad".
+ *
+ * The scale ends 24 dB down. Direct sound never quite stops, so without an end the last
+ * colour would flood the whole sheet; what is that far below the loudspeakers' own level
+ * is not being served by them and is left blank.
+ */
+export const SPL_STEPS: { downToDb: number; color: string }[] = [
+  { downToDb: 3, color: "#b91c1c" },
+  { downToDb: 6, color: "#ea580c" },
+  { downToDb: 9, color: "#eab308" },
+  { downToDb: 12, color: "#65a30d" },
+  { downToDb: 18, color: "#0891b2" },
+  { downToDb: 24, color: "#1d4ed8" },
+];
+
+/** Where the colour scale starts: the map's loudest level, rounded up to a full 3 dB so
+ *  the scale does not creep with every millimetre a loudspeaker is moved. Null when
+ *  nothing reaches the map. */
+export function splTopDb(grid: Pick<SplGrid, "db">): number | null {
+  let max = -Infinity;
+  for (let i = 0; i < grid.db.length; i++) if (grid.db[i] > max) max = grid.db[i];
+  return max > -Infinity ? Math.ceil(max / 3 - 1e-9) * 3 : null;
+}
+
+/** The colour of a level on a scale that starts at `topDb`; null below the scale's end. */
+export function splColor(db: number, topDb: number): string | null {
+  const below = topDb - db;
+  for (const step of SPL_STEPS) if (below <= step.downToDb) return step.color;
+  return null;
+}
+
+/** The colour key for a scale that starts at `topDb`: one row per step, in absolute levels. */
+export function splScaleRows(topDb: number): { color: string; label: string }[] {
+  return SPL_STEPS.map((step, i) => {
+    const upper = topDb - (i === 0 ? 0 : SPL_STEPS[i - 1].downToDb);
+    return { color: step.color, label: `${topDb - step.downToDb} … ${upper} dB` };
+  });
+}
+
 /** The figures of a listening area. */
 export interface SplAreaStats {
   /** Samples of the map that lie inside the area. */

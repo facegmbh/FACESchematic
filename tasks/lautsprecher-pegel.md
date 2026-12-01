@@ -71,13 +71,18 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     `src/speakerPlacement.ts`. `build-acoustics.ts` ist aus Task 11 vorgezogen. Hörflächen
     haben den Typ, ihre Store-Aktionen kommen mit Task 8. Über den Connector lässt sich ein
     Richtdiagramm nicht eintippen, es bleibt aber bei Änderungen an der Vorlage erhalten.
-- [ ] Task 5: `FloorplanSplLayer.tsx` — Pegelkarte
+- [x] Task 5: `FloorplanSplLayer.tsx` — Pegelkarte
   - Canvas nach dem Muster `FloorplanHeatmapLayer.tsx`, 3-dB-Stufen, eigene Ebene mit Auge
     in der rechten Leiste, `hidePlanning` blendet aus, gröberes Raster während des Ziehens.
   - Akzeptanz: VIRO5 auf einem Lautsprecherplan zeigt die Karte; Auge und Ausführungsplan
     nehmen sie weg.
   - Prüfen: Komponententest, Sichtprüfung im Dev-Server (Port 5180 nach HMR neu starten).
   - Dateien: `FloorplanSplLayer.tsx`, Einbindung in die Grundriss-Ansicht, Ebenenleiste, Test.
+  - Ergebnis: Keine eigene Zeile in der Ebenenleiste. Ebenen sind die Symbolgruppen; das
+    Auge einer Lautsprecher-Ebene nimmt deren Lautsprecher aus der Karte, der Schalter der
+    Karte selbst kommt mit Task 6. Die Farbskala hängt am lautesten Pegel der Karte (auf
+    3 dB gerundet) und endet 24 dB darunter, sonst füllt die letzte Farbe das ganze Blatt.
+    Geprüft im Browser mit vier VIRO5 und einer Wand, ohne Komponententest (Canvas).
 - [ ] Task 6: Reiter „Planung“ — Aufstellung und Karteneinstellungen
   - Je Lautsprecher: Montagehöhe, Neigung, Abstrahlrichtung; je Plan: Karte an/aus, Größe
     (Breitband A, 500 Hz, 1, 2, 4 kHz), Hörebene, Deckkraft, Raster. Deutsche Texte über `t()`.
