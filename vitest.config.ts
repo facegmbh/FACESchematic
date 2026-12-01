@@ -3,5 +3,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/__tests__/**/*.test.ts'],
+    setupFiles: ['src/test-setup/freshTab.ts'],
   },
 });

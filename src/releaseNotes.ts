@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01h",
+    items: [
+      { area: "Allgemein", text: "Behoben: Waren zwei Zeichnungen in zwei Tabs offen, kam ein Tab nach einem Update oder Neuladen mit der Zeichnung des anderen Tabs zurück. Jeder Tab behält jetzt seine eigene Zeichnung." },
+    ],
+  },
+  {
     id: "2026-12-01g",
     items: [
       { area: "Odoo", text: "Versionen: Jede Zeichnung in Odoo hebt frühere Stände auf — bei jedem Speichern, vor großen Änderungen wie Seite löschen oder Planunterlage ersetzen, und bevor Claude etwas ändert. Unter Datei → Versionen… stellst du einen alten Stand wieder her (⌘Z nimmt das zurück), benennst ihn oder speicherst ihn als neue Zeichnung." },

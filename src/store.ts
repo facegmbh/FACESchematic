@@ -191,6 +191,21 @@ function resolveEdgeStroke(data: ConnectionData | undefined): string {
 }
 
 const STORAGE_KEY = "easyschematic-autosave";
+/** This tab's own copy of the autosave, in sessionStorage. localStorage is one key for every
+ *  tab, so the tab that saved last owned it and a reload of another tab — the silent reload
+ *  after an update — came back with that tab's drawing, Odoo link included (reported
+ *  01.12.2026: Arnolds Hof became Thoss). sessionStorage survives a reload of the same tab
+ *  and belongs to no other; a new tab still starts from the shared, last saved state. */
+const TAB_STORAGE_KEY = "easyschematic-autosave-tab";
+
+/** This tab's sessionStorage, or null where there is none (tests, locked-down browsers). */
+function tabStorage(): Storage | null {
+  try {
+    return typeof sessionStorage !== "undefined" && sessionStorage ? sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
 const TEMPLATES_KEY = "easyschematic-custom-templates";
 const TEMPLATE_META_KEY = "easyschematic-custom-template-meta";
 /** Which own devices come from the central library in Odoo, at which version (SPEC-odoo-device-library). */
@@ -8895,16 +8910,28 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       blob.cloudSavedAt = state.cloudSavedAt ?? undefined;
     }
     if (state.odooDrawing) blob.odooDrawing = state.odooDrawing;
+    const json = JSON.stringify(blob);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(blob));
+      localStorage.setItem(STORAGE_KEY, json);
     } catch {
       // Storage full or unavailable — silently fail
+    }
+    const tab = tabStorage();
+    try {
+      tab?.setItem(TAB_STORAGE_KEY, json);
+    } catch {
+      // Too large for sessionStorage: drop the tab's copy rather than keep an older one,
+      // which a reload would otherwise prefer over the newer shared state.
+      try { tab?.removeItem(TAB_STORAGE_KEY); } catch { /* unavailable */ }
     }
   },
 
   loadFromLocalStorage: () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      // This tab's own state first (a reload), else what any tab saved last (a new tab).
+      let own: string | null = null;
+      try { own = tabStorage()?.getItem(TAB_STORAGE_KEY) ?? null; } catch { own = null; }
+      const raw = own ?? localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         // Load default demo schematic for first-time visitors
         // Dynamically import to avoid bundling in the critical path
