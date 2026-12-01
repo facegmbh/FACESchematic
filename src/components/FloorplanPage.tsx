@@ -3,6 +3,7 @@ import { useSchematicStore, speakerDeviceLookup } from "../store";
 import { resolveSimulationPage, simulationSource } from "../simulationPlan";
 import SimulationToolbar from "./SimulationToolbar";
 import SimulationSectionView from "./SimulationSectionView";
+import SimulationOptionsPanel from "./SimulationOptionsPanel";
 import FloorplanToolbar from "./FloorplanToolbar";
 import FloorplanSidebar from "./FloorplanSidebar";
 import FloorplanOptionsPanel from "./FloorplanOptionsPanel";
@@ -88,7 +89,9 @@ export default function FloorplanPage() {
           onWallCandidatesChange={setWallCandidates}
           coverageFocus={focusIds}
         />}
-        <FloorplanOptionsPanel
+        {isSimulation ? (
+          <SimulationOptionsPanel page={fp} selectedSymbols={selection.kind === "symbols" ? fp.symbols.filter((s) => selection.ids.includes(s.id)) : []} />
+        ) : <FloorplanOptionsPanel
           page={fp}
           activeLine={activeLine}
           onActiveLineChange={setActiveLine}
@@ -96,7 +99,7 @@ export default function FloorplanPage() {
           onActiveGroupChange={setActiveGroupId}
           selection={selection}
           onSelectionChange={setSelection}
-        />
+        />}
       </div>
     </div>
   );

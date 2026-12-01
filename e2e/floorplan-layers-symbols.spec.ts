@@ -23,6 +23,7 @@ test("floorplan: right-click a symbol to turn it, regroup it and switch its laye
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });
@@ -87,6 +88,7 @@ test("floorplan: a cover can be turned and faded, on the sheet and in the export
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });
@@ -137,6 +139,7 @@ test("floorplan: right-click a cover to turn, fade and lock it", async ({ page }
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });
@@ -200,6 +203,7 @@ test("floorplan: the symbol menu closes again, and duplicates a symbol", async (
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });
@@ -260,6 +264,7 @@ test("floorplan: a symbol group can be renamed where its name is", async ({ page
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.getByTitle("Add a symbol group").click();
 
@@ -295,6 +300,7 @@ test("floorplan: a fresh group's placeholder name is replaced, not typed onto", 
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.getByTitle("Add a symbol group").click();
 

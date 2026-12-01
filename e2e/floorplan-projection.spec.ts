@@ -22,6 +22,7 @@ test("floorplan: slide a projector through its throw range", async ({ page }) =>
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });
@@ -193,6 +194,7 @@ test("floorplan: an audience area is checked against the viewing distances", asy
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', planPath);
   await expect(page.locator('img[alt="plan.png"]')).toBeVisible({ timeout: 30_000 });

@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01n",
+    items: [
+      { area: "Seiten", text: "Neue Seiten legst du jetzt über ein einziges „+ Hinzufügen“ in der Reiterleiste an. Es zeigt eine Liste mit Namen — Rack-Ansicht, Grundriss, Simulationsplan, Verteiler, Druckbogen, Patchfeld — statt der einzelnen Symbol-Knöpfe." },
+      { area: "Grundriss", text: "Der Simulationsplan hat eine eigene rechte Leiste mit nur dem, was dort einstellbar ist: Pegelkarte, Hörflächen, Seitenschnitt, Richtung und Montage der Lautsprecher. Anlegen kannst du ihn auch über „+ Hinzufügen“, wenn der Grundriss offen ist." },
+    ],
+  },
+  {
     id: "2026-12-01m",
     items: [
       { area: "Grundriss", text: "Neu: Simulationsplan für Lautsprecher. Im Grundriss im Reiter „Planung“ auf „Simulationsplan anlegen“ — es entsteht ein eigener Plan, der Gebäude und Lautsprecher aus dem Grundriss übernimmt und jeder Änderung dort folgt. Er zeigt den Direktschall als Pegelkarte, gerechnet aus Richtwirkung, Abgriff und Montagehöhe, breitbandig oder je Oktavband von 63 Hz bis 16 kHz; der Grundriss selbst bleibt frei davon. Nur Direktschall, kein Nachhall." },

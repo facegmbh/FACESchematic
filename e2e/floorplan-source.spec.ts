@@ -22,6 +22,7 @@ test("floorplan: the source PDF survives a reload, so the plan can be redrawn", 
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', PDF);
 
@@ -58,6 +59,7 @@ test("floorplan: a saved project file carries the plan's PDF to another machine"
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', PDF);
   await expect(page.locator('img[alt="fixtures-twopage.pdf"]')).toBeVisible({ timeout: 30_000 });

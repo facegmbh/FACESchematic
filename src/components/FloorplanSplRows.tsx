@@ -157,7 +157,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
 
   return (
-    <details className="border-t border-[var(--color-border)]" open={cfg.visible} data-testid="spl-section">
+    <details className="border-t border-[var(--color-border)]" open data-testid="spl-section">
       <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
         {t("Loudspeaker level map")}
       </summary>

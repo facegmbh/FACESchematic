@@ -18,6 +18,7 @@ test("floorplan: walls come out of the PDF's own layer, thickness included", asy
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', PLAN);
   // An A1 sheet at 150 dpi takes a moment to rasterise.

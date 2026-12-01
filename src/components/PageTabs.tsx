@@ -27,6 +27,7 @@ export default function PageTabs() {
   const renameFloorplanPage = useSchematicStore((s) => s.renameFloorplanPage);
   const duplicateFloorplanPage = useSchematicStore((s) => s.duplicateFloorplanPage);
   const addVerteilerPage = useSchematicStore((s) => s.addVerteilerPage);
+  const addSimulationPage = useSchematicStore((s) => s.addSimulationPage);
   const removeVerteilerPage = useSchematicStore((s) => s.removeVerteilerPage);
   const renameVerteilerPage = useSchematicStore((s) => s.renameVerteilerPage);
   const duplicateVerteilerPage = useSchematicStore((s) => s.duplicateVerteilerPage);
@@ -36,14 +37,15 @@ export default function PageTabs() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const t = useT();
 
   // One menu at a time, shared with the canvas menus; a press outside it or Escape
   // closes it (#411).
-  const closeMenu = useCallback(() => setContextMenu(null), []);
-  useContextMenuDismiss(!!contextMenu, closeMenu);
+  const closeMenu = useCallback(() => { setContextMenu(null); setAddMenu(null); }, []);
+  useContextMenuDismiss(!!contextMenu || !!addMenu, closeMenu);
 
   const startRename = useCallback((pageId: string, currentLabel: string) => {
     setContextMenu(null);
@@ -90,13 +92,71 @@ export default function PageTabs() {
     else duplicateRackPage(menuPage.id);
   };
 
+  // The floorplan a new Simulationsplan would belong to: the one in front, the one the
+  // simulation in front belongs to, or — from anywhere else — the only one there is.
+  const floorplans = pages.filter((p) => p.type === "floorplan" && !p.simulationOf);
+  const front = pages.find((p) => p.id === activePage);
+  const simulationTarget =
+    front?.type === "floorplan"
+      ? (front.simulationOf ? floorplans.find((p) => p.id === front.simulationOf) : front)
+      : floorplans.length === 1 ? floorplans[0] : undefined;
+
+  /** Everything the "+" offers, with a name and a line saying what it is. The titles are
+   *  the ones the single buttons carried, so tests and habits find them again. */
+  const addItems: { id: string; icon: string; label: string; hint: string; title: string; disabled?: boolean; run: () => void }[] = [
+    {
+      id: "rack", icon: "▤", label: t("Rack elevation"), hint: t("Racks with their devices, front and rear"),
+      title: t("Add rack elevation page"),
+      run: () => addRackPage(t("Rack Page {n}", { n: pages.filter((p) => p.type === "rack-elevation").length + 1 })),
+    },
+    {
+      id: "floorplan", icon: "🗺", label: t("Floorplan"), hint: t("An architect's drawing with device symbols"),
+      title: t("Add floorplan page — an architect's drawing with device symbols"),
+      run: () => addFloorplanPage(),
+    },
+    {
+      id: "simulation", icon: "🔊", label: t("Simulationsplan"),
+      hint: simulationTarget
+        ? t("Loudspeaker level map for “{name}”, top view and side section", { name: simulationTarget.label })
+        : t("Loudspeaker level map — open the floorplan it is for first"),
+      title: simulationTarget
+        ? t("Add a Simulationsplan for “{name}” — the loudspeaker level map, top view and side section", { name: simulationTarget.label })
+        : t("Add a Simulationsplan — open the floorplan it is for first"),
+      disabled: !simulationTarget,
+      run: () => { if (simulationTarget) addSimulationPage(simulationTarget.id); },
+    },
+    {
+      id: "verteiler", icon: "⚡", label: t("Distribution board"), hint: t("The circuit diagram of a sub-distribution"),
+      title: t("Add distribution board — the circuit diagram of a sub-distribution"),
+      run: () => addVerteilerPage(),
+    },
+    {
+      id: "print", icon: "📄", label: t("Print sheet"), hint: t("A sheet laid out for printing"),
+      title: t("Add print sheet"),
+      run: () => addPrintSheetPage(),
+    },
+    ...(pages.some((p) => p.type === "patch-panel") ? [] : [{
+      id: "patch", icon: "🔌", label: t("Patch bay"), hint: t("The patch bay of the project — there is one"),
+      title: t("Add patch bay page"),
+      run: () => addPatchPanelPage(),
+    }]),
+  ];
+
   const handleDelete = () => {
     if (!menuPage) return;
     setContextMenu(null);
     if (menuPage.type === "print-sheet") {
       if (confirm(t('Delete print sheet "{name}"?', { name: menuPage.label }))) removePrintSheetPage(menuPage.id);
+    } else if (menuPage.type === "floorplan" && menuPage.simulationOf) {
+      if (confirm(t('Delete Simulationsplan "{name}"? Its map settings and listening areas are removed; the floorplan and its loudspeakers stay.', { name: menuPage.label }))) {
+        removeFloorplanPage(menuPage.id);
+      }
     } else if (menuPage.type === "floorplan") {
-      if (confirm(t('Delete floorplan "{name}"? The underlay and every symbol on it are removed; devices stay on the schematic.', { name: menuPage.label }))) {
+      const sims = pages.filter((p) => p.type === "floorplan" && p.simulationOf === menuPage.id).length;
+      const question = sims > 0
+        ? t('Delete floorplan "{name}" and its {n} Simulationsplan(s)? The underlay and every symbol on it are removed; devices stay on the schematic.', { name: menuPage.label, n: sims })
+        : t('Delete floorplan "{name}"? The underlay and every symbol on it are removed; devices stay on the schematic.', { name: menuPage.label });
+      if (confirm(question)) {
         removeFloorplanPage(menuPage.id);
       }
     } else if (menuPage.type === "verteiler") {
@@ -189,57 +249,54 @@ export default function PageTabs() {
           );
         })}
 
-        {/* Add rack page */}
+        {/* One "+" for everything that can be added: a row of icon buttons asked the
+            user to know what 📄, 🗺, 🔊, ⚡ and 🔌 each stand for. */}
         <button
-          className="px-2 py-1 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200 rounded"
-          onClick={() =>
-            addRackPage(
-              t("Rack Page {n}", { n: pages.filter((p) => p.type === "rack-elevation").length + 1 }),
-            )
-          }
-          title={t("Add rack elevation page")}
+          className={`px-2.5 py-1 font-semibold rounded ${addMenu ? "bg-emerald-100 text-emerald-800" : "text-emerald-600 hover:text-emerald-800 hover:bg-emerald-100"}`}
+          data-testid="add-page"
+          aria-haspopup="menu"
+          aria-expanded={Boolean(addMenu)}
+          title={t("Add a page")}
+          onClick={(e) => {
+            if (addMenu) { setAddMenu(null); return; }
+            const box = e.currentTarget.getBoundingClientRect();
+            setContextMenu(null);
+            setAddMenu({ x: box.left, y: box.bottom + 2 });
+          }}
         >
-          +
+          + {t("Add")}
         </button>
-
-        {/* Add print sheet */}
-        <button
-          className="px-2 py-1 text-violet-400 hover:text-violet-700 hover:bg-violet-100 rounded"
-          onClick={() => addPrintSheetPage()}
-          title={t("Add print sheet")}
-        >
-          📄+
-        </button>
-
-        {/* Add floorplan page */}
-        <button
-          className="px-2 py-1 text-emerald-500 hover:text-emerald-700 hover:bg-emerald-100 rounded"
-          onClick={() => addFloorplanPage()}
-          title={t("Add floorplan page — an architect's drawing with device symbols")}
-        >
-          🗺+
-        </button>
-
-        {/* FACE: add distribution board (SPEC-verteilerplan.md) */}
-        <button
-          className="px-2 py-1 text-amber-500 hover:text-amber-700 hover:bg-amber-100 rounded"
-          onClick={() => addVerteilerPage()}
-          title={t("Add distribution board — the circuit diagram of a sub-distribution")}
-        >
-          ⚡+
-        </button>
-
-        {/* Add patch bay page (single instance — hidden once it exists) */}
-        {!pages.some((p) => p.type === "patch-panel") && (
-          <button
-            className="px-2 py-1 text-sky-400 hover:text-sky-700 hover:bg-sky-100 rounded"
-            onClick={() => addPatchPanelPage()}
-            title={t("Add patch bay page")}
-          >
-            🔌+
-          </button>
-        )}
       </div>
+
+      {/* What can be added, by name. */}
+      {addMenu && (
+        <div
+          data-context-menu=""
+          role="menu"
+          data-testid="add-page-menu"
+          className="fixed z-50 bg-white border border-gray-300 rounded shadow-lg py-1 min-w-[260px] text-xs"
+          style={{ left: addMenu.x, top: addMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {addItems.map((item) => (
+            <button
+              key={item.id}
+              role="menuitem"
+              data-testid={`add-page-${item.id}`}
+              className="w-full text-left px-3 py-1.5 flex items-start gap-2 text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer disabled:opacity-45 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-gray-700"
+              disabled={item.disabled}
+              title={item.title}
+              onClick={() => { setAddMenu(null); item.run(); }}
+            >
+              <span className="shrink-0 w-5 text-center">{item.icon}</span>
+              <span className="flex flex-col">
+                <span className="font-semibold">{item.label}</span>
+                <span className="text-[10px] text-neutral-500 leading-snug">{item.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Context menu */}
       {contextMenu && menuPage && (
@@ -251,7 +308,7 @@ export default function PageTabs() {
           onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="px-3 py-1 text-[10px] uppercase tracking-wider text-neutral-400 border-b border-neutral-100 mb-1 truncate">
-            {isPrintSheet ? "📄 " : isPatchBay ? "🔌 " : isFloorplan ? "🗺 " : isVerteiler ? "⚡ " : ""}{menuPage.label}
+            {isPrintSheet ? "📄 " : isPatchBay ? "🔌 " : isFloorplan ? (menuPage.type === "floorplan" && menuPage.simulationOf ? "🔊 " : "🗺 ") : isVerteiler ? "⚡ " : ""}{menuPage.label}
           </div>
           <button
             className="w-full text-left px-3 py-1.5 text-gray-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"

@@ -13,6 +13,7 @@ test("floorplan: explanations sit behind a ? that opens on hover", async ({ page
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
 
   const groupText = "A layer is one legend row — a color, a shape and the model it stands for. The eye takes it off the sheet, out of the legend and out of the PDF; nothing is deleted. Click a layer to place on it and to set it under Properties.";

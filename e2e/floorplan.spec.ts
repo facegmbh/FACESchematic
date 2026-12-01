@@ -34,6 +34,8 @@ test("floorplan: import an underlay, place numbered symbols, calibrate", async (
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
 
+  await page.getByTestId("add-page").click();
+
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await expect(page.getByRole("button", { name: /Import Plan/ })).toBeVisible();
 

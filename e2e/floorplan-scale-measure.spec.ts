@@ -19,6 +19,7 @@ test("floorplan: a PDF keeps covering the sheet when its scale is set, and dista
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   await page.setInputFiles('input[type="file"][accept*="application/pdf"]', PLAN);
   const plan = page.locator('img[alt="CBC-Osnabrück_CEI_5010A-EG_260814.pdf"]');
@@ -110,6 +111,7 @@ test("floorplan: the measuring tool catches wall corners, and Alt lets go", asyn
   await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
   await page.goto("/");
   await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   const paper = page.locator("div.bg-white.shadow-xl").first();
   const box = (await paper.boundingBox())!;

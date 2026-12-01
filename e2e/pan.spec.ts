@@ -50,6 +50,7 @@ test("trackpad two-finger scroll pans the floorplan and the schematic", async ({
   // The floorplan sheet — the surface that zoomed instead of panning. Read its transform
   // rather than its box on screen: a panned sheet can leave the viewport, and then waiting
   // for a bounding box just times out.
+  await page.getByTestId("add-page").click();
   await page.getByTitle("Add floorplan page — an architect's drawing with device symbols").click();
   const sheet = page.locator("div.bg-white.shadow-xl").first();
   await expect(sheet).toBeVisible();
