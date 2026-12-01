@@ -28,6 +28,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { area: "Allgemein", text: "Dieses Fenster: Beim Öffnen zeigt dir die App, was seit deinem letzten Besuch neu ist." },
       { area: "Allgemein", text: "Fehler melden und Wünsche äußern direkt aus der App, unter Hilfe. Daraus wird ein Ticket im Odoo-Kundendienst, Team „Intern“, unter deinem Namen. Unter „Meine Meldungen“ siehst du, was daraus geworden ist." },
+      { area: "Grundriss", text: "Die rechte Leiste ist wie in CAD-Programmen aufgebaut: oben fest die Ebenen mit Auge zum Ein- und Ausblenden, darunter die Reiter Eigenschaften, Planung und Blatt. Ein Klick auf eine Ebene macht sie aktiv, ein Doppelklick benennt sie um." },
       { area: "Grundriss", text: "Symbole aus der Bibliothek werden farbig gefüllt; die Füllfarbe kannst du wählen." },
       { area: "Grundriss", text: "Mit R drehst du das gewählte Symbol, den Schritt stellst du ein. Mit den Pfeiltasten verschiebst du es." },
       { area: "Grundriss", text: "Kameras zeigen, wohin ihr Erfassungsbereich schaut, und lassen sich hervorheben." },
