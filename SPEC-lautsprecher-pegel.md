@@ -351,3 +351,28 @@ Jean-Luc freigegeben („Ja alles machen"):
   dasselbe Signal auf allen Lautsprechern, keine Delays, kein Phasengang der Box, kein Raum.
   Gilt für Draufsicht, Seitenschnitt, Hörflächen-Kennzahlen, Farbskala und PDF.
 
+## Nachtrag 01.12.2026 (spät): Raum, Subwoofer-Aufstellung, Maximalpegel
+
+Von Jean-Luc: „Können wir die Wirkung durch den Raum einbauen? … Subwoofer im Raum sind
+interessant und ihre Auslöschungen und Wirkung der Aufstellung." Tennax entfällt („gibt es
+nicht"). Der genauere Export mit Diagonalschnitten entfällt („Der Gewinn ist egal").
+
+- **Nachhall des Raums** (`splMap.room`: an/aus, Nachhallzeit, Volumen): Diffusfeld nach
+  Sabine, überall gleich, aus der Schallleistung je Band (Achspegel + 11 dB − Bündelungsmaß
+  aus den beiden Schnitten). Nur dort addiert, wo Direktschall ankommt. Keine Echos, keine
+  Raummoden, eine Nachhallzeit für alle Bänder.
+- **Gain, Delay, Polarität je Lautsprecher** (`FloorplanSpeakerMount`): Gain wirkt immer,
+  Delay (als zusätzlicher Laufweg) und Polarität (Vorzeichen) in der Summe mit Phase.
+- **Terzband** (`splMap.narrow`): Die Phase wird über ein Terzband statt über die Oktave
+  gemittelt; Pegel und Richtwirkung bleiben die des Oktavbands.
+- **Wände reflektieren** (`splMap.reflectWalls`, nur mit Phase, Bänder bis 250 Hz):
+  Spiegelquellen erster Ordnung an den sechs nächsten Wandstücken je Lautsprecher (ab 0,5 m
+  Länge, bis 15 m), Reflexionsfaktor 0,9. Boden und Decke nicht — Subwoofer-Daten sind oft
+  schon im Halbraum gemessen. Eine Reflexion zählt nur dort, wo der Lautsprecher selbst zu
+  hören ist. Über 48 Quellen interferieren Spiegelquellen nur mit dem eigenen Lautsprecher.
+- **Maximalpegel** (`splMap.atMax`): Spannung aus dem Maximalpegel der Daten (Median über
+  die Bänder von Maximum − Empfindlichkeit + 10 dB) statt aus dem Abgriff.
+
+Noch offen aus der Focus-Liste: Pegelkurve entlang der Schnittlinie, Messpunkte mit
+Frequenzgang, Verteilungsgrafik, geneigte Hörflächen, Temperatur und Feuchte einstellbar.
+

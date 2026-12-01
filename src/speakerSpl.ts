@@ -83,33 +83,55 @@ export function airAbsorptionDbPerM(hz: number, celsius = 20, humidityPercent = 
 /** Air absorption per band at 20 °C and 60 % humidity — the air EASE Focus assumes. */
 const AIR_DB_PER_M: number[] = SPEAKER_BANDS_HZ.map((hz) => airAbsorptionDbPerM(hz));
 
-/** Steps per wavelength and reach, in wavelengths, of the coherence table. */
+/** Steps per wavelength and reach, in wavelengths, of the coherence tables. */
 const COHERENCE_STEPS = 64;
-const COHERENCE_REACH = 16;
-/**
- * How much of two equal signals' interference is left in an octave band, by their path
- * difference in wavelengths of the band centre: the mean of cos(2π·x·f/f₀) over the band.
- * 1 at no difference (the two add to +6 dB), about −0.6 half a wavelength on (the notch),
- * swinging out to nothing after a few wavelengths — the band holds every phase by then.
- */
-const COHERENCE: Float32Array = (() => {
+const COHERENCE_REACH = 48;
+
+/** The mean of cos(2π·x·f/f₀) over a band `octaves` wide, by x in wavelengths of f₀. */
+function coherenceTable(octaves: number): Float32Array {
   const table = new Float32Array(COHERENCE_STEPS * COHERENCE_REACH + 2);
   const samples = 1024;
   for (let i = 0; i < table.length; i++) {
     const x = i / COHERENCE_STEPS;
     let sum = 0;
-    for (let k = 0; k < samples; k++) sum += Math.cos(2 * Math.PI * x * 2 ** ((k + 0.5) / samples - 0.5));
+    for (let k = 0; k < samples; k++) sum += Math.cos(2 * Math.PI * x * 2 ** (((k + 0.5) / samples - 0.5) * octaves));
     table[i] = sum / samples;
   }
   return table;
-})();
-
-function coherence(wavelengths: number): number {
-  const x = Math.abs(wavelengths) * COHERENCE_STEPS;
-  if (x >= COHERENCE_STEPS * COHERENCE_REACH) return 0;
-  const i = Math.floor(x);
-  return COHERENCE[i] + (COHERENCE[i + 1] - COHERENCE[i]) * (x - i);
 }
+
+/**
+ * How much of two equal signals' interference is left in a band, by their path difference
+ * in wavelengths of the band centre. 1 at no difference (the two add to +6 dB), strongly
+ * negative half a wavelength on (the notch), swinging out to nothing after a few
+ * wavelengths — the band holds every phase by then. A third-octave keeps its fringes three
+ * times as far out as an octave: the narrow look a subwoofer set-up is judged by.
+ */
+let coherenceOctave: Float32Array | undefined;
+let coherenceThird: Float32Array | undefined;
+function coherenceOf(narrow: boolean | undefined): (wavelengths: number) => number {
+  const table = narrow ? (coherenceThird ??= coherenceTable(1 / 3)) : (coherenceOctave ??= coherenceTable(1));
+  return (wavelengths) => {
+    const x = Math.abs(wavelengths) * COHERENCE_STEPS;
+    if (x >= COHERENCE_STEPS * COHERENCE_REACH) return 0;
+    const i = Math.floor(x);
+    return table[i] + (table[i + 1] - table[i]) * (x - i);
+  };
+}
+
+/** What a wall gives back of the sound pressure that hits it: a hard wall at low
+ *  frequencies, a little under everything. */
+const WALL_REFLECTION = 0.9;
+/** Walls only mirror up to this band: above it the pattern is finer than anyone plans by,
+ *  and furniture and people have broken the mirror long before. */
+const REFLECTION_MAX_HZ = 250;
+/** The walls a loudspeaker is mirrored in: its nearest ones, of some length, within reach. */
+const REFLECTION_WALLS = 6;
+const REFLECTION_MIN_LENGTH_M = 0.5;
+const REFLECTION_REACH_M = 15;
+/** More sources than this and mirror images only interfere with their own loudspeaker:
+ *  every pair of them is loudspeakers² × walls² and stops being drawable. */
+const FULL_PAIRS_MAX = 48;
 
 /** With phase a sum can fall to nothing; this far below the plain sum it is held, so a
  *  notch stays a notch on the scale and not a hole in the map. */
@@ -149,6 +171,10 @@ export interface SpeakerPlacement {
   /** RMS voltage at the loudspeaker, see `speakerVoltageV`. */
   voltageV: number;
   acoustics: SpeakerAcousticSpec;
+  /** Delay on this loudspeaker's signal, milliseconds. Only the sum with phase hears it. */
+  delayMs?: number;
+  /** Polarity reversed. Only the sum with phase hears it. */
+  invert?: boolean;
   /** The symbol, for naming a loudspeaker in a warning. */
   id?: string;
 }
@@ -164,6 +190,27 @@ export interface SpeakerPlacement {
 export function speakerVoltageV(drive: { powerW: number; impedanceOhm?: number }): number {
   const ohm = drive.impedanceOhm && drive.impedanceOhm > 0 ? drive.impedanceOhm : 8;
   return Math.sqrt(Math.max(0, drive.powerW) * ohm);
+}
+
+/**
+ * The highest voltage a loudspeaker's data allows, or undefined when the data states no
+ * maximum level. The maximum is given per band as a level at 1 m for the loudspeaker's
+ * rated noise signal, so it lies above the band's sensitivity by the same amount in every
+ * band — the voltage above 2.83 V, less the band's share. The median over the bands keeps
+ * one odd band (a limiter at the bottom of a small box) from deciding.
+ */
+export function maxVoltageV(spec: SpeakerAcousticSpec): number | undefined {
+  if (!spec.maxSplDb) return undefined;
+  const above: number[] = [];
+  for (let b = 0; b < SPEAKER_BANDS_HZ.length; b++) {
+    const max = spec.maxSplDb[b];
+    const sens = spec.sensitivityDb[b];
+    if (typeof max === "number" && Number.isFinite(max) && typeof sens === "number" && Number.isFinite(sens)) above.push(max - sens);
+  }
+  if (above.length === 0) return undefined;
+  above.sort((p, q) => p - q);
+  const mid = above.length % 2 ? above[(above.length - 1) / 2] : (above[above.length / 2 - 1] + above[above.length / 2]) / 2;
+  return SENSITIVITY_REF_V * 10 ** ((mid + BAND_SHARE_DB) / 20);
 }
 
 /** Sum of levels as energy. Silence (-∞) adds nothing; no sources at all is silence. */
@@ -230,7 +277,19 @@ export interface SplOptions {
   /** Add the loudspeakers with the phase of their path lengths instead of as energy: shows
    *  where loudspeakers on the same signal reinforce and cancel each other. */
   coherent?: boolean;
+  /** With `coherent`: average the phase over a third-octave around the band centre instead
+   *  of the whole octave. Notches stay deep further from the loudspeakers. */
+  narrow?: boolean;
+  /** With `coherent`: the walls act as mirrors in the bands up to 250 Hz — what a wall
+   *  behind or beside a subwoofer does to it. */
+  reflectWalls?: boolean;
+  /** The room's answer: a reverberant level, the same everywhere, from the loudspeakers'
+   *  sound power, the room's volume and its reverberation time. */
+  reverb?: { rt60S: number; volumeM3: number };
 }
+
+/** The parts of `SplOptions` that say how the loudspeakers add and what the room does. */
+export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reverb">;
 
 /** Is there a wall between two points of the sheet? */
 export function isShadowed(from: Vec2, to: Vec2, walls: readonly FloorplanWall[] | undefined): boolean {
@@ -345,25 +404,124 @@ export function totalSplDb(
   quantity: SplQuantity,
   opts: SplOptions,
 ): number {
+  if (speakers.length === 0) return -Infinity;
+  if (opts.coherent) return coherentSplDb(speakers, pointMm, quantity, opts);
   const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
-  const distances = opts.coherent ? speakers.map((sp) => directionFrom(sp, pointMm, opts).distanceM) : [];
   let total = 0;
   for (const band of bands) {
-    const amps = speakers.map((sp) => 10 ** (splAtDb(sp, pointMm, band, opts) / 20));
-    const plain = amps.reduce((sum, a) => sum + a * a, 0);
-    let energy = plain;
-    if (opts.coherent) {
-      const perMetre = SPEAKER_BANDS_HZ[band] / SPEED_OF_SOUND;
-      for (let i = 0; i < amps.length; i++) {
-        for (let j = i + 1; j < amps.length; j++) {
-          if (amps[i] > 0 && amps[j] > 0) energy += 2 * amps[i] * amps[j] * coherence((distances[i] - distances[j]) * perMetre);
-        }
-      }
-      energy = Math.max(energy, plain * NOTCH_FLOOR);
-    }
+    let energy = 0;
+    for (const sp of speakers) energy += 10 ** (splAtDb(sp, pointMm, band, opts) / 10);
+    if (energy > 0 && opts.reverb) energy += reverbEnergy(speakers, band, opts.reverb);
     total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[SPEAKER_BANDS_HZ[band]] / 10) : energy;
   }
   return total > 0 ? 10 * Math.log10(total) : -Infinity;
+}
+
+/**
+ * `totalSplDb` with phase: the same sum the map draws (`sumEnergy`), worked out exactly for
+ * one point — loudspeakers and, with `reflectWalls`, their mirror images, each with its
+ * amplitude, path length and sign.
+ */
+function coherentSplDb(
+  speakers: readonly SpeakerPlacement[],
+  pointMm: Vec2,
+  quantity: SplQuantity,
+  opts: SplOptions,
+): number {
+  const coherence = coherenceOf(opts.narrow);
+  const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
+  const open = { ...opts, walls: undefined };
+  const m = new Float64Array(2);
+  const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
+  let total = 0;
+  for (const band of bands) {
+    const hz = SPEAKER_BANDS_HZ[band];
+    const sources: { amp: number; path: number; sign: number; of: number; image: boolean }[] = [];
+    speakers.forEach((sp, index) => {
+      const extra = ((sp.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
+      const sign = sp.invert ? -1 : 1;
+      const amp = 10 ** (splAtDb(sp, pointMm, band, opts) / 20);
+      if (amp > 0) sources.push({ amp, path: directionFrom(sp, pointMm, opts).distanceM + extra, sign, of: index, image: false });
+      // A bounce only reaches where the loudspeaker itself is heard.
+      if (!opts.reflectWalls || hz > REFLECTION_MAX_HZ || !(amp > 0)) return;
+      for (const wall of mirrorWalls(sp, opts.walls, metresPerMm)) {
+        if (!mirrorPoint(wall, sp.positionMm, pointMm.x - sp.positionMm.x, pointMm.y - sp.positionMm.y, m)) continue;
+        const mirrored = { x: sp.positionMm.x + m[0], y: sp.positionMm.y + m[1] };
+        const iAmp = 10 ** (splAtDb(sp, mirrored, band, open) / 20) * WALL_REFLECTION;
+        if (iAmp > 0) sources.push({ amp: iAmp, path: directionFrom(sp, mirrored, opts).distanceM + extra, sign, of: index, image: true });
+      }
+    });
+    const plain = sources.reduce((sum, src) => sum + src.amp * src.amp, 0);
+    let energy = plain;
+    const allPairs = sources.length <= FULL_PAIRS_MAX;
+    for (let i = 0; i < sources.length; i++) {
+      for (let j = i + 1; j < sources.length; j++) {
+        const a = sources[i];
+        const b = sources[j];
+        if (!allPairs && (a.image || b.image) && a.of !== b.of) continue;
+        energy += 2 * a.sign * b.sign * a.amp * b.amp * coherence(((a.path - b.path) * hz) / SPEED_OF_SOUND);
+      }
+    }
+    energy = Math.max(energy, plain * NOTCH_FLOOR);
+    if (energy > 0 && opts.reverb) energy += reverbEnergy(speakers, band, opts.reverb);
+    total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[hz] / 10) : energy;
+  }
+  return total > 0 ? 10 * Math.log10(total) : -Infinity;
+}
+
+/** A loudspeaker's directivity index per band, dB: how much louder it is on its axis than
+ *  a source sending the same power evenly all round. Worked out once per data set. */
+const directivityIndexCache = new WeakMap<SpeakerAcousticSpec, number[]>();
+export function directivityIndexDb(spec: SpeakerAcousticSpec, bandIndex: number): number {
+  let cached = directivityIndexCache.get(spec);
+  if (!cached) {
+    cached = SPEAKER_BANDS_HZ.map((_, band) => {
+      let sum = 0;
+      let weight = 0;
+      for (let theta = 2.5; theta < 180; theta += 5) {
+        const ring = Math.sin((theta * Math.PI) / 180);
+        for (let phi = -180; phi < 180; phi += 15) {
+          sum += ring * 10 ** (directivityDb(spec, band, theta, phi) / 10);
+          weight += ring;
+        }
+      }
+      return -10 * Math.log10(sum / weight);
+    });
+    directivityIndexCache.set(spec, cached);
+  }
+  return cached[bandIndex];
+}
+
+/**
+ * The reverberant energy all loudspeakers together leave in a room, in one band — the same
+ * at every point (diffuse field): sound power times 4 / A, with the absorption area A from
+ * Sabine's formula, A = 0.161·V / T. The sound power is the level on the axis at 1 m, plus
+ * 11 dB for the sphere, less the directivity index: a loudspeaker that beams puts less
+ * power into the room for the same level in front of it.
+ */
+function reverbEnergy(
+  speakers: readonly SpeakerPlacement[],
+  bandIndex: number,
+  room: { rt60S: number; volumeM3: number },
+): number {
+  if (!(room.rt60S > 0) || !(room.volumeM3 > 0)) return 0;
+  const absorption = (0.161 * room.volumeM3) / room.rt60S;
+  let power = 0;
+  for (const sp of speakers) {
+    const sensitivity = sp.acoustics.sensitivityDb[bandIndex];
+    if (typeof sensitivity !== "number" || !Number.isFinite(sensitivity) || !(sp.voltageV > 0)) continue;
+    const onAxis = sensitivity + 20 * Math.log10(sp.voltageV / SENSITIVITY_REF_V) - BAND_SHARE_DB;
+    power += 10 ** ((onAxis + 11 - directivityIndexDb(sp.acoustics, bandIndex)) / 10);
+  }
+  return (power * 4) / absorption;
+}
+
+/** The level at which the room's reverberation and a loudspeaker's direct sound are equal
+ *  lies this far from it on its axis, metres — beyond it the room dominates. */
+export function criticalDistanceM(spec: SpeakerAcousticSpec, bandIndex: number, room: { rt60S: number; volumeM3: number }): number {
+  if (!(room.rt60S > 0) || !(room.volumeM3 > 0)) return Infinity;
+  const q = 10 ** (directivityIndexDb(spec, bandIndex) / 10);
+  return 0.141 * Math.sqrt((q * 0.161 * room.volumeM3) / room.rt60S);
 }
 
 /** A computed level map: `db[y * cols + x]`, with the grid's origin and pitch in paper mm.
@@ -547,25 +705,106 @@ function speakerSampler(
  *  height in metres, written into `out`. */
 type RelativePoint = (speaker: SpeakerPlacement, i: number, out: Float64Array) => void;
 
+/** The wall segments a loudspeaker is mirrored in, in paper mm. */
+function mirrorWalls(
+  speaker: SpeakerPlacement,
+  walls: readonly FloorplanWall[] | undefined,
+  metresPerMm: number,
+): { ax: number; ay: number; bx: number; by: number }[] {
+  if (!walls) return [];
+  const found: { ax: number; ay: number; bx: number; by: number; d: number }[] = [];
+  const { x, y } = speaker.positionMm;
+  for (const wall of walls) {
+    if (wall.hidden) continue;
+    for (let i = 1; i < wall.pointsMm.length; i++) {
+      const a = wall.pointsMm[i - 1];
+      const b = wall.pointsMm[i];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const len2 = ex * ex + ey * ey;
+      if (Math.sqrt(len2) * metresPerMm < REFLECTION_MIN_LENGTH_M) continue;
+      // The mirror is the wall where the loudspeaker stands in front of it: its foot on
+      // the wall's line has to lie on the wall.
+      const t = ((x - a.x) * ex + (y - a.y) * ey) / len2;
+      if (t < 0 || t > 1) continue;
+      const d = (Math.abs((x - a.x) * ey - (y - a.y) * ex) / Math.sqrt(len2)) * metresPerMm;
+      if (d < 0.02 || d > REFLECTION_REACH_M) continue;
+      found.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, d });
+    }
+  }
+  return found.sort((p, q) => p.d - q.d).slice(0, REFLECTION_WALLS);
+}
+
 /**
- * The energy of all loudspeakers at `count` samples — the sum behind the top view and the
- * section alike.
+ * A point's mirror image in a wall, for the bounce a loudspeaker's sound takes off that
+ * wall — everything relative to the loudspeaker, in paper mm. Null when there is no such
+ * bounce: the point is behind the wall, or the bounce would land past the wall's end.
+ */
+function mirrorPoint(
+  wall: { ax: number; ay: number; bx: number; by: number },
+  speakerMm: Vec2,
+  px0: number,
+  py0: number,
+  out: Float64Array,
+): boolean {
+  const ex = wall.bx - wall.ax;
+  const ey = wall.by - wall.ay;
+  const len2 = ex * ex + ey * ey;
+  const wx = wall.ax - speakerMm.x;
+  const wy = wall.ay - speakerMm.y;
+  const side = wx * ey - wy * ex; // from the loudspeaker towards the wall
+  const px = px0 - wx;
+  const py = py0 - wy;
+  // The listener has to stand on the loudspeaker's side of the wall.
+  if ((px * ey - py * ex) * -side <= 0) return false;
+  const along = (px * ex + py * ey) / len2;
+  const mx = wx + 2 * along * ex - px;
+  const my = wy + 2 * along * ey - py;
+  // Where the straight line to the mirrored point crosses the wall's line is where the
+  // sound bounces; that has to be on the wall.
+  const den = mx * ey - my * ex;
+  if (Math.abs(den) < 1e-12) return false;
+  const s = side / den;
+  const t = ((mx * s - wx) * ex + (my * s - wy) * ey) / len2;
+  if (s <= 0 || s >= 1 || t < 0 || t > 1) return false;
+  out[0] = mx;
+  out[1] = my;
+  return true;
+}
+
+/**
+ * The energy of all loudspeakers at `count` samples — the sum behind the top view, the
+ * section and a single point alike.
  *
- * As energy it is one pass per loudspeaker. With phase it goes band by band: every
- * loudspeaker's amplitude at every sample, then for each pair what their path difference
- * leaves of the interference in that band. That is loudspeakers² × bands × samples, which
- * is why it is a switch and not the way the map is always drawn.
+ * As energy it is one pass per loudspeaker. With phase it goes band by band: every source's
+ * amplitude and path length at every sample, then for each pair what their path difference
+ * leaves of the interference in that band. A source is a loudspeaker or, with
+ * `reflectWalls`, its mirror image in a wall: the image is the loudspeaker heard at the
+ * point's own mirror image, so distance and direction come out right by themselves. A delay
+ * is extra path, reversed polarity a sign. That is sources² × bands × samples, which is why
+ * it is a switch and not the way the map is always drawn.
  */
 function sumEnergy(
   speakers: readonly SpeakerPlacement[],
   quantity: SplQuantity,
-  env: { walls: readonly FloorplanWall[] | undefined; metresPerMm: number; coherent?: boolean },
+  env: SplModel & { walls?: readonly FloorplanWall[]; metresPerMm: number },
   count: number,
   relative: RelativePoint,
 ): Float64Array {
   const energy = new Float64Array(count);
   const at = new Float64Array(3);
-  if (!env.coherent || speakers.length < 2) {
+  const bandsHz: SpeakerBandHz[] = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
+  const addReverb = () => {
+    if (!env.reverb) return;
+    let room = 0;
+    for (const hz of bandsHz) {
+      room += reverbEnergy(speakers, SPEAKER_BANDS_HZ.indexOf(hz), env.reverb) * (quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1);
+    }
+    // Only where direct sound arrives at all: behind a wall is another room.
+    if (room > 0) for (let i = 0; i < count; i++) if (energy[i] > 0) energy[i] += room;
+  };
+
+  if (!env.coherent) {
     for (const speaker of speakers) {
       const sample = speakerSampler(speaker, quantity, env.walls, env.metresPerMm);
       for (let i = 0; i < count; i++) {
@@ -573,53 +812,86 @@ function sumEnergy(
         energy[i] += sample(at[0], at[1], at[2]);
       }
     }
+    addReverb();
     return energy;
   }
 
-  const distances = speakers.map((speaker) => {
+  const coherence = coherenceOf(env.narrow);
+  // The path of every loudspeaker to every sample, with its delay as extra metres.
+  const paths = speakers.map((speaker) => {
     const d = new Float32Array(count);
+    const extra = ((speaker.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
     for (let i = 0; i < count; i++) {
       relative(speaker, i, at);
-      d[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]);
+      d[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]) + extra;
     }
     return d;
   });
+  const mirrors = env.reflectWalls ? speakers.map((speaker) => mirrorWalls(speaker, env.walls, env.metresPerMm)) : [];
   const plain = new Float64Array(count);
   const inBand = new Float64Array(count);
-  const bands = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
-  for (const hz of bands) {
+
+  for (const hz of bandsHz) {
     const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
     const perMetre = hz / SPEED_OF_SOUND;
-    const amps: (Float32Array | null)[] = speakers.map((speaker) => {
+    const sources: { amp: Float32Array; path: Float32Array; sign: number; of: number; image: boolean }[] = [];
+    speakers.forEach((speaker, index) => {
+      const sign = speaker.invert ? -1 : 1;
       const sample = speakerSampler(speaker, hz, env.walls, env.metresPerMm);
-      const a = new Float32Array(count);
+      const amp = new Float32Array(count);
       let any = false;
       for (let i = 0; i < count; i++) {
         relative(speaker, i, at);
         const e = sample(at[0], at[1], at[2]);
-        if (e > 0) { a[i] = Math.sqrt(e); any = true; }
+        if (e > 0) { amp[i] = Math.sqrt(e); any = true; }
       }
-      return any ? a : null;
-    });
-    plain.fill(0);
-    for (const a of amps) if (a) for (let i = 0; i < count; i++) plain[i] += a[i] * a[i];
-    inBand.set(plain);
-    for (let s = 0; s < amps.length; s++) {
-      const a = amps[s];
-      if (!a) continue;
-      for (let o = s + 1; o < amps.length; o++) {
-        const b = amps[o];
-        if (!b) continue;
-        const da = distances[s];
-        const db = distances[o];
+      if (any) sources.push({ amp, path: paths[index], sign, of: index, image: false });
+      if (!env.reflectWalls || hz > REFLECTION_MAX_HZ) return;
+
+      // Mirror images: no shadow table, the image's sound has not crossed the wall.
+      const open = speakerSampler(speaker, hz, undefined, env.metresPerMm);
+      const extra = ((speaker.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
+      const m = new Float64Array(2);
+      for (const wall of mirrors[index]) {
+        const iAmp = new Float32Array(count);
+        const iPath = new Float32Array(count);
+        let hit = false;
         for (let i = 0; i < count; i++) {
-          const both = a[i] * b[i];
-          if (both > 0) inBand[i] += 2 * both * coherence((da[i] - db[i]) * perMetre);
+          // A bounce only reaches where the loudspeaker itself is heard: a listener behind
+          // another wall is in another room, whatever the mirror says.
+          if (!(amp[i] > 0)) continue;
+          relative(speaker, i, at);
+          if (!mirrorPoint(wall, speaker.positionMm, at[0], at[1], m)) continue;
+          const e = open(m[0], m[1], at[2]);
+          if (e > 0) {
+            iAmp[i] = Math.sqrt(e) * WALL_REFLECTION;
+            iPath[i] = Math.hypot(m[0] * env.metresPerMm, m[1] * env.metresPerMm, at[2]) + extra;
+            hit = true;
+          }
+        }
+        if (hit) sources.push({ amp: iAmp, path: iPath, sign, of: index, image: true });
+      }
+    });
+
+    plain.fill(0);
+    for (const src of sources) for (let i = 0; i < count; i++) plain[i] += src.amp[i] * src.amp[i];
+    inBand.set(plain);
+    const allPairs = sources.length <= FULL_PAIRS_MAX;
+    for (let s = 0; s < sources.length; s++) {
+      const a = sources[s];
+      for (let o = s + 1; o < sources.length; o++) {
+        const b = sources[o];
+        if (!allPairs && (a.image || b.image) && a.of !== b.of) continue;
+        const sign = 2 * a.sign * b.sign;
+        for (let i = 0; i < count; i++) {
+          const both = a.amp[i] * b.amp[i];
+          if (both > 0) inBand[i] += sign * both * coherence((a.path[i] - b.path[i]) * perMetre);
         }
       }
     }
     for (let i = 0; i < count; i++) energy[i] += weight * Math.max(inBand[i], plain[i] * NOTCH_FLOOR);
   }
+  addReverb();
   return energy;
 }
 
@@ -643,7 +915,7 @@ export function computeSplGrid(
   const rows = Math.max(1, Math.ceil(area.h / pitch) + 1);
   const origin = { x: area.x, y: area.y };
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
-  const energy = sumEnergy(speakers, quantity, { walls: opts.walls, metresPerMm, coherent: opts.coherent }, cols * rows, (speaker, i, out) => {
+  const energy = sumEnergy(speakers, quantity, { ...opts, metresPerMm }, cols * rows, (speaker, i, out) => {
     out[0] = origin.x + (i % cols) * pitch - speaker.positionMm.x;
     out[1] = origin.y + Math.floor(i / cols) * pitch - speaker.positionMm.y;
     out[2] = opts.earHeightM - speaker.mountHeightM;
@@ -751,7 +1023,7 @@ export function computeSplSection(
   speakers: readonly SpeakerPlacement[],
   lineMm: readonly [Vec2, Vec2],
   quantity: SplQuantity,
-  opts: { scaleDenominator: number; heightM: number; pitchM: number; walls?: readonly FloorplanWall[]; coherent?: boolean },
+  opts: SplModel & { scaleDenominator: number; heightM: number; pitchM: number; walls?: readonly FloorplanWall[] },
 ): SplSection {
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
   const [a, b] = lineMm;
@@ -764,7 +1036,7 @@ export function computeSplSection(
   const ux = lengthMm > 0 ? (b.x - a.x) / lengthMm : 1;
   const uy = lengthMm > 0 ? (b.y - a.y) / lengthMm : 0;
   const stepMm = metresPerMm > 0 ? pitchM / metresPerMm : 0;
-  const energy = sumEnergy(speakers, quantity, { walls: opts.walls, metresPerMm, coherent: opts.coherent }, cols * rows, (speaker, i, out) => {
+  const energy = sumEnergy(speakers, quantity, { ...opts, metresPerMm }, cols * rows, (speaker, i, out) => {
     const c = i % cols;
     out[0] = a.x + ux * c * stepMm - speaker.positionMm.x;
     out[1] = a.y + uy * c * stepMm - speaker.positionMm.y;

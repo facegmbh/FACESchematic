@@ -6,7 +6,7 @@
 
 import type { FloorplanWall } from "./types";
 import type { Vec2 } from "./floorplan";
-import { areaStats, computeSplGrid, type SpeakerPlacement, type SplAreaStats, type SplQuantity } from "./speakerSpl";
+import { areaStats, computeSplGrid, type SpeakerPlacement, type SplAreaStats, type SplModel, type SplQuantity } from "./speakerSpl";
 
 /** The whole outline moved by `d`. */
 export function movePolygon(points: readonly Vec2[], d: Vec2): Vec2[] {
@@ -101,7 +101,7 @@ export function listeningAreaStats(
   speakers: readonly SpeakerPlacement[],
   pointsMm: readonly Vec2[],
   quantity: SplQuantity,
-  opts: { scaleDenominator: number; earHeightM: number; walls?: readonly FloorplanWall[]; coherent?: boolean },
+  opts: SplModel & { scaleDenominator: number; earHeightM: number; walls?: readonly FloorplanWall[] },
 ): SplAreaStats | null {
   if (pointsMm.length < 3 || speakers.length === 0) return null;
   const x0 = Math.min(...pointsMm.map((p) => p.x));

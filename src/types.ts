@@ -1399,6 +1399,13 @@ export interface FloorplanSpeakerMount {
   tiltDeg?: number;
   /** "down" = radiates at the floor, "horizontal" = along the symbol's heading. */
   aim?: "down" | "horizontal";
+  /** Level trim on this loudspeaker, dB. Undefined counts as 0. */
+  gainDb?: number;
+  /** Delay on this loudspeaker's signal, milliseconds. Undefined counts as 0. It shows
+   *  where the map adds with phase ("Show cancellations"). */
+  delayMs?: number;
+  /** Polarity reversed — one half of a cardioid subwoofer set-up. */
+  invert?: boolean;
 }
 
 /** The "LEGENDE & MONTAGE" box: generated rows per symbol group plus free-text
@@ -1800,6 +1807,16 @@ export interface FloorplanSplMap {
    *  map then shows where loudspeakers on the same signal reinforce and cancel each other.
    *  Undefined counts as off — the energy sum, as EASE Focus draws it. */
   coherent?: boolean;
+  /** With `coherent`: average the phase over a third-octave instead of the octave — the
+   *  sharper picture a subwoofer set-up is judged by. */
+  narrow?: boolean;
+  /** With `coherent`: the walls mirror the loudspeakers in the bands up to 250 Hz. */
+  reflectWalls?: boolean;
+  /** The room's reverberant field on top of the direct sound. Kept while switched off, so
+   *  the figures typed for a room survive a look at the direct sound alone. */
+  room?: { enabled: boolean; rt60S: number; volumeM3: number };
+  /** Draw every loudspeaker at the highest level its data allows instead of at its tap. */
+  atMax?: boolean;
 }
 
 export const DEFAULT_SPL_MAP: FloorplanSplMap = {

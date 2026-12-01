@@ -16,7 +16,7 @@ import {
 import { DEFAULT_SPL_MAP, type FloorplanSplMap, type FloorplanWall } from "./types";
 import { drawingAreaMm } from "./floorplan";
 import { defaultTapW, pickTapW } from "./speakerLoad";
-import { splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement } from "./speakerSpl";
+import { maxVoltageV, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
 
 /** Finds the loudspeaker behind a symbol: by its device, and — for a symbol that stands
  *  for a model without a device on the schematic — by the symbol and its layer. */
@@ -62,6 +62,9 @@ export interface EffectiveSpeakerMount {
   aim: "down" | "horizontal";
   mountHeightM: number;
   tiltDeg: number;
+  gainDb: number;
+  delayMs: number;
+  invert: boolean;
 }
 
 /** A symbol's mounting with the model's defaults for whatever it does not say. The default
@@ -72,12 +75,24 @@ export function effectiveSpeakerMount(
   hint?: "down" | "horizontal",
 ): EffectiveSpeakerMount {
   const aim = mount?.aim ?? defaultSpeakerAim(planSymbol, hint);
-  return { aim, mountHeightM: mount?.mountHeightM ?? DEFAULT_SPEAKER_HEIGHT_M[aim], tiltDeg: mount?.tiltDeg ?? 0 };
+  return {
+    aim,
+    mountHeightM: mount?.mountHeightM ?? DEFAULT_SPEAKER_HEIGHT_M[aim],
+    tiltDeg: mount?.tiltDeg ?? 0,
+    gainDb: mount?.gainDb ?? 0,
+    delayMs: mount?.delayMs ?? 0,
+    invert: mount?.invert ?? false,
+  };
 }
 
 /** Limits of what can be typed: no room is 30 m high, no loudspeaker points past straight
  *  up or down. */
-export const SPEAKER_MOUNT_LIMITS = { heightM: { min: 0, max: 30 }, tiltDeg: { min: -90, max: 90 } } as const;
+export const SPEAKER_MOUNT_LIMITS = {
+  heightM: { min: 0, max: 30 },
+  tiltDeg: { min: -90, max: 90 },
+  gainDb: { min: -60, max: 20 },
+  delayMs: { min: 0, max: 1000 },
+} as const;
 
 const clamp = (v: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, v));
 
@@ -93,6 +108,12 @@ export function speakerMountWith(
   const next: FloorplanSpeakerMount = { ...(current ?? {}), ...patch };
   if (next.mountHeightM !== undefined) next.mountHeightM = clamp(next.mountHeightM, SPEAKER_MOUNT_LIMITS.heightM);
   if (next.tiltDeg !== undefined) next.tiltDeg = clamp(next.tiltDeg, SPEAKER_MOUNT_LIMITS.tiltDeg);
+  if (next.gainDb !== undefined) next.gainDb = clamp(next.gainDb, SPEAKER_MOUNT_LIMITS.gainDb);
+  if (next.delayMs !== undefined) next.delayMs = clamp(next.delayMs, SPEAKER_MOUNT_LIMITS.delayMs);
+  // No trim, no delay, normal polarity is what a loudspeaker has anyway: not worth storing.
+  if (next.gainDb === 0) delete next.gainDb;
+  if (next.delayMs === 0) delete next.delayMs;
+  if (next.invert === false) delete next.invert;
   for (const key of Object.keys(next) as (keyof FloorplanSpeakerMount)[]) {
     if (next[key] === undefined) delete next[key];
   }
@@ -104,7 +125,14 @@ export function speakerMountWith(
 export function sharedMount(mounts: readonly EffectiveSpeakerMount[]): Partial<EffectiveSpeakerMount> {
   const same = <K extends keyof EffectiveSpeakerMount>(key: K): EffectiveSpeakerMount[K] | undefined =>
     mounts.length > 0 && mounts.every((m) => m[key] === mounts[0][key]) ? mounts[0][key] : undefined;
-  return { aim: same("aim"), mountHeightM: same("mountHeightM"), tiltDeg: same("tiltDeg") };
+  return {
+    aim: same("aim"),
+    mountHeightM: same("mountHeightM"),
+    tiltDeg: same("tiltDeg"),
+    gainDb: same("gainDb"),
+    delayMs: same("delayMs"),
+    invert: same("invert"),
+  };
 }
 
 /** How a power figure was arrived at. "assumed" is shown as a warning. */
@@ -155,6 +183,7 @@ export function collectSpeakers(
     symbols: FloorplanPage["symbols"];
     groups: readonly { id: string; hidden?: boolean }[];
     lines?: readonly FloorplanLine[];
+    splMap?: Pick<FloorplanSplMap, "atMax">;
   },
   resolve: SpeakerResolver,
 ): CollectedSpeakers {
@@ -174,6 +203,10 @@ export function collectSpeakers(
     if (device.load?.rmsPowerW !== undefined && device.load.rmsPowerW > 0 && drive.powerW > device.load.rmsPowerW + 1e-9) out.overRated.push(symbol.id);
     if (device.acoustics.source === "datasheet") out.fromDatasheet.push(symbol.id);
     const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol, device.acoustics.mountAim);
+    // "At maximum" replaces the tap by what the data says the loudspeaker can take; a
+    // model whose data carries no maximum stays at its tap or rating.
+    const tapV = speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm });
+    const voltageV = (page.splMap?.atMax ? maxVoltageV(device.acoustics) : undefined) ?? tapV;
     out.speakers.push({
       id: symbol.id,
       positionMm: { ...symbol.positionMm },
@@ -181,11 +214,24 @@ export function collectSpeakers(
       aim: mount.aim,
       rotationDeg: symbol.rotationDeg ?? 0,
       tiltDeg: mount.tiltDeg,
-      voltageV: speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm }),
+      voltageV: voltageV * 10 ** (mount.gainDb / 20),
+      ...(mount.delayMs > 0 ? { delayMs: mount.delayMs } : {}),
+      ...(mount.invert ? { invert: true } : {}),
       acoustics: device.acoustics,
     });
   }
   return out;
+}
+
+/** How a plan's map adds its loudspeakers and what its room does, as the level functions
+ *  take it. */
+export function splModel(cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "room">): SplModel {
+  return {
+    ...(cfg.coherent ? { coherent: true, ...(cfg.narrow ? { narrow: true } : {}), ...(cfg.reflectWalls ? { reflectWalls: true } : {}) } : {}),
+    ...(cfg.room?.enabled && cfg.room.rt60S > 0 && cfg.room.volumeM3 > 0
+      ? { reverb: { rt60S: cfg.room.rt60S, volumeM3: cfg.room.volumeM3 } }
+      : {}),
+  };
 }
 
 /** A plan's level map, as far as everything that shows it has to agree: which loudspeakers
@@ -194,6 +240,8 @@ export interface PlanSplKey {
   cfg: FloorplanSplMap;
   collected: CollectedSpeakers;
   speakers: SpeakerPlacement[];
+  /** How the loudspeakers add and what the room does — to hand to every level function. */
+  model: SplModel;
   topDb: number;
   /** The colour key in absolute levels; "dB(A)" when the map shows the broadband level. */
   steps: { color: string; label: string }[];
@@ -224,16 +272,17 @@ export function planSplKey(
   if (!page.simulationOf || !page.splMap?.visible || page.hidePlanning) return null;
   const cfg = { ...DEFAULT_SPL_MAP, ...page.splMap };
   const collected = collectSpeakers(page, resolve);
+  const model = splModel(cfg);
   const topDb = splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
     scaleDenominator: page.scaleDenominator,
     earHeightM: cfg.earHeightM,
     walls: page.walls ?? [],
-    coherent: cfg.coherent,
+    ...model,
   });
   if (topDb === null) return null;
   const steps = splScaleRows(topDb).map((row) => ({
     color: row.color,
     label: cfg.quantity === "A" ? `${row.label}(A)` : row.label,
   }));
-  return { cfg, collected, speakers: collected.speakers, topDb, steps };
+  return { cfg, collected, speakers: collected.speakers, model, topDb, steps };
 }

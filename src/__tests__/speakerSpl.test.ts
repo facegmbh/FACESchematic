@@ -4,6 +4,8 @@ import {
   PINK_NOISE_OCTAVES,
   SPL_STEPS,
   airAbsorptionDbPerM,
+  criticalDistanceM,
+  directivityIndexDb,
   computeSplSection,
   areaStats,
   splColor,
@@ -319,6 +321,147 @@ describe("adding with phase", () => {
     const middle = section.db[row * section.cols + Math.round(4 / 0.1)];
     const notch = section.db[row * section.cols + Math.round((4 + wavelength / 4) / 0.1)];
     expect(middle - notch).toBeGreaterThan(6);
+  });
+});
+
+describe("delay and polarity", () => {
+  const a = box({ positionMm: at(-4) });
+  const coherent = { ...opts, coherent: true };
+  const hz250 = 250;
+
+  it("moves the line of reinforcement towards the delayed loudspeaker", () => {
+    // 2 ms are 0.69 m of path: the paths are equal again 0.34 m nearer the delayed box.
+    const delayed = box({ positionMm: at(4), rotationDeg: 180, delayMs: 2 });
+    const shift = (0.002 * 343.2) / 2;
+    const one = totalSplDb([a], at(shift), hz250, coherent);
+    const other = totalSplDb([delayed], at(shift), hz250, coherent);
+    expect(totalSplDb([a, delayed], at(shift), hz250, coherent)).toBeCloseTo(20 * Math.log10(10 ** (one / 20) + 10 ** (other / 20)), 1);
+    expect(totalSplDb([a, delayed], at(0), hz250, coherent)).toBeLessThan(totalSplDb([a, delayed], at(shift), hz250, coherent) - 1);
+  });
+
+  it("cancels where the paths are equal when one loudspeaker is reversed", () => {
+    const reversed = box({ positionMm: at(4), rotationDeg: 180, invert: true });
+    const energy = totalSplDb([a, reversed], at(0), hz250, opts);
+    expect(energy - totalSplDb([a, reversed], at(0), hz250, coherent)).toBeGreaterThan(20);
+  });
+
+  it("leaves the energy sum alone", () => {
+    const odd = box({ positionMm: at(4), rotationDeg: 180, invert: true, delayMs: 5 });
+    const plain = box({ positionMm: at(4), rotationDeg: 180 });
+    expect(totalSplDb([a, odd], at(1), hz250, opts)).toBeCloseTo(totalSplDb([a, plain], at(1), hz250, opts), 6);
+  });
+
+  it("keeps the notches deep further out in a third-octave than in an octave", () => {
+    const b = box({ positionMm: at(4), rotationDeg: 180 });
+    // 2.5 wavelengths of path difference: 1.25 wavelengths off the middle.
+    const x = (1.25 * 343.2) / hz250;
+    const energy = totalSplDb([a, b], at(x), hz250, opts);
+    const octave = energy - totalSplDb([a, b], at(x), hz250, coherent);
+    const third = energy - totalSplDb([a, b], at(x), hz250, { ...coherent, narrow: true });
+    expect(third).toBeGreaterThan(octave + 2);
+  });
+});
+
+describe("walls as mirrors", () => {
+  // A subwoofer (here: a source that radiates evenly) in front of a long wall.
+  const hz63 = 63;
+  const wallBehind = (behindM: number) => [wall([[-20, -behindM], [20, -behindM]])];
+  const mirrored = { ...opts, coherent: true, reflectWalls: true };
+
+  it("makes a subwoofer close to a wall almost 6 dB louder", () => {
+    const walls = wallBehind(0.2);
+    const free = totalSplDb([box({ mountHeightM: 1.2 })], at(0, 6), hz63, { ...opts, coherent: true, walls });
+    const atWall = totalSplDb([box({ mountHeightM: 1.2 })], at(0, 6), hz63, { ...mirrored, walls });
+    // Direct plus an image 0.4 m further away at 0.9 of the pressure: 20·log(1.9) less a bit.
+    expect(atWall - free).toBeGreaterThan(4.5);
+    expect(atWall - free).toBeLessThan(6);
+  });
+
+  it("digs a hole in front of a subwoofer a quarter wavelength off the wall", () => {
+    const quarter = 343.2 / hz63 / 4;
+    const walls = wallBehind(quarter);
+    const free = totalSplDb([box({ mountHeightM: 1.2 })], at(0, 6), hz63, { ...opts, coherent: true, walls });
+    const offWall = totalSplDb([box({ mountHeightM: 1.2 })], at(0, 6), hz63, { ...mirrored, narrow: true, walls });
+    expect(offWall).toBeLessThan(free - 3);
+  });
+
+  it("does not mirror above 250 Hz, behind the wall, or off the end of the wall", () => {
+    const walls = wallBehind(0.2);
+    const speaker = box({ mountHeightM: 1.2 });
+    expect(totalSplDb([speaker], at(0, 6), 1000, { ...mirrored, walls })).toBeCloseTo(totalSplDb([speaker], at(0, 6), 1000, { ...opts, walls }), 1);
+    expect(totalSplDb([speaker], at(0, -3), hz63, { ...mirrored, walls })).toBe(-Infinity);
+    // A short wall beside the path: the bounce would land past its end.
+    const short = [wall([[-1, -0.2], [1, -0.2]])];
+    const far = at(12, 1);
+    expect(totalSplDb([speaker], far, hz63, { ...mirrored, walls: short })).toBeCloseTo(totalSplDb([speaker], far, hz63, { ...opts, walls: short }), 1);
+  });
+
+  it("keeps a bounce inside the room it happens in", () => {
+    // A wall behind the loudspeaker and one across the room in front of it: beyond that
+    // one nothing arrives, bounce or not.
+    const walls = [...wallBehind(1), wall([[-20, 4], [20, 4]])];
+    const speaker = box({ mountHeightM: 1.2 });
+    expect(totalSplDb([speaker], at(0, 6), hz63, { ...mirrored, walls })).toBe(-Infinity);
+    const area = { x: at(-2).x, y: at(0, 5).y, w: 4 * MM_PER_M, h: 2 * MM_PER_M };
+    const grid = computeSplGrid([speaker], area, hz63, { ...mirrored, walls, pitchMm: 10 });
+    expect([...grid.db].filter((v) => v !== -Infinity)).toEqual([]);
+  });
+
+  it("shows in the map what it says for a point", () => {
+    const walls = wallBehind(1);
+    const speaker = box({ mountHeightM: 1.2 });
+    const area = { x: at(-3).x, y: at(0, 0.5).y, w: 6 * MM_PER_M, h: 6 * MM_PER_M };
+    const grid = computeSplGrid([speaker], area, hz63, { ...mirrored, walls, pitchMm: 10 });
+    let worst = 0;
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const p = { x: grid.originMm.x + c * grid.pitchMm, y: grid.originMm.y + r * grid.pitchMm };
+        worst = Math.max(worst, Math.abs(grid.db[r * grid.cols + c] - totalSplDb([speaker], p, hz63, { ...mirrored, walls })));
+      }
+    }
+    expect(worst).toBeLessThan(0.2);
+  });
+});
+
+describe("the room", () => {
+  const room = { rt60S: 1.2, volumeM3: 600 };
+  const HZ250 = SPEAKER_BANDS_HZ.indexOf(250);
+
+  it("gives a source that radiates evenly a directivity index of 0 dB, a cone more", () => {
+    expect(directivityIndexDb(omni(), KHZ1)).toBeCloseTo(0, 6);
+    const cone = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 })!;
+    expect(directivityIndexDb(cone, KHZ1)).toBeGreaterThan(5);
+  });
+
+  it("adds a reverberant level equal to the direct sound at the critical distance", () => {
+    const rc = criticalDistanceM(omni(), HZ250, room);
+    // Sabine: A = 0.161·600 / 1.2 = 80.5 m², r = 0.141·√A = 1.27 m.
+    expect(rc).toBeCloseTo(1.265, 2);
+    const direct = totalSplDb([box()], at(rc), 250, opts);
+    expect(totalSplDb([box()], at(rc), 250, { ...opts, reverb: room }) - direct).toBeCloseTo(3.01, 1);
+  });
+
+  it("holds the level up far from the loudspeaker, and more so in a livelier room", () => {
+    const far = totalSplDb([box()], at(12), 250, { ...opts, reverb: room });
+    expect(far - totalSplDb([box()], at(12), 250, opts)).toBeGreaterThan(15);
+    const livelier = totalSplDb([box()], at(12), 250, { ...opts, reverb: { ...room, rt60S: 2.4 } });
+    expect(livelier - far).toBeCloseTo(3.0, 0);
+  });
+
+  it("is in the map as at a point, and stays out from behind a wall", () => {
+    const walls = [wall([[2, -10], [2, 10]])];
+    const area = { x: at(-2).x, y: at(-2).y, w: 6 * MM_PER_M, h: 4 * MM_PER_M };
+    const grid = computeSplGrid([box()], area, 250, { ...opts, reverb: room, walls, pitchMm: 20 });
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const p = { x: grid.originMm.x + c * grid.pitchMm, y: grid.originMm.y + r * grid.pitchMm };
+        if (Math.abs(p.x - at(2).x) < 1) continue; // on the wall itself either answer is right
+        const exact = totalSplDb([box()], p, 250, { ...opts, reverb: room, walls });
+        const drawn = grid.db[r * grid.cols + c];
+        if (exact === -Infinity) expect(drawn).toBe(-Infinity);
+        else expect(Math.abs(drawn - exact)).toBeLessThan(0.1);
+      }
+    }
   });
 });
 

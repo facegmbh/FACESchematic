@@ -377,7 +377,22 @@ export default function FloorplansPage() {
           <strong>Show cancellations</strong> adds the loudspeakers with the phase of their path lengths
           instead of as energy. Where two loudspeakers on the same signal are equally far away they gain
           3 dB, beside that they cancel — clearly in the low bands, over a few centimetres only in the high
-          ones.
+          ones. With it come <strong>Third-octave instead of octave</strong> (a sharper picture) and{" "}
+          <strong>Walls reflect</strong>: up to 250 Hz the plan&apos;s walls mirror the loudspeakers.
+        </li>
+        <li>
+          <strong>Setting up subwoofers:</strong> under &quot;Mounting&quot; every loudspeaker has gain, delay
+          and reversed polarity. Together with &quot;Show cancellations&quot; that shows cardioid and delayed
+          set-ups and what the distance to a wall does — best in the 63 and 125 Hz bands.
+        </li>
+        <li>
+          <strong>Room reverberation</strong> adds the reverberant level from reverberation time and room
+          volume to the direct sound and names the critical distance. It shows how far the direct sound stays
+          above the room; it is not echoes or room modes.
+        </li>
+        <li>
+          <strong>At maximum level</strong> draws the map with what the loudspeakers can deliver at most
+          according to their data, instead of at their tap.
         </li>
       </ul>
       <p>

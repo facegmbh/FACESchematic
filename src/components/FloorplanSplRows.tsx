@@ -12,6 +12,7 @@ import {
 } from "../speakerPlacement";
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
+import { criticalDistanceM } from "../speakerSpl";
 import { useSplKey } from "../useSplKey";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -83,7 +84,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             scaleDenominator: page.scaleDenominator,
             earHeightM: key!.cfg.earHeightM,
             walls: page.walls ?? [],
-            coherent: key!.cfg.coherent,
+            ...key!.model,
           }),
         ]),
       ),
@@ -94,6 +95,11 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     addFloorplanListeningArea(page.id, { pointsMm });
   };
   const db = (v: number) => v.toFixed(1).replace(".", decimalMark);
+  // The figures typed for the room are kept while the switch is off.
+  const room = cfg.room ?? { enabled: false, rt60S: 1.2, volumeM3: 500 };
+  const criticalM = room.enabled && collected.speakers.length > 0
+    ? criticalDistanceM(collected.speakers[0].acoustics, SPEAKER_BANDS_HZ.indexOf(1000), room)
+    : null;
   const unit = cfg.quantity === "A" ? "dB(A)" : "dB";
 
   // On a floorplan this section is only the way to its Simulationsplan: map, listening
@@ -172,7 +178,55 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
         <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
           <input type="checkbox" data-testid="spl-coherent" checked={Boolean(cfg.coherent)} onChange={(e) => patchMap({ coherent: e.target.checked })} />
           <span>{t("Show cancellations")}</span>
-          <HelpTip>{t("Adds the loudspeakers with the phase of their path lengths instead of as energy. Where two loudspeakers on the same signal are equally far away they reinforce each other; beside that they cancel. Clear at low frequencies, washed out at high ones. It assumes the same signal on all loudspeakers, no delays and no room — EASE Focus draws the energy sum, which is this switch turned off.")}</HelpTip>
+          <HelpTip>{t("Adds the loudspeakers with the phase of their path lengths instead of as energy. Where two loudspeakers on the same signal are equally far away they reinforce each other; beside that they cancel. Clear at low frequencies, washed out at high ones. It assumes the same signal on all loudspeakers; delay and polarity are set per loudspeaker under Mounting. EASE Focus draws the energy sum, which is this switch turned off.")}</HelpTip>
+        </label>
+
+        {cfg.coherent && (
+          <>
+            <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
+              <input type="checkbox" data-testid="spl-narrow" checked={Boolean(cfg.narrow)} onChange={(e) => patchMap({ narrow: e.target.checked })} />
+              <span>{t("Third-octave instead of octave")}</span>
+              <HelpTip>{t("Averages the phase over a third-octave around the band's centre instead of the whole octave. Notches stay deep further from the loudspeakers — the sharper picture a subwoofer set-up is judged by.")}</HelpTip>
+            </label>
+            <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
+              <input type="checkbox" data-testid="spl-reflect" checked={Boolean(cfg.reflectWalls)} onChange={(e) => patchMap({ reflectWalls: e.target.checked })} />
+              <span>{t("Walls reflect (up to 250 Hz)")}</span>
+              <HelpTip>{t("The plan's walls act as mirrors in the bands up to 250 Hz: a wall right behind a subwoofer makes it louder, a wall a quarter wavelength behind it digs a hole in front of it. Each loudspeaker is mirrored in its six nearest walls; floor and ceiling are left out.")}</HelpTip>
+            </label>
+          </>
+        )}
+
+        <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+          <input type="checkbox" data-testid="spl-room" checked={Boolean(room.enabled)} onChange={(e) => patchMap({ room: { ...room, enabled: e.target.checked } })} />
+          <span>{t("Room reverberation")}</span>
+          <HelpTip>{t("Adds the room's reverberant level to the direct sound: the same everywhere, from the loudspeakers' sound power, the room's volume and its reverberation time (Sabine). It shows how far the direct sound stays above the room — not echoes, not the room's modes.")}</HelpTip>
+        </label>
+        {room.enabled && (
+          <>
+            <label className={`${ROW} pl-4`}>
+              <span className={LABEL}>{t("Reverb time")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={1} min={0.1} value={room.rt60S} testId="spl-room-rt60"
+                onCommit={(v) => { if (v !== undefined && v <= 20) patchMap({ room: { ...room, rt60S: v } }); }} />
+              <span style={{ fontSize: 10 }}>s</span>
+            </label>
+            <label className={`${ROW} pl-4`}>
+              <span className={LABEL}>{t("Volume")}</span>
+              <NumberField className={`w-16 ${FIELD}`} digits={0} min={1} value={room.volumeM3} testId="spl-room-volume"
+                onCommit={(v) => { if (v !== undefined) patchMap({ room: { ...room, volumeM3: v } }); }} />
+              <span style={{ fontSize: 10 }}>m³</span>
+            </label>
+            {criticalM !== null && (
+              <p className="pl-4 text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }} data-testid="spl-room-critical">
+                {t("Direct sound and room are equal {m} m in front of a loudspeaker (critical distance at 1 kHz).", { m: db(criticalM) })}
+              </p>
+            )}
+          </>
+        )}
+
+        <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+          <input type="checkbox" data-testid="spl-at-max" checked={Boolean(cfg.atMax)} onChange={(e) => patchMap({ atMax: e.target.checked })} />
+          <span>{t("At maximum level")}</span>
+          <HelpTip>{t("Draws every loudspeaker at the highest level its data allows instead of at its tap — what the system can deliver at most. Loudspeakers whose data states no maximum stay at their tap.")}</HelpTip>
         </label>
 
         {/* Wraps: the two shortcuts do not fit beside the field in a narrow panel. */}
@@ -334,6 +388,24 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 <option value="down">{t("down, at the floor")}</option>
                 <option value="horizontal">{t("along the symbol's direction")}</option>
               </select>
+            </label>
+            <label className={ROW} title={t("Level trim on the loudspeaker, in dB.")}>
+              <span className={LABEL}>{t("Gain")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={1} min={SPEAKER_MOUNT_LIMITS.gainDb.min} value={shared.gainDb} testId="spl-mount-gain"
+                onCommit={(v) => patchMount({ gainDb: v })} />
+              <span style={{ fontSize: 10 }}>dB</span>
+            </label>
+            <label className={ROW} title={t("Delay on the loudspeaker's signal. It shows with “Show cancellations”: 1 ms is 34 cm of path.")}>
+              <span className={LABEL}>{t("Delay")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={2} min={SPEAKER_MOUNT_LIMITS.delayMs.min} value={shared.delayMs} testId="spl-mount-delay"
+                onCommit={(v) => patchMount({ delayMs: v })} />
+              <span style={{ fontSize: 10 }}>ms</span>
+            </label>
+            <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Reverses the loudspeaker's polarity — one half of a cardioid subwoofer set-up. It shows with “Show cancellations”.")}>
+              <input type="checkbox" data-testid="spl-mount-invert" checked={shared.invert === true}
+                ref={(el) => { if (el) el.indeterminate = shared.invert === undefined; }}
+                onChange={(e) => patchMount({ invert: e.target.checked })} />
+              <span>{t("Polarity reversed")}</span>
             </label>
           </div>
         )}

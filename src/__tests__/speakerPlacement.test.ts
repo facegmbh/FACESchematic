@@ -5,11 +5,12 @@ import {
   effectiveSpeakerMount,
   planSplKey,
   sharedMount,
+  splModel,
   speakerDrive,
   speakerMountWith,
   type SpeakerDeviceInfo,
 } from "../speakerPlacement";
-import { datasheetAcoustics, speakerVoltageV, splAtDb } from "../speakerSpl";
+import { datasheetAcoustics, maxVoltageV, speakerVoltageV, splAtDb } from "../speakerSpl";
 import type { FloorplanLine, FloorplanSymbol } from "../types";
 
 const acoustics = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 });
@@ -161,11 +162,14 @@ describe("mounting a loudspeaker", () => {
   const boxSymbol = { shape: "square" as const };
 
   it("falls back to the model's way of hanging for whatever the symbol does not say", () => {
-    expect(effectiveSpeakerMount(undefined, ceiling)).toEqual({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
-    expect(effectiveSpeakerMount(undefined, boxSymbol)).toEqual({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 0 });
-    expect(effectiveSpeakerMount({ tiltDeg: 20 }, boxSymbol)).toEqual({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 20 });
+    expect(effectiveSpeakerMount(undefined, ceiling)).toMatchObject({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
+    expect(effectiveSpeakerMount(undefined, boxSymbol)).toMatchObject({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 0 });
+    expect(effectiveSpeakerMount({ tiltDeg: 20 }, boxSymbol)).toMatchObject({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 20 });
+    // No trim, no delay, normal polarity unless the symbol says so.
+    expect(effectiveSpeakerMount(undefined, ceiling)).toMatchObject({ gainDb: 0, delayMs: 0, invert: false });
+    expect(effectiveSpeakerMount({ gainDb: -6, delayMs: 4, invert: true }, ceiling)).toMatchObject({ gainDb: -6, delayMs: 4, invert: true });
     // Turned to face the floor, a box hangs at ceiling height unless told otherwise.
-    expect(effectiveSpeakerMount({ aim: "down" }, boxSymbol)).toEqual({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
+    expect(effectiveSpeakerMount({ aim: "down" }, boxSymbol)).toMatchObject({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
     expect(effectiveSpeakerMount({ aim: "down", mountHeightM: 4 }, boxSymbol).mountHeightM).toBe(4);
   });
 
@@ -187,12 +191,18 @@ describe("mounting a loudspeaker", () => {
     expect(speakerMountWith(undefined, { tiltDeg: -120 })).toEqual({ tiltDeg: -90 });
   });
 
+  it("does not store a trim of 0 dB, a delay of 0 ms or normal polarity", () => {
+    expect(speakerMountWith({ gainDb: -3 }, { gainDb: 0 })).toBeUndefined();
+    expect(speakerMountWith(undefined, { delayMs: 0, invert: false })).toBeUndefined();
+    expect(speakerMountWith(undefined, { delayMs: 5000, gainDb: 90 })).toEqual({ delayMs: 1000, gainDb: 20 });
+  });
+
   it("shows what several loudspeakers have in common", () => {
-    const a = { aim: "down" as const, mountHeightM: 3, tiltDeg: 0 };
-    const b = { aim: "down" as const, mountHeightM: 4.5, tiltDeg: 0 };
+    const a = { aim: "down" as const, mountHeightM: 3, tiltDeg: 0, gainDb: 0, delayMs: 0, invert: false };
+    const b = { ...a, mountHeightM: 4.5, delayMs: 3 };
     expect(sharedMount([a, a])).toEqual(a);
-    expect(sharedMount([a, b])).toEqual({ aim: "down", mountHeightM: undefined, tiltDeg: 0 });
-    expect(sharedMount([])).toEqual({ aim: undefined, mountHeightM: undefined, tiltDeg: undefined });
+    expect(sharedMount([a, b])).toEqual({ ...a, mountHeightM: undefined, delayMs: undefined });
+    expect(Object.values(sharedMount([])).every((v) => v === undefined)).toBe(true);
   });
 
   it("makes it 8.5 dB quieter under a ceiling speaker raised from 3 m to 6 m", () => {
@@ -204,6 +214,48 @@ describe("mounting a loudspeaker", () => {
     };
     // Ears at 1.2 m: 1.8 m below the loudspeaker at 3 m, 4.8 m below it at 6 m.
     expect(at(speakerMountWith(undefined, { mountHeightM: 6 })) - at(undefined)).toBeCloseTo(-8.53, 2); // 8.52 dB of distance, the rest is 3 m of air
+  });
+});
+
+describe("trim, delay, polarity and the maximum level", () => {
+  const device: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 30 }, planSymbol: { shape: "circle", footprint: "height" } };
+  const collect = (speaker: FloorplanSymbol["speaker"], splMap?: { atMax?: boolean }, info = device) => {
+    const symbol: FloorplanSymbol = { id: "s", groupId: "g", deviceNodeId: "n", positionMm: { x: 50, y: 50 }, label: "1", speaker };
+    return collectSpeakers({ symbols: [symbol], groups: [{ id: "g" }], splMap }, () => info).speakers[0];
+  };
+
+  it("turns the trim into voltage and hands delay and polarity on", () => {
+    const plain = collect(undefined);
+    const trimmed = collect({ gainDb: -6, delayMs: 12, invert: true });
+    expect(20 * Math.log10(trimmed.voltageV / plain.voltageV)).toBeCloseTo(-6, 6);
+    expect(trimmed.delayMs).toBe(12);
+    expect(trimmed.invert).toBe(true);
+    expect(plain.delayMs).toBeUndefined();
+    expect(plain.invert).toBeUndefined();
+  });
+
+  it("reads the highest voltage out of the data's maximum level", () => {
+    // 108 dB maximum over 90 dB sensitivity in every band: 18 dB of level, and the band is
+    // a tenth of the signal — 28 dB above 2.83 V.
+    const withMax = { ...acoustics, maxSplDb: acoustics.sensitivityDb.map((s) => s + 18) };
+    expect(maxVoltageV(withMax)).toBeCloseTo(2.83 * 10 ** (28 / 20), 3);
+    expect(maxVoltageV(acoustics)).toBeUndefined();
+  });
+
+  it("draws at that voltage when the map is set to the maximum, and at the tap otherwise", () => {
+    const withMax = { ...device, acoustics: { ...acoustics, maxSplDb: acoustics.sensitivityDb.map((s) => s + 18) } };
+    expect(collect(undefined, { atMax: true }, withMax).voltageV).toBeCloseTo(2.83 * 10 ** (28 / 20), 3);
+    expect(collect(undefined, undefined, withMax).voltageV).toBeCloseTo(speakerVoltageV({ powerW: 30 }), 6);
+    // No maximum in the data: the tap stands.
+    expect(collect(undefined, { atMax: true }).voltageV).toBeCloseTo(speakerVoltageV({ powerW: 30 }), 6);
+  });
+
+  it("hands the map's switches to the level functions only as far as they apply", () => {
+    expect(splModel({})).toEqual({});
+    expect(splModel({ narrow: true, reflectWalls: true })).toEqual({}); // both need the phase
+    expect(splModel({ coherent: true, narrow: true, reflectWalls: true })).toEqual({ coherent: true, narrow: true, reflectWalls: true });
+    expect(splModel({ room: { enabled: false, rt60S: 1.2, volumeM3: 500 } })).toEqual({});
+    expect(splModel({ room: { enabled: true, rt60S: 1.2, volumeM3: 500 } })).toEqual({ reverb: { rt60S: 1.2, volumeM3: 500 } });
   });
 });
 

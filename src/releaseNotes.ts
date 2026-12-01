@@ -24,6 +24,15 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01q",
+    items: [
+      { area: "Grundriss", text: "Simulationsplan mit Raum: „Nachhall des Raums“ addiert aus Nachhallzeit und Volumen den Hallpegel zum Direktschall und nennt den Hallradius." },
+      { area: "Grundriss", text: "Subwoofer aufstellen: Je Lautsprecher gibt es jetzt Gain, Delay und gedrehte Polarität. Mit „Auslöschungen zeigen“ siehst du damit Cardioid- und Delay-Aufstellungen — auf Wunsch im Terzband, damit die Auslöschungen scharf bleiben." },
+      { area: "Grundriss", text: "„Wände reflektieren“ spiegelt die Lautsprecher bis 250 Hz in den Wänden des Plans: Du siehst, was eine Wand hinter oder neben einem Subwoofer bewirkt." },
+      { area: "Grundriss", text: "„Bei Maximalpegel“ zeichnet die Karte mit dem, was die Lautsprecher laut ihren Daten höchstens können, statt mit dem Abgriff." },
+    ],
+  },
+  {
     id: "2026-12-01p",
     items: [
       { area: "Grundriss", text: "Simulationsplan gegen EASE Focus 3 geprüft und angeglichen: Die Pegel folgen jetzt derselben Festlegung (Rosa Rauschen über zehn Oktaven). Die Werte je Oktavband liegen dadurch 10 dB tiefer als bisher, der Breitbandwert etwa 1 dB." },

@@ -65,7 +65,7 @@ export default function SimulationSectionView({ page }: Props) {
       walls: page.walls ?? [],
       // About four hundred samples along the line: smooth at any length, quick at all.
       pitchM: Math.max(0.03, metres / 400),
-      coherent: key.cfg.coherent,
+      ...key.model,
     });
   }, [key, lineMm, heightM, page.scaleDenominator, page.walls]);
 

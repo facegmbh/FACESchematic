@@ -376,7 +376,22 @@ export default function FloorplansPage() {
           <strong>Auslöschungen zeigen</strong> addiert die Lautsprecher mit der Phase ihrer Laufwege statt als
           Energie. Wo zwei Lautsprecher mit demselben Signal gleich weit entfernt sind, verstärken sie sich um
           3 dB, daneben löschen sie sich aus — bei tiefen Bändern deutlich, bei hohen nur noch auf wenigen
-          Zentimetern.
+          Zentimetern. Dazu gehören <strong>Terzband statt Oktave</strong> (schärferes Bild) und{" "}
+          <strong>Wände reflektieren</strong>: Bis 250 Hz spiegeln die Wände des Plans die Lautsprecher.
+        </li>
+        <li>
+          <strong>Subwoofer aufstellen:</strong> Unter „Montage“ hat jeder Lautsprecher Gain, Delay und
+          gedrehte Polarität. Zusammen mit „Auslöschungen zeigen“ lassen sich Cardioid- und
+          Delay-Aufstellungen sowie der Abstand zur Wand beurteilen — am besten in den Bändern 63 und 125 Hz.
+        </li>
+        <li>
+          <strong>Nachhall des Raums</strong> addiert aus Nachhallzeit und Raumvolumen den Hallpegel zum
+          Direktschall und nennt den Hallradius. Das zeigt, wie weit der Direktschall über dem Raum bleibt;
+          Echos und Raummoden sind es nicht.
+        </li>
+        <li>
+          <strong>Bei Maximalpegel</strong> zeichnet die Karte mit dem, was die Lautsprecher laut ihren Daten
+          höchstens können, statt mit dem Abgriff.
         </li>
       </ul>
       <p>

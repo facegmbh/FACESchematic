@@ -906,7 +906,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         earHeightM: splKey.cfg.earHeightM,
         walls: page.walls ?? [],
         pitchMm: splKey.cfg.gridMm,
-        coherent: splKey.cfg.coherent,
+        ...splKey.model,
       });
       const png = splPng(grid, splKey.topDb);
       if (png) {
@@ -1373,7 +1373,7 @@ function drawSectionSheet(doc: jsPDF, page: FloorplanPage, splKey: PlanSplKey): 
     heightM,
     walls: page.walls ?? [],
     pitchM: Math.max(0.02, lengthM / 800),
-    coherent: splKey.cfg.coherent,
+    ...splKey.model,
   });
   const png = splPng(section, splKey.topDb);
   if (png) {
