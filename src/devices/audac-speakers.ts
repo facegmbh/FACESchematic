@@ -1,4 +1,5 @@
-import type { ConnectorType, DeviceTemplate, Port, SignalType, SpeakerLoadSpec } from "../types";
+import type { ConnectorType, DeviceTemplate, PlanSymbolView, Port, SignalType, SpeakerLoadSpec } from "../types";
+import draufsichten from "./audac-draufsichten.json";
 
 /**
  * Audac loudspeakers — every model on audac.eu (passive and active, 01.12.2026), each with
@@ -22,7 +23,17 @@ import type { ConnectorType, DeviceTemplate, Port, SignalType, SpeakerLoadSpec }
  * shows width × height — its diameter, round (footprint "height"); its depth is the
  * built-in depth. A pendant hangs, so width × depth is its diameter. Everything on a wall,
  * floor or column shows width × depth, as a box.
+ *
+ * The drawing on top (planSymbol.view) is the view out of Audac's technical drawing, cut out by
+ * tools/audacDraufsicht.ts into audac-draufsichten.json. Models whose drawing has no such view
+ * — columns, the WX wall speakers, those without a 2D drawing — keep the plain circle or box.
  */
+
+/** The CAD top view of a model, without where it came from. */
+function viewOf(model: string): PlanSymbolView | undefined {
+  const v = (draufsichten as Record<string, { w: number; h: number; linien: number[][] }>)[model];
+  return v ? { w: v.w, h: v.h, linien: v.linien } : undefined;
+}
 
 type Mount = "ceiling" | "ceiling-box" | "pendant" | "box";
 type Conn = "speakon" | "phoenix" | "terminal-block" | "awx5" | "cable" | "other";
@@ -245,6 +256,7 @@ function build(row: Row): DeviceTemplate {
       shape: round ? "circle" : "square",
       trueSize: true,
       ...(row.mount === "ceiling" || row.mount === "ceiling-box" ? { footprint: "height" as const } : {}),
+      ...(viewOf(row.model) ? { view: viewOf(row.model) } : {}),
     },
     speakerLoad,
     auxiliaryData: aux.map((text) => ({ text })),
@@ -289,7 +301,7 @@ function active(
     heightMm: h,
     depthMm: d,
     weightKg: kg,
-    planSymbol: { shape: "square", trueSize: true },
+    planSymbol: { shape: "square", trueSize: true, ...(viewOf(model) ? { view: viewOf(model) } : {}) },
     ...extra,
     ports: ports.map(([label, signalType, direction, connectorType, section, notes], i) => ({
       id: `port-audac-${slug}-${String(i + 1).padStart(3, "0")}`,

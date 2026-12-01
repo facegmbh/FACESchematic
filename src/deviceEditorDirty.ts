@@ -6,6 +6,7 @@ import type {
   DhcpServerConfig,
   FloorplanSymbolShape,
   OdooDeviceLink,
+  PlanSymbolSpec,
   ProtectionClass,
   SpeakerLoadSpec,
   VerteilerGeraetSpec,
@@ -75,6 +76,8 @@ export interface DeviceEditorFields {
   planOutline: string;
   /** As typed: "" when unset. */
   planOutlineWidth: string;
+  /** The symbol's true-size settings and CAD top view: no field in the form, kept as loaded. */
+  planCad: Pick<PlanSymbolSpec, "trueSize" | "footprint" | "view"> | undefined;
   knxAddress: string;
   daliAddress: string;
   busAddress: string;
@@ -83,6 +86,16 @@ export interface DeviceEditorFields {
   protectionClass: ProtectionClass | undefined;
   /** Verteiler (DIN-rail) data for the distribution-board plan. */
   verteiler: VerteilerGeraetSpec | undefined;
+}
+
+/** What of a plan symbol the form has no field for: drawn to scale, which sides, the CAD view. */
+export function planCadOf(ps: PlanSymbolSpec | undefined): DeviceEditorFields["planCad"] {
+  if (!ps || (!ps.trueSize && !ps.footprint && !ps.view)) return undefined;
+  return {
+    ...(ps.trueSize ? { trueSize: true } : {}),
+    ...(ps.footprint ? { footprint: ps.footprint } : {}),
+    ...(ps.view ? { view: ps.view } : {}),
+  };
 }
 
 /**
@@ -143,6 +156,7 @@ export function deviceEditorFields(
     planLibraryId: ps?.libraryId ?? "",
     planOutline: ps?.outlineColor ?? "",
     planOutlineWidth: ps?.outlineWidthMm === undefined ? "" : String(ps.outlineWidthMm),
+    planCad: planCadOf(ps),
     knxAddress: data.knxAddress ?? "",
     daliAddress: data.daliAddress ?? "",
     busAddress: data.busAddress ?? "",

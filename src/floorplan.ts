@@ -24,6 +24,7 @@ import type { FloorplanSymbolShape,
   FloorplanCoverage,
   FloorplanKind,
   PlanSymbolSpec,
+  PlanSymbolView,
   FloorplanDrawingBlock,
   FloorplanDrawingField,
   FloorplanLegendBox,
@@ -1155,12 +1156,14 @@ export function footprintSidesMm(
  * shows a guessed size.
  */
 export function symbolFootprintMm(
-  group: Pick<FloorplanSymbolGroup, "trueSize" | "footprint" | "shape">,
+  group: Pick<FloorplanSymbolGroup, "trueSize" | "footprint" | "shape"> & Partial<Pick<FloorplanSymbolGroup, "symbolView">>,
   device: Dimensions | undefined,
   scaleDenominator: number,
 ): SymbolFootprint | null {
   if (!group.trueSize || !(scaleDenominator > 0)) return null;
-  const sides = footprintSidesMm(group, device);
+  // A CAD view knows its own size, bracket included, which a datasheet's depth may not.
+  const view = group.symbolView;
+  const sides = view && view.w > 0 && view.h > 0 ? { wMm: view.w, hMm: view.h } : footprintSidesMm(group, device);
   if (!sides) return null;
   const w = sides.wMm / scaleDenominator, h = sides.hMm / scaleDenominator;
   return {
@@ -1169,6 +1172,35 @@ export function symbolFootprintMm(
     round: group.shape === "circle",
     enlarged: w < FOOTPRINT_MIN_MM || h < FOOTPRINT_MIN_MM,
   };
+}
+
+/** The line colour of a CAD top view: the layer's colour, darkened when it is too light to
+ *  read as thin lines on white paper (a yellow layer). */
+export function symbolViewStroke(color: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return "#111111";
+  const n = parseInt(m[1], 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (lum > 150) {
+    const f = 150 / lum;
+    r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f);
+  }
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** A CAD top view's lines on the sheet: scaled onto the footprint, centred on the symbol and
+ *  turned with it — flat polylines in paper mm, for the PDF (the screen uses an SVG transform). */
+export function symbolViewLinesMm(view: PlanSymbolView, footprint: SymbolFootprint, centerMm: Vec2, rotationDeg = 0): number[][] {
+  const sx = footprint.wMm / view.w, sy = footprint.hMm / view.h;
+  return view.linien.map((flat) => {
+    const out: number[] = [];
+    for (let k = 0; k + 1 < flat.length; k += 2) {
+      const p = rotateVec({ x: (flat[k] - view.w / 2) * sx, y: (flat[k + 1] - view.h / 2) * sy }, rotationDeg);
+      out.push(centerMm.x + p.x, centerMm.y + p.y);
+    }
+    return out;
+  });
 }
 
 /** The outline as a closed polygon on the sheet: four corners of a box, or a ring of
@@ -2454,7 +2486,7 @@ export function defaultSymbolColorFor(seed: string): string {
 
 /** The symbol a group for this model should start with: the library's own, completed
  *  with derived defaults where it says nothing. */
-export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: string; templateId?: string; id?: string; modelNumber?: string; label?: string }): Required<Pick<PlanSymbolSpec, "shape" | "color">> & Pick<PlanSymbolSpec, "glyph" | "imageSrc" | "libraryId" | "outlineColor" | "outlineWidthMm" | "trueSize" | "footprint"> {
+export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: string; templateId?: string; id?: string; modelNumber?: string; label?: string }): Required<Pick<PlanSymbolSpec, "shape" | "color">> & Pick<PlanSymbolSpec, "glyph" | "imageSrc" | "libraryId" | "outlineColor" | "outlineWidthMm" | "trueSize" | "footprint" | "view"> {
   const seed = src.templateId ?? src.id ?? src.modelNumber ?? src.label ?? "";
   return {
     shape: src.planSymbol?.shape ?? defaultSymbolShapeFor(src.deviceType),
@@ -2468,6 +2500,7 @@ export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: s
     outlineWidthMm: src.planSymbol?.outlineWidthMm,
     trueSize: src.planSymbol?.trueSize || undefined,
     footprint: src.planSymbol?.footprint === "height" ? "height" : undefined,
+    view: src.planSymbol?.view,
   };
 }
 

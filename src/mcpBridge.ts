@@ -2160,6 +2160,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       // Asked by the caller, not by the patch: "off" and "depth" are stored as nothing there.
       if (p.trueSize === undefined && symbol.trueSize) patch.trueSize = true;
       if (p.footprint === undefined && symbol.footprint) patch.footprint = symbol.footprint;
+      if (symbol.view) patch.symbolView = symbol.view;
     }
     const groupId = st().addFloorplanGroup(page.id, patch);
     const group = requireGroup(requireFloorplan(page.id), groupId);

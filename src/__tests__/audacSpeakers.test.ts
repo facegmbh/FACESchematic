@@ -63,6 +63,26 @@ describe("Audac loudspeakers", () => {
     expect(byModel("VEXO112A").ports.some((p) => p.signalType === "power")).toBe(true);
   });
 
+  it("carry Audac's own top view where the technical drawing has one, at the model's width", () => {
+    const withView = templates.filter((t) => t.planSymbol?.view);
+    expect(withView.length).toBeGreaterThanOrEqual(70);
+    for (const t of withView) {
+      const v = t.planSymbol!.view!;
+      // The view is cut out by size, so its width is the model's within a few percent.
+      expect(Math.abs(v.w - t.widthMm!), t.label).toBeLessThanOrEqual(Math.max(4, t.widthMm! * 0.05));
+      expect(v.linien.length, t.label).toBeGreaterThan(0);
+      for (const l of v.linien) expect(l.length % 2, t.label).toBe(0);
+    }
+    // A ceiling loudspeaker seen from below, a box from above with its depth off the drawing.
+    expect(byModel("CENA506").planSymbol?.view).toMatchObject({ w: 179.4, h: 179.4 });
+    expect(byModel("VEXO112").planSymbol?.view?.w).toBeCloseTo(369.4, 0);
+    // No view of its own in the drawing: the WX wall speakers show only front, side and back.
+    expect(byModel("WX502MK2").planSymbol?.view).toBeUndefined();
+    // The drawing fixes the symbol's size: ATEO4M is 173 mm deep with its bracket.
+    const g = groupFor("ATEO4M");
+    expect(symbolFootprintMm({ ...g, symbolView: byModel("ATEO4M").planSymbol!.view }, byModel("ATEO4M"), 10)!.hMm).toBeCloseTo(17.3, 1);
+  });
+
   it("put the ceiling cut-out on the plan legend", () => {
     expect(byModel("CENA506").installCable).toBe("Ausschnitt: Ø 150 mm");
   });
