@@ -1607,6 +1607,48 @@ export interface FloorplanWall {
   locked?: boolean;
 }
 
+/** What a structural element on the plan is (asked for 01.12.2026: "Objekte wie Balken,
+ *  Traversen … zeichnen"). A beam lies overhead and is drawn dashed; a truss is drawn as its
+ *  two chords with the lacing between them. */
+export type FloorplanStructureKind = "beam" | "truss";
+export const FLOORPLAN_STRUCTURE_KINDS: readonly FloorplanStructureKind[] = ["beam", "truss"];
+
+/** Common truss systems by their real width. The first digit is the series (2 = 220 mm,
+ *  3 = 290 mm, 4 = 400 mm), the second the number of chords. */
+export const TRUSS_TYPES: readonly { id: string; label: string; widthMm: number }[] = [
+  { id: "F32", label: "F32", widthMm: 290 },
+  { id: "F33", label: "F33", widthMm: 290 },
+  { id: "F34", label: "F34", widthMm: 290 },
+  { id: "F23", label: "F23", widthMm: 220 },
+  { id: "F24", label: "F24", widthMm: 220 },
+  { id: "F44", label: "F44", widthMm: 400 },
+];
+export const DEFAULT_TRUSS_TYPE = "F34";
+export const DEFAULT_BEAM_WIDTH_MM = 240;
+
+/**
+ * A beam or a truss on the plan: a polyline at its real width, like a wall — but it does not
+ * attenuate Wi-Fi and it is not part of the planning layer; it is what gets built or hung.
+ * Drawn only for now; counting truss segments as material comes later.
+ */
+export interface FloorplanStructure {
+  id: string;
+  kind: FloorplanStructureKind;
+  /** Centre line in paper mm. Two points is one straight piece, more is a run. */
+  pointsMm: { x: number; y: number }[];
+  /** Real width in mm. A truss takes it from its type unless set here. */
+  widthMm?: number;
+  /** Truss system, e.g. "F34" (TRUSS_TYPES). Trusses only. */
+  trussType?: string;
+  /** Height of the underside above the floor in metres ("UK 4,50 m"). */
+  heightM?: number;
+  label?: string;
+  /** Layer it is filed under: switched off with that group, on screen and in the PDF. */
+  groupId?: string;
+  hidden?: boolean;
+  locked?: boolean;
+}
+
 /** How the Wi-Fi heatmap is drawn on a plan. */
 export interface FloorplanHeatmap {
   visible: boolean;
@@ -2049,6 +2091,8 @@ export interface FloorplanPage {
   /** Walls with their build-up and thickness. They document the building and they are
    *  what the Wi-Fi heatmap attenuates through. */
   walls: FloorplanWall[];
+  /** Beams and trusses. Undefined counts as none. */
+  structures?: FloorplanStructure[];
   /** Dimension lines kept from the measuring tool. Undefined counts as none. */
   dimensions?: FloorplanDimension[];
   /** Projectors with their picture: throw distance, zoom and lens shift worked out on the

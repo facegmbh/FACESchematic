@@ -1145,3 +1145,42 @@ describe("turning symbols and aiming cameras over MCP (reported 30.11.2026)", ()
     expect(symbolOf(otherId).rotationDeg).toBe(180);
   });
 });
+
+describe("beams and trusses", () => {
+  type StructureOut = { structureId: string; kind: string; trussType?: string; widthMm: number; lengthM: number; heightM?: number; groupId?: string; hidden?: boolean };
+
+  it("draws a truss and a beam by metres, with type, width, length and underside height", () => {
+    const { pageId } = handlers.create_floorplan({ scaleDenominator: 50 }) as Summary;
+    const res = handlers.add_floorplan_structures({ pageId, structures: [
+      { kind: "truss", points: [{ xM: 2, yM: 2 }, { xM: 14, yM: 2 }], heightM: 4.5 },
+      { kind: "beam", points: [{ xM: 2, yM: 6 }, { xM: 8, yM: 6 }, { xM: 8, yM: 10 }], widthMm: 300, label: "HEB 300" },
+      { kind: "truss", points: [{ xM: 1, yM: 1 }] }, // one point is no run
+      { kind: "truss", points: [{ xM: 1, yM: 1 }, { xM: 2, yM: 1 }], trussType: "F99" },
+    ] }) as { succeeded: number; failed: number; results: { ok: boolean; error?: string; result?: StructureOut }[] };
+    expect(res.succeeded).toBe(2);
+    expect(res.results[2].error).toMatch(/at least two/);
+    expect(res.results[3].error).toMatch(/trussType must be one of/);
+    const [truss, beam] = res.results.map((r) => r.result!);
+    expect(truss).toMatchObject({ kind: "truss", trussType: "F34", widthMm: 290, heightM: 4.5 });
+    expect(truss.lengthM).toBeCloseTo(12, 1);
+    expect(beam).toMatchObject({ kind: "beam", widthMm: 300 });
+    expect(beam.trussType).toBeUndefined();
+    expect(beam.lengthM).toBeCloseTo(10, 1);
+    const list = handlers.list_floorplans({}) as { pages: { structures: StructureOut[] }[] };
+    expect(list.pages[0].structures).toHaveLength(2);
+  });
+
+  it("changes, files under a layer, hides and removes one", () => {
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    const g = handlers.add_floorplan_group({ pageId, label: "Rigging" }) as { groupId: string };
+    const added = handlers.add_floorplan_structures({ pageId, structures: [{ kind: "beam", points: [{ xM: 1, yM: 1 }, { xM: 5, yM: 1 }] }] }) as { results: { result: StructureOut }[] };
+    const id = added.results[0].result.structureId;
+    const asTruss = handlers.update_floorplan_structure({ pageId, structureId: id, kind: "truss", trussType: "F44", groupId: g.groupId, hidden: true }) as StructureOut;
+    expect(asTruss).toMatchObject({ kind: "truss", trussType: "F44", widthMm: 400, groupId: g.groupId, hidden: true });
+    expect(() => handlers.update_floorplan_structure({ pageId, structureId: id })).toThrow(/Nothing to update/);
+    expect(() => handlers.update_floorplan_structure({ pageId, structureId: id, heightM: -1 })).toThrow(/heightM/);
+    expect(() => handlers.update_floorplan_structure({ pageId, structureId: "nope", label: "x" })).toThrow(/No structure/);
+    handlers.remove_floorplan_structure({ pageId, structureId: id });
+    expect(floorplans()[0].structures).toHaveLength(0);
+  });
+});

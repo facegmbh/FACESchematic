@@ -72,6 +72,9 @@ export type CommandType =
   | "add_floorplan_notes"
   | "update_floorplan_note"
   | "delete_floorplan_note"
+  | "add_floorplan_structures"
+  | "update_floorplan_structure"
+  | "remove_floorplan_structure"
   | "set_floorplan_masks"
   | "set_floorplan_coverage"
   | "remove_floorplan_coverage"
@@ -696,6 +699,35 @@ export interface FloorplanNoteSpec {
   boxed?: boolean;
   /** #rrggbb text color. */
   color?: string;
+}
+
+/** A beam or a truss (asked for 01.12.2026). Drawn at its real width along a run of points. */
+export interface FloorplanStructureSpec {
+  kind: "beam" | "truss";
+  /** The run's centre line, real-world metres from the drawing area's top-left corner. At least two points. */
+  points: { xM: number; yM: number }[];
+  /** Truss system: F32, F33, F34 (290 mm), F23, F24 (220 mm), F44 (400 mm). Default F34. Trusses only. */
+  trussType?: string;
+  /** Real width in mm; a truss takes it from its type unless given. A beam defaults to 240. */
+  widthMm?: number;
+  /** Underside height above the floor in metres, written next to it as "UK 4,50 m". */
+  heightM?: number;
+  label?: string;
+  /** Symbol group (layer) it switches off with. */
+  groupId?: string;
+}
+
+export interface AddFloorplanStructuresParams extends FloorplanPageRef {
+  structures: FloorplanStructureSpec[];
+}
+
+export interface UpdateFloorplanStructureParams extends FloorplanPageRef, Partial<FloorplanStructureSpec> {
+  structureId: string;
+  hidden?: boolean;
+}
+
+export interface RemoveFloorplanStructureParams extends FloorplanPageRef {
+  structureId: string;
 }
 
 export interface AddFloorplanNotesParams extends FloorplanPageRef {

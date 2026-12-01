@@ -103,6 +103,10 @@ import {
   type SetFloorplanDrawingBlockParams,
   type AddFloorplanRevisionParams,
   type AddFloorplanNotesParams,
+  type AddFloorplanStructuresParams,
+  type FloorplanStructureSpec,
+  type UpdateFloorplanStructureParams,
+  type RemoveFloorplanStructureParams,
   type FloorplanNoteSpec,
   type UpdateFloorplanNoteParams,
   type DeleteFloorplanNoteParams,
@@ -140,6 +144,8 @@ import {
   validateScaleDenominator,
   requireText,
 } from "./mcp/validation";
+import { DEFAULT_TRUSS_TYPE, FLOORPLAN_STRUCTURE_KINDS, TRUSS_TYPES } from "./types";
+import { structureLengthM, structureWidthMm, trussTypeOf } from "./floorplanStructures";
 import type {
   DeviceData,
   DeviceTemplate,
@@ -149,6 +155,7 @@ import type {
   FloorplanDrawingField,
   FloorplanPage,
   FloorplanRevision,
+  FloorplanStructure,
   FloorplanSymbol,
   FloorplanSymbolGroup,
   FloorplanSymbolShape,
@@ -727,6 +734,7 @@ function floorplanSummary(page: FloorplanPage) {
       positionMm: page.drawingBlock.positionMm, widthMm: page.drawingBlock.widthMm, minHeightMm: page.drawingBlock.minHeightMm,
     },
     notes: page.notes.map((n) => ({ noteId: n.id, text: n.text, ...paperToRealM(page, n.positionMm), widthMm: n.widthMm, fontSizeMm: n.fontSizeMm, boxed: n.boxed ?? false })),
+    structures: (page.structures ?? []).map((s) => structureSummary(page, s)),
   };
 }
 
@@ -814,6 +822,54 @@ function addNoteCore(page: FloorplanPage, spec: FloorplanNoteSpec) {
     color,
   });
   return { noteId, text, xM: pos.xM, yM: pos.yM };
+}
+
+/** A structure spec checked and converted to paper mm: kind, run, type, width, height, layer. */
+function structurePatchFromSpec(page: FloorplanPage, spec: Partial<FloorplanStructureSpec>): Partial<Omit<FloorplanStructure, "id">> {
+  const patch: Partial<Omit<FloorplanStructure, "id">> = {};
+  if (spec.kind !== undefined) {
+    if (!FLOORPLAN_STRUCTURE_KINDS.includes(spec.kind)) throw new CommandError(`kind must be one of ${FLOORPLAN_STRUCTURE_KINDS.join(", ")}.`);
+    patch.kind = spec.kind;
+  }
+  if (spec.points !== undefined) {
+    if (!Array.isArray(spec.points) || spec.points.length < 2) throw new CommandError("points needs at least two { xM, yM } — the run's start and end.");
+    patch.pointsMm = spec.points.map((pt) => {
+      const pos = validateRealPosition(pt?.xM, pt?.yM);
+      if (!pos.ok) throw new CommandError(pos.error);
+      return realMToPaper(page, pos.xM, pos.yM);
+    });
+  }
+  if (spec.trussType !== undefined) {
+    const tt = TRUSS_TYPES.find((x) => x.id.toLowerCase() === String(spec.trussType).trim().toLowerCase());
+    if (!tt) throw new CommandError(`trussType must be one of ${TRUSS_TYPES.map((x) => x.id).join(", ")}.`);
+    patch.trussType = tt.id;
+  }
+  if (spec.widthMm !== undefined) {
+    if (typeof spec.widthMm !== "number" || !(spec.widthMm >= 20 && spec.widthMm <= 3000)) throw new CommandError("widthMm must be a real width between 20 and 3000 mm.");
+    patch.widthMm = spec.widthMm;
+  }
+  if (spec.heightM !== undefined) {
+    if (typeof spec.heightM !== "number" || !(spec.heightM >= 0 && spec.heightM <= 100)) throw new CommandError("heightM must be the underside height in metres (0–100).");
+    patch.heightM = spec.heightM;
+  }
+  if (spec.label !== undefined) patch.label = String(spec.label).trim() || undefined;
+  if (spec.groupId !== undefined) patch.groupId = spec.groupId ? requireGroup(page, spec.groupId).id : undefined;
+  return patch;
+}
+
+function structureSummary(page: FloorplanPage, s: FloorplanStructure) {
+  return {
+    structureId: s.id,
+    kind: s.kind,
+    ...(s.kind === "truss" ? { trussType: trussTypeOf(s).id } : {}),
+    widthMm: structureWidthMm(s),
+    lengthM: Math.round(structureLengthM(s, page.scaleDenominator) * 100) / 100,
+    points: s.pointsMm.map((p) => paperToRealM(page, p)),
+    ...(s.heightM !== undefined ? { heightM: s.heightM } : {}),
+    ...(s.label ? { label: s.label } : {}),
+    ...(s.groupId ? { groupId: s.groupId } : {}),
+    ...(s.hidden ? { hidden: true } : {}),
+  };
 }
 
 function revisionFromSpec(existing: FloorplanRevision[], spec: Partial<AddFloorplanRevisionParams>): FloorplanRevision {
@@ -2278,6 +2334,48 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const revision = revisionFromSpec(page.drawingBlock.revisions, p);
     st().updateFloorplanDrawingBlock(page.id, { revisions: [...page.drawingBlock.revisions, revision] });
     return { revision, revisionCount: page.drawingBlock.revisions.length + 1 };
+  },
+
+  add_floorplan_structures: (params) => {
+    const { pageId, structures } = (params ?? {}) as unknown as AddFloorplanStructuresParams;
+    const page = requireFloorplan(pageId);
+    const outcome = runBatch<FloorplanStructureSpec, ReturnType<typeof structureSummary>>(structures, MAX_BATCH_ITEMS, (spec) => {
+      if (spec?.kind === undefined) throw new CommandError("kind is required: beam or truss.");
+      if (spec.points === undefined) throw new CommandError("points is required: the run's centre line, at least two { xM, yM }.");
+      const live = requireFloorplan(page.id);
+      const patch = structurePatchFromSpec(live, spec);
+      const full = { ...patch, kind: patch.kind!, pointsMm: patch.pointsMm! } as Omit<FloorplanStructure, "id">;
+      if (full.kind === "truss" && !full.trussType) full.trussType = DEFAULT_TRUSS_TYPE;
+      if (full.kind === "beam") delete full.trussType;
+      const [id] = st().addFloorplanStructures(live.id, [full]);
+      const made = requireFloorplan(page.id).structures!.find((s) => s.id === id)!;
+      return structureSummary(requireFloorplan(page.id), made);
+    });
+    if (!outcome.ok) throw new CommandError(outcome.error);
+    return { pageId: page.id, results: outcome.results, succeeded: outcome.succeeded, failed: outcome.failed };
+  },
+
+  update_floorplan_structure: (params) => {
+    const p = (params ?? {}) as unknown as UpdateFloorplanStructureParams;
+    const page = requireFloorplan(p.pageId);
+    const current = (page.structures ?? []).find((s) => s.id === p.structureId);
+    if (!current) throw new CommandError(`No structure "${p.structureId}" on floorplan "${page.id}". Call list_floorplans first.`);
+    const patch = structurePatchFromSpec(page, p);
+    if (p.hidden !== undefined) patch.hidden = p.hidden ? true : undefined;
+    if (patch.kind === "beam") patch.trussType = undefined;
+    if (patch.kind === "truss" && !current.trussType && !patch.trussType) patch.trussType = DEFAULT_TRUSS_TYPE;
+    if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one structure property.");
+    st().updateFloorplanStructure(page.id, current.id, patch);
+    const live = requireFloorplan(page.id);
+    return structureSummary(live, live.structures!.find((s) => s.id === current.id)!);
+  },
+
+  remove_floorplan_structure: (params) => {
+    const p = (params ?? {}) as unknown as RemoveFloorplanStructureParams;
+    const page = requireFloorplan(p.pageId);
+    if (!(page.structures ?? []).some((s) => s.id === p.structureId)) throw new CommandError(`No structure "${p.structureId}" on floorplan "${page.id}".`);
+    st().removeFloorplanStructure(page.id, p.structureId);
+    return { removed: true, structureId: p.structureId };
   },
 
   add_floorplan_notes: (params) => {

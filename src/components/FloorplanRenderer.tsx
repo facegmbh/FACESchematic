@@ -91,11 +91,12 @@ import { resizeAudienceFromCorner } from "../projectionViewing";
 import { useFloorplanPanelTab } from "../floorplanPanelTab";
 import FloorplanCoverageContextMenu from "./FloorplanCoverageContextMenu";
 import FloorplanWallLayer from "./FloorplanWallLayer";
+import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
-import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
-import { DEFAULT_HEATMAP, DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM } from "../types";
+import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
+import { DEFAULT_HEATMAP, DEFAULT_TRUSS_TYPE, DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM } from "../types";
 import { collectAccessPoints } from "../wifiCoverage";
 import type { WallCandidateSet } from "../pdfWalls";
 import { getTemplateById } from "../templateApi";
@@ -138,6 +139,7 @@ export type Selection =
   | { kind: "mask"; id: string }
   | { kind: "coverage"; id: string }
   | { kind: "wall"; id: string }
+  | { kind: "structure"; id: string }
   | { kind: "dimension"; id: string };
 
 type DragState =
@@ -211,6 +213,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const removeFloorplanCoverage = useSchematicStore((s) => s.removeFloorplanCoverage);
   const addFloorplanWall = useSchematicStore((s) => s.addFloorplanWall);
   const removeFloorplanWall = useSchematicStore((s) => s.removeFloorplanWall);
+  const addFloorplanStructures = useSchematicStore((s) => s.addFloorplanStructures);
+  const updateFloorplanStructure = useSchematicStore((s) => s.updateFloorplanStructure);
+  const removeFloorplanStructure = useSchematicStore((s) => s.removeFloorplanStructure);
+  /** What the structure tool draws next: a beam or a truss, picked next to the tool. */
+  const [structureKind, setStructureKind] = useState<FloorplanStructureKind>("truss");
   const addFloorplanDimension = useSchematicStore((s) => s.addFloorplanDimension);
   const removeFloorplanDimension = useSchematicStore((s) => s.removeFloorplanDimension);
   const wallMaterials = useSchematicStore((s) => s.wallMaterials);
@@ -352,6 +359,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const [coverageMenu, setCoverageMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   /** The wall run being drawn: vertices fixed so far, plus where the cursor is. */
   const [wallDraft, setWallDraft] = useState<{ pointsMm: Vec2[]; cursorMm: Vec2 } | null>(null);
+  const wallDraftRef = useRef(wallDraft);
+  wallDraftRef.current = wallDraft;
   const [panning, setPanning] = useState<{ startClient: Vec2; startPan: Vec2 } | null>(null);
   const didMoveRef = useRef(false);
   // State mirror of didMoveRef, used only for cursor styling during render — the ref
@@ -558,6 +567,20 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     setSelection({ kind: "wall", id });
   }, [addFloorplanWall, page.id]);
 
+  /** Commit a drawn beam or truss, filed under the active layer so it switches off with it. */
+  const finishStructure = useCallback((pointsMm: Vec2[]) => {
+    if (pointsMm.length < 2) return;
+    const [id] = addFloorplanStructures(page.id, [{
+      kind: structureKind,
+      pointsMm,
+      ...(structureKind === "truss" ? { trussType: DEFAULT_TRUSS_TYPE } : {}),
+      ...(activeGroupId ? { groupId: activeGroupId } : {}),
+    }]);
+    setSelection({ kind: "structure", id });
+  }, [addFloorplanStructures, page.id, structureKind, activeGroupId]);
+  /** The run tools share one draft: whichever is active finishes it. */
+  const finishRun = tool === "structure" ? finishStructure : finishWall;
+
   // ── Mouse handling on the sheet ──────────────────────────────────
   const handleSheetMouseDown = useCallback((e: React.MouseEvent) => {
     // A new press starts a new gesture, for every tool. The click handler drops any click
@@ -571,7 +594,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (e.button === 1) e.preventDefault();
     setPanning({ startClient: { x: e.clientX, y: e.clientY }, startPan: { ...vpRef.current.pan } });
     if (willPan) return;
-    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall") return; // handled on click
+    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall" || tool === "structure") return; // handled on click
     if (tool === "erase") {
       // Drag out a white cover — the only way to "remove" something from a raster plan.
       setPanning(null);
@@ -625,19 +648,24 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       }
       return;
     }
-    if (tool === "wall") {
+    if (tool === "wall" || tool === "structure") {
       // A run is built vertex by vertex. Clicking the last point again closes it, which
       // is how every CAD polyline behaves and saves reaching for a key.
-      setWallDraft((cur) => {
-        const next = snapVec(pos, e.altKey);
-        if (!cur) return { pointsMm: [next], cursorMm: next };
+      // Read the draft from the ref and commit outside the state updater: React runs an
+      // updater twice in development, and a commit inside it drew every run twice.
+      const cur = wallDraftRef.current;
+      const next = snapVec(pos, e.altKey);
+      if (!cur) {
+        setWallDraft({ pointsMm: [next], cursorMm: next });
+      } else {
         const last = cur.pointsMm[cur.pointsMm.length - 1];
         if (Math.hypot(next.x - last.x, next.y - last.y) < 1) {
-          finishWall(cur.pointsMm);
-          return null;
+          setWallDraft(null);
+          finishRun(cur.pointsMm);
+        } else {
+          setWallDraft({ pointsMm: [...cur.pointsMm, next], cursorMm: next });
         }
-        return { pointsMm: [...cur.pointsMm, next], cursorMm: next };
-      });
+      }
       return;
     }
     if (tool === "coverage") {
@@ -673,7 +701,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setNoteDraft(t("Note"));
       onToolChange("select");
     }
-  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, updateFloorplanUnderlay, finishWall, snapVec, addToast, onToolChange]);
+  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, updateFloorplanUnderlay, finishRun, snapVec, addToast, onToolChange]);
 
   const handleSymbolMouseDown = useCallback((e: React.MouseEvent, symbol: FloorplanSymbol) => {
     if (tool === "calibrate" || tool === "straighten") return;
@@ -713,7 +741,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setMeasureSnap(at.snap);
       if (measurePicks.length === 1) setMeasureCursor(at.pointMm);
     }
-    if (tool === "wall") {
+    if (tool === "wall" || tool === "structure") {
       // Deliberately no `wallDraft` read here: the updater sees the live value, so the
       // rubber band cannot lag behind a captured one.
       setWallDraft((cur) => cur ? { ...cur, cursorMm: clientToPaperMm(e.clientX, e.clientY) } : cur);
@@ -971,10 +999,29 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         if (!nudge) return false;
         updateFloorplanLegend(page.id, { positionMm: moved(page.legend.positionMm) });
         return true;
+      case "structure": {
+        // A beam or a truss moves with the arrows and turns with R about its middle.
+        const st = (page.structures ?? []).find((s) => s.id === selection.id);
+        if (!st || st.locked) return false;
+        if (nudge) {
+          updateFloorplanStructure(page.id, st.id, { pointsMm: st.pointsMm.map((p) => ({ x: p.x + nudge.x, y: p.y + nudge.y })) });
+          return true;
+        }
+        if (turn === null || st.pointsMm.length === 0) return false;
+        const cx = st.pointsMm.reduce((a, p) => a + p.x, 0) / st.pointsMm.length;
+        const cy = st.pointsMm.reduce((a, p) => a + p.y, 0) / st.pointsMm.length;
+        const rad = (turn * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        updateFloorplanStructure(page.id, st.id, {
+          pointsMm: st.pointsMm.map((p) => ({ x: cx + (p.x - cx) * cos - (p.y - cy) * sin, y: cy + (p.x - cx) * sin + (p.y - cy) * cos })),
+        });
+        return true;
+      }
       default:
         return false;
     }
-  }, [page, selection, patchFloorplanSymbols, updateFloorplanCoverage, updateFloorplanMask, updateFloorplanNote, updateFloorplanLegend]);
+  }, [page, selection, patchFloorplanSymbols, updateFloorplanCoverage, updateFloorplanMask, updateFloorplanNote, updateFloorplanLegend, updateFloorplanStructure]);
 
   // R turns, the arrow keys nudge. On the window, not the sheet: a symbol picked in the
   // plan list on the left must turn too, and the focus is in the list then. Never while
@@ -1011,13 +1058,19 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     }
     if (e.key === "Enter" && wallDraft) {
       e.preventDefault();
-      finishWall(wallDraft.pointsMm);
+      finishRun(wallDraft.pointsMm);
       setWallDraft(null);
       return;
     }
     if ((e.key === "Delete" || e.key === "Backspace") && selection.kind === "dimension") {
       e.preventDefault();
       removeFloorplanDimension(page.id, selection.id);
+      setSelection({ kind: "none" });
+      return;
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && selection.kind === "structure") {
+      e.preventDefault();
+      removeFloorplanStructure(page.id, selection.id);
       setSelection({ kind: "none" });
       return;
     }
@@ -1048,7 +1101,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       removeFloorplanMask(page.id, selection.id);
       setSelection({ kind: "none" });
     }
-  }, [tool, onToolChange, selection, page.id, removeFloorplanSymbol, removeFloorplanNote, removeFloorplanMask, removeFloorplanCoverage, removeFloorplanWall, wallDraft, finishWall, wallCandidates, onWallCandidatesChange, editingNoteId]);
+  }, [tool, onToolChange, selection, page.id, removeFloorplanSymbol, removeFloorplanNote, removeFloorplanMask, removeFloorplanCoverage, removeFloorplanWall, removeFloorplanStructure, wallDraft, finishRun, wallCandidates, onWallCandidatesChange, editingNoteId]);
 
   // ── Calibration dialog ───────────────────────────────────────────
   const calibDistanceMm = calibPicks.length === 2
@@ -1120,7 +1173,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         className="absolute inset-0 bg-neutral-300 outline-none"
         tabIndex={0}
         style={{
-          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
+          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" || tool === "structure" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
           userSelect: "none",
         }}
         onKeyDown={handleKeyDown}
@@ -1277,6 +1330,19 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             materialOverrides={wallMaterials}
           />
 
+          {/* Beams and trusses: what is built or hung, at its real width. */}
+          <FloorplanStructureLayer
+            page={page}
+            mmToPx={mmToPx}
+            sheetPx={{ w: pageWPx, h: pageHPx }}
+            interactive={tool === "select"}
+            selectedId={selection.kind === "structure" ? selection.id : null}
+            drawing={tool === "structure" && wallDraft ? { ...wallDraft, kind: structureKind } : null}
+            // A click on it always shows its properties, even when it was selected already.
+            onSelect={(id) => { setSelection({ kind: "structure", id }); setPanelTab("properties"); }}
+            hitPx={12 / Math.max(zoom, 0.05)}
+          />
+
           {/* The building's walls: their own geometry, and what the heatmap attenuates through. */}
           <FloorplanWallLayer
             page={page}
@@ -1285,7 +1351,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             interactive={tool === "select"}
             selectedId={selection.kind === "wall" ? selection.id : null}
             drawing={tool === "wall" ? wallDraft : null}
-            onSelect={(id) => setSelection({ kind: "wall", id })}
+            onSelect={(id) => { setSelection({ kind: "wall", id }); setPanelTab("properties"); }}
             onContextMenu={() => { /* the panel on the right edits walls */ }}
             candidates={wallCandidates?.candidates}
             // A grab strip of ~12 real pixels whatever the zoom — at fit-to-window on A1
@@ -2190,6 +2256,28 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ▨ {t("Wall")}
         </button>
+        <button
+          className={`px-2 py-0.5 rounded cursor-pointer ${tool === "structure" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
+          onClick={() => { setWallDraft(null); onToolChange(tool === "structure" ? "select" : "structure"); }}
+          title={t("Draw a beam or a truss: click along its run, click the last point again or press Enter to finish, Esc to abandon. Type, width and height are set under Properties.")}
+          data-testid="floorplan-tool-structure"
+        >
+          ⧉ {t("Structure")}
+        </button>
+        {tool === "structure" && (
+          <span className="flex items-center rounded border border-emerald-300 overflow-hidden" data-testid="floorplan-structure-kind">
+            {(["truss", "beam"] as const).map((k) => (
+              <button
+                key={k}
+                className={`px-1.5 py-0.5 cursor-pointer ${structureKind === k ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
+                onClick={() => setStructureKind(k)}
+                aria-pressed={structureKind === k}
+              >
+                {t(STRUCTURE_KIND_LABELS[k])}
+              </button>
+            ))}
+          </span>
+        )}
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "coverage" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "coverage" ? "select" : "coverage")}

@@ -32,6 +32,9 @@ import { FLOORPLAN_TOKENS } from "../types";
 import { useT } from "../i18n";
 import HelpTip from "./HelpTip";
 import { PanelResizeHandle, PanelSplitHandle, usePanelHeight, usePanelWidth } from "./PanelResizeHandle";
+import { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
+import { structureCaption, structureLengthM, structureWidthMm, trussTypeOf } from "../floorplanStructures";
+import { DEFAULT_TRUSS_TYPE, FLOORPLAN_STRUCTURE_KINDS, TRUSS_TYPES, type FloorplanStructure } from "../types";
 
 interface Props {
   page: FloorplanPage;
@@ -107,6 +110,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const addFloorplanWall = useSchematicStore((s) => s.addFloorplanWall);
   const updateFloorplanWall = useSchematicStore((s) => s.updateFloorplanWall);
   const removeFloorplanWall = useSchematicStore((s) => s.removeFloorplanWall);
+  const addFloorplanStructures = useSchematicStore((s) => s.addFloorplanStructures);
+  const updateFloorplanStructure = useSchematicStore((s) => s.updateFloorplanStructure);
+  const removeFloorplanStructure = useSchematicStore((s) => s.removeFloorplanStructure);
   const updateFloorplanHeatmap = useSchematicStore((s) => s.updateFloorplanHeatmap);
   const wallMaterials = useSchematicStore((s) => s.wallMaterials);
   const setWallMaterial = useSchematicStore((s) => s.setWallMaterial);
@@ -654,6 +660,123 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </div>
             </div>
   );
+
+  /** A selected beam or truss: kind, truss system, width, underside height, label, layer. */
+  const renderStructureEditor = (st: NonNullable<FloorplanPage["structures"]>[number]) => {
+    const patch = (p: Partial<Omit<FloorplanStructure, "id">>) => updateFloorplanStructure(page.id, st.id, p);
+    const lengthM = structureLengthM(st, page.scaleDenominator);
+    const row = "flex items-center gap-1.5 text-[var(--color-text-muted)]";
+    const label = "shrink-0 w-[5.25rem] leading-tight";
+    const input = "border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400";
+    return (
+      <div className="px-2 py-2 flex flex-col gap-1.5 border-b-2 border-slate-400/60 bg-slate-500/5" data-testid="structure-properties">
+        <div className="font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Structure")}</div>
+        <div className="text-[var(--color-text)] font-semibold truncate">
+          {structureCaption(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
+        </div>
+        <div className="flex items-center gap-0.5" role="radiogroup">
+          {FLOORPLAN_STRUCTURE_KINDS.map((k) => (
+            <button
+              key={k}
+              role="radio"
+              aria-checked={st.kind === k}
+              className={`px-1.5 py-0.5 rounded border ${st.kind === k ? "border-slate-500 bg-slate-500/15 text-[var(--color-text)]" : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-slate-400"}`}
+              onClick={() => patch(k === "truss" ? { kind: k, trussType: st.trussType ?? DEFAULT_TRUSS_TYPE, widthMm: undefined } : { kind: k, widthMm: st.widthMm })}
+            >
+              {t(STRUCTURE_KIND_LABELS[k])}
+            </button>
+          ))}
+        </div>
+        {st.kind === "truss" && (
+          <label className={row}>
+            <span className={label}>{t("Truss type")}</span>
+            <select
+              className={`flex-1 min-w-0 ${input}`}
+              value={trussTypeOf(st).id}
+              onChange={(e) => patch({ trussType: e.target.value, widthMm: undefined })}
+              data-testid="structure-truss-type"
+            >
+              {TRUSS_TYPES.map((tt) => <option key={tt.id} value={tt.id}>{tt.label} · {tt.widthMm} mm</option>)}
+            </select>
+          </label>
+        )}
+        <label className={row} title={t("Real width in millimetres; drawn to the plan's scale.")}>
+          <span className={label}>{t("Width")}</span>
+          <input
+            type="number"
+            min={20}
+            max={3000}
+            step={10}
+            className={`w-20 ${input}`}
+            value={structureWidthMm(st)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v) && v > 0) patch({ widthMm: v });
+            }}
+            data-testid="structure-width"
+          />
+          <span style={{ fontSize: 10 }}>mm</span>
+        </label>
+        <label className={row} title={t("Height of the underside above the floor, written next to it as UK.")}>
+          <span className={label}>{t("Underside")}</span>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            step={0.05}
+            className={`w-20 ${input}`}
+            value={st.heightM ?? ""}
+            placeholder="—"
+            onChange={(e) => patch({ heightM: e.target.value === "" ? undefined : Number(e.target.value) })}
+            data-testid="structure-height"
+          />
+          <span style={{ fontSize: 10 }}>m</span>
+        </label>
+        <label className={row}>
+          <span className={label}>{t("Label")}</span>
+          <input
+            className={`flex-1 min-w-0 ${input}`}
+            value={st.label ?? ""}
+            placeholder={st.kind === "truss" ? t("e.g. Truss front") : t("e.g. HEB 300")}
+            onChange={(e) => patch({ label: e.target.value || undefined })}
+          />
+        </label>
+        <label className={row} title={t("Filed under a layer, it switches off with it — on the sheet and in the PDF.")}>
+          <span className={label}>{t("Layer")}</span>
+          <select
+            className={`flex-1 min-w-0 ${input}`}
+            value={st.groupId ?? ""}
+            onChange={(e) => patch({ groupId: e.target.value || undefined })}
+          >
+            <option value="">{t("— always shown —")}</option>
+            {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
+          </select>
+        </label>
+        <div className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+          {t("Length")}: {lengthM.toFixed(2).replace(".", ",")} m · {t("Arrows move it, R turns it.")}
+        </div>
+        <div className="flex items-center gap-1 pt-0.5">
+          <button
+            className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-slate-400"
+            onClick={() => {
+              const [id] = addFloorplanStructures(page.id, [{ ...st, pointsMm: st.pointsMm.map((p) => ({ x: p.x + 5, y: p.y + 5 })), label: undefined }]);
+              onSelectionChange({ kind: "structure", id });
+            }}
+            title={t("Copy it, offset slightly")}
+          >
+            {t("Duplicate")}
+          </button>
+          <div className="flex-1" />
+          <button
+            className="px-1.5 py-0.5 rounded text-red-500 hover:bg-red-500/10 hover:text-red-700"
+            onClick={() => { removeFloorplanStructure(page.id, st.id); onSelectionChange({ kind: "none" }); }}
+          >
+            {t("Delete")}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   /** A selected wall: build-up, thickness, label, duplicate. */
   const renderWallEditor = (w: NonNullable<FloorplanPage["walls"]>[number]) => (
@@ -1445,6 +1568,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         </div>
       );
     }
+    if (selection.kind === "structure") {
+      const st = (page.structures ?? []).find((s) => s.id === selection.id);
+      return st ? renderStructureEditor(st) : null;
+    }
     if (selection.kind === "mask") {
       const i = page.masks.findIndex((m) => m.id === selection.id);
       return i < 0 ? null : <div className="px-2 py-2">{renderMaskCard(page.masks[i], i)}</div>;
@@ -1575,6 +1702,49 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           })}
         </div>
       </details>
+      {/* ── Beams and trusses ─────────────────────────────────────── */}
+      <details className="border-t border-[var(--color-border)]" open={(page.structures ?? []).length > 0} data-testid="structures-section">
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          <span className="inline-flex items-center gap-1">
+            {t("Structures ({n})", { n: (page.structures ?? []).length })}
+            <HelpTip>
+              {t("Beams and trusses: draw them with")} <strong>⧉ {t("Structure")}</strong>{" "}
+              {t("on the sheet like a wall run. They are drawn at their real width, a beam dashed (it is overhead), a truss with its lacing, and labelled with type, length and underside height.")}
+            </HelpTip>
+          </span>
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1">
+          {(page.structures ?? []).map((st) => {
+            const isSel = selection.kind === "structure" && selection.id === st.id;
+            return (
+              <div
+                key={st.id}
+                className={`border rounded px-1.5 py-1 flex items-center gap-1.5 cursor-pointer ${isSel ? "border-slate-500 bg-slate-500/10" : "border-[var(--color-border)] hover:border-slate-400"}`}
+                onClick={() => onSelectionChange({ kind: "structure", id: st.id })}
+              >
+                <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
+                  {structureCaption(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
+                </span>
+                <button
+                  className={`px-1 shrink-0 ${st.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+                  onClick={(e) => { e.stopPropagation(); updateFloorplanStructure(page.id, st.id, { hidden: st.hidden ? undefined : true }); }}
+                  title={st.hidden ? t("Hidden — click to draw it again") : t("Hide it on this sheet")}
+                >
+                  {st.hidden ? "🚫" : "👁"}
+                </button>
+                <button
+                  className="px-1 shrink-0 text-[var(--color-text-muted)] hover:text-red-600"
+                  onClick={(e) => { e.stopPropagation(); removeFloorplanStructure(page.id, st.id); if (isSel) onSelectionChange({ kind: "none" }); }}
+                  title={t("Delete")}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </details>
+
       {/* ── Wi-Fi heatmap ─────────────────────────────────────────── */}
       {(() => {
         const cfg = { ...DEFAULT_HEATMAP, ...(page.heatmap ?? {}) };

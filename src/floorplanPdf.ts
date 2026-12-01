@@ -13,6 +13,7 @@ import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
+import { isStructureVisible, structureCaption, structureGeometry, STRUCTURE_CAPTION_MM, STRUCTURE_COLOR, STRUCTURE_DASH_MM, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM } from "./floorplanStructures";
 import { getPaperSize } from "./printConfig";
 import { loadInterFont } from "./rackPdf";
 import { drawTitleBlockMm } from "./printSheetPdf";
@@ -811,6 +812,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       }
       doc.lines(deltas, wall.pointsMm[0].x, wall.pointsMm[0].y, [1, 1], "S", false);
     }
+    drawStructures(doc, page);
     doc.setLineJoin("round");
     doc.setLineCap("round");
 
@@ -1137,3 +1139,36 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
   const safeName = opts.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "Untitled";
   doc.save(`${safeName} - Floorplans.pdf`);
 }
+
+/** Beams and trusses, from the same geometry the sheet draws: a beam's edges dashed, a
+ *  truss's chords with its lacing, each labelled with type, length and underside height. */
+function drawStructures(doc: jsPDF, page: FloorplanPage): void {
+  const list = (page.structures ?? []).filter((s) => s.pointsMm.length >= 2 && isStructureVisible(s, page.groups));
+  if (list.length === 0) return;
+  const [r, g, b] = hexToRgb(STRUCTURE_COLOR);
+  doc.setDrawColor(r, g, b);
+  doc.setTextColor(r, g, b);
+  doc.setLineJoin("miter");
+  doc.setLineCap("butt");
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(STRUCTURE_CAPTION_MM * MM_TO_PT);
+  for (const st of list) {
+    const geo = structureGeometry(st, page.scaleDenominator);
+    doc.setLineDashPattern(geo.dashed ? [...STRUCTURE_DASH_MM] : [], 0);
+    doc.setLineWidth(STRUCTURE_EDGE_MM);
+    for (const edge of geo.edges) {
+      for (let k = 1; k < edge.length; k++) doc.line(edge[k - 1].x, edge[k - 1].y, edge[k].x, edge[k].y);
+    }
+    for (const [a, c] of geo.caps) doc.line(a.x, a.y, c.x, c.y);
+    doc.setLineWidth(STRUCTURE_LACING_MM);
+    for (const [a, c] of geo.lacing) doc.line(a.x, a.y, c.x, c.y);
+    doc.setLineDashPattern([], 0);
+    // Centred by hand along the turned baseline; jsPDF's angle is counter-clockwise.
+    const text = structureCaption(st, page.scaleDenominator, t(st.kind === "truss" ? "Truss" : "Beam"));
+    const w = doc.getTextWidth(text);
+    const rad = (geo.caption.angleDeg * Math.PI) / 180;
+    doc.text(text, geo.caption.at.x - (w / 2) * Math.cos(rad), geo.caption.at.y - (w / 2) * Math.sin(rad), { angle: -geo.caption.angleDeg });
+  }
+  doc.setTextColor(0, 0, 0);
+}
+

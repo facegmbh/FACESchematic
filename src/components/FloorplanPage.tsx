@@ -12,7 +12,7 @@ import { useFloorplanPanelTab } from "../floorplanPanelTab";
  *  `note` drops a free text note, `erase` drags out a white cover over part of the
  *  underlay, `calibrate` collects two reference points to scale the underlay, `straighten`
  *  two points along a line that should be level or plumb and turns the underlay to match. */
-export type FloorplanTool = "select" | "place" | "note" | "erase" | "calibrate" | "straighten" | "coverage" | "wall" | "measure";
+export type FloorplanTool = "select" | "place" | "note" | "erase" | "calibrate" | "straighten" | "coverage" | "wall" | "structure" | "measure";
 
 export default function FloorplanPage() {
   const activePage = useSchematicStore((s) => s.activePage);

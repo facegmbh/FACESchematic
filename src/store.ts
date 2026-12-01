@@ -63,6 +63,7 @@ import type {
   FloorplanCoverage,
   FloorplanProjection,
   FloorplanWall,
+  FloorplanStructure,
   FloorplanDimension,
   FloorplanHeatmap,
   WallMaterial,
@@ -1318,6 +1319,10 @@ interface SchematicState {
   addFloorplanWalls: (pageId: string, walls: Omit<FloorplanWall, "id">[]) => string[];
   updateFloorplanWall: (pageId: string, wallId: string, patch: Partial<Omit<FloorplanWall, "id">>) => void;
   removeFloorplanWall: (pageId: string, wallId: string) => void;
+  /** Beams and trusses; several at once are one undo step. */
+  addFloorplanStructures: (pageId: string, structures: Omit<FloorplanStructure, "id">[]) => string[];
+  updateFloorplanStructure: (pageId: string, structureId: string, patch: Partial<Omit<FloorplanStructure, "id">>) => void;
+  removeFloorplanStructure: (pageId: string, structureId: string) => void;
   /** Keep a measurement as a dimension line. Null when both points are the same spot. */
   addFloorplanDimension: (pageId: string, dim: Omit<FloorplanDimension, "id">) => string | null;
   removeFloorplanDimension: (pageId: string, dimensionId: string) => void;
@@ -1449,6 +1454,11 @@ function nextFloorplanProjectionId(): string {
 let floorplanWallIdCounter = 0;
 function nextFloorplanWallId(): string {
   return `fpwall-${++floorplanWallIdCounter}`;
+}
+
+let floorplanStructureIdCounter = 0;
+function nextFloorplanStructureId(): string {
+  return `fpstruct-${++floorplanStructureIdCounter}`;
 }
 
 let floorplanDimensionIdCounter = 0;
@@ -1585,6 +1595,10 @@ function syncRackCounters(pages: SchematicPage[]) {
       for (const wall of page.walls ?? []) {
         const wm2 = wall.id.match(/^fpwall-(\d+)$/);
         if (wm2) floorplanWallIdCounter = Math.max(floorplanWallIdCounter, Number(wm2[1]));
+      }
+      for (const st of page.structures ?? []) {
+        const sm3 = st.id.match(/^fpstruct-(\d+)$/);
+        if (sm3) floorplanStructureIdCounter = Math.max(floorplanStructureIdCounter, Number(sm3[1]));
       }
       for (const dim of page.dimensions ?? []) {
         const dm2 = dim.id.match(/^fpdim-(\d+)$/);
@@ -8000,6 +8014,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       groups,
       symbols,
       walls: (src.walls ?? []).map((w) => ({ ...w, id: nextFloorplanWallId(), pointsMm: w.pointsMm.map((pt) => ({ ...pt })) })),
+      ...(src.structures
+        ? { structures: src.structures.map((s) => ({ ...s, id: nextFloorplanStructureId(), pointsMm: s.pointsMm.map((pt) => ({ ...pt })), groupId: s.groupId ? groupIdMap.get(s.groupId) ?? s.groupId : undefined })) }
+        : {}),
       ...(src.dimensions
         ? { dimensions: src.dimensions.map((d) => ({ id: nextFloorplanDimensionId(), fromMm: { ...d.fromMm }, toMm: { ...d.toMm } })) }
         : {}),
@@ -8524,6 +8541,45 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, walls: (p.walls ?? []).filter((w) => w.id !== wallId) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  addFloorplanStructures: (pageId, structures) => {
+    if (structures.length === 0) return [];
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const ids = structures.map(() => nextFloorplanStructureId());
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        structures: [...(p.structures ?? []), ...structures.map((s, i) => ({ ...s, id: ids[i] }))],
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return ids;
+  },
+
+  updateFloorplanStructure: (pageId, structureId, patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        structures: (p.structures ?? []).map((s) => s.id === structureId ? { ...s, ...patch } : s),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanStructure: (pageId, structureId) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, structures: (p.structures ?? []).filter((s) => s.id !== structureId) })),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();

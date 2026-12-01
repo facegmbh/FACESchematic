@@ -26,6 +26,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   {
     id: "2026-12-01",
     items: [
+      { area: "Grundriss", text: "Neues Werkzeug „Bauteil“ in der unteren Leiste: Balken und Traversen zeichnen wie eine Wand, in echter Breite. Ein Balken ist gestrichelt (er liegt über Kopf), eine Traverse zeigt ihre Diagonalen. Typ (F34, F44 …), Breite und Unterkante stellst du unter Eigenschaften ein, beschriftet wird automatisch mit Länge und UK-Höhe — auch im PDF." },
       { area: "Claude", text: "Setzt Claude Symbole auf einen Grundriss, steht jedes für ein Gerät im Schaltplan. Fehlt das Gerät, legt Claude es aus der Vorlage mit an — reine Symbole ohne Gerät gibt es von Claude nicht mehr." },
     ],
   },

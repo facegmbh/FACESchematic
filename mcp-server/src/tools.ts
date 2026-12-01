@@ -907,6 +907,78 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "add_floorplan_structures",
+    description:
+      "Draw beams and trusses on a floorplan in one call (best-effort, per-item results). Each is a run of points (real-world metres from the drawing area's top-left corner, like symbols) drawn at its real width: a beam dashed with its two edges (it is overhead), a truss as its chords with the lacing between them. Each is labelled on the plan with type, length and underside height, e.g. \"Traverse F34 · 12,00 m · UK 4,50 m\". Trusses take their width from trussType (F32/F33/F34 = 290 mm, F23/F24 = 220 mm, F44 = 400 mm; default F34). They are drawings only — not devices on the schematic and not counted as material. File them under a groupId to switch them off with that layer.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string" },
+        structures: {
+          type: "array",
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["beam", "truss"] },
+              points: {
+                type: "array",
+                minItems: 2,
+                items: { type: "object", properties: { xM: { type: "number" }, yM: { type: "number" } }, required: ["xM", "yM"], additionalProperties: false },
+                description: "Centre line of the run, metres from the drawing area's top-left corner.",
+              },
+              trussType: { type: "string", enum: ["F32", "F33", "F34", "F23", "F24", "F44"], description: "Truss system (trusses only). Default F34." },
+              widthMm: { type: "number", description: "Real width in mm; overrides the truss type's. A beam defaults to 240." },
+              heightM: { type: "number", description: "Underside height above the floor in metres (written as UK)." },
+              label: { type: "string", description: "Own name written first, e.g. \"Traverse Bühne\" or \"HEB 300\"." },
+              groupId: { type: "string", description: "Symbol group (layer) it switches off with." },
+            },
+            required: ["kind", "points"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["pageId", "structures"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_floorplan_structure",
+    description: "Change a beam or truss: kind, run (points in metres), truss type, width, underside height, label, layer or hidden. Only what you pass changes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string" },
+        structureId: { type: "string", description: "Structure id from list_floorplans / add_floorplan_structures." },
+        kind: { type: "string", enum: ["beam", "truss"] },
+        points: {
+          type: "array",
+          minItems: 2,
+          items: { type: "object", properties: { xM: { type: "number" }, yM: { type: "number" } }, required: ["xM", "yM"], additionalProperties: false },
+        },
+        trussType: { type: "string", enum: ["F32", "F33", "F34", "F23", "F24", "F44"] },
+        widthMm: { type: "number" },
+        heightM: { type: "number" },
+        label: { type: "string" },
+        groupId: { type: "string" },
+        hidden: { type: "boolean" },
+      },
+      required: ["pageId", "structureId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_floorplan_structure",
+    description: "Remove a beam or truss from a floorplan.",
+    inputSchema: {
+      type: "object",
+      properties: { pageId: { type: "string" }, structureId: { type: "string" } },
+      required: ["pageId", "structureId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "set_floorplan_masks",
     description:
       "Replace the white covers laid over the architect's plan — the way to take its legend, revision table, notes or title block out of the print so ours stand alone. Rectangles are in PAPER millimetres from the sheet's top-left corner (the sheet has the plan's format; list_floorplans reports our legend's and drawing block's positions in the same units). Pass [] to remove all covers. Only use where the user wants parts of the original plan gone.",

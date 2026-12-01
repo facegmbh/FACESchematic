@@ -32,6 +32,7 @@ export function tabForSelection(kind: string): FloorplanPanelTab | null {
     case "symbols":
     case "coverage":
     case "wall":
+    case "structure":
     case "mask":
     case "note":
       return "properties";
