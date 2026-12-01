@@ -1,4 +1,5 @@
 import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "./store";
+import { resolveSimulationPage } from "./simulationPlan";
 
 /**
  * Run the floorplan PDF export from current store state.
@@ -13,8 +14,15 @@ export async function runFloorplanExport(): Promise<void> {
     alert("No floorplans to export. Add a floorplan page via the page tabs first.");
     return;
   }
+  // A Simulationsplan prints as its floorplan's building and loudspeakers with its own map.
+  const speakers = speakerDeviceLookup(state);
+  const pages = state.pages.map((p) =>
+    p.type === "floorplan" && p.simulationOf
+      ? resolveSimulationPage(p, state.pages, (s) => Boolean(s.deviceNodeId && speakers(s.deviceNodeId)?.isSpeaker))
+      : p,
+  );
   await exportFloorplanPdf({
-    pages: state.pages,
+    pages,
     nodes: state.nodes,
     edges: state.edges,
     loadSpecLookup: loadSpecLookup(state),

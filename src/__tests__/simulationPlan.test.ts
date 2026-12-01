@@ -142,6 +142,24 @@ describe("a Simulationsplan", () => {
     expect(page(plan.id).symbols.find((s) => s.id === plan.a)!.rotationDeg).toBeUndefined();
   });
 
+  it("turns loudspeakers from it with the keys and in bulk, and nudges none", () => {
+    const plan = floorplan("Rang");
+    const sim = st().addSimulationPage(plan.id);
+    const sym = (id: string) => page(plan.id).symbols.find((s) => s.id === id)!;
+    // R on a selection: one patch per symbol.
+    st().patchFloorplanSymbols(sim, { [plan.a]: { rotationDeg: 15 }, [plan.b]: { rotationDeg: 30 } });
+    expect([sym(plan.a).rotationDeg, sym(plan.b).rotationDeg]).toEqual([15, 30]);
+    // An arrow key: a move, which a Simulationsplan does not pass on.
+    const steps = st().undoSize;
+    st().patchFloorplanSymbols(sim, { [plan.a]: { positionMm: { x: 1, y: 1 } } });
+    expect(sym(plan.a).positionMm).toEqual({ x: 100, y: 100 });
+    expect(st().undoSize).toBe(steps);
+    // The same field for several at once.
+    st().updateFloorplanSymbols(sim, [plan.a, plan.b], { rotationDeg: 90, positionMm: { x: 2, y: 2 } });
+    expect([sym(plan.a).rotationDeg, sym(plan.b).rotationDeg]).toEqual([90, 90]);
+    expect(sym(plan.b).positionMm).toEqual({ x: 200, y: 100 });
+  });
+
   it("does not let a loudspeaker be moved, added or removed from it", () => {
     const plan = floorplan("Galerie");
     const sim = st().addSimulationPage(plan.id);

@@ -8043,24 +8043,36 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   updateFloorplanSymbols: (pageId, symbolIds, patch) => {
     const state = get();
+    // From a Simulationsplan: to the floorplan's loudspeakers, aiming and mounting only.
+    const homeId = symbolHomePageId(pageId, state.pages);
+    const change = homeId === pageId ? patch : simulationSymbolPatch(patch);
+    if (Object.keys(change).length === 0) return;
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const ids = new Set(symbolIds);
     set({
-      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+      pages: mapFloorplanPage(state.pages, homeId, (p) => ({
         ...p,
-        symbols: p.symbols.map((sym) => ids.has(sym.id) ? { ...sym, ...patch } : sym),
+        symbols: p.symbols.map((sym) => ids.has(sym.id) ? { ...sym, ...change } : sym),
       })),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();
   },
 
-  patchFloorplanSymbols: (pageId, patches) => {
+  patchFloorplanSymbols: (pageId, given) => {
     const state = get();
+    // From a Simulationsplan: to the floorplan's loudspeakers, aiming and mounting only —
+    // a nudge with the arrow keys moves nothing there.
+    const homeId = symbolHomePageId(pageId, state.pages);
+    const patches: typeof given = {};
+    for (const [id, patch] of Object.entries(given)) {
+      const change = homeId === pageId ? patch : simulationSymbolPatch(patch);
+      if (Object.keys(change).length > 0) patches[id] = change;
+    }
     if (Object.keys(patches).length === 0) return;
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
-      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+      pages: mapFloorplanPage(state.pages, homeId, (p) => ({
         ...p,
         symbols: p.symbols.map((sym) => patches[sym.id] ? { ...sym, ...patches[sym.id] } : sym),
       })),

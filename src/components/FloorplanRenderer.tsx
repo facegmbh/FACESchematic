@@ -97,6 +97,7 @@ import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch,
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanSplLayer from "./FloorplanSplLayer";
 import FloorplanListeningAreaLayer from "./FloorplanListeningAreaLayer";
+import FloorplanSpeakerAimLayer from "./FloorplanSpeakerAimLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
@@ -580,7 +581,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
 
   // The loudspeakers of the level map. Only worked out while the map is on: the makers'
   // data files are fetched on demand, and a plan without a map never asks for them.
-  const splVisible = Boolean(page.splMap?.visible) && !page.hidePlanning;
+  const isSimulation = Boolean(page.simulationOf);
+  const splVisible = isSimulation && Boolean(page.splMap?.visible) && !page.hidePlanning;
   const [acousticsLoaded, setAcousticsLoaded] = useState(0);
   useEffect(() => {
     if (!splVisible) return;
@@ -789,6 +791,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       if (s) starts[id] = { ...s.positionMm };
     }
     didMoveRef.current = false;
+    // On a Simulationsplan a loudspeaker is selected, not moved: its place is the floorplan's.
+    if (page.simulationOf) return;
     setDragging({ kind: "symbols", startClient: { x: e.clientX, y: e.clientY }, starts });
   }, [tool, page.symbols, page.projections, setPanelTab]);
 
@@ -1469,6 +1473,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             zoom={zoom}
             interactive={tool === "select"}
           />
+
+          {/* On a Simulationsplan every loudspeaker shows where it points. */}
+          {isSimulation && (
+            <FloorplanSpeakerAimLayer mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom} speakers={splSpeakers} />
+          )}
 
           <FloorplanProjectionLayer
             page={page}
@@ -2387,6 +2396,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ⬉ {t("Select")}
         </button>
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "place" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "place" ? "select" : "place")}
@@ -2394,6 +2404,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ✚ {t("Place")}
         </button>
+        )}
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "note" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "note" ? "select" : "note")}
@@ -2401,6 +2413,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ✎ {t("Note")}
         </button>
+        )}
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "measure" ? "bg-blue-100 text-blue-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "measure" ? "select" : "measure")}
@@ -2409,6 +2422,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           📐 {t("Measure")}
         </button>
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "wall" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => { setWallDraft(null); onToolChange(tool === "wall" ? "select" : "wall"); }}
@@ -2416,6 +2430,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ▨ {t("Wall")}
         </button>
+        )}
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "structure" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => { setWallDraft(null); onToolChange(tool === "structure" ? "select" : "structure"); }}
@@ -2424,6 +2440,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ⧉ {t("Structure")}
         </button>
+        )}
         {tool === "structure" && (
           <span className="flex items-center rounded border border-emerald-300 overflow-hidden" data-testid="floorplan-structure-kind">
             {(["truss", "beam"] as const).map((k) => (
@@ -2438,6 +2455,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             ))}
           </span>
         )}
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "coverage" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "coverage" ? "select" : "coverage")}
@@ -2445,6 +2463,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ◔ {t("Coverage")}
         </button>
+        )}
+        {!isSimulation && (
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "erase" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => onToolChange(tool === "erase" ? "select" : "erase")}
@@ -2452,6 +2472,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         >
           ▭ {t("Erase")}
         </button>
+        )}
         <div className="border-l border-neutral-200 h-3" />
         <span className="text-neutral-500 px-1" title={t("Drawing scale")}>{formatScale(page.scaleDenominator)}</span>
         <div className="border-l border-neutral-200 h-3" />

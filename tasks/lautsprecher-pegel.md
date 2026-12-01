@@ -154,14 +154,14 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterien 13, 14 (Store-Teil), 18 als Tests.
   - Prüfen: vitest, `tsc -b`.
   - Dateien: `src/types.ts`, `src/simulationPlan.ts`, `src/store.ts`, Tests.
-- [ ] Task S2: Reiter, Anlegen, Darstellung
+- [x] Task S2: Reiter, Anlegen, Darstellung
   - Knopf im Grundriss, eigener Reiter mit Kennzeichen; der Simulationsplan zeichnet
     Unterlage, Wände und Lautsprecher des Grundrisses, Positionen fest, Werkzeuge auf das
     Nötige beschränkt. Karte, Hörflächen und Farbschlüssel ziehen aus dem Grundriss um.
   - Akzeptanz: Kriterium 15 am Bildschirm; im Grundriss nur noch der Knopf.
   - Prüfen: Browser-Probe (anlegen, im Grundriss verschieben, Simulationsplan folgt).
   - Dateien: `PageTabs.tsx`, `FloorplanPage.tsx`, `FloorplanRenderer.tsx`, `FloorplanSplRows.tsx`, `i18n/de/*`.
-- [ ] Task S3: Ausrichtung im Simulationsplan
+- [x] Task S3: Ausrichtung im Simulationsplan
   - Achspfeil je Lautsprecher; Drehen per Griff, R und Feld; Höhe, Neigung, Richtung im
     Reiter — alles schreibt auf den Grundriss, je Eingabe ein Undo-Schritt.
   - Akzeptanz: Kriterium 14 am Bildschirm.

@@ -964,6 +964,19 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "{n} Lautsprecher über der Dauerbelastbarkeit betrieben — die Karte zeigt einen Pegel, den sie nicht halten.",
   "{n} loudspeaker(s) on datasheet figures instead of measured directivity.":
     "{n} Lautsprecher mit Datenblattwerten statt gemessener Richtwirkung.",
+  // Simulationsplan
+  "Loudspeaker simulation": "Lautsprecher-Simulation",
+  "The level map is drawn on a plan of its own, the Simulationsplan. It takes this floorplan's building and loudspeakers and follows every change made here.":
+    "Die Pegelkarte liegt auf einem eigenen Plan, dem Simulationsplan. Er übernimmt Gebäude und Lautsprecher dieses Grundrisses und folgt jeder Änderung hier.",
+  "Place a loudspeaker on this floorplan first.": "Zuerst einen Lautsprecher auf diesen Grundriss setzen.",
+  "Create Simulationsplan": "Simulationsplan anlegen",
+  "Create another Simulationsplan": "Weiteren Simulationsplan anlegen",
+  "Top view": "Draufsicht",
+  "Side section": "Seitenschnitt",
+  "Simulation of “{name}” — building and loudspeaker positions come from that floorplan and are changed there. Aiming and mounting are set here.":
+    "Simulation von „{name}“ — Gebäude und Lautsprecherpositionen kommen aus diesem Grundriss und werden dort geändert. Ausrichtung und Montage stellst du hier ein.",
+  "The floorplan this simulation belonged to no longer exists.": "Den Grundriss zu dieser Simulation gibt es nicht mehr.",
+  "Open the floorplan": "Grundriss öffnen",
   "Listening areas": "Hörflächen",
   "Where people sit or stand. Each area reports the quietest and loudest spot, the mean, and how much of it lies within ±3 dB of the mean. On the sheet: drag the outline to move it, a corner to reshape it; double-click the outline for a new corner, a corner to remove it.":
     "Wo Menschen sitzen oder stehen. Jede Fläche nennt die leiseste und lauteste Stelle, das Mittel und den Anteil innerhalb ±3 dB um das Mittel. Auf dem Blatt: am Umriss ziehen verschiebt, an einer Ecke ziehen formt um; Doppelklick auf den Umriss setzt eine neue Ecke, Doppelklick auf eine Ecke entfernt sie.",

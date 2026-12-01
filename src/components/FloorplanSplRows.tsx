@@ -12,6 +12,7 @@ import {
   SPEAKER_MOUNT_LIMITS,
 } from "../speakerPlacement";
 import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
+import { simulationPagesOf } from "../simulationPlan";
 import { getTemplateById } from "../templateApi";
 import { DEFAULT_SPL_MAP, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -41,6 +42,9 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const addFloorplanListeningArea = useSchematicStore((s) => s.addFloorplanListeningArea);
   const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
   const removeFloorplanListeningArea = useSchematicStore((s) => s.removeFloorplanListeningArea);
+  const pages = useSchematicStore((s) => s.pages);
+  const addSimulationPage = useSchematicStore((s) => s.addSimulationPage);
+  const setActivePage = useSchematicStore((s) => s.setActivePage);
   const runAsSingleUndoStep = useSchematicStore((s) => s.runAsSingleUndoStep);
 
   const decimalMark = getLocale() === "de" ? "," : ".";
@@ -114,6 +118,38 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   };
   const db = (v: number) => v.toFixed(1).replace(".", decimalMark);
   const unit = cfg.quantity === "A" ? "dB(A)" : "dB";
+
+  // On a floorplan this section is only the way to its Simulationsplan: map, listening
+  // areas and colour key live there, and the floorplan stays free of them.
+  if (!page.simulationOf) {
+    const sims = simulationPagesOf(page.id, pages);
+    return (
+      <details className="border-t border-[var(--color-border)]" open data-testid="spl-section">
+        <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+          {t("Loudspeaker simulation")}
+        </summary>
+        <div className="px-2 pb-3 flex flex-col gap-1.5">
+          <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
+            {t("The level map is drawn on a plan of its own, the Simulationsplan. It takes this floorplan's building and loudspeakers and follows every change made here.")}
+          </p>
+          {sims.map((sim) => (
+            <button key={sim.id} type="button" data-testid={`simulation-open-${sim.id}`}
+              className="text-left px-2 py-1 rounded border border-[var(--color-border)] hover:border-emerald-500 cursor-pointer"
+              onClick={() => setActivePage(sim.id)}>
+              🔊 {sim.label}
+            </button>
+          ))}
+          <button type="button" data-testid="simulation-add"
+            className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer disabled:opacity-40 disabled:cursor-default"
+            disabled={speakerSymbols.length === 0}
+            title={speakerSymbols.length === 0 ? t("Place a loudspeaker on this floorplan first.") : undefined}
+            onClick={() => addSimulationPage(page.id)}>
+            {sims.length === 0 ? t("Create Simulationsplan") : t("Create another Simulationsplan")}
+          </button>
+        </div>
+      </details>
+    );
+  }
 
   const quantityLabel = (q: FloorplanSplMap["quantity"]) =>
     q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;

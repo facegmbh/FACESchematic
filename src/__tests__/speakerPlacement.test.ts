@@ -197,6 +197,7 @@ describe("planSplKey", () => {
     widthMm: 420, heightMm: 297, scaleDenominator: 100, walls: [],
     symbols: [{ id: "s", groupId: "g", deviceNodeId: "n", positionMm: { x: 100, y: 100 }, label: "1" }],
     groups: [{ id: "g" }],
+    simulationOf: "fp-1",
     splMap: { visible: true, quantity: 1000, earHeightM: 1.2, opacity: 0.55, gridMm: 2.5 },
     ...over,
   }) as never as Parameters<typeof planSplKey>[0];
@@ -221,5 +222,7 @@ describe("planSplKey", () => {
     expect(planSplKey(page({ splMap: { visible: false, quantity: 1000, earHeightM: 1.2, opacity: 0.5, gridMm: 2.5 } }), () => device)).toBeNull();
     expect(planSplKey(page({ hidePlanning: true }), () => device)).toBeNull();
     expect(planSplKey(page(), () => ({ isSpeaker: true }))).toBeNull();
+    // A floorplan carries no level map: that is the Simulationsplan's.
+    expect(planSplKey(page({ simulationOf: undefined }), () => device)).toBeNull();
   });
 });

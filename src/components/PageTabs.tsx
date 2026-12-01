@@ -183,7 +183,7 @@ export default function PageTabs() {
                   onClick={(e) => e.stopPropagation()}
                 />
               ) : (
-                <>{isPrint ? "📄 " : page.type === "patch-panel" ? "🔌 " : page.type === "floorplan" ? "🗺 " : page.type === "verteiler" ? "⚡ " : ""}{page.label}</>
+                <>{isPrint ? "📄 " : page.type === "patch-panel" ? "🔌 " : page.type === "floorplan" ? (page.simulationOf ? "🔊 " : "🗺 ") : page.type === "verteiler" ? "⚡ " : ""}{page.label}</>
               )}
             </button>
           );

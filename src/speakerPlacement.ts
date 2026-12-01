@@ -180,8 +180,8 @@ export interface PlanSplKey {
 }
 
 /**
- * The level map of a plan — null while it is switched off, on an execution plan, or when
- * no loudspeaker with acoustic data is on the plan.
+ * The level map of a Simulationsplan (resolved, see src/simulationPlan.ts) — null on any
+ * other plan, while it is switched off, or when no loudspeaker with acoustic data is on it.
  *
  * The sheet, the Planning tab, the legend and the PDF all go through here, so they show
  * the same loudspeakers on the same scale.
@@ -195,10 +195,13 @@ export function planSplKey(
     scaleDenominator: number;
     splMap?: FloorplanSplMap;
     hidePlanning?: boolean;
+    simulationOf?: string;
   },
   resolve: (deviceNodeId: string) => SpeakerDeviceInfo | undefined,
 ): PlanSplKey | null {
-  if (!page.splMap?.visible || page.hidePlanning) return null;
+  // The level map lives on the Simulationsplan. A floorplan carries none, whatever a file
+  // from before that decision may still have stored on it.
+  if (!page.simulationOf || !page.splMap?.visible || page.hidePlanning) return null;
   const cfg = { ...DEFAULT_SPL_MAP, ...page.splMap };
   const collected = collectSpeakers(page, resolve);
   const topDb = splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {

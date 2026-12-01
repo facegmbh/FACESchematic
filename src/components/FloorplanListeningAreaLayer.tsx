@@ -40,7 +40,7 @@ export default function FloorplanListeningAreaLayer({ page, mmToPx, sheetPx, zoo
   const [drag, setDrag] = useState<Drag | null>(null);
 
   const areas = page.listeningAreas ?? [];
-  if (areas.length === 0 || !page.splMap?.visible || page.hidePlanning) return null;
+  if (areas.length === 0 || !page.simulationOf || !page.splMap?.visible || page.hidePlanning) return null;
 
   const pxPerMm = mmToPx(1) || 1;
   const scale = Math.max(zoom, 0.05);

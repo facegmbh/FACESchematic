@@ -1,5 +1,7 @@
-import { useCallback, useState } from "react";
-import { useSchematicStore } from "../store";
+import { useCallback, useMemo, useState } from "react";
+import { useSchematicStore, speakerDeviceLookup } from "../store";
+import { resolveSimulationPage, simulationSource } from "../simulationPlan";
+import SimulationToolbar from "./SimulationToolbar";
 import FloorplanToolbar from "./FloorplanToolbar";
 import FloorplanSidebar from "./FloorplanSidebar";
 import FloorplanOptionsPanel from "./FloorplanOptionsPanel";
@@ -43,9 +45,19 @@ export default function FloorplanPage() {
     setCoverageFocusState(ids.length > 0 && activePage ? { pageId: activePage, ids } : null);
   }, [activePage]);
 
+  const nodes = useSchematicStore((s) => s.nodes);
+  const customTemplates = useSchematicStore((s) => s.customTemplates);
   const page = pages.find((p) => p.id === activePage);
-  if (!page || page.type !== "floorplan") return null;
-  const fp = page as FloorplanPageType;
+  // A Simulationsplan is drawn as its floorplan's building and loudspeakers with its own
+  // map on top; everything below works on that resolved page as on any floorplan.
+  const fp = useMemo(() => {
+    if (!page || page.type !== "floorplan") return null;
+    if (!page.simulationOf) return page as FloorplanPageType;
+    const lookup = speakerDeviceLookup({ customTemplates, nodes });
+    return resolveSimulationPage(page, pages, (s) => Boolean(s.deviceNodeId && lookup(s.deviceNodeId)?.isSpeaker));
+  }, [page, pages, nodes, customTemplates]);
+  if (!page || !fp) return null;
+  const isSimulation = Boolean(fp.simulationOf);
   const focusIds = coverageFocus?.pageId === fp.id ? coverageFocus.ids : [];
 
   // The stored id can go stale (group deleted, page switched) — fall back to the first
@@ -56,9 +68,12 @@ export default function FloorplanPage() {
 
   return (
     <div className="flex flex-1 overflow-hidden flex-col">
-      <FloorplanToolbar page={fp} tool={tool} onToolChange={setTool} wallCandidates={wallCandidates} onWallCandidatesChange={setWallCandidates} />
+      {isSimulation
+        ? <SimulationToolbar page={fp} source={simulationSource(page, pages)} />
+        : <FloorplanToolbar page={fp} tool={tool} onToolChange={setTool} wallCandidates={wallCandidates} onWallCandidatesChange={setWallCandidates} />}
       <div className="flex flex-1 overflow-hidden">
-        <FloorplanSidebar page={fp} selection={selection} onSelectionChange={setSelection} coverageFocus={focusIds} onCoverageFocusChange={setCoverageFocus} />
+        {/* No device list on a simulation: loudspeakers are placed on the floorplan. */}
+        {!isSimulation && <FloorplanSidebar page={fp} selection={selection} onSelectionChange={setSelection} coverageFocus={focusIds} onCoverageFocusChange={setCoverageFocus} />}
         <FloorplanRenderer
           page={fp}
           tool={tool}
