@@ -6,8 +6,8 @@
  * the right, height upwards.
  */
 
-import type { FloorplanWall } from "./types";
-import { paperMmToRealMm, type Vec2 } from "./floorplan";
+import type { FloorplanPage, FloorplanWall } from "./types";
+import { drawingAreaMm, paperMmToRealMm, type Vec2 } from "./floorplan";
 import type { SpeakerPlacement } from "./speakerSpl";
 
 /** A loudspeaker as it stands in a section. */
@@ -150,4 +150,44 @@ export function defaultSectionLine(
 export function defaultSectionHeightM(speakers: readonly SpeakerPlacement[]): number {
   const top = speakers.reduce((m, s) => Math.max(m, s.mountHeightM), 0);
   return Math.max(3, Math.ceil((top + 0.5) * 2) / 2);
+}
+
+/** The section of a Simulationsplan as it is drawn: the line it has been given or the
+ *  default through its loudspeakers, and the room height it has been given or the default.
+ *  The sheet, the section view and the PDF all cut here. */
+export function planSection(
+  page: Parameters<typeof drawingAreaMm>[0] & Pick<FloorplanPage, "simulation" | "scaleDenominator">,
+  speakers: readonly SpeakerPlacement[],
+): { lineMm: [Vec2, Vec2]; heightM: number } {
+  const given = page.simulation?.sectionLineMm;
+  const lineMm: [Vec2, Vec2] =
+    given && Math.hypot(given[1].x - given[0].x, given[1].y - given[0].y) > 0.5
+      ? [{ ...given[0] }, { ...given[1] }]
+      : defaultSectionLine(speakers, drawingAreaMm(page), page.scaleDenominator);
+  const room = page.simulation?.roomHeightM;
+  return { lineMm, heightM: room !== undefined && room > 0 ? room : defaultSectionHeightM(speakers) };
+}
+
+/**
+ * The tilt a loudspeaker gets when its axis is dragged to a point of the section: `dAlongM`
+ * and `dUpM` are where the pointer is from the loudspeaker, along the line and upwards.
+ *
+ * A box tilts below the horizon, whichever way along the line it points. A loudspeaker
+ * aimed at the floor tilts off the vertical towards its heading — so dragging against its
+ * heading gives a negative tilt. Whole degrees: nobody mounts to a tenth.
+ */
+export function tiltFromSectionDrag(
+  aim: "down" | "horizontal",
+  headingAlong: number,
+  dAlongM: number,
+  dUpM: number,
+): number {
+  const deg = 180 / Math.PI;
+  if (aim === "horizontal") {
+    const tilt = Math.atan2(-dUpM, Math.abs(dAlongM)) * deg;
+    return Math.round(Math.min(90, Math.max(-90, tilt))) + 0; // "+ 0": no -0 into the file
+  }
+  const side = headingAlong < 0 ? -1 : 1;
+  const tilt = Math.atan2(dAlongM * side, Math.max(1e-6, -dUpM)) * deg;
+  return Math.round(Math.min(90, Math.max(-90, tilt))) + 0;
 }

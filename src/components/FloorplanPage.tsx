@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSchematicStore, speakerDeviceLookup } from "../store";
 import { resolveSimulationPage, simulationSource } from "../simulationPlan";
 import SimulationToolbar from "./SimulationToolbar";
+import SimulationSectionView from "./SimulationSectionView";
 import FloorplanToolbar from "./FloorplanToolbar";
 import FloorplanSidebar from "./FloorplanSidebar";
 import FloorplanOptionsPanel from "./FloorplanOptionsPanel";
@@ -74,7 +75,7 @@ export default function FloorplanPage() {
       <div className="flex flex-1 overflow-hidden">
         {/* No device list on a simulation: loudspeakers are placed on the floorplan. */}
         {!isSimulation && <FloorplanSidebar page={fp} selection={selection} onSelectionChange={setSelection} coverageFocus={focusIds} onCoverageFocusChange={setCoverageFocus} />}
-        <FloorplanRenderer
+        {isSimulation && fp.simulation?.view === "section" ? <SimulationSectionView page={fp} /> : <FloorplanRenderer
           page={fp}
           tool={tool}
           onToolChange={setTool}
@@ -86,7 +87,7 @@ export default function FloorplanPage() {
           wallCandidates={wallCandidates}
           onWallCandidatesChange={setWallCandidates}
           coverageFocus={focusIds}
-        />
+        />}
         <FloorplanOptionsPanel
           page={fp}
           activeLine={activeLine}

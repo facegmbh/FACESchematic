@@ -98,6 +98,8 @@ import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanSplLayer from "./FloorplanSplLayer";
 import FloorplanListeningAreaLayer from "./FloorplanListeningAreaLayer";
 import FloorplanSpeakerAimLayer from "./FloorplanSpeakerAimLayer";
+import FloorplanSectionLineLayer from "./FloorplanSectionLineLayer";
+import { planSection } from "../splSection";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
@@ -1477,6 +1479,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           {/* On a Simulationsplan every loudspeaker shows where it points. */}
           {isSimulation && (
             <FloorplanSpeakerAimLayer mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom} speakers={splSpeakers} />
+          )}
+          {/* …and the plan shows where its side section is cut. */}
+          {isSimulation && splSpeakers.length > 0 && (
+            <FloorplanSectionLineLayer page={page} mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom}
+              lineMm={planSection(page, splSpeakers).lineMm} interactive={tool === "select"} />
           )}
 
           <FloorplanProjectionLayer

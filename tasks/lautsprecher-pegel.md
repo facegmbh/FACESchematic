@@ -172,7 +172,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterium 16; Zeittest wie Kriterium 8.
   - Prüfen: vitest.
   - Dateien: `src/speakerSpl.ts`, Test.
-- [ ] Task S5: Seitenschnitt-Ansicht
+- [x] Task S5: Seitenschnitt-Ansicht
   - Umschalter Draufsicht / Seitenschnitt; Schnittlinie in der Draufsicht setzen und
     ziehen; Schnitt mit Boden, Decke, Hörebene, Lautsprechern, Wänden, Farbfläche;
     Neigung und Höhe im Schnitt ziehen.

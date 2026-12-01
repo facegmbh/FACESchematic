@@ -977,6 +977,17 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Simulation von „{name}“ — Gebäude und Lautsprecherpositionen kommen aus diesem Grundriss und werden dort geändert. Ausrichtung und Montage stellst du hier ein.",
   "The floorplan this simulation belonged to no longer exists.": "Den Grundriss zu dieser Simulation gibt es nicht mehr.",
   "Open the floorplan": "Grundriss öffnen",
+  "The side section is cut along the line A–B on the top view. Drag its ends there, or cut through a loudspeaker along the way it points. Switch between top view and side section in the bar above the plan.":
+    "Der Seitenschnitt liegt entlang der Linie A–B in der Draufsicht. Dort an den Enden ziehen, oder durch einen Lautsprecher in seine Abstrahlrichtung schneiden. Umschalten zwischen Draufsicht und Seitenschnitt in der Leiste über dem Plan.",
+  "Floor to ceiling. Empty: half a metre above the highest loudspeaker, at least 3 m.": "Boden bis Decke. Leer: ein halber Meter über dem höchsten Lautsprecher, mindestens 3 m.",
+  "Select one loudspeaker on the top view first.": "Zuerst in der Draufsicht einen Lautsprecher auswählen.",
+  "Cut through the selected loudspeaker": "Schnitt durch den gewählten Lautsprecher",
+  "Reset the section line": "Schnittlinie zurücksetzen",
+  "No loudspeaker with acoustic data on this plan — nothing to cut through.": "Kein Lautsprecher mit Akustikdaten auf diesem Plan — nichts zu schneiden.",
+  "along the section line, m": "entlang der Schnittlinie, m",
+  "Drag to tilt the loudspeaker": "Ziehen stellt die Neigung",
+  "Drag up or down to set the mounting height": "Nach oben oder unten ziehen stellt die Montagehöhe",
+  "beside the cut": "neben dem Schnitt",
   "Listening areas": "Hörflächen",
   "Where people sit or stand. Each area reports the quietest and loudest spot, the mean, and how much of it lies within ±3 dB of the mean. On the sheet: drag the outline to move it, a corner to reshape it; double-click the outline for a new corner, a corner to remove it.":
     "Wo Menschen sitzen oder stehen. Jede Fläche nennt die leiseste und lauteste Stelle, das Mittel und den Anteil innerhalb ±3 dB um das Mittel. Auf dem Blatt: am Umriss ziehen verschiebt, an einer Ecke ziehen formt um; Doppelklick auf den Umriss setzt eine neue Ecke, Doppelklick auf eine Ecke entfernt sie.",

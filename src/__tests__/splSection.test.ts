@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { computeSplSection, datasheetAcoustics, totalSplDb, type SpeakerPlacement } from "../speakerSpl";
-import { defaultSectionHeightM, defaultSectionLine, sectionSpeakers, sectionWallCrossings } from "../splSection";
+import { defaultSectionHeightM, defaultSectionLine, planSection, sectionSpeakers, sectionWallCrossings, tiltFromSectionDrag } from "../splSection";
 import type { FloorplanWall } from "../types";
 
 /** 1:100 — 10 paper mm are one metre. */
@@ -160,5 +160,40 @@ describe("defaultSectionHeightM", () => {
     expect(defaultSectionHeightM([])).toBe(3);
     expect(defaultSectionHeightM([speaker({ mountHeightM: 2.5 })])).toBe(3);
     expect(defaultSectionHeightM([speaker({ mountHeightM: 3 }), speaker({ mountHeightM: 5.8 })])).toBe(6.5);
+  });
+});
+
+describe("planSection", () => {
+  const page = (simulation?: object) => ({ paperId: "iso-a3", orientation: "landscape", scaleDenominator: scale, simulation }) as never as Parameters<typeof planSection>[0];
+  const speakers = [speaker({ positionMm: m(10, 10) }), speaker({ positionMm: m(20, 12), mountHeightM: 4.2 })];
+
+  it("cuts where the plan says, at the height the plan says", () => {
+    const given = { view: "section", sectionLineMm: [m(1, 2), m(9, 2)], roomHeightM: 3.4 };
+    expect(planSection(page(given), speakers)).toEqual({ lineMm: [m(1, 2), m(9, 2)], heightM: 3.4 });
+  });
+
+  it("falls back to the default line and height", () => {
+    const s = planSection(page({ view: "section" }), speakers);
+    expect(s.lineMm[0].y).toBeCloseTo(110, 6);
+    expect(s.heightM).toBe(5);
+    // A line that has collapsed to a point is no line.
+    expect(planSection(page({ view: "plan", sectionLineMm: [m(3, 3), m(3, 3)] }), speakers).lineMm).toEqual(s.lineMm);
+  });
+});
+
+describe("tiltFromSectionDrag", () => {
+  it("tilts a box down by the angle the pointer lies below it, either way along the line", () => {
+    expect(tiltFromSectionDrag("horizontal", 1, 2, 0)).toBe(0);
+    expect(tiltFromSectionDrag("horizontal", 1, 2, -2)).toBe(45);
+    expect(tiltFromSectionDrag("horizontal", -1, -2, -2)).toBe(45);
+    expect(tiltFromSectionDrag("horizontal", 1, 2, 1)).toBe(-27);
+    expect(tiltFromSectionDrag("horizontal", 1, 0, -3)).toBe(90);
+  });
+
+  it("tilts a ceiling speaker off the vertical, towards or against its heading", () => {
+    expect(tiltFromSectionDrag("down", 1, 0, -2)).toBe(0);
+    expect(tiltFromSectionDrag("down", 1, 1, -1)).toBe(45);
+    expect(tiltFromSectionDrag("down", 1, -1, -1)).toBe(-45);
+    expect(tiltFromSectionDrag("down", -1, -1, -1)).toBe(45);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from "../speakerPlacement";
 import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
 import { simulationPagesOf } from "../simulationPlan";
+import { defaultSectionLine } from "../splSection";
 import { getTemplateById } from "../templateApi";
 import { DEFAULT_SPL_MAP, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -43,6 +44,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
   const removeFloorplanListeningArea = useSchematicStore((s) => s.removeFloorplanListeningArea);
   const pages = useSchematicStore((s) => s.pages);
+  const updateFloorplanSimulation = useSchematicStore((s) => s.updateFloorplanSimulation);
   const addSimulationPage = useSchematicStore((s) => s.addSimulationPage);
   const setActivePage = useSchematicStore((s) => s.setActivePage);
   const runAsSingleUndoStep = useSchematicStore((s) => s.runAsSingleUndoStep);
@@ -281,6 +283,38 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {key && (
+          <div className="flex flex-col gap-1.5 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-section-settings">
+            <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+              <strong>{t("Side section")}</strong>
+              <HelpTip>{t("The side section is cut along the line A–B on the top view. Drag its ends there, or cut through a loudspeaker along the way it points. Switch between top view and side section in the bar above the plan.")}</HelpTip>
+            </p>
+            <label className={ROW} title={t("Floor to ceiling. Empty: half a metre above the highest loudspeaker, at least 3 m.")}>
+              <span className={LABEL}>{t("Room height")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={2} min={0.5} value={page.simulation?.roomHeightM} testId="spl-room-height"
+                onCommit={(v) => { if (v === undefined || v <= 30) updateFloorplanSimulation(page.id, { roomHeightM: v }); }} />
+              <span style={{ fontSize: 10 }}>m</span>
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" data-testid="spl-section-through" className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                disabled={selectedSpeakers.length !== 1}
+                title={selectedSpeakers.length === 1 ? undefined : t("Select one loudspeaker on the top view first.")}
+                onClick={() => {
+                  const through = key.speakers.find((sp) => sp.id === selectedSpeakers[0]?.id);
+                  if (through) updateFloorplanSimulation(page.id, { sectionLineMm: defaultSectionLine(key.speakers, drawingAreaMm(page), page.scaleDenominator, through) });
+                }}>
+                {t("Cut through the selected loudspeaker")}
+              </button>
+              {page.simulation?.sectionLineMm && (
+                <button type="button" data-testid="spl-section-reset" className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 cursor-pointer"
+                  onClick={() => updateFloorplanSimulation(page.id, { sectionLineMm: undefined })}>
+                  {t("Reset the section line")}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
