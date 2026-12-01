@@ -2756,7 +2756,7 @@ export function numberingForDevice(device: {
   hasWifi?: boolean;
 }): Pick<FloorplanSymbolGroup, "numbering" | "labelPrefix"> {
   if (device.hasWifi) return { labelPrefix: "AP" };
-  if (device.hasSpeakerLoad || device.deviceType === "speaker") return { numbering: "line" };
+  if (device.hasSpeakerLoad || device.deviceType === "speaker" || device.deviceType === "subwoofer") return { numbering: "line" };
   return {};
 }
 

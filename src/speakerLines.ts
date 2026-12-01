@@ -54,8 +54,12 @@ export function isSpeakerLevelOutput(port: Port): boolean {
   return port.signalType === "speaker-level" && (port.direction === "output" || port.direction === "bidirectional");
 }
 
+/** A loudspeaker hangs on a line: a speaker, a passive subwoofer — anything that carries its
+ *  own load data. A subwoofer with a link output used to count as an amplifier and fell out
+ *  of the chain (found 01.12.2026 on Arnolds Hof, Audac BASSO118). */
 export function isSpeakerDevice(data: DeviceData | undefined): boolean {
-  return (data?.deviceType ?? "").toLowerCase() === "speaker";
+  const type = (data?.deviceType ?? "").toLowerCase();
+  return type === "speaker" || type === "subwoofer" || Boolean(data?.speakerLoad);
 }
 
 /** The amplifier's channel ports: speaker-level outputs, in port order. */

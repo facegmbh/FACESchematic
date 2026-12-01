@@ -72,6 +72,17 @@ describe("amplifiersOnSchematic", () => {
     expect(findChannelForSpeaker(amps, "s6")).toBeUndefined();
   });
 
+  it("counts a passive subwoofer with a link output as a speaker on the line, not as an amplifier", () => {
+    // Found 01.12.2026 on Arnolds Hof: the Audac BASSO118 showed up as an amplifier.
+    const sub: SchematicNode = {
+      id: "sub", type: "device", position: { x: 0, y: 0 },
+      data: { label: "SUB1", deviceType: "subwoofer", ports: [port("sub-in", "Speaker In", "input"), port("sub-link", "Speaker Link", "output")] } as DeviceData,
+    } as SchematicNode;
+    const amps = amplifiersOnSchematic([...nodes, sub], [...edges, wire("e9", "B", "B-out2", "sub", "sub-in"), wire("e10", "sub", "sub-link", "s6", "s6-in")]);
+    expect(amps.map((a) => a.nodeId)).toEqual(["A", "B"]);
+    expect(amps[1].channels[1].speakerNodeIds).toEqual(["sub", "s6"]);
+  });
+
   it("ignores wires that are not speaker-level and follows a wire drawn from the speaker's side", () => {
     const reversed = [wire("r1", "s1", "s1-in", "A", "A-out1"), wire("x", "A", "A-in", "s2", "s2-in", { signalType: "analog-audio" })];
     const amps = amplifiersOnSchematic(nodes, reversed);

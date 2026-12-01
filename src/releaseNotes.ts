@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01k",
+    items: [
+      { area: "Schaltplan", text: "Behoben: Ein passiver Subwoofer mit Link-Ausgang galt in der Lastprüfung als Verstärker und fehlte auf seiner Linie. Er zählt jetzt als Lautsprecher, und im Grundriss nummeriert seine Gruppe pro Linie." },
+    ],
+  },
+  {
     id: "2026-12-01j",
     items: [
       { area: "Gerätebibliothek", text: "Alle passiven Audac-Lautsprecher haben jetzt einen Ausgang zum nächsten Lautsprecher: „Speaker Link“, wo das Modell einen eigenen Anschluss hat, sonst „Speaker Out“ (an der Eingangsklemme weitergeschleift)." },
