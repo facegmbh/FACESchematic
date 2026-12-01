@@ -18,16 +18,23 @@
 
 import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "./types";
 
-/** Makers with a data file. Extended as files are added (Bose, Voice-Acoustic: Task 12). */
-export type AcousticsBrand = "audac";
+/** Makers with a data file, built by tools/gll-export from their GLL files. */
+export type AcousticsBrand = "audac" | "bose" | "voice-acoustic";
+export const ACOUSTICS_BRANDS: AcousticsBrand[] = ["audac", "bose", "voice-acoustic"];
 
 const LOADERS: Record<AcousticsBrand, () => Promise<{ default: unknown }>> = {
   audac: () => import("./devices/acoustics/audac.json"),
+  bose: () => import("./devices/acoustics/bose.json"),
+  "voice-acoustic": () => import("./devices/acoustics/voice-acoustic.json"),
 };
 
-/** How a maker is written on a device → its data file. */
+/** How a maker is written on a device (compared without case, blanks and dashes) → its
+ *  data file. */
 const BRAND_NAMES: Record<string, AcousticsBrand> = {
   audac: "audac",
+  bose: "bose",
+  boseprofessional: "bose",
+  voiceacoustic: "voice-acoustic",
 };
 
 const POLAR_ROWS = 72;
@@ -77,6 +84,7 @@ export function sanitizeSpeakerAcoustics(raw: unknown): SpeakerAcousticSpec | un
   const spec: SpeakerAcousticSpec = { sensitivityDb, polarH, polarV, source: o.source };
   const maxSplDb = levels(o.maxSplDb);
   if (maxSplDb) spec.maxSplDb = maxSplDb;
+  if (o.mountAim === "down" || o.mountAim === "horizontal") spec.mountAim = o.mountAim;
   if (o.origin && typeof o.origin === "object") {
     const g = o.origin as Record<string, unknown>;
     const text = (k: string) => (typeof g[k] === "string" ? (g[k] as string) : undefined);

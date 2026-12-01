@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { acousticsFromGllTables } from "../gllViewerImport";
+import faceLibrary from "../devices/face-library.json";
 import {
   acousticsBrandOf,
   libraryAcousticsFor,
@@ -16,6 +17,9 @@ describe("acousticsBrandOf", () => {
   it("knows the makers we keep data files for, however they are written", () => {
     expect(acousticsBrandOf("Audac")).toBe("audac");
     expect(acousticsBrandOf("AUDAC ")).toBe("audac");
+    expect(acousticsBrandOf("Bose Professional")).toBe("bose");
+    expect(acousticsBrandOf("Bose")).toBe("bose");
+    expect(acousticsBrandOf("Voice-Acoustic")).toBe("voice-acoustic");
     expect(acousticsBrandOf("Shure")).toBeUndefined();
     expect(acousticsBrandOf(undefined)).toBeUndefined();
   });
@@ -86,6 +90,33 @@ describe("the maker data files", () => {
     );
     const orphans = modelsWithLibraryAcoustics("audac").filter((m) => !known.has(m));
     expect(orphans).toEqual([]);
+  });
+});
+
+describe("the Bose and Voice-Acoustic data files", () => {
+  const library = (faceLibrary as unknown as { manufacturer?: string; modelNumber?: string; deviceType?: string }[]);
+  const modelsOf = (maker: string) => library.filter((t) => t.manufacturer === maker).map((t) => t.modelNumber ?? "");
+
+  it("carry measured data under the library's own model names", async () => {
+    await loadSpeakerAcoustics(["bose", "voice-acoustic"]);
+    const dm3c = libraryAcousticsFor("Bose Professional", "DesignMax DM3C")!;
+    expect(dm3c.source).toBe("gll");
+    expect(dm3c.origin?.file).toBe("DM3C.gll");
+    expect(dm3c.polarH).toHaveLength(9);
+    const cxn = libraryAcousticsFor("Voice-Acoustic", "CXN-16")!;
+    expect(cxn.sensitivityDb[4]).toBeGreaterThan(95);
+    // Every cut is 0 dB on the axis, whatever the viewer scaled it to.
+    for (const spec of [dm3c, cxn]) for (const cut of [...spec.polarH, ...spec.polarV]) expect(cut[0]).toBe(0);
+  });
+
+  it("name only models the library has, each a loudspeaker", async () => {
+    await loadSpeakerAcoustics(["bose", "voice-acoustic"]);
+    const { modelsWithLibraryAcoustics, acousticsModelKey } = await import("../speakerAcousticsData");
+    for (const [brand, maker] of [["bose", "Bose Professional"], ["voice-acoustic", "Voice-Acoustic"]] as const) {
+      const known = new Set(modelsOf(maker).map((m) => acousticsModelKey(m)));
+      expect(modelsWithLibraryAcoustics(brand).filter((m) => !known.has(m)), maker).toEqual([]);
+      expect(modelsWithLibraryAcoustics(brand).length, maker).toBeGreaterThan(5);
+    }
   });
 });
 

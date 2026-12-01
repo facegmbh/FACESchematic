@@ -1102,6 +1102,10 @@ export interface SpeakerAcousticSpec {
   source: "gll" | "datasheet";
   /** Where the figures come from, shown in the device dialog. */
   origin?: { file?: string; viewer?: string; date?: string; note?: string };
+  /** How the model is meant to be mounted, where the template itself does not say: "down"
+   *  for what lies in or hangs from the ceiling. A default only — every loudspeaker on a
+   *  plan can be told otherwise. */
+  mountAim?: "down" | "horizontal";
 }
 
 /** How an amplifier channel drives its line. */

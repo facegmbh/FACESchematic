@@ -21,6 +21,13 @@ describe("defaultSpeakerAim", () => {
     expect(defaultSpeakerAim({ shape: "circle" })).toBe("down"); // pendant
   });
 
+  it("takes the acoustic data's word for a model whose template does not say how it lies", () => {
+    expect(defaultSpeakerAim(undefined, "down")).toBe("down");
+    expect(defaultSpeakerAim({ shape: "square" }, "down")).toBe("down");
+    // What the template does say still counts first.
+    expect(defaultSpeakerAim({ shape: "circle" }, "horizontal")).toBe("down");
+  });
+
   it("aims a box along its heading", () => {
     expect(defaultSpeakerAim({ shape: "square" })).toBe("horizontal");
     expect(defaultSpeakerAim(undefined)).toBe("horizontal");

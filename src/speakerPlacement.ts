@@ -33,8 +33,12 @@ export interface SpeakerDeviceInfo {
  */
 export function defaultSpeakerAim(
   planSymbol: Pick<PlanSymbolSpec, "shape" | "footprint"> | undefined,
+  hint?: "down" | "horizontal",
 ): "down" | "horizontal" {
-  return planSymbol?.footprint === "height" || planSymbol?.shape === "circle" ? "down" : "horizontal";
+  if (planSymbol?.footprint === "height" || planSymbol?.shape === "circle") return "down";
+  // A template that says nothing about how the model lies — most of the shared library —
+  // leaves it to the acoustic data, which knows a ceiling speaker when it is one.
+  return hint ?? "horizontal";
 }
 
 /** How a loudspeaker hangs once every default is filled in. */
@@ -49,8 +53,9 @@ export interface EffectiveSpeakerMount {
 export function effectiveSpeakerMount(
   mount: FloorplanSpeakerMount | undefined,
   planSymbol: Pick<PlanSymbolSpec, "shape" | "footprint"> | undefined,
+  hint?: "down" | "horizontal",
 ): EffectiveSpeakerMount {
-  const aim = mount?.aim ?? defaultSpeakerAim(planSymbol);
+  const aim = mount?.aim ?? defaultSpeakerAim(planSymbol, hint);
   return { aim, mountHeightM: mount?.mountHeightM ?? DEFAULT_SPEAKER_HEIGHT_M[aim], tiltDeg: mount?.tiltDeg ?? 0 };
 }
 
@@ -153,7 +158,7 @@ export function collectSpeakers(
     if (drive.basis === "assumed") out.assumedPower.push(symbol.id);
     if (device.load?.rmsPowerW !== undefined && device.load.rmsPowerW > 0 && drive.powerW > device.load.rmsPowerW + 1e-9) out.overRated.push(symbol.id);
     if (device.acoustics.source === "datasheet") out.fromDatasheet.push(symbol.id);
-    const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol);
+    const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol, device.acoustics.mountAim);
     out.speakers.push({
       id: symbol.id,
       positionMm: { ...symbol.positionMm },

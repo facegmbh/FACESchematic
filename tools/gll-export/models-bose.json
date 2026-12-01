@@ -1,0 +1,88 @@
+{
+ "AMM_v1_05": null,
+ "AMU105_v1.1": "AMU105",
+ "AMU108-120_v1.1": null,
+ "AMU108-120rot_v1.1": null,
+ "AMU108_v1.1": "AMU108",
+ "AMU108rot_v1.1": null,
+ "AMU206_v1.1": "AMU206",
+ "AMU206rot_v1.1": null,
+ "AMU208-120_v1.1": null,
+ "AMU208-120rot_v1.1": null,
+ "AMU208_v1.1": "AMU208",
+ "AMU208rot_v1.1": null,
+ "Bose DesignMax v2": null,
+ "BosePro_MSA12X_(v1,0)": null,
+ "Bose_AM_array_1.1": null,
+ "Bose_AM_point_1.1": null,
+ "Bose_MB210_v1,0": null,
+ "Bose_SMS118_(v1,5)": null,
+ "Bose_ShowMatch_(v1,5)": null,
+ "Bose_ShowMatch_Front_Fill_(v1,5)": null,
+ "DM12SE_v1.1": null,
+ "DM2C-LP": {
+  "to": "DesignMax DM2C-LP",
+  "aim": "down"
+ },
+ "DM3C": {
+  "to": "DesignMax DM3C",
+  "aim": "down"
+ },
+ "DM3P": {
+  "to": "DesignMax DM3P",
+  "aim": "down"
+ },
+ "DM5C": {
+  "to": "DesignMax DM5C",
+  "aim": "down"
+ },
+ "DM5P": {
+  "to": "DesignMax DM5P",
+  "aim": "down"
+ },
+ "DM6C": {
+  "to": "DesignMax DM6C",
+  "aim": "down"
+ },
+ "DM6PE": {
+  "to": "DesignMax DM6PE",
+  "aim": "down"
+ },
+ "DM8C": {
+  "to": "DesignMax DM8C",
+  "aim": "down"
+ },
+ "DML88P_v1.1": null,
+ "EM180-LP_Bottom_Wall": null,
+ "EM180-LP_Left_Wall": null,
+ "EM180-LP_Right_Wall": null,
+ "EM180-LP_Top_Wall": null,
+ "EM90-LP_Bottom_Left": null,
+ "EM90-LP_Bottom_Right": null,
+ "EM90-LP_Top_Left": null,
+ "EM90-LP_Top_Right": null,
+ "EdgeMax_v2.1": null,
+ "Edgemax_EM180_Bottom_Wall": null,
+ "Edgemax_EM180_Left_Wall": null,
+ "Edgemax_EM180_Right_Wall": null,
+ "Edgemax_EM180_Top_Wall": null,
+ "Edgemax_EM90_Bottom_Left": null,
+ "Edgemax_EM90_Bottom_Right": null,
+ "Edgemax_EM90_Top_Left": null,
+ "Edgemax_EM90_Top_Right": null,
+ "FS2C": {
+  "to": "FreeSpace FS2C",
+  "aim": "down"
+ },
+ "FS2P": {
+  "to": "FreeSpace FS2P",
+  "aim": "down"
+ },
+ "FS4CE": {
+  "to": "FreeSpace FS4CE",
+  "aim": "down"
+ },
+ "Forum_v1": null,
+ "MA3_v1": null,
+ "STS118SE_v1": null
+}

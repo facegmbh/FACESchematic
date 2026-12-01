@@ -87,7 +87,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const selectedSpeakers = speakerSymbols.filter((s) => selectedSymbols.some((sel) => sel.id === s.id));
   const targets = selectedSpeakers.length > 0 ? selectedSpeakers : speakerSymbols;
   const shared = sharedMount(
-    targets.map((s) => effectiveSpeakerMount(s.speaker, s.deviceNodeId ? lookup(s.deviceNodeId)?.planSymbol : undefined)),
+    targets.map((s) => effectiveSpeakerMount(s.speaker, s.deviceNodeId ? lookup(s.deviceNodeId)?.planSymbol : undefined, s.deviceNodeId ? lookup(s.deviceNodeId)?.acoustics?.mountAim : undefined)),
   );
   const patchMount = (p: Partial<FloorplanSpeakerMount>) => {
     runAsSingleUndoStep(() => {
