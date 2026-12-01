@@ -51,7 +51,10 @@ for (const name of readdirSync(root).sort()) {
     .sort()
     .map((f) => ({ name: f, text: readFileSync(join(dir, f), "utf8") }));
   const originFile = join(dir, "origin.json");
-  const origin = existsSync(originFile) ? (JSON.parse(readFileSync(originFile, "utf8")) as SpeakerAcousticSpec["origin"]) : undefined;
+  // PowerShell writes UTF-8 with a byte order mark, which JSON.parse does not take.
+  const origin = existsSync(originFile)
+    ? (JSON.parse(readFileSync(originFile, "utf8").replace(/^\uFEFF/, "")) as SpeakerAcousticSpec["origin"])
+    : undefined;
 
   const result = acousticsFromGllTables(files, { origin });
   const notes: string[] = [];

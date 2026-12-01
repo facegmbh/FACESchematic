@@ -192,7 +192,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
 
 ### Phase 4: Herstellerdaten
 
-- [ ] Task 10: `tools/gll-export/` — Stapel-Export auf FACE-CPC-240225
+- [x] Task 10: `tools/gll-export/` — Stapel-Export auf FACE-CPC-240225
   - Ausgangspunkt: die Handskripte vom 01.12. in `C:\Users\jean-luc.doijen\gll`
     (Menü über MSAA, Dialoge über Fenster-Nachrichten, Start über geplante Aufgabe).
   - Ein Lauf je GLL: öffnen, Ballon 5° / 10 m / ohne Luftdämpfung / AES2 Breitband, neun
