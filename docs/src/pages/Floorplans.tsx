@@ -344,6 +344,58 @@ export default function FloorplansPage() {
         load) on loudspeaker plans; switch it off or retitle it in the legend settings.
       </p>
 
+      <h2>Simulationsplan: the loudspeaker level map</h2>
+      <p>
+        A <strong>Simulationsplan</strong> shows how loud the loudspeakers&apos; direct sound arrives on the
+        listening plane. It is a tab of its own that comes from a floorplan: <strong>+ Add →
+        Simulationsplan</strong>, or &quot;Loudspeaker simulation&quot; in the floorplan&apos;s right panel.
+        Building, walls and loudspeakers come from the floorplan and follow it; the floorplan itself stays free
+        of map and colour key.
+      </p>
+      <ul>
+        <li>
+          <strong>Top view and side section</strong> switch at the top. The section runs along the section
+          line, which can be moved in the top view, and shows the level from the floor to the room height.
+        </li>
+        <li>
+          <strong>Aiming:</strong> loudspeakers can be moved, turned and tilted on the Simulationsplan; mounting
+          height, heading and tilt are on the right. Every change applies to the floorplan too.
+        </li>
+        <li>
+          <strong>Snapshots</strong> remember an arrangement (place, heading, mounting). One click jumps
+          between the variants.
+        </li>
+        <li>
+          <strong>What the map shows:</strong> the A-weighted broadband level or a single octave band from
+          63 Hz to 16 kHz — the low bands are where a subwoofer shows at all.
+        </li>
+        <li>
+          <strong>Listening areas</strong> give figures for a region: lowest, highest and mean level and the
+          share of the area within ±3 dB.
+        </li>
+        <li>
+          <strong>Show cancellations</strong> adds the loudspeakers with the phase of their path lengths
+          instead of as energy. Where two loudspeakers on the same signal are equally far away they gain
+          3 dB, beside that they cancel — clearly in the low bands, over a few centimetres only in the high
+          ones.
+        </li>
+      </ul>
+      <p>
+        The acoustic data comes from the makers&apos; GLL files (Audac, Bose, Voice-Acoustic) or from datasheet
+        values in the device dialog: sensitivity, coverage angle, maximum SPL. The voltage follows from the
+        100 V tap or the power of the line. The computation follows EASE Focus: pink noise over ten octaves,
+        air absorption at 20 °C and 60 % humidity, energy sum. Compared with EASE Focus 3 the levels agree
+        within a few tenths of a dB up to 1 kHz; from 4 kHz the map reads 1 to 2 dB higher off the axis.
+      </p>
+      <p>
+        <strong>Limits:</strong> the map shows direct sound only — no reverberation, no reflections. In a real
+        room it is louder and more even away from the loudspeakers. The directivity comes from the horizontal
+        and the vertical cut; directions in between are mixed, which gets less exact for horns and columns in
+        the high bands. Walls shadow completely. The loss of the 100 V transformer (about 1 dB) is not
+        included. &quot;Show cancellations&quot; assumes the same signal on all loudspeakers, without delays
+        and without the cabinet&apos;s phase response.
+      </p>
+
       <h2>Placing symbols</h2>
       <p>
         Drag a device from the sidebar onto the plan — the symbol stays linked to that device on the

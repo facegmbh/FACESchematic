@@ -342,6 +342,60 @@ export default function FloorplansPage() {
         Last); sie lässt sich in den Legendeneinstellungen ausschalten oder umbenennen.
       </p>
 
+      <h2>Simulationsplan: Pegelkarte der Lautsprecher</h2>
+      <p>
+        Ein <strong>Simulationsplan</strong> zeigt, wie laut der Direktschall der Lautsprecher auf der Hörebene
+        ankommt. Er ist ein eigener Reiter, der aus einem Grundriss entsteht: <strong>+ Hinzufügen →
+        Simulationsplan</strong> oder im Grundriss rechts unter „Lautsprecher-Simulation“. Gebäude, Wände und
+        Lautsprecher kommen aus dem Grundriss und laufen mit; der Grundriss selbst bleibt frei von Karte und
+        Farbschlüssel.
+      </p>
+      <ul>
+        <li>
+          <strong>Draufsicht und Seitenschnitt</strong> lassen sich oben umschalten. Der Schnitt läuft entlang
+          der Schnittlinie, die in der Draufsicht verschoben werden kann, und zeigt den Pegel vom Boden bis zur
+          Raumhöhe.
+        </li>
+        <li>
+          <strong>Ausrichten:</strong> Lautsprecher lassen sich im Simulationsplan verschieben, drehen und neigen;
+          Montagehöhe, Richtung und Neigung stehen rechts. Jede Änderung gilt auch im Grundriss.
+        </li>
+        <li>
+          <strong>Snapshots</strong> merken sich eine Aufstellung (Ort, Richtung, Montage). Ein Klick springt
+          zwischen den Varianten.
+        </li>
+        <li>
+          <strong>Was die Karte zeigt:</strong> den A-bewerteten Breitbandpegel oder ein einzelnes Oktavband von
+          63 Hz bis 16 kHz — die tiefen Bänder sind die, in denen ein Subwoofer überhaupt erscheint.
+        </li>
+        <li>
+          <strong>Hörflächen</strong> liefern Kennzahlen für einen Bereich: kleinster, größter und mittlerer
+          Pegel und der Anteil der Fläche innerhalb von ±3 dB.
+        </li>
+        <li>
+          <strong>Auslöschungen zeigen</strong> addiert die Lautsprecher mit der Phase ihrer Laufwege statt als
+          Energie. Wo zwei Lautsprecher mit demselben Signal gleich weit entfernt sind, verstärken sie sich um
+          3 dB, daneben löschen sie sich aus — bei tiefen Bändern deutlich, bei hohen nur noch auf wenigen
+          Zentimetern.
+        </li>
+      </ul>
+      <p>
+        Die Akustikdaten stammen aus den GLL-Dateien der Hersteller (Audac, Bose, Voice-Acoustic) oder aus
+        Datenblattwerten im Gerätedialog: Empfindlichkeit, Abstrahlwinkel, Maximalpegel. Die Spannung ergibt
+        sich aus dem 100-V-Abgriff oder der Leistung der Linie. Gerechnet wird wie in EASE Focus: Rosa Rauschen
+        über zehn Oktaven, Luftdämpfung bei 20 °C und 60 % Feuchte, Summe als Energie. Im Vergleich mit EASE
+        Focus 3 stimmen die Pegel bis 1 kHz auf wenige Zehntel dB; ab 4 kHz liegt die Karte abseits der Achse
+        1 bis 2 dB höher.
+      </p>
+      <p>
+        <strong>Grenzen:</strong> Die Karte zeigt nur Direktschall — kein Nachhall, keine Reflexionen. In einem
+        echten Raum ist es abseits der Lautsprecher lauter und gleichmäßiger. Die Richtwirkung kommt aus dem
+        horizontalen und dem vertikalen Schnitt; Richtungen dazwischen sind gemischt, was bei Hörnern und
+        Säulen in den hohen Bändern ungenauer wird. Wände schatten vollständig ab. Der Verlust des
+        100-V-Übertragers (rund 1 dB) ist nicht eingerechnet. „Auslöschungen zeigen“ nimmt dasselbe Signal auf
+        allen Lautsprechern an, ohne Delays und ohne den Phasengang der Box.
+      </p>
+
       <h2>Symbole setzen</h2>
       <p>
         Ein Gerät aus der Seitenleiste auf den Plan ziehen — das Symbol bleibt mit diesem Gerät im

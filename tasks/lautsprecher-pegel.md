@@ -229,8 +229,8 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
 - [ ] Task 13: Ende-zu-Ende, Handbuch, Neuigkeiten
   - `e2e/floorplan-spl.spec.ts` (im Worktree, Playwright aus dem Scratchpad): Lautsprecher
     setzen → Karte → Hörfläche → Kennzahlen → Ausführungsplan ohne Karte.
-  - Handbuch de/en mit den Grenzen (nur Direktschall, zwei Schnitte, Übertragerverlust),
-    Eintrag in `src/releaseNotes.ts`.
+  - [x] Handbuch de/en mit den Grenzen (nur Direktschall, zwei Schnitte, Übertragerverlust),
+    Eintrag in `src/releaseNotes.ts`. (E2E noch offen.)
   - Dateien: `e2e/floorplan-spl.spec.ts`, `docs/src/pages-de/Floorplans.tsx`, `docs/src/pages/Floorplans.tsx`, `src/releaseNotes.ts`.
 
 ### Checkpoint C (Freigabe durch Jean-Luc, dann Push auf master)

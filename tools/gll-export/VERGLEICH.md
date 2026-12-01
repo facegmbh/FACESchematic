@@ -97,8 +97,9 @@ Dieselben Messwerte, neu gerechnet:
 
 Bis 1 kHz stimmen jetzt auch die absoluten Werte. Der Abstand je Meter ist weg (Luft). Es
 bleibt ein Versatz von 1 bis 2,4 dB in den Bändern ab 4 kHz, der auch den Breitbandwert um
-rund 1 dB hebt: Dort ist unsere Empfindlichkeit aus dem Viewer-Export höher als das, was
-Focus aus der GLL rechnet. Kriterium 9 der Spec (höchstens 1,5 dB) ist damit für die
+rund 1 dB hebt. Auf der Achse stimmen auch diese Bänder (4 kHz +0,4 dB, 8 kHz −0,7 dB);
+der Versatz entsteht abseits der Achse, wo unsere Mischung aus zwei Schnitten zu breit
+abstrahlt. Beheben würde das ein Export weiterer Schnitte (Diagonalen) je Modell. Kriterium 9 der Spec (höchstens 1,5 dB) ist damit für die
 Breitbandwerte und die Bänder bis 4 kHz erfüllt, für 8 kHz nicht.
 
 Die Summe mit Phase („Auslöschungen zeigen") ist eine eigene Rechnung ohne Gegenstück in
