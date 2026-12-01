@@ -18,7 +18,7 @@ export async function runFloorplanExport(): Promise<void> {
   const speakers = speakerDeviceLookup(state);
   const pages = state.pages.map((p) =>
     p.type === "floorplan" && p.simulationOf
-      ? resolveSimulationPage(p, state.pages, (s) => Boolean(s.deviceNodeId && speakers(s.deviceNodeId)?.isSpeaker))
+      ? resolveSimulationPage(p, state.pages, (s) => Boolean(speakers(s.deviceNodeId ?? "", s)?.isSpeaker))
       : p,
   );
   await exportFloorplanPdf({

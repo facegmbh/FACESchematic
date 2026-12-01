@@ -195,7 +195,7 @@ export default function SimulationSectionView({ page }: Props) {
           const cy = Y(z);
           const ex = cx + axis.along * AXIS_M * pxPerM;
           const ey = cy - axis.up * AXIS_M * pxPerM;
-          const mount = symbol ? effectiveSpeakerMount(symbol.speaker, symbol.deviceNodeId ? lookup(symbol.deviceNodeId)?.planSymbol : undefined, symbol.deviceNodeId ? lookup(symbol.deviceNodeId)?.acoustics?.mountAim : undefined) : undefined;
+          const mount = symbol ? effectiveSpeakerMount(symbol.speaker, lookup(symbol.deviceNodeId ?? "", symbol)?.planSymbol, lookup(symbol.deviceNodeId ?? "", symbol)?.acoustics?.mountAim) : undefined;
           return (
             <g key={sp.id ?? i} opacity={beside ? 0.4 : 1} data-testid={`section-speaker-${sp.id ?? i}`} data-height={z.toFixed(2)} data-tilt={dragged?.kind === "tilt" ? dragged.tiltDeg : mount?.tiltDeg ?? 0}>
               <line x1={cx} y1={cy} x2={ex} y2={ey} stroke="#fff" strokeWidth={4} strokeLinecap="round" />

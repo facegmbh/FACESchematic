@@ -132,6 +132,15 @@ describe("collectSpeakers", () => {
     expect(result.fromDatasheet).toEqual(["ok", "hot"]);
   });
 
+  it("takes a loudspeaker that has no device on the schematic, found through its symbol", () => {
+    const viaLayer: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 30 } };
+    const result = collectSpeakers(
+      page([sym({ id: "loose", deviceNodeId: undefined })]),
+      (_id, symbol) => (symbol?.id === "loose" ? viaLayer : undefined),
+    );
+    expect(result.speakers.map((s) => s.id)).toEqual(["loose"]);
+  });
+
   it("leaves out what is not a loudspeaker, has no device, or sits on a hidden layer", () => {
     const result = collectSpeakers(
       page([

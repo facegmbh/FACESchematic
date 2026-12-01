@@ -55,8 +55,8 @@ export default function FloorplanPage() {
   const fp = useMemo(() => {
     if (!page || page.type !== "floorplan") return null;
     if (!page.simulationOf) return page as FloorplanPageType;
-    const lookup = speakerDeviceLookup({ customTemplates, nodes });
-    return resolveSimulationPage(page, pages, (s) => Boolean(s.deviceNodeId && lookup(s.deviceNodeId)?.isSpeaker));
+    const lookup = speakerDeviceLookup({ customTemplates, nodes, pages });
+    return resolveSimulationPage(page, pages, (s) => Boolean(lookup(s.deviceNodeId ?? "", s)?.isSpeaker));
   }, [page, pages, nodes, customTemplates]);
   if (!page || !fp) return null;
   const isSimulation = Boolean(fp.simulationOf);

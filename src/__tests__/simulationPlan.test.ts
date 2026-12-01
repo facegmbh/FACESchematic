@@ -208,6 +208,36 @@ describe("a Simulationsplan", () => {
     expect(st().pages.flatMap((p) => (p.type === "floorplan" ? p.symbols : [])).length).toBe(before.symbols);
   });
 
+  it("finds loudspeakers however the plan was drawn", () => {
+    const id = st().addFloorplanPage("Bestand", "generic");
+    const lookup = () => store.speakerDeviceLookup({ customTemplates: st().customTemplates, nodes: st().nodes, pages: st().pages });
+    const sym = (symbolId: string) => page(id).symbols.find((s) => s.id === symbolId)!;
+    const is = (symbolId: string) => Boolean(lookup()(sym(symbolId).deviceNodeId ?? "", sym(symbolId))?.isSpeaker);
+
+    // A symbol without a device, on a layer that stands for a loudspeaker model.
+    const byModel = st().addFloorplanGroup(id, { label: "Typ A", templateId: viro5.id });
+    const a = st().addFloorplanSymbol(id, { groupId: byModel, positionMm: { x: 10, y: 10 } });
+    // A symbol without a device on a layer numbered per amplifier line.
+    const byLine = st().addFloorplanGroup(id, { label: "Typ B", numbering: "line" });
+    const b = st().addFloorplanSymbol(id, { groupId: byLine, positionMm: { x: 20, y: 10 } });
+    // A layer that is simply called what it is.
+    const byName = st().addFloorplanGroup(id, { label: "Deckenlautsprecher Flur" });
+    const c = st().addFloorplanSymbol(id, { groupId: byName, positionMm: { x: 30, y: 10 } });
+    // And what is none: a camera layer.
+    const cams = st().addFloorplanGroup(id, { label: "Kameras" });
+    const d = st().addFloorplanSymbol(id, { groupId: cams, positionMm: { x: 40, y: 10 } });
+
+    expect([is(a), is(b), is(c), is(d)]).toEqual([true, true, true, false]);
+    // The model's layer brings the data file's name and how the model lies along with it.
+    const info = lookup()("", sym(a))!;
+    expect(info.brand).toBe("audac");
+    expect(info.load).toEqual(viro5.speakerLoad);
+
+    const sim = st().addSimulationPage(id);
+    const r = resolveSimulationPage(page(sim), st().pages, (s) => Boolean(lookup()(s.deviceNodeId ?? "", s)?.isSpeaker));
+    expect(r.symbols.map((s) => s.id)).toEqual([a, b, c]);
+  });
+
   it("is an ordinary floorplan to everything else: a plain page comes back untouched", () => {
     const plan = floorplan("Normal");
     expect(resolveSimulationPage(page(plan.id), st().pages, anySpeaker)).toBe(page(plan.id));

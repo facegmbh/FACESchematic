@@ -1,21 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { drawingAreaMm } from "../floorplan";
 import { getLocale, useT } from "../i18n";
 import { defaultListeningArea, listeningAreaStats } from "../listeningAreas";
-import { useSchematicStore, speakerDeviceLookup } from "../store";
+import { useSchematicStore } from "../store";
 import {
   collectSpeakers,
   effectiveSpeakerMount,
-  planSplKey,
   sharedMount,
   speakerMountWith,
   SPEAKER_MOUNT_LIMITS,
 } from "../speakerPlacement";
-import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
-import { getTemplateById } from "../templateApi";
-import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
+import { useSplKey } from "../useSplKey";
+import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
 import { FIELD, NumberField, ROW } from "./ProjectionViewingRows";
 
@@ -36,8 +34,6 @@ const LABEL = "shrink-0 w-[5.25rem] leading-tight";
  */
 export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const t = useT();
-  const nodes = useSchematicStore((s) => s.nodes);
-  const customTemplates = useSchematicStore((s) => s.customTemplates);
   const updateFloorplanSplMap = useSchematicStore((s) => s.updateFloorplanSplMap);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
   const addFloorplanListeningArea = useSchematicStore((s) => s.addFloorplanListeningArea);
@@ -53,41 +49,19 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const cfg = { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}) };
   const patchMap = (p: Partial<FloorplanSplMap>) => updateFloorplanSplMap(page.id, p);
 
-  // The makers' data files arrive on demand; until then their loudspeakers count as
-  // "without data", and the counter brings the section up to date when they are in.
-  const [loadedTick, setLoadedTick] = useState(0);
-  useEffect(() => {
-    if (!cfg.visible) return;
-    const wanted = new Set<AcousticsBrand>();
-    for (const symbol of page.symbols) {
-      const data = nodes.find((n) => n.id === symbol.deviceNodeId)?.data as DeviceData | undefined;
-      if (!data) continue;
-      const template = data.templateId ? getTemplateById(data.templateId, customTemplates) : undefined;
-      const brand = acousticsBrandOf(template?.manufacturer ?? data.manufacturer);
-      if (brand && !speakerAcousticsLoaded(brand)) wanted.add(brand);
-    }
-    if (wanted.size === 0) return;
-    let live = true;
-    void loadSpeakerAcoustics(wanted).then(() => { if (live) setLoadedTick((n) => n + 1); }, () => undefined);
-    return () => { live = false; };
-  }, [cfg.visible, page.symbols, nodes, customTemplates]);
-
-  const lookup = useMemo(() => {
-    void loadedTick;
-    return speakerDeviceLookup({ customTemplates, nodes });
-  }, [customTemplates, nodes, loadedTick]);
+  const { key: planKey, lookup } = useSplKey(page);
   const collected = useMemo(() => collectSpeakers(page, lookup), [page, lookup]);
 
   // Every loudspeaker symbol of the plan, with or without acoustic data: the mounting is
   // worth setting before the data is there.
   const speakerSymbols = useMemo(
-    () => page.symbols.filter((s) => s.deviceNodeId && lookup(s.deviceNodeId)?.isSpeaker),
+    () => page.symbols.filter((s) => lookup(s.deviceNodeId ?? "", s)?.isSpeaker),
     [page.symbols, lookup],
   );
   const selectedSpeakers = speakerSymbols.filter((s) => selectedSymbols.some((sel) => sel.id === s.id));
   const targets = selectedSpeakers.length > 0 ? selectedSpeakers : speakerSymbols;
   const shared = sharedMount(
-    targets.map((s) => effectiveSpeakerMount(s.speaker, s.deviceNodeId ? lookup(s.deviceNodeId)?.planSymbol : undefined, s.deviceNodeId ? lookup(s.deviceNodeId)?.acoustics?.mountAim : undefined)),
+    targets.map((s) => effectiveSpeakerMount(s.speaker, lookup(s.deviceNodeId ?? "", s)?.planSymbol, lookup(s.deviceNodeId ?? "", s)?.acoustics?.mountAim)),
   );
   const patchMount = (p: Partial<FloorplanSpeakerMount>) => {
     runAsSingleUndoStep(() => {
@@ -96,7 +70,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   };
 
   // The same scale the sheet and the legend show.
-  const key = useMemo(() => planSplKey(page, lookup), [page, lookup]);
+  const key = planKey;
 
   // The figures of each listening area, from the same loudspeakers the map is drawn from.
   const areas = page.listeningAreas ?? [];

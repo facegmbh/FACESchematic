@@ -18,9 +18,25 @@ import { drawingAreaMm } from "./floorplan";
 import { defaultTapW, pickTapW } from "./speakerLoad";
 import { splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement } from "./speakerSpl";
 
+/** Finds the loudspeaker behind a symbol: by its device, and — for a symbol that stands
+ *  for a model without a device on the schematic — by the symbol and its layer. */
+export type SpeakerResolver = (deviceNodeId: string, symbol?: FloorplanPage["symbols"][number]) => SpeakerDeviceInfo | undefined;
+
+/** Words that make a device or a layer a loudspeaker when nothing more formal says so. */
+const SPEAKER_WORDS = /lautsprecher|loudspeaker|speaker|subwoofer|beschallung/i;
+
+/** Is this, by its name, a loudspeaker? The last resort: plans drawn before device types
+ *  were kept carefully still have layers called "Deckenlautsprecher". */
+export function namedLikeSpeaker(...texts: (string | undefined)[]): boolean {
+  return texts.some((t) => Boolean(t) && SPEAKER_WORDS.test(t as string));
+}
+
 /** What the plan needs to know about the device behind a symbol. */
 export interface SpeakerDeviceInfo {
   isSpeaker: boolean;
+  /** The maker's data file this loudspeaker's data would come from, if we keep one — so a
+   *  plan knows what to fetch before it can draw. */
+  brand?: string;
   acoustics?: SpeakerAcousticSpec;
   load?: SpeakerLoadSpec;
   planSymbol?: Pick<PlanSymbolSpec, "shape" | "footprint">;
@@ -140,13 +156,12 @@ export function collectSpeakers(
     groups: readonly { id: string; hidden?: boolean }[];
     lines?: readonly FloorplanLine[];
   },
-  resolve: (deviceNodeId: string) => SpeakerDeviceInfo | undefined,
+  resolve: SpeakerResolver,
 ): CollectedSpeakers {
   const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [], overRated: [], fromDatasheet: [] };
   for (const symbol of page.symbols) {
-    if (!symbol.deviceNodeId) continue;
     if (page.groups.find((g) => g.id === symbol.groupId)?.hidden) continue;
-    const device = resolve(symbol.deviceNodeId);
+    const device = resolve(symbol.deviceNodeId ?? "", symbol);
     if (!device?.isSpeaker) continue;
     if (!device.acoustics) {
       out.withoutData.push(symbol.id);
@@ -202,7 +217,7 @@ export function planSplKey(
     hidePlanning?: boolean;
     simulationOf?: string;
   },
-  resolve: (deviceNodeId: string) => SpeakerDeviceInfo | undefined,
+  resolve: SpeakerResolver,
 ): PlanSplKey | null {
   // The level map lives on the Simulationsplan. A floorplan carries none, whatever a file
   // from before that decision may still have stored on it.

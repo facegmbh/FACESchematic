@@ -10,10 +10,10 @@ import { jsPDF } from "jspdf";
 import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, FloorplanNote, FloorplanPage, FloorplanSymbolGroup, SchematicNode, SchematicPage, TitleBlock, WallMaterial, WallMaterialSpec } from "./types";
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
-import { planSplKey, type PlanSplKey, type SpeakerDeviceInfo } from "./speakerPlacement";
+import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
 import { computeSplGrid, computeSplSection, splColor } from "./speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
-import { acousticsBrandOf, loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
+import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
@@ -129,7 +129,7 @@ export interface FloorplanPdfOptions {
   loadSpecLookup?: LoadSpecLookup;
   /** The loudspeaker behind a symbol, for the level map (store.speakerDeviceLookup).
    *  Without it a plan prints without its level map. */
-  speakerLookup?: (deviceNodeId: string) => SpeakerDeviceInfo | undefined;
+  speakerLookup?: SpeakerResolver;
   schematicName: string;
   titleBlock?: TitleBlock;
   companyProfile?: CompanyProfile;
@@ -797,10 +797,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
   for (const page of planPages) {
     if (!page.splMap?.visible || page.hidePlanning) continue;
     for (const symbol of page.symbols) {
-      const data = opts.nodes.find((n) => n.id === symbol.deviceNodeId)?.data as DeviceData | undefined;
-      if (!data) continue;
-      const template = data.templateId ? getTemplateById(data.templateId, opts.customTemplates ?? []) : undefined;
-      const brand = acousticsBrandOf(template?.manufacturer ?? data.manufacturer);
+      const brand = opts.speakerLookup?.(symbol.deviceNodeId ?? "", symbol)?.brand as AcousticsBrand | undefined;
       if (brand) brands.add(brand);
     }
   }

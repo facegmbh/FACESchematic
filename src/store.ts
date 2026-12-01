@@ -156,8 +156,8 @@ import { createDefaultLayout } from "./titleBlockLayout";
 import { sanitizeNoteHtml } from "./sanitizeHtml";
 import { getTemplateById } from "./templateApi";
 import { compareLineNo, isSpeakerDevice, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
-import { speakerAcousticsFor } from "./speakerAcousticsData";
-import type { SpeakerDeviceInfo } from "./speakerPlacement";
+import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
+import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { isSimulationPage, newSimulationPage, simulationPagesOf, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
@@ -1482,23 +1482,48 @@ export function loadSpecLookup(state: Pick<SchematicState, "customTemplates">): 
   };
 }
 
-/** What the level map needs to know about the device behind a symbol: whether it is a
- *  loudspeaker, its acoustic data (own, template's, or the maker's file), its load data
- *  and how its plan symbol lies — the device's own values first, else its template's. */
+/**
+ * Finds the loudspeaker behind a symbol, for the Simulationsplan and its level map:
+ * whether it is one, its acoustic data (own, template's, or the maker's file), its load
+ * data and how its plan symbol lies.
+ *
+ * "Is a loudspeaker" is asked generously, because plans are drawn in more than one way:
+ * the device's type or load data; a symbol without a device whose layer stands for a
+ * loudspeaker model; a layer numbered per amplifier line; and, last, the name of the
+ * device or the layer. A loudspeaker that is missed does not show on the simulation at
+ * all, which is worse than one too many shown without data.
+ */
 export function speakerDeviceLookup(
-  state: Pick<SchematicState, "customTemplates" | "nodes">,
-): (deviceNodeId: string) => SpeakerDeviceInfo | undefined {
+  state: Pick<SchematicState, "customTemplates" | "nodes"> & { pages?: readonly SchematicPage[] },
+): SpeakerResolver {
   const byId = new Map(state.nodes.map((n) => [n.id, n]));
-  return (deviceNodeId) => {
-    const node = byId.get(deviceNodeId);
-    if (!node || node.type !== "device") return undefined;
-    const data = node.data as DeviceData;
-    const template = data.templateId ? getTemplateById(data.templateId, state.customTemplates) : undefined;
+  const groups = new Map<string, FloorplanSymbolGroup>();
+  for (const page of state.pages ?? []) {
+    if (page.type === "floorplan") for (const g of page.groups) groups.set(g.id, g);
+  }
+  const speakerTemplate = (t: DeviceTemplate | undefined) =>
+    Boolean(t && (t.deviceType === "speaker" || t.deviceType === "subwoofer" || t.speakerLoad || t.speakerAcoustics));
+  return (deviceNodeId, symbol) => {
+    const node = deviceNodeId ? byId.get(deviceNodeId) : undefined;
+    const data = node && node.type === "device" ? (node.data as DeviceData) : undefined;
+    const group = symbol ? groups.get(symbol.groupId) : undefined;
+    const template =
+      (data?.templateId ? getTemplateById(data.templateId, state.customTemplates) : undefined) ??
+      (group?.templateId ? getTemplateById(group.templateId, state.customTemplates) : undefined);
+    if (!data && !group) return undefined;
+    const acoustics = speakerAcousticsFor(data, template);
+    const isSpeaker =
+      isSpeakerDevice(data) ||
+      speakerTemplate(template) ||
+      Boolean(acoustics) ||
+      group?.numbering === "line" ||
+      namedLikeSpeaker(data?.deviceType, data?.category, data?.label, template?.category, group?.label, group?.description);
     return {
-      isSpeaker: isSpeakerDevice(data),
-      acoustics: speakerAcousticsFor(data, template),
-      load: data.speakerLoad ?? template?.speakerLoad,
-      planSymbol: data.planSymbol ?? template?.planSymbol,
+      isSpeaker,
+      acoustics,
+      brand: acousticsBrandOf(template?.manufacturer ?? data?.manufacturer),
+      load: data?.speakerLoad ?? template?.speakerLoad,
+      planSymbol: data?.planSymbol ?? template?.planSymbol ?? (group ? { shape: group.shape, footprint: group.footprint } : undefined),
     };
   };
 }
