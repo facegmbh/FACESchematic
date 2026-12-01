@@ -13,7 +13,12 @@ import { directivityDb, splAtDb } from "../speakerSpl";
  *  nine polar tables, sensitivity and maximum SPL at 1/1 octave — and the sensitivity at
  *  1/3 octave, which is the wrong bandwidth on purpose. */
 const dir = fileURLToPath(new URL("./fixtures/gll-viewer/viro5/", import.meta.url));
-const read = (name: string): GllTableFile => ({ name, text: readFileSync(dir + name, "utf8") });
+/** As the viewer writes them: CRLF. Git may hand the fixtures out with LF, so the line
+ *  ends are put back here instead of being left to the checkout. */
+const read = (name: string): GllTableFile => ({
+  name,
+  text: readFileSync(dir + name, "utf8").replace(/\r?\n/g, "\r\n"),
+});
 const all = (): GllTableFile[] =>
   readdirSync(dir)
     .filter((n) => n.endsWith(".txt") && n !== "sens_third.txt")
@@ -51,9 +56,12 @@ describe("parseGllViewerTable", () => {
     expect(max.rows[1]).toEqual([63, 84.1]);
   });
 
-  it("reads a table that came through the clipboard without carriage returns", () => {
-    const text = read("polar_2000.txt").text.replace(/\r/g, "");
-    expect(parseGllViewerTable(text)!.rows).toHaveLength(72);
+  it("reads Windows line ends and plain ones alike", () => {
+    const crlf = read("polar_2000.txt").text;
+    expect(crlf).toContain("\r\n");
+    expect(parseGllViewerTable(crlf)!.rows).toHaveLength(72);
+    // Through the clipboard the carriage returns can be gone.
+    expect(parseGllViewerTable(crlf.replace(/\r/g, ""))).toEqual(parseGllViewerTable(crlf));
   });
 
   it("returns null for a file that is not a table of the viewer", () => {
