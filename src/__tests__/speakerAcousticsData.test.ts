@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { acousticsFromGllTables } from "../gllViewerImport";
 import {
   acousticsBrandOf,
   libraryAcousticsFor,
@@ -59,6 +62,20 @@ describe("the maker data files", () => {
     // Written loosely, found all the same.
     expect(libraryAcousticsFor("audac", "viro 5")).toBe(spec);
     expect(libraryAcousticsFor("Audac", "NOPE")).toBeUndefined();
+  });
+
+  it("hold the same figures the device dialog's import gives for the same tables", async () => {
+    await loadSpeakerAcoustics(["audac"]);
+    const dir = fileURLToPath(new URL("./fixtures/gll-viewer/viro5/", import.meta.url));
+    const files = readdirSync(dir)
+      .filter((n) => n.endsWith(".txt") && n !== "sens_third.txt")
+      .map((name) => ({ name, text: readFileSync(dir + name, "utf8") }));
+    const imported = acousticsFromGllTables(files, { model: "VIRO5" }).acoustics!;
+    const filed = libraryAcousticsFor("Audac", "VIRO5")!;
+    expect(imported.sensitivityDb).toEqual(filed.sensitivityDb);
+    expect(imported.polarH).toEqual(filed.polarH);
+    expect(imported.polarV).toEqual(filed.polarV);
+    expect(imported.maxSplDb).toEqual(filed.maxSplDb);
   });
 
   it("only name models the Audac library has", async () => {

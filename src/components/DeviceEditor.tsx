@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo, type DragEvent } from "react";
 import { SPEAKER_LOAD_PROFILES } from "../types";
 import { PROFILE_LABELS } from "../speakerLoad";
+import DeviceAcousticsFields from "./DeviceAcousticsFields";
 import { useSchematicStore } from "../store";
 import { buildBulkSlots, bulkLabel } from "../slotBulk";
 import { buildBulkPorts, type BulkPortSpec } from "../portBulk";
@@ -36,7 +37,7 @@ import FacePlateEditor from "./FacePlateEditor";
 import { FLOORPLAN_SYMBOL_SHAPES } from "../types";
 import { DEFAULT_SYMBOL_OUTLINE, FLOORPLAN_SYMBOL_SHAPE_LABELS } from "../floorplan";
 import { importSymbolImage } from "../floorplanUnderlay";
-import type { AmplifierLoadSpec, SpeakerLoadSpec, FloorplanSymbolShape, PlanSymbolSpec, VerteilerGeraetSpec } from "../types";
+import type { AmplifierLoadSpec, SpeakerAcousticSpec, SpeakerLoadSpec, FloorplanSymbolShape, PlanSymbolSpec, VerteilerGeraetSpec } from "../types";
 import VerteilerGeraetFields from "./VerteilerGeraetFields";
 import type { FacePlateLayout, OdooDeviceLink, ProtectionClass } from "../types";
 import { AUX_FIELD_GROUPS, normalizeAuxRows, resolveAuxiliaryLine, trimTrailingEmpty } from "../auxiliaryData";
@@ -180,6 +181,7 @@ export default function DeviceEditor() {
   const [installCable, setInstallCable] = useState("");
   const [installNotes, setInstallNotes] = useState("");
   const [speakerLoad, setSpeakerLoad] = useState<SpeakerLoadSpec | undefined>(undefined);
+  const [speakerAcoustics, setSpeakerAcoustics] = useState<SpeakerAcousticSpec | undefined>(undefined);
   const [ampLoad, setAmpLoad] = useState<AmplifierLoadSpec | undefined>(undefined);
   // FACE: terminal layout for the Verteilerplan (SPEC-verteilerplan.md, „REG-Geräte“).
   const [verteilerSpec, setVerteilerSpec] = useState<VerteilerGeraetSpec | undefined>(undefined);
@@ -367,6 +369,7 @@ export default function DeviceEditor() {
     setInstallCable(init.installCable);
     setInstallNotes(init.installNotes);
     setSpeakerLoad(init.speakerLoad);
+    setSpeakerAcoustics(init.speakerAcoustics);
     setAmpLoad(init.ampLoad);
     setVerteilerSpec(init.verteiler);
     setPlanShape(init.planShape);
@@ -532,6 +535,7 @@ export default function DeviceEditor() {
 
     // Preserve existing metadata fields from the node
     const existing = node?.data;
+    const templateAcoustics = existing?.templateId ? getTemplateById(existing.templateId, customTemplates)?.speakerAcoustics : undefined;
     const data: DeviceData = {
       label: label.trim() || "Untitled",
       ...(shortName.trim() ? { shortName: shortName.trim() } : {}),
@@ -546,6 +550,10 @@ export default function DeviceEditor() {
       ...(installCable.trim() ? { installCable: installCable.trim() } : {}),
       ...(installNotes.trim() ? { installNotes: installNotes.trim() } : {}),
       ...(speakerLoad ? { speakerLoad } : {}),
+      // Acoustic data goes on the device only when it is this device's own. What the form
+      // merely shows from the template stays with the template: twenty loudspeakers of one
+      // model must not each carry the pattern.
+      ...(speakerAcoustics && JSON.stringify(speakerAcoustics) !== JSON.stringify(templateAcoustics ?? null) ? { speakerAcoustics } : {}),
       ...(ampLoad ? { ampLoad } : {}),
       ...(verteilerSpec ? { verteiler: verteilerSpec } : {}),
       ...(planSymbolSpec ? { planSymbol: planSymbolSpec } : {}),
@@ -601,7 +609,7 @@ export default function DeviceEditor() {
       ...(() => { const t = searchTermsRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20); return t.length > 0 ? { searchTerms: t } : {}; })(),
     };
     return overrides ? { ...data, ...overrides } : data;
-  }, [editingNodeId, ports, label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, verteilerSpec, planSymbolSpec, category, color, headerColor, node, showAllPorts, hiddenPorts, dhcpServer, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note, isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm, isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData, searchTermsRaw, knxAddress, daliAddress, busAddress, assetCode, odooLink]);
+  }, [editingNodeId, ports, label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, planSymbolSpec, category, color, headerColor, node, showAllPorts, hiddenPorts, dhcpServer, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note, isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm, isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData, searchTermsRaw, knxAddress, daliAddress, busAddress, assetCode, odooLink, customTemplates]);
 
   const handleSave = useCallback(() => {
     if (!editingNodeId) return;
@@ -666,6 +674,7 @@ export default function DeviceEditor() {
           installCable,
           installNotes,
           speakerLoad,
+          speakerAcoustics,
           ampLoad,
           verteiler: verteilerSpec,
           planSymbol: planSymbolSpec,
@@ -691,7 +700,7 @@ export default function DeviceEditor() {
         { ...(klemme ? { klemme } : {}), ...overrides },
       );
     },
-    [ports, label, shortName, hostname, node, customTemplates, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, deviceType, color, headerColorCapture, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, verteilerSpec, planSymbolSpec, category, auxiliaryData, searchTermsRaw],
+    [ports, label, shortName, hostname, node, customTemplates, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, deviceType, color, headerColorCapture, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, planSymbolSpec, category, auxiliaryData, searchTermsRaw],
   );
 
   const handleSaveAsTemplate = useCallback(() => {
@@ -843,6 +852,7 @@ export default function DeviceEditor() {
       ...(installCable.trim() ? { installCable: installCable.trim() } : {}),
       ...(installNotes.trim() ? { installNotes: installNotes.trim() } : {}),
       ...(speakerLoad ? { speakerLoad } : {}),
+      ...(speakerAcoustics ? { speakerAcoustics } : {}),
       ...(ampLoad ? { ampLoad } : {}),
       ...(verteilerSpec ? { verteiler: verteilerSpec } : {}),
       ...(planSymbolSpec ? { planSymbol: planSymbolSpec } : {}),
@@ -896,7 +906,7 @@ export default function DeviceEditor() {
     } catch (e) {
       console.error("Failed to create draft:", e);
     }
-  }, [ports, label, shortName, deviceType, color, headerColor, node, hostname, poeBudgetW, poeDrawW, unitCost, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, ampLoad, verteilerSpec, planSymbolSpec, category, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, auxiliaryData, searchTermsRaw, addToast]);
+  }, [ports, label, shortName, deviceType, color, headerColor, node, hostname, poeBudgetW, poeDrawW, unitCost, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, planSymbolSpec, category, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, auxiliaryData, searchTermsRaw, addToast]);
 
   const handleSaveAsPreset = useCallback(() => {
     if (!editingNodeId || !node?.data.templateId) return;
@@ -985,6 +995,7 @@ export default function DeviceEditor() {
       setInstallCable(tpl.installCable ?? "");
       setInstallNotes(tpl.installNotes ?? "");
       setSpeakerLoad(tpl.speakerLoad);
+      setSpeakerAcoustics(tpl.speakerAcoustics);
       setAmpLoad(tpl.ampLoad);
       setVerteilerSpec(tpl.verteiler);
       setPlanShape(tpl.planSymbol?.shape ?? "");
@@ -1169,7 +1180,7 @@ export default function DeviceEditor() {
     isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm,
     isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData,
     searchTermsRaw,
-    installCable, installNotes, speakerLoad, ampLoad, planShape, planColor, planGlyph, planImage,
+    installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, planShape, planColor, planGlyph, planImage,
     planLibraryId, planOutline, planOutlineWidth, planCad, knxAddress, daliAddress, busAddress, odooLink,
     assetCode, protectionClass, verteiler: verteilerSpec,
   });
@@ -1279,6 +1290,7 @@ export default function DeviceEditor() {
         (modelNumber ?? "") !== (tpl.modelNumber ?? "") ||
         (referenceUrl ?? "") !== (tpl.referenceUrl ?? "") ||
         JSON.stringify(speakerLoad ?? null) !== JSON.stringify(tpl.speakerLoad ?? null) ||
+        JSON.stringify(speakerAcoustics ?? null) !== JSON.stringify(tpl.speakerAcoustics ?? null) ||
         JSON.stringify(ampLoad ?? null) !== JSON.stringify(tpl.ampLoad ?? null) ||
         JSON.stringify(verteilerSpec ?? null) !== JSON.stringify(tpl.verteiler ?? null) ||
         (category ?? "") !== (tpl.category ?? "") ||
@@ -1307,7 +1319,7 @@ export default function DeviceEditor() {
     );
 
     return { dirtyVsPreset, dirtyVsTemplate };
-  }, [templateId, ports, hiddenPorts, color, headerColor, projectHeaderColor, appHeaderColor, templatePresets, customTemplates, label, manufacturer, modelNumber, referenceUrl, speakerLoad, ampLoad, verteilerSpec, category, hostname, powerDrawW, powerCapacityW, voltage, thermalBtuh, poeBudgetW, poeDrawW, unitCost, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, templatesLoaded]);
+  }, [templateId, ports, hiddenPorts, color, headerColor, projectHeaderColor, appHeaderColor, templatePresets, customTemplates, label, manufacturer, modelNumber, referenceUrl, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, category, hostname, powerDrawW, powerCapacityW, voltage, thermalBtuh, poeBudgetW, poeDrawW, unitCost, heightMm, widthMm, depthMm, weightKg, rackForm, isVenueProvided, templatesLoaded]);
 
   if (!editingNodeId || !node) return null;
 
@@ -1614,6 +1626,7 @@ export default function DeviceEditor() {
               />
             </Field>
             <LoadSpecFields deviceType={deviceType} speakerLoad={speakerLoad} ampLoad={ampLoad} onSpeakerLoad={setSpeakerLoad} onAmpLoad={setAmpLoad} />
+            <DeviceAcousticsFields deviceType={deviceType} manufacturer={manufacturer} modelNumber={modelNumber} value={speakerAcoustics} onChange={setSpeakerAcoustics} />
             <details open={Boolean(verteilerSpec)} className="mt-2">
               <summary className="cursor-pointer text-xs text-[var(--color-text-muted)]">{t("Distribution board (DIN rail)")}</summary>
               <VerteilerGeraetFields

@@ -23,7 +23,7 @@ import type {
   PlanSymbolSpec,
   ProtectionClass,
   SignalType,
-  SpeakerLoadSpec,
+  SpeakerAcousticSpec, SpeakerLoadSpec,
   TemplatePreset,
 } from "./types";
 import { trimTrailingEmpty } from "./auxiliaryData";
@@ -86,6 +86,7 @@ export interface TemplateFormValues {
   installCable?: string;
   installNotes?: string;
   speakerLoad?: SpeakerLoadSpec;
+  speakerAcoustics?: SpeakerAcousticSpec;
   ampLoad?: AmplifierLoadSpec;
   /** FACE: terminal layout for the Verteilerplan. */
   verteiler?: VerteilerGeraetSpec;
@@ -149,6 +150,7 @@ export function buildDeviceTemplate(
     ...(form.installCable?.trim() ? { installCable: form.installCable.trim() } : {}),
     ...(form.installNotes?.trim() ? { installNotes: form.installNotes.trim() } : {}),
     ...(form.speakerLoad ? { speakerLoad: form.speakerLoad } : {}),
+    ...(form.speakerAcoustics ? { speakerAcoustics: form.speakerAcoustics } : {}),
     ...(form.ampLoad ? { ampLoad: form.ampLoad } : {}),
     ...(form.verteiler ? { verteiler: form.verteiler } : {}),
     ...(form.planSymbol ? { planSymbol: form.planSymbol } : {}),

@@ -131,13 +131,19 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     betrieben“ umgesetzt: mit Abgriff oder Nennleistung als Antrieb ist das der einzige
     Fall, in dem die Karte mehr zeigt, als der Lautsprecher hält. Umriss und Name stehen
     auch im PDF.
-- [ ] Task 9: Gerätedialog — Akustikdaten
+- [x] Task 9: Gerätedialog — Akustikdaten
   - „Akustikdaten importieren…“ (mehrere Textdateien, Ergebnis mit Liste des Fehlenden),
     Eingabe nach Datenblatt (Empfindlichkeit, Winkel), Anzeige der Herkunft, Entfernen.
     Speichert an der Vorlage, also auch zentral in Odoo.
   - Akzeptanz: Import der VIRO5-Tabellen im Dialog ergibt dieselben Zahlen wie `audac.json`.
   - Prüfen: Komponententest, Sichtprüfung.
   - Dateien: Gerätedialog, `i18n/de/*`, Test.
+  - Ergebnis: Abschnitt `DeviceAcousticsFields.tsx` im Gerätedialog, für Lautsprecher und
+    Subwoofer. Zeigt die Herkunft (eigene Daten, Vorlage oder Herstellerdatei), importiert
+    die Tabellen gegen das Modell des Geräts und nennt je Datei den Grund einer Ablehnung
+    in Worten (die Meldungen zu den Codes aus Task 3). Datenblatt: Empfindlichkeit und
+    Winkel. Auf dem Gerät landen nur eigene Daten; was der Dialog nur aus der Vorlage zeigt,
+    bleibt bei der Vorlage. „Als Vorlage speichern“ nimmt die Daten mit, also auch nach Odoo.
 
 ### Phase 4: Herstellerdaten
 

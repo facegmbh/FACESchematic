@@ -39,6 +39,7 @@ import {
   type TemplateFormValues,
 } from "../deviceTemplateBuild";
 import type { DeviceData, DeviceNode, DeviceTemplate, SchematicFile, TemplatePreset } from "../types";
+import { datasheetAcoustics } from "../speakerSpl";
 
 class MemStorage {
   private m = new Map<string, string>();
@@ -658,6 +659,12 @@ describe("the template and preset builders (#354)", () => {
     const tpl = buildDeviceTemplate(form, { id: "custom-1" });
     expect(tpl.ports.map((p) => p.id)).toEqual(["tpl-0", "tpl-1"]);
     expect(tpl.ports.map((p) => p.label)).toEqual(["HDMI In", "HDMI Out"]);
+  });
+
+  it("carries a loudspeaker's acoustic data onto the template, and none where there is none", () => {
+    const acoustics = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 });
+    expect(buildDeviceTemplate({ ...templateForm(capture()), speakerAcoustics: acoustics }, { id: "custom-1" }).speakerAcoustics).toBe(acoustics);
+    expect("speakerAcoustics" in buildDeviceTemplate(templateForm(capture()), { id: "custom-1" })).toBe(false);
   });
 
   it("carries the rest of the form onto the template and lets overrides win", () => {

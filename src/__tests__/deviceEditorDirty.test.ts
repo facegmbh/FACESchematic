@@ -10,6 +10,7 @@ import { buildTestSchematic } from "../testSchematic/build";
 import { deviceEditorFields, isDeviceEditorDirty, stableStringify, type DeviceEditorFields } from "../deviceEditorDirty";
 import type { PortDraft } from "../deviceTemplateBuild";
 import type { DeviceData, SchematicNode } from "../types";
+import { datasheetAcoustics } from "../speakerSpl";
 
 const fixture = buildTestSchematic();
 const device = (id: string) => (fixture.nodes.find((n) => n.id === id) as SchematicNode & { data: DeviceData }).data;
@@ -89,5 +90,29 @@ describe("device editor dirty check (#413)", () => {
   it("stableStringify ignores key order and undefined members", () => {
     expect(stableStringify({ a: 1, b: undefined, c: { y: 2, x: 1 } })).toBe(stableStringify({ c: { x: 1, y: 2 }, a: 1 }));
     expect(stableStringify([1, undefined])).toBe("[1,null]");
+  });
+});
+
+describe("acoustic data in the editor (SPEC-lautsprecher-pegel.md)", () => {
+  const own = datasheetAcoustics({ sensitivityDb: 88, coverageDeg: 120 });
+  const fromTemplate = datasheetAcoustics({ sensitivityDb: 91, coverageDeg: 100 });
+
+  it("loads the device's own data, else its template's", () => {
+    expect(deviceEditorFields(amp).speakerAcoustics).toBeUndefined();
+    expect(deviceEditorFields(amp, { speakerAcoustics: fromTemplate }).speakerAcoustics).toBe(fromTemplate);
+    expect(deviceEditorFields({ ...amp, speakerAcoustics: own }, { speakerAcoustics: fromTemplate }).speakerAcoustics).toBe(own);
+  });
+
+  it("counts importing, replacing and removing the data as a change", () => {
+    const { baseline, current } = opened();
+    expect(isDeviceEditorDirty(baseline, current())).toBe(false);
+    expect(isDeviceEditorDirty(baseline, current({ speakerAcoustics: own }))).toBe(true);
+
+    const withData = opened({ ...amp, speakerAcoustics: own });
+    expect(isDeviceEditorDirty(withData.baseline, withData.current())).toBe(false);
+    expect(isDeviceEditorDirty(withData.baseline, withData.current({ speakerAcoustics: fromTemplate }))).toBe(true);
+    expect(isDeviceEditorDirty(withData.baseline, withData.current({ speakerAcoustics: undefined }))).toBe(true);
+    // The same figures again are not a change.
+    expect(isDeviceEditorDirty(withData.baseline, withData.current({ speakerAcoustics: datasheetAcoustics({ sensitivityDb: 88, coverageDeg: 120 }) }))).toBe(false);
   });
 });

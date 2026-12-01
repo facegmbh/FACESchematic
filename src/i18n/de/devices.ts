@@ -623,4 +623,37 @@ export const DE_DEVICES: Record<string, string> = {
   "Use suggested {color}": "Vorschlag {color} übernehmen",
   "Remove {name}": "{name} entfernen",
   "Add connector…": "Stecker hinzufügen…",
+  // Akustikdaten im Gerätedialog (SPEC-lautsprecher-pegel.md)
+  "Acoustic data": "Akustikdaten",
+  "Acoustic data (level map on loudspeaker plans)": "Akustikdaten (Pegelkarte auf Lautsprecherplänen)",
+  "Sensitivity and directivity of the loudspeaker. Feeds the level map on loudspeaker plans.":
+    "Empfindlichkeit und Richtwirkung des Lautsprechers. Daraus rechnet die Pegelkarte auf Lautsprecherplänen.",
+  "Measured directivity from the manufacturer's GLL file.": "Gemessene Richtwirkung aus der GLL-Datei des Herstellers.",
+  "Built from datasheet figures — the same pattern in every band.": "Aus Datenblattwerten gebildet — in jedem Band dasselbe Richtdiagramm.",
+  "From the manufacturer's data file kept with the app (GLL). Nothing needs to be imported for this model.":
+    "Aus der Herstellerdatei, die mit der App kommt (GLL). Für dieses Modell muss nichts importiert werden.",
+  "Sensitivity at 1 kHz:": "Empfindlichkeit bei 1 kHz:",
+  "Bands:": "Bänder:",
+  "No acoustic data yet — this loudspeaker is left out of the level map.": "Noch keine Akustikdaten — dieser Lautsprecher fehlt in der Pegelkarte.",
+  "Import GLL Viewer tables…": "Tabellen aus dem GLL Viewer importieren…",
+  "Pick all tables of this loudspeaker at once: the nine polar tables (1/1 octave, balloon at 5°), sensitivity and maximum SPL, as the EASE GLL Viewer writes them with File → Send Table To → File.":
+    "Alle Tabellen dieses Lautsprechers auf einmal auswählen: die neun Polartabellen (1/1 Oktave, Ballon mit 5°), Empfindlichkeit und Maximalpegel, wie der EASE GLL Viewer sie über File → Send Table To → File schreibt.",
+  "Imported: {model}, {n} of 9 bands.": "Importiert: {model}, {n} von 9 Bändern.",
+  "Nothing imported — a sensitivity table and at least one polar table are needed.": "Nichts importiert — es braucht die Empfindlichkeitstabelle und mindestens eine Polartabelle.",
+  "No polar table for: {bands}. These bands stay silent.": "Keine Polartabelle für: {bands}. Diese Bänder bleiben stumm.",
+  "The sensitivity table is missing.": "Die Empfindlichkeitstabelle fehlt.",
+  "No maximum SPL table — the map works without it.": "Keine Maximalpegel-Tabelle — die Karte geht auch ohne.",
+  "{file}: not a table of the EASE GLL Viewer.": "{file}: keine Tabelle aus dem EASE GLL Viewer.",
+  "{file}: belongs to {found}, not to {expected}.": "{file}: gehört zu {found}, nicht zu {expected}.",
+  "{file}: exported at {found} — it has to be {expected}.": "{file}: mit {found} exportiert — es muss {expected} sein.",
+  "{file}: {found} is not an octave band.": "{file}: {found} ist kein Oktavband.",
+  "{file}: {found} rows — the balloon has to be calculated at 5°, which gives {expected}.": "{file}: {found} Zeilen — der Ballon muss mit 5° gerechnet sein, das ergibt {expected}.",
+  "{file}: a second table for {found} — left out.": "{file}: zweite Tabelle für {found} — ausgelassen.",
+  "Or from the datasheet, when there is no GLL": "Oder aus dem Datenblatt, wenn es keine GLL gibt",
+  "Sensitivity (dB)": "Empfindlichkeit (dB)",
+  "Sound pressure level at 1 W / 1 m (2.83 V), as the datasheet states it.": "Schalldruckpegel bei 1 W / 1 m (2,83 V), wie im Datenblatt angegeben.",
+  "Coverage (°)": "Abstrahlwinkel (°)",
+  "Nominal coverage angle: the full cone, -6 dB at its edge. For a ceiling speaker typically 90° to 180°.":
+    "Nennabstrahlwinkel: der volle Kegel, −6 dB am Rand. Bei Deckenlautsprechern meist 90° bis 180°.",
+  "Datasheet: {s} dB, {c}°": "Datenblatt: {s} dB, {c}°",
 };

@@ -8,7 +8,7 @@ import type {
   OdooDeviceLink,
   PlanSymbolSpec,
   ProtectionClass,
-  SpeakerLoadSpec,
+  SpeakerAcousticSpec, SpeakerLoadSpec,
   VerteilerGeraetSpec,
 } from "./types";
 import type { PortDraft } from "./deviceTemplateBuild";
@@ -67,6 +67,9 @@ export interface DeviceEditorFields {
   installCable: string;
   installNotes: string;
   speakerLoad: SpeakerLoadSpec | undefined;
+  /** Sensitivity and directivity for the level map — the device's own, else its template's.
+   *  Never the maker's data file: that is looked up, not edited. */
+  speakerAcoustics: SpeakerAcousticSpec | undefined;
   ampLoad: AmplifierLoadSpec | undefined;
   planShape: "" | FloorplanSymbolShape;
   planColor: string;
@@ -105,7 +108,7 @@ export function planCadOf(ps: PlanSymbolSpec | undefined): DeviceEditorFields["p
  */
 export function deviceEditorFields(
   data: DeviceData,
-  tpl?: Pick<DeviceTemplate, "referenceUrl" | "category" | "installCable" | "installNotes" | "speakerLoad" | "ampLoad" | "planSymbol" | "verteiler">,
+  tpl?: Pick<DeviceTemplate, "referenceUrl" | "category" | "installCable" | "installNotes" | "speakerLoad" | "speakerAcoustics" | "ampLoad" | "planSymbol" | "verteiler">,
 ): DeviceEditorFields {
   const ps = data.planSymbol ?? tpl?.planSymbol;
   return {
@@ -148,6 +151,7 @@ export function deviceEditorFields(
     installCable: data.installCable ?? tpl?.installCable ?? "",
     installNotes: data.installNotes ?? tpl?.installNotes ?? "",
     speakerLoad: data.speakerLoad ?? tpl?.speakerLoad,
+    speakerAcoustics: data.speakerAcoustics ?? tpl?.speakerAcoustics,
     ampLoad: data.ampLoad ?? tpl?.ampLoad,
     planShape: ps?.shape ?? "",
     planColor: ps?.color ?? "",
