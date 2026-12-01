@@ -37,7 +37,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("loadFromLocalStorage — data-loss guard", () => {
+// Every test imports the whole store afresh (resetModules), device library included; under
+// a full parallel run that alone came close to the default 5 s.
+describe("loadFromLocalStorage — data-loss guard", { timeout: 20_000 }, () => {
   it("does not overwrite a corrupt saved schematic and surfaces an error", async () => {
     const corrupt = "{ this is not valid json";
     const ls = makeLocalStorage({ [STORAGE_KEY]: corrupt });
