@@ -4,6 +4,7 @@ import type { RoomData } from "../types";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useT } from "../i18n";
 import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
+import { canRestackRoom, type RoomStackMove } from "../roomStacking";
 
 const closeMenu = () => useSchematicStore.setState({ roomContextMenu: null });
 
@@ -50,7 +51,15 @@ export default function RoomContextMenu() {
 
   if (!menu) return null;
 
-  const node = useSchematicStore.getState().nodes.find((n) => n.id === menu.nodeId);
+  const nodes = useSchematicStore.getState().nodes;
+  const node = nodes.find((n) => n.id === menu.nodeId);
+  // Where boxes overlap: which one lies in front (roomStacking.ts). A step that would change
+  // nothing visible is greyed out.
+  const restack = (move: RoomStackMove) => () => {
+    useSchematicStore.getState().restackRoom(menu.nodeId, move);
+    closeMenu();
+  };
+  const can = (move: RoomStackMove) => canRestackRoom(nodes, menu.nodeId, move);
   const roomData = node?.data as RoomData | undefined;
   const isLocked = !!roomData?.locked;
   const isEquipmentRack = !!roomData?.isEquipmentRack;
@@ -76,19 +85,27 @@ export default function RoomContextMenu() {
         onClick={toggleEquipmentRack}
       />
       <div className="border-t border-gray-200 my-1" />
+      <MenuItem label={t("Bring to Front")} onClick={restack("front")} disabled={!can("front")} />
+      <MenuItem label={t("Bring Forward")} onClick={restack("forward")} disabled={!can("forward")} />
+      <MenuItem label={t("Send Backward")} onClick={restack("backward")} disabled={!can("backward")} />
+      <MenuItem label={t("Send to Back")} onClick={restack("back")} disabled={!can("back")} />
+      <div className="border-t border-gray-200 my-1" />
       <MenuItem label={t("Delete Room")} onClick={deleteRoom} danger />
       <MenuItem label={t("Delete Room & Contents")} onClick={deleteRoomAndContents} danger />
     </div>
   );
 }
 
-function MenuItem({ label, onClick, danger }: { label: string; onClick: () => void; danger?: boolean }) {
+function MenuItem({ label, onClick, danger, disabled }: { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }) {
   return (
     <button
-      className={`w-full text-left px-3 py-1.5 text-xs cursor-pointer ${
-        danger
-          ? "text-red-600 hover:bg-red-50 hover:text-red-700"
-          : "text-gray-700 hover:bg-blue-50 hover:text-blue-700"
+      disabled={disabled}
+      className={`w-full text-left px-3 py-1.5 text-xs ${
+        disabled
+          ? "text-gray-300 cursor-default"
+          : danger
+            ? "cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700"
+            : "cursor-pointer text-gray-700 hover:bg-blue-50 hover:text-blue-700"
       }`}
       onClick={onClick}
     >

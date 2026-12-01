@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01l",
+    items: [
+      { area: "Schaltplan", text: "Überlappen sich Räume, legst du per Rechtsklick fest, welcher vorne liegt: In den Vordergrund, eine Ebene nach vorne oder hinten, in den Hintergrund. Geräte und Leitungen bleiben immer über den Räumen." },
+    ],
+  },
+  {
     id: "2026-12-01k",
     items: [
       { area: "Schaltplan", text: "Behoben: Ein passiver Subwoofer mit Link-Ausgang galt in der Lastprüfung als Verstärker und fehlte auf seiner Linie. Er zählt jetzt als Lautsprecher, und im Grundriss nummeriert seine Gruppe pro Linie." },

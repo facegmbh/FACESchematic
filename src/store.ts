@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { applyRoomStacking, restackRoom as restackRoomOrder, roomZIndexes, type RoomStackMove } from "./roomStacking";
 import {
   createVerteilerPage,
   elementAendern,
@@ -708,6 +709,9 @@ interface SchematicState {
   updateRoom: (nodeId: string, data: import("./types").RoomData) => void;
   updateAnnotation: (nodeId: string, data: Partial<import("./types").AnnotationData>) => void;
   toggleRoomLock: (nodeId: string) => void;
+  /** Bring a room to the front, one step forward or back, or to the back where room boxes
+   *  overlap (roomStacking.ts). Does nothing when the move would change nothing visible. */
+  restackRoom: (nodeId: string, move: RoomStackMove) => void;
   toggleEquipmentRack: (nodeId: string) => void;
   addNote: (position: { x: number; y: number }) => void;
   updateNoteHtml: (nodeId: string, html: string) => void;
@@ -3176,13 +3180,15 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   onNodesChange: (changes) => {
     const updated = applyNodeChanges(changes, get().nodes) as SchematicNode[];
-    // Keep room zIndex pinned low (React Flow may reset it)
+    // Keep room zIndex pinned below devices and lines (React Flow may reset it), in the
+    // order the rooms are stacked (roomStacking.ts).
+    const roomZ = roomZIndexes(updated);
     const normalized = updated.map((n) => {
       if (n.type !== "room") return n;
       const locked = (n.data as import("./types").RoomData).locked;
       return {
         ...n,
-        zIndex: -1,
+        zIndex: roomZ.get(n.id) ?? -1,
         selectable: !locked,
         className: locked ? "locked" : undefined,
       };
@@ -5255,7 +5261,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // Rooms must appear before their potential children in the array
     // Deselect everything else so the new room is the sole selection
     const deselected = state.nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
-    set({ nodes: [newRoom, ...deselected] });
+    set({ nodes: applyRoomStacking([newRoom, ...deselected]) });
     // Capture any existing devices that now fall inside the new room's bounds
     get().reparentAllDevices({ skipUndo: true });
     get().saveToLocalStorage();
@@ -5382,6 +5388,15 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         return { ...n, data: { ...n.data, ...data } } as SchematicNode;
       }),
     });
+    get().saveToLocalStorage();
+  },
+
+  restackRoom: (nodeId, move) => {
+    const state = get();
+    const restacked = restackRoomOrder(state.nodes, nodeId, move);
+    if (!restacked) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ nodes: applyRoomStacking(restacked) });
     get().saveToLocalStorage();
   },
 

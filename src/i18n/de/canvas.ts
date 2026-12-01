@@ -113,6 +113,10 @@ export const DE_CANVAS: Record<string, string> = {
   // ─── Room context menu & room node ─────────────────────────────
   "Unlock Room": "Raum entsperren",
   "Lock Room": "Raum sperren",
+  "Bring to Front": "In den Vordergrund",
+  "Bring Forward": "Eine Ebene nach vorne",
+  "Send Backward": "Eine Ebene nach hinten",
+  "Send to Back": "In den Hintergrund",
   "Unlock room": "Raum entsperren",
   "Lock room": "Raum sperren",
   "Mark as Equipment Rack": "Als Equipment-Rack markieren",

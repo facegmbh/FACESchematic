@@ -449,6 +449,9 @@ export interface RoomData {
   isEquipmentRack?: boolean;
   linkedRackPageId?: string;
   linkedRackId?: string;
+  /** Place among the rooms where boxes overlap, higher in front (roomStacking.ts). Missing:
+   *  by the room's place in the node list, as before anyone restacked. */
+  stackOrder?: number;
 }
 
 export type RoomNode = Node<RoomData, "room">;
