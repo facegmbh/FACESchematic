@@ -158,7 +158,7 @@ import { getTemplateById } from "./templateApi";
 import { compareLineNo, isSpeakerDevice, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
 import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
-import { isSimulationPage, newSimulationPage, simulationPagesOf, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
+import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
 import { syncDeviceWithTemplate, type SyncResult } from "./templateSync";
@@ -1362,6 +1362,12 @@ interface SchematicState {
   addSimulationPage: (sourcePageId: string) => string;
   /** View and section of a Simulationsplan. */
   updateFloorplanSimulation: (pageId: string, patch: Partial<FloorplanSimulation>) => void;
+  /** Save how the given loudspeakers stand now as a snapshot of the Simulationsplan. */
+  saveSimulationSnapshot: (pageId: string, symbolIds: string[], name?: string) => string;
+  /** Put the loudspeakers back as a snapshot has them — on the floorplan, one undo step. */
+  applySimulationSnapshot: (pageId: string, snapshotId: string) => void;
+  renameSimulationSnapshot: (pageId: string, snapshotId: string, name: string) => void;
+  removeSimulationSnapshot: (pageId: string, snapshotId: string) => void;
   /** Listening areas the level map is evaluated in. Ids are unique within their plan. */
   addFloorplanListeningArea: (pageId: string, area: Omit<FloorplanListeningArea, "id">) => string;
   updateFloorplanListeningArea: (pageId: string, areaId: string, patch: Partial<Omit<FloorplanListeningArea, "id">>) => void;
@@ -8068,7 +8074,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   updateFloorplanSymbols: (pageId, symbolIds, patch) => {
     const state = get();
-    // From a Simulationsplan: to the floorplan's loudspeakers, aiming and mounting only.
+    // From a Simulationsplan: to the floorplan's loudspeakers — place, aim and mounting.
     const homeId = symbolHomePageId(pageId, state.pages);
     const change = homeId === pageId ? patch : simulationSymbolPatch(patch);
     if (Object.keys(change).length === 0) return;
@@ -8086,8 +8092,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   patchFloorplanSymbols: (pageId, given) => {
     const state = get();
-    // From a Simulationsplan: to the floorplan's loudspeakers, aiming and mounting only —
-    // a nudge with the arrow keys moves nothing there.
+    // From a Simulationsplan: to the floorplan's loudspeakers — place, aim and mounting.
     const homeId = symbolHomePageId(pageId, state.pages);
     const patches: typeof given = {};
     for (const [id, patch] of Object.entries(given)) {
@@ -8418,8 +8423,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   updateFloorplanSymbol: (pageId, symbolId, patch) => {
     const state = get();
-    // On a Simulationsplan the loudspeakers are the floorplan's: the change goes there, and
-    // only how a loudspeaker is aimed and mounted may change — not where it is.
+    // On a Simulationsplan the loudspeakers are the floorplan's: the change goes there —
+    // where it stands, which way it points, how it is mounted, and nothing else.
     const homeId = symbolHomePageId(pageId, state.pages);
     const change = homeId === pageId ? patch : simulationSymbolPatch(patch);
     if (Object.keys(change).length === 0) return;
@@ -8823,6 +8828,87 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) =>
         p.simulationOf ? { ...p, simulation: { view: "plan", ...(p.simulation ?? {}), ...patch } } : p),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  saveSimulationSnapshot: (pageId, symbolIds, name) => {
+    const state = get();
+    const page = state.pages.find((p) => p.id === pageId);
+    const source = simulationSource(page, state.pages);
+    if (!source || !isSimulationPage(page)) return "";
+    const have = page.simulation?.snapshots ?? [];
+    const n = have.reduce((max, s) => Math.max(max, Number(/^snap-(\d+)$/.exec(s.id)?.[1] ?? 0)), 0) + 1;
+    const ids = new Set(symbolIds);
+    const snapshot = {
+      id: `snap-${n}`,
+      name: name?.trim() || `Snapshot ${n}`,
+      speakers: captureArrangement(source.symbols.filter((sym) => ids.has(sym.id))),
+    };
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        simulation: { view: "plan", ...(p.simulation ?? {}), snapshots: [...have, snapshot] },
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return snapshot.id;
+  },
+
+  applySimulationSnapshot: (pageId, snapshotId) => {
+    const state = get();
+    const page = state.pages.find((p) => p.id === pageId);
+    const source = simulationSource(page, state.pages);
+    const snapshot = isSimulationPage(page) ? page.simulation?.snapshots?.find((s) => s.id === snapshotId) : undefined;
+    if (!source || !snapshot) return;
+    const patches = arrangementPatches(snapshot.speakers, source.symbols);
+    if (Object.keys(patches).length === 0) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, source.id, (p) => ({
+        ...p,
+        symbols: p.symbols.map((sym) => {
+          const patch = patches[sym.id];
+          if (!patch) return sym;
+          const next = { ...sym, positionMm: patch.positionMm, rotationDeg: patch.rotationDeg, speaker: patch.speaker };
+          if (next.rotationDeg === undefined) delete next.rotationDeg;
+          if (next.speaker === undefined) delete next.speaker;
+          return next;
+        }),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  renameSimulationSnapshot: (pageId, snapshotId, name) => {
+    const state = get();
+    if (!name.trim()) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) =>
+        p.simulation?.snapshots
+          ? { ...p, simulation: { ...p.simulation, snapshots: p.simulation.snapshots.map((s) => (s.id === snapshotId ? { ...s, name: name.trim() } : s)) } }
+          : p),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeSimulationSnapshot: (pageId, snapshotId) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => {
+        if (!p.simulation?.snapshots) return p;
+        const rest = p.simulation.snapshots.filter((s) => s.id !== snapshotId);
+        const { snapshots: _gone, ...without } = p.simulation;
+        void _gone;
+        return { ...p, simulation: rest.length ? { ...p.simulation, snapshots: rest } : without };
+      }),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();

@@ -15,7 +15,7 @@
  * device list, the line table, the reports — sees a loudspeaker twice.
  */
 
-import type { FloorplanPage, FloorplanSymbol, SchematicPage } from "./types";
+import type { FloorplanPage, FloorplanSimulationSnapshot, FloorplanSymbol, SchematicPage } from "./types";
 
 /** Is this page a Simulationsplan? */
 export function isSimulationPage(page: SchematicPage | undefined): page is FloorplanPage & { simulationOf: string } {
@@ -42,18 +42,61 @@ export function symbolHomePageId(pageId: string, pages: readonly SchematicPage[]
   return simulationSource(page, pages)?.id ?? pageId;
 }
 
-/** What may be changed about a loudspeaker from its Simulationsplan: how it is aimed and
- *  mounted. Never where it is — that is the floorplan's, and the fitter's, business. */
-const SIMULATION_SYMBOL_FIELDS = ["rotationDeg", "speaker"] as const;
+/** What may be changed about a loudspeaker from its Simulationsplan: where it stands, which
+ *  way it points and how it is mounted. That is what a simulation is for — trying
+ *  arrangements — and because the loudspeakers are the floorplan's, the floorplan changes
+ *  with it. Its number, its line and its layer are not the simulation's business. */
+const SIMULATION_SYMBOL_FIELDS = ["positionMm", "rotationDeg", "speaker"] as const;
 
 /** A symbol patch reduced to what a Simulationsplan may change. */
 export function simulationSymbolPatch(
   patch: Partial<Omit<FloorplanSymbol, "id">>,
 ): Partial<Pick<FloorplanSymbol, (typeof SIMULATION_SYMBOL_FIELDS)[number]>> {
   const out: Partial<Pick<FloorplanSymbol, (typeof SIMULATION_SYMBOL_FIELDS)[number]>> = {};
+  if (patch.positionMm) out.positionMm = patch.positionMm;
   if ("rotationDeg" in patch) out.rotationDeg = patch.rotationDeg;
   if ("speaker" in patch) out.speaker = patch.speaker;
   return out;
+}
+
+type SnapshotSpeakers = FloorplanSimulationSnapshot["speakers"];
+
+/** The arrangement of these loudspeakers as it is now, for a snapshot. */
+export function captureArrangement(symbols: readonly FloorplanSymbol[]): SnapshotSpeakers {
+  const out: SnapshotSpeakers = {};
+  for (const s of symbols) {
+    out[s.id] = {
+      positionMm: { ...s.positionMm },
+      ...(s.rotationDeg !== undefined ? { rotationDeg: s.rotationDeg } : {}),
+      ...(s.speaker ? { speaker: { ...s.speaker } } : {}),
+    };
+  }
+  return out;
+}
+
+/** What has to change on these symbols to put a saved arrangement back: a patch per
+ *  loudspeaker that still exists and stands differently. Rotation and mounting are set
+ *  even where the snapshot has none — "as it was" includes "not turned". */
+export function arrangementPatches(
+  saved: SnapshotSpeakers,
+  symbols: readonly FloorplanSymbol[],
+): Record<string, Pick<FloorplanSymbol, "positionMm" | "rotationDeg" | "speaker">> {
+  const out: Record<string, Pick<FloorplanSymbol, "positionMm" | "rotationDeg" | "speaker">> = {};
+  for (const s of symbols) {
+    const was = saved[s.id];
+    if (!was) continue;
+    const same =
+      was.positionMm.x === s.positionMm.x && was.positionMm.y === s.positionMm.y &&
+      (was.rotationDeg ?? 0) === (s.rotationDeg ?? 0) &&
+      JSON.stringify(was.speaker ?? {}) === JSON.stringify(s.speaker ?? {});
+    if (!same) out[s.id] = { positionMm: { ...was.positionMm }, rotationDeg: was.rotationDeg, speaker: was.speaker ? { ...was.speaker } : undefined };
+  }
+  return out;
+}
+
+/** Do the loudspeakers stand as this snapshot has them? Marks the snapshot one is on. */
+export function arrangementMatches(saved: SnapshotSpeakers, symbols: readonly FloorplanSymbol[]): boolean {
+  return symbols.some((s) => saved[s.id]) && Object.keys(arrangementPatches(saved, symbols)).length === 0;
 }
 
 /**

@@ -300,6 +300,20 @@ sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
 17. Umschalten zwischen Draufsicht und Seitenschnitt ändert weder Skala noch Lautsprecher.
 18. Geräteliste und Linientabelle des Projekts ändern sich durch einen Simulationsplan nicht.
 
+### Nachtrag zum Nachtrag (Jean-Luc, 01.12.2026 abends)
+
+- **Verschieben im Simulationsplan ist erlaubt** („In der Simulation will ich Lautsprecher
+  trotzdem schieben und drehen können“). Das löst „Positionen nicht“ und Kriterium 14 ab:
+  Position, Drehung und Montage werden vom Simulationsplan aus am Symbol des Grundrisses
+  geändert. Nummer, Linie und Ebene bleiben Sache des Grundrisses.
+- **Snapshots:** Der Simulationsplan speichert Aufstellungen (Ort, Richtung, Montage aller
+  Lautsprecher) mit Namen. Ein Klick stellt die Lautsprecher wieder so, auch im Grundriss,
+  als ein Undo-Schritt. Lautsprecher, die ein Snapshot nicht kennt, lässt er stehen.
+- **Lautsprecher werden großzügig erkannt:** Gerätetyp oder Lastdaten, Ebene mit
+  Lautsprecher-Vorlage, Nummerierung je Linie, vorhandene Akustikdaten, zuletzt der Name.
+- **Eigene rechte Leiste** für den Simulationsplan und ein „+ Hinzufügen“ mit Namensliste
+  in der Reiterleiste.
+
 ## Entscheidungen (Jean-Luc, 01.12.2026)
 
 1. **Nutzung nur intern bei FACE.** Die exportierten Tabellen gehen ins Repo, eine Anfrage

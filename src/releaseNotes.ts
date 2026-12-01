@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01o",
+    items: [
+      { area: "Grundriss", text: "Im Simulationsplan kannst du Lautsprecher jetzt auch verschieben, nicht nur drehen. Die Änderung gilt auch im Grundriss." },
+      { area: "Grundriss", text: "Snapshots im Simulationsplan: Rechts oben eine Aufstellung speichern, Lautsprecher umstellen, wieder speichern — ein Klick springt zwischen den Varianten. Ort, Richtung und Montage werden gemerkt." },
+      { area: "Grundriss", text: "Behoben: Der Simulationsplan zeigte keine Lautsprecher, wenn sie nur als Symbole auf einer Ebene lagen oder ihr Gerät nicht als Lautsprecher getypt war. Sie werden jetzt auch über die Vorlage der Ebene, die Linien-Nummerierung und den Namen erkannt." },
+    ],
+  },
+  {
     id: "2026-12-01n",
     items: [
       { area: "Seiten", text: "Neue Seiten legst du jetzt über ein einziges „+ Hinzufügen“ in der Reiterleiste an. Es zeigt eine Liste mit Namen — Rack-Ansicht, Grundriss, Simulationsplan, Verteiler, Druckbogen, Patchfeld — statt der einzelnen Symbol-Knöpfe." },

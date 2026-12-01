@@ -767,8 +767,6 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       if (s) starts[id] = { ...s.positionMm };
     }
     didMoveRef.current = false;
-    // On a Simulationsplan a loudspeaker is selected, not moved: its place is the floorplan's.
-    if (page.simulationOf) return;
     setDragging({ kind: "symbols", startClient: { x: e.clientX, y: e.clientY }, starts });
   }, [tool, page.symbols, page.projections, setPanelTab]);
 

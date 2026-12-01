@@ -973,8 +973,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Create another Simulationsplan": "Weiteren Simulationsplan anlegen",
   "Top view": "Draufsicht",
   "Side section": "Seitenschnitt",
-  "Simulation of “{name}” — building and loudspeaker positions come from that floorplan and are changed there. Aiming and mounting are set here.":
-    "Simulation von „{name}“ — Gebäude und Lautsprecherpositionen kommen aus diesem Grundriss und werden dort geändert. Ausrichtung und Montage stellst du hier ein.",
+  "Simulation of “{name}” — the building comes from that floorplan. Moving, turning and mounting a loudspeaker here changes it on the floorplan too.":
+    "Simulation von „{name}“ — das Gebäude kommt aus diesem Grundriss. Verschieben, Drehen und Montage eines Lautsprechers hier ändern ihn auch im Grundriss.",
   "The floorplan this simulation belonged to no longer exists.": "Den Grundriss zu dieser Simulation gibt es nicht mehr.",
   "Open the floorplan": "Grundriss öffnen",
   "Add a Simulationsplan for “{name}” — the loudspeaker level map, top view and side section": "Simulationsplan für „{name}“ anlegen — Pegelkarte der Lautsprecher, Draufsicht und Seitenschnitt",
@@ -982,7 +982,15 @@ export const DE_FLOORPLAN: Record<string, string> = {
   'Delete Simulationsplan "{name}"? Its map settings and listening areas are removed; the floorplan and its loudspeakers stay.': "Simulationsplan „{name}“ löschen? Karteneinstellungen und Hörflächen gehen verloren; der Grundriss und seine Lautsprecher bleiben.",
   'Delete floorplan "{name}" and its {n} Simulationsplan(s)? The underlay and every symbol on it are removed; devices stay on the schematic.': "Grundriss „{name}“ und seine {n} Simulationspläne löschen? Unterlage und alle Symbole darauf werden entfernt; die Geräte bleiben im Schaltplan.",
   "Loudspeakers": "Lautsprecher",
-  "Click a loudspeaker on the top view to aim it. R turns it, Shift+R the other way.": "In der Draufsicht einen Lautsprecher anklicken, um ihn auszurichten. R dreht ihn, Umschalt+R in die andere Richtung.",
+  "Drag a loudspeaker on the top view to move it; click it to aim it. R turns it, Shift+R the other way.": "In der Draufsicht einen Lautsprecher ziehen, um ihn zu verschieben; anklicken, um ihn auszurichten. R dreht ihn, Umschalt+R in die andere Richtung.",
+  "Snapshots": "Snapshots",
+  "A snapshot keeps where every loudspeaker stands, which way it points and how it is mounted. Click one to put the loudspeakers back like that — on the floorplan too. Double-click to rename.":
+    "Ein Snapshot merkt sich, wo jeder Lautsprecher steht, wohin er zeigt und wie er montiert ist. Ein Klick stellt die Lautsprecher wieder so — auch im Grundriss. Doppelklick benennt um.",
+  "Save the arrangement as it is now, move and turn the loudspeakers, save again — and jump between the two.": "Die Aufstellung von jetzt speichern, Lautsprecher verschieben und drehen, wieder speichern — und zwischen beiden springen.",
+  "Name of the snapshot": "Name des Snapshots",
+  "The loudspeakers stand as this snapshot has them": "Die Lautsprecher stehen so, wie dieser Snapshot sie hat",
+  "Put the loudspeakers back as this snapshot has them": "Lautsprecher so stellen, wie dieser Snapshot sie hat",
+  "Delete this snapshot": "Diesen Snapshot löschen",
   "{n} selected": "{n} ausgewählt",
   "Which way the loudspeaker points on the plan: 0° is to the right, 90° down the sheet.": "Wohin der Lautsprecher auf dem Plan zeigt: 0° ist nach rechts, 90° auf dem Blatt nach unten.",
   "Direction": "Richtung",

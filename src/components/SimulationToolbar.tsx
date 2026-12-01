@@ -43,7 +43,7 @@ export default function SimulationToolbar({ page, source }: Props) {
       </div>
       <p className="flex-1 min-w-0 truncate text-xs text-[var(--color-text-muted)]">
         {source
-          ? t("Simulation of “{name}” — building and loudspeaker positions come from that floorplan and are changed there. Aiming and mounting are set here.", { name: source.label })
+          ? t("Simulation of “{name}” — the building comes from that floorplan. Moving, turning and mounting a loudspeaker here changes it on the floorplan too.", { name: source.label })
           : t("The floorplan this simulation belonged to no longer exists.")}
       </p>
       {source && (

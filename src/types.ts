@@ -1821,6 +1821,18 @@ export interface FloorplanSimulation {
   /** Floor to ceiling, metres — the height of the section. Undefined = a little above the
    *  highest loudspeaker. */
   roomHeightM?: number;
+  /** Saved arrangements of the loudspeakers, to jump between and compare. */
+  snapshots?: FloorplanSimulationSnapshot[];
+}
+
+/** One saved arrangement: where every loudspeaker stood, which way it pointed and how it
+ *  was mounted. Applying it puts them back there — on the floorplan too, because there is
+ *  only one place a loudspeaker is. */
+export interface FloorplanSimulationSnapshot {
+  id: string;
+  name: string;
+  /** By symbol id. A loudspeaker added after the snapshot was taken is left alone by it. */
+  speakers: Record<string, { positionMm: { x: number; y: number }; rotationDeg?: number; speaker?: FloorplanSpeakerMount }>;
 }
 
 /** An area the level map's figures are taken over: where people actually sit or stand. */

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { templates as audacTemplates } from "../devices/audac-speakers";
-import { isSimulationPage, resolveSimulationPage, simulationPagesOf, simulationSource } from "../simulationPlan";
+import { arrangementMatches, isSimulationPage, resolveSimulationPage, simulationPagesOf, simulationSource } from "../simulationPlan";
 import type { FloorplanPage, FloorplanSymbol } from "../types";
 
 class MemStorage {
@@ -142,39 +142,100 @@ describe("a Simulationsplan", () => {
     expect(page(plan.id).symbols.find((s) => s.id === plan.a)!.rotationDeg).toBeUndefined();
   });
 
-  it("turns loudspeakers from it with the keys and in bulk, and nudges none", () => {
+  it("moves and turns loudspeakers from it — on the floorplan, and nothing but that", () => {
     const plan = floorplan("Rang");
     const sim = st().addSimulationPage(plan.id);
     const sym = (id: string) => page(plan.id).symbols.find((s) => s.id === id)!;
-    // R on a selection: one patch per symbol.
-    st().patchFloorplanSymbols(sim, { [plan.a]: { rotationDeg: 15 }, [plan.b]: { rotationDeg: 30 } });
-    expect([sym(plan.a).rotationDeg, sym(plan.b).rotationDeg]).toEqual([15, 30]);
-    // An arrow key: a move, which a Simulationsplan does not pass on.
-    const steps = st().undoSize;
-    st().patchFloorplanSymbols(sim, { [plan.a]: { positionMm: { x: 1, y: 1 } } });
-    expect(sym(plan.a).positionMm).toEqual({ x: 100, y: 100 });
-    expect(st().undoSize).toBe(steps);
+    // A drag: one loudspeaker to a new place.
+    st().updateFloorplanSymbol(sim, plan.a, { positionMm: { x: 120, y: 140 } });
+    expect(sym(plan.a).positionMm).toEqual({ x: 120, y: 140 });
+    // R on a selection, and an arrow key: one patch per symbol.
+    st().patchFloorplanSymbols(sim, { [plan.a]: { rotationDeg: 15 }, [plan.b]: { positionMm: { x: 205, y: 100 } } });
+    expect(sym(plan.a).rotationDeg).toBe(15);
+    expect(sym(plan.b).positionMm).toEqual({ x: 205, y: 100 });
     // The same field for several at once.
-    st().updateFloorplanSymbols(sim, [plan.a, plan.b], { rotationDeg: 90, positionMm: { x: 2, y: 2 } });
+    st().updateFloorplanSymbols(sim, [plan.a, plan.b], { rotationDeg: 90 });
     expect([sym(plan.a).rotationDeg, sym(plan.b).rotationDeg]).toEqual([90, 90]);
-    expect(sym(plan.b).positionMm).toEqual({ x: 200, y: 100 });
+    // Its number, its line and its layer are not the simulation's to change.
+    const before = { label: sym(plan.a).label, lineNo: sym(plan.a).lineNo, groupId: sym(plan.a).groupId };
+    const steps = st().undoSize;
+    st().updateFloorplanSymbol(sim, plan.a, { label: "X", lineNo: "9", groupId: "other" });
+    expect({ label: sym(plan.a).label, lineNo: sym(plan.a).lineNo, groupId: sym(plan.a).groupId }).toEqual(before);
+    expect(st().undoSize).toBe(steps);
+    // The simulation itself still stores no symbols.
+    expect(page(sim).symbols).toEqual([]);
   });
 
-  it("does not let a loudspeaker be moved, added or removed from it", () => {
+  it("does not let a loudspeaker be added or removed from it", () => {
     const plan = floorplan("Galerie");
     const sim = st().addSimulationPage(plan.id);
-    st().updateFloorplanSymbol(sim, plan.a, { positionMm: { x: 5, y: 5 }, label: "X", lineNo: "9" });
-    expect(page(plan.id).symbols.find((s) => s.id === plan.a)).toMatchObject({ positionMm: { x: 100, y: 100 } });
-    expect(page(plan.id).symbols.find((s) => s.id === plan.a)!.lineNo).not.toBe("9");
-    // A change that is nothing but a move is no undo step either.
-    const steps = st().undoSize;
-    st().updateFloorplanSymbol(sim, plan.a, { positionMm: { x: 5, y: 5 } });
-    expect(st().undoSize).toBe(steps);
-
     expect(st().addFloorplanSymbol(sim, { groupId: plan.groupId, positionMm: { x: 1, y: 1 } })).toBe("");
     st().removeFloorplanSymbol(sim, plan.a);
     expect(page(plan.id).symbols).toHaveLength(2);
-    expect(page(sim).symbols).toEqual([]);
+  });
+
+  it("saves arrangements as snapshots and jumps between them", () => {
+    const plan = floorplan("Varianten");
+    const sim = st().addSimulationPage(plan.id);
+    const sym = (id: string) => page(plan.id).symbols.find((s) => s.id === id)!;
+    const all = [plan.a, plan.b];
+
+    const first = st().saveSimulationSnapshot(sim, all);
+    expect(page(sim).simulation!.snapshots!.map((s) => s.name)).toEqual(["Snapshot 1"]);
+    // Another arrangement: moved, turned, mounted higher.
+    st().updateFloorplanSymbol(sim, plan.a, { positionMm: { x: 130, y: 90 }, rotationDeg: 45, speaker: { mountHeightM: 4, tiltDeg: 20 } });
+    const second = st().saveSimulationSnapshot(sim, all, "Wand");
+    expect(page(sim).simulation!.snapshots!.map((s) => s.name)).toEqual(["Snapshot 1", "Wand"]);
+    expect(arrangementMatches(page(sim).simulation!.snapshots![1].speakers, page(plan.id).symbols)).toBe(true);
+    expect(arrangementMatches(page(sim).simulation!.snapshots![0].speakers, page(plan.id).symbols)).toBe(false);
+
+    // Back to the first: place, direction and mounting as they were — "not turned" included.
+    st().applySimulationSnapshot(sim, first);
+    expect(sym(plan.a).positionMm).toEqual({ x: 100, y: 100 });
+    expect(sym(plan.a).rotationDeg).toBeUndefined();
+    expect(sym(plan.a).speaker).toBeUndefined();
+    expect(arrangementMatches(page(sim).simulation!.snapshots![0].speakers, page(plan.id).symbols)).toBe(true);
+    // And forward again; the jump is one step for undo.
+    st().applySimulationSnapshot(sim, second);
+    expect(sym(plan.a)).toMatchObject({ positionMm: { x: 130, y: 90 }, rotationDeg: 45, speaker: { mountHeightM: 4, tiltDeg: 20 } });
+    st().undo();
+    expect(sym(plan.a).positionMm).toEqual({ x: 100, y: 100 });
+    // Jumping to where one already is changes nothing and is no undo step.
+    const steps = st().undoSize;
+    st().applySimulationSnapshot(sim, first);
+    expect(st().undoSize).toBe(steps);
+  });
+
+  it("leaves a loudspeaker alone that a snapshot does not know, and skips one that is gone", () => {
+    const plan = floorplan("Nachzügler");
+    const sim = st().addSimulationPage(plan.id);
+    const snap = st().saveSimulationSnapshot(sim, [plan.a, plan.b]);
+    const late = st().addFloorplanSymbol(plan.id, { groupId: plan.groupId, positionMm: { x: 300, y: 300 } });
+    st().updateFloorplanSymbol(plan.id, late, { positionMm: { x: 310, y: 300 } });
+    st().updateFloorplanSymbol(plan.id, plan.a, { positionMm: { x: 5, y: 5 } });
+    st().removeFloorplanSymbol(plan.id, plan.b);
+    st().applySimulationSnapshot(sim, snap);
+    expect(page(plan.id).symbols.find((s) => s.id === plan.a)!.positionMm).toEqual({ x: 100, y: 100 });
+    expect(page(plan.id).symbols.find((s) => s.id === late)!.positionMm).toEqual({ x: 310, y: 300 });
+    expect(page(plan.id).symbols).toHaveLength(2);
+  });
+
+  it("renames and deletes snapshots, and keeps none behind when the last is gone", () => {
+    const plan = floorplan("Aufräumen");
+    const sim = st().addSimulationPage(plan.id);
+    const a = st().saveSimulationSnapshot(sim, [plan.a]);
+    const b = st().saveSimulationSnapshot(sim, [plan.a]);
+    st().renameSimulationSnapshot(sim, a, "  Bühne links ");
+    st().renameSimulationSnapshot(sim, b, "   ");
+    expect(page(sim).simulation!.snapshots!.map((s) => s.name)).toEqual(["Bühne links", "Snapshot 2"]);
+    st().removeSimulationSnapshot(sim, a);
+    // A new one does not reuse the number of the one still there.
+    expect(st().saveSimulationSnapshot(sim, [plan.a])).toBe("snap-3");
+    st().removeSimulationSnapshot(sim, b);
+    st().removeSimulationSnapshot(sim, "snap-3");
+    expect("snapshots" in page(sim).simulation!).toBe(false);
+    // Snapshots are the simulation's own: a plain floorplan takes none.
+    expect(st().saveSimulationSnapshot(plan.id, [plan.a])).toBe("");
   });
 
   it("goes with its floorplan when that is deleted, and alone when it is deleted itself", () => {
