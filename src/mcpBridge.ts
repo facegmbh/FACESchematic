@@ -24,6 +24,7 @@ import { arrangeRoom, arrangeRooms, fitRoomSize, roomMargin } from "./layoutArra
 import { choosePortSides } from "./portSides";
 import { renumberPorts } from "./renumberPorts";
 import { straightenLines, STRAIGHTEN_MAX_SHIFT } from "./straightenLines";
+import { beforeClaudeChange } from "./drawingVersions";
 import { blobToBase64, captureSchematicPng, renderBounds, renderPixelRatio } from "./renderSchematic";
 import { GRID_SIZE } from "./gridConstants";
 import { faceApi, FaceApiError, FACE_BACKEND, useFaceSession, loadFaceSession } from "./faceBackend";
@@ -2591,6 +2592,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const { roomId, margin } = (params ?? {}) as unknown as ArrangeRoomParams;
     requireRoom(roomId);
     const m = validateGridAmount(margin, "margin", 16, 160);
+    st().beforeBigAction("Arrange room");
     // Positions with the new margin; it is written after the undo point so one undo takes both back.
     const nodes = m === undefined ? st().nodes : withRoomMargin(st().nodes, roomId, m);
     const positions = arrangeRoom(nodes, st().edges, roomId);
@@ -2607,6 +2609,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const { roomId, margin } = (params ?? {}) as unknown as FitRoomParams;
     requireRoom(roomId);
     const m = validateGridAmount(margin, "margin", 16, 160);
+    st().beforeBigAction("Fit room");
     const s = st();
     s.resizeRoom(roomId, nodeSizeOf(roomId), { skipUndo: false }); // undo point with the current size
     if (m !== undefined) useSchematicStore.setState({ nodes: withRoomMargin(st().nodes, roomId, m) });
@@ -2778,6 +2781,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       }
     }
     const gap = validateGridAmount((params as ArrangeRoomsParams | undefined)?.gap, "gap", 32, 480);
+    st().beforeBigAction("Arrange rooms");
     const positions = arrangeRooms(st().nodes, order, st().edges, gap);
     st().setNodePositions(positions);
     return { moved: Object.keys(positions).length, hint: "route_connections next (lines follow the new positions), then check_layout." };
@@ -2791,6 +2795,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       const unknown = connectionIds.filter((id) => !known.has(id));
       if (unknown.length) throw new CommandError(`Unknown connection id(s): ${unknown.join(", ")}.`);
     }
+    st().beforeBigAction("Route connections");
     const before = st().routedEdges;
     if (connectionIds?.length) st().clearEdgeWaypoints(connectionIds);
     if (!st().autoRoute) st().toggleAutoRoute();
@@ -2820,6 +2825,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     }
     const moves = straightenLines(s.nodes, s.edges, s.routedEdges, { maxShift, roomId });
     if (!moves.length) return { moved: [], hint: "No line could be straightened by moving a device a little — check_layout next." };
+    s.beforeBigAction("Straighten lines");
     const byId = new Map(s.nodes.map((n) => [n.id, n] as const));
     const positions = Object.fromEntries(moves.map((m) => {
       const n = byId.get(m.id)!;
@@ -3230,10 +3236,30 @@ export const mcpBridge = new BridgeController();
 
 export type CommandAnswer = { ok: true; result: unknown } | { ok: false; error: string };
 
+/** Commands that only look: by name (get_, list_, search_, check_, render_) or listed here. */
+const READ_ONLY_PREFIXES = ["get_", "list_", "search_", "check_", "render_"];
+const READ_ONLY_COMMANDS = new Set(["speaker_load_report"]);
+/** Commands about the Odoo document, not its content: opening refuses to drop unsaved work,
+ *  saving makes its own point in the backend, a new drawing starts elsewhere. */
+const DOCUMENT_COMMANDS = new Set(["open_odoo_drawing", "save_odoo_drawing", "new_odoo_drawing"]);
+
+/** Does this command change the open drawing's content? Then a version point comes first
+ *  (SPEC-zeichnung-versionen). */
+export function commandChangesDrawing(command: string): boolean {
+  return (
+    !READ_ONLY_COMMANDS.has(command) &&
+    !DOCUMENT_COMMANDS.has(command) &&
+    !READ_ONLY_PREFIXES.some((p) => command.startsWith(p))
+  );
+}
+
 /** Run one command through the handlers — the same for the local and the Odoo way in. */
 export async function runCommand(command: string, params: Record<string, unknown>): Promise<CommandAnswer> {
   const handler = (handlers as Record<string, (p: Record<string, unknown>) => unknown>)[command];
   if (!handler) return { ok: false, error: `Unknown command "${command}".` };
+  // Before Claude's first change (and after 10 quiet minutes): keep the state as a version.
+  // Synchronous snapshot, upload in the background — the command does not wait.
+  if (commandChangesDrawing(command)) void beforeClaudeChange();
   try {
     return { ok: true, result: await handler(params) };
   } catch (err) {

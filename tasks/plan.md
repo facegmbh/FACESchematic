@@ -421,7 +421,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: Drossel; nichts ohne Sperre; ⌘Z nach `replaceContent` stellt den vorigen Inhalt her.
   - Prüfen: vitest mit Fake-Backend.
   - Dateien: `drawingVersions.ts`, `store.ts`, `faceDrawings.ts` (`versionError` → Hinweis), Test.
-- [ ] Task 78: Die großen Aktionen und Claude anschließen.
+- [x] Task 78 (01.12.; route_connections/straighten_lines ohne eigenen Test, der Router läuft in vitest nicht; open/save/new_odoo_drawing ohne Claude-Punkt): Die großen Aktionen und Claude anschließen.
   - `beforeBigAction` vor: Anordnen/Ausrichten von Orten und Racks (`arrangeRoom`, `arrangeRooms`,
     `fitRoomSize` über ihre Aufrufer in UI und Connector), Leitungen neu führen (`routeAllEdges`,
     `straighten_lines`), Datei in die Zeichnung importieren, `setFloorplanUnderlay` (ersetzen/entfernen),

@@ -7216,6 +7216,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeRackPage: (pageId) => {
     const state = get();
+    if (state.pages.some((p) => p.id === pageId)) get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const pages = state.pages.filter((p) => p.id !== pageId);
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
@@ -7776,6 +7777,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   removeVerteilerPage: (pageId) => {
     const state = get();
     if (!state.pages.some((p) => p.id === pageId && p.type === "verteiler")) return;
+    get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
     set({ pages: state.pages.filter((p) => p.id !== pageId), activePage, undoSize: undoStack.length, redoSize: 0 });
@@ -7998,6 +8000,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeFloorplanPage: (pageId) => {
     const state = get();
+    if (state.pages.some((p) => p.id === pageId)) get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const pages = state.pages.filter((p) => p.id !== pageId);
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
@@ -8130,6 +8133,10 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   setFloorplanUnderlay: (pageId, underlay) => {
     const state = get();
+    // Replacing or removing a plan underlay is a big step; adjusting the one there is not.
+    const before = state.pages.find((p): p is FloorplanPage => p.id === pageId && p.type === "floorplan")?.underlay;
+    if (before && !underlay) get().beforeBigAction("Remove plan underlay");
+    else if (before && underlay && underlay.src !== before.src) get().beforeBigAction("Replace plan underlay");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
@@ -8231,6 +8238,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeFloorplanGroup: (pageId, groupId, reassignToGroupId) => {
     const state = get();
+    // Only when the group takes its symbols with it.
+    const page = state.pages.find((p): p is FloorplanPage => p.id === pageId && p.type === "floorplan");
+    if (!reassignToGroupId && page?.symbols.some((sym) => sym.groupId === groupId)) get().beforeBigAction("Delete symbol group");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
@@ -9385,6 +9395,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   importCsvData: (newNodes, newEdges) => {
     const state = get();
+    get().beforeBigAction("Import into drawing");
     pushUndo({ nodes: state.nodes, edges: state.edges });
 
     const mergedNodes = [...state.nodes, ...newNodes];
