@@ -11,7 +11,8 @@ import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, Floorp
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { planSplKey, type PlanSplKey, type SpeakerDeviceInfo } from "./speakerPlacement";
-import { computeSplGrid, splColor } from "./speakerSpl";
+import { computeSplGrid, computeSplSection, splColor } from "./speakerSpl";
+import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
 import { acousticsBrandOf, loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
@@ -945,6 +946,28 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       doc.setLineDashPattern([], 0);
     }
 
+    // The section line of a Simulationsplan, A to B, so the print of the top view says
+    // where the side section on the next sheet is cut.
+    if (splKey && page.simulationOf) {
+      const [a, b] = planSection(page, splKey.speakers).lineMm;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = (b.y - a.y) / len;
+      const ny = -(b.x - a.x) / len;
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.3);
+      doc.setLineDashPattern([4, 1.2, 0.6, 1.2], 0);
+      doc.line(a.x, a.y, b.x, b.y);
+      doc.setLineDashPattern([], 0);
+      doc.setLineWidth(0.6);
+      doc.setFont("Inter", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(15, 23, 42);
+      for (const [p, letter] of [[a, "A"], [b, "B"]] as const) {
+        doc.line(p.x, p.y, p.x + nx * 4, p.y + ny * 4);
+        doc.text(letter, p.x + nx * 7, p.y + ny * 7, { align: "center", baseline: "middle" });
+      }
+    }
+
     // Walls at their real thickness — the same conversion the screen uses, so the printed
     // plan measures the way the editor showed it.
     for (const wall of page.walls ?? []) {
@@ -1297,10 +1320,142 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     if (page.showTitleBlock && opts.titleBlock) {
       await drawTitleBlockMm(doc, pageW, pageH, opts.titleBlock, i + 1, planPages.length);
     }
+
+    // A Simulationsplan prints both its views: the top view above, the side section on a
+    // sheet of its own behind it.
+    if (splKey && page.simulationOf) {
+      doc.addPage([pageW, pageH], page.orientation);
+      drawSectionSheet(doc, page, splKey);
+      if (page.drawingBlock.visible) {
+        drawDrawingBlock(doc, page, opts.titleBlock ?? EMPTY_TITLE_BLOCK, opts.schematicName, opts.companyProfile);
+      }
+    }
   }
 
   const safeName = opts.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "Untitled";
   doc.save(`${safeName} - Floorplans.pdf`);
+}
+
+/**
+ * The side section of a Simulationsplan on a sheet of its own: the level in the vertical
+ * plane through A–B, drawn to scale — a metre along the line as long as a metre of height
+ * — with floor, ceiling, listening plane, the walls the line crosses, the loudspeakers at
+ * their height with their axis, and the colour key the top view carries in its legend.
+ */
+function drawSectionSheet(doc: jsPDF, page: FloorplanPage, splKey: PlanSplKey): void {
+  const area = drawingAreaMm(page);
+  const { lineMm, heightM } = planSection(page, splKey.speakers);
+  const lengthM = Math.hypot(lineMm[1].x - lineMm[0].x, lineMm[1].y - lineMm[0].y) * page.scaleDenominator / 1000;
+  if (!(lengthM > 0) || !(heightM > 0)) return;
+  // Room for the heading above, the scale below, the key and the drawing block at the foot.
+  const left = area.x + 22;
+  const top = area.y + 26;
+  const availW = area.w - 44;
+  const availH = area.h * 0.5;
+  const mmPerM = Math.min(availW / lengthM, availH / heightM);
+  const w = lengthM * mmPerM;
+  const h = heightM * mmPerM;
+  const X = (alongM: number) => left + alongM * mmPerM;
+  const Y = (upM: number) => top + (heightM - upM) * mmPerM;
+  const ink: [number, number, number] = [15, 23, 42];
+
+  doc.setFont("Inter", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...ink);
+  doc.text(`${page.label} — ${t("Side section")} A–B`, area.x + 6, area.y + 12);
+  doc.setFont("Inter", "normal");
+  doc.setFontSize(8);
+  doc.text(
+    `${legendColorKeys(page, undefined, splKey).find((k) => k.id === "spl")?.title ?? ""} · 1:${Math.round(1000 / mmPerM)}`,
+    area.x + 6, area.y + 18,
+  );
+
+  const section = computeSplSection(splKey.speakers, lineMm, splKey.cfg.quantity, {
+    scaleDenominator: page.scaleDenominator,
+    heightM,
+    walls: page.walls ?? [],
+    pitchM: Math.max(0.02, lengthM / 800),
+  });
+  const png = splPng(section, splKey.topDb);
+  if (png) {
+    setPdfAlpha(doc, 0.85);
+    try {
+      doc.addImage(png, "PNG", left, top, w, h, undefined, "FAST");
+    } catch {
+      // A section that will not embed still prints its room and its loudspeakers.
+    }
+    setPdfAlpha(doc, 1);
+  }
+
+  // The room.
+  doc.setDrawColor(...ink);
+  doc.setLineWidth(0.25);
+  doc.rect(left, top, w, h, "S");
+  doc.setLineWidth(0.8);
+  doc.line(left, Y(0), left + w, Y(0));
+  doc.setDrawColor(100, 116, 139);
+  doc.setLineWidth(1);
+  for (const d of sectionWallCrossings(lineMm, page.walls, page.scaleDenominator)) doc.line(X(d), Y(0), X(d), Y(heightM));
+  // The listening plane.
+  doc.setDrawColor(...ink);
+  doc.setLineWidth(0.25);
+  doc.setLineDashPattern([2, 1.4], 0);
+  doc.line(left, Y(splKey.cfg.earHeightM), left + w, Y(splKey.cfg.earHeightM));
+  doc.setLineDashPattern([], 0);
+  doc.setFontSize(7);
+  doc.text(`${t("Listening height")} ${splKey.cfg.earHeightM.toFixed(2)} m`, left + w - 1, Y(splKey.cfg.earHeightM) - 1.2, { align: "right" });
+
+  // Scales in metres.
+  const tick = lengthM > 40 ? 5 : lengthM > 16 ? 2 : 1;
+  doc.setLineWidth(0.2);
+  for (let d = 0; d <= lengthM + 1e-6; d += tick) {
+    doc.line(X(d), Y(0), X(d), Y(0) + 1.5);
+    doc.text(String(d), X(d), Y(0) + 4.5, { align: "center" });
+  }
+  for (let z = 0; z <= heightM + 1e-6; z += 1) {
+    doc.line(left - 1.5, Y(z), left, Y(z));
+    doc.text(String(z), left - 2.5, Y(z) + 1, { align: "right" });
+  }
+  doc.text(t("along the section line, m"), left + w / 2, Y(0) + 9, { align: "center" });
+  doc.setFont("Inter", "bold");
+  doc.setFontSize(9);
+  doc.text("A", left, top - 2);
+  doc.text("B", left + w, top - 2, { align: "right" });
+
+  // The loudspeakers, pale when they hang beside the plane of the cut.
+  const placed = sectionSpeakers(splKey.speakers, lineMm, page.scaleDenominator);
+  doc.setFont("Inter", "normal");
+  doc.setFontSize(7);
+  placed.forEach((sp) => {
+    const beside = Math.abs(sp.besideM) > SECTION_IN_PLANE_M;
+    if (beside) setPdfAlpha(doc, 0.4);
+    const cx = X(sp.alongM);
+    const cy = Y(sp.heightM);
+    doc.setDrawColor(...ink);
+    doc.setLineWidth(0.45);
+    doc.line(cx, cy, cx + sp.axis.along * 1.2 * mmPerM, cy - sp.axis.up * 1.2 * mmPerM);
+    doc.setFillColor(220, 38, 38);
+    doc.rect(cx - 1.4, cy - 1.4, 2.8, 2.8, "F");
+    const label = page.symbols.find((s) => s.id === sp.id)?.label ?? "";
+    doc.setTextColor(...ink);
+    doc.text(`${label} · ${sp.heightM.toFixed(2)} m`, cx + 2.2, cy - 2);
+    if (beside) setPdfAlpha(doc, 1);
+  });
+
+  // The colour key, under the section.
+  let ky = Y(0) + 18;
+  doc.setFont("Inter", "bold");
+  doc.setFontSize(7);
+  doc.text(legendColorKeys(page, undefined, splKey).find((k) => k.id === "spl")?.title ?? "", left, ky);
+  doc.setFont("Inter", "normal");
+  ky += 3;
+  for (const step of splKey.steps) {
+    const [r, g, b] = hexToRgb(step.color);
+    doc.setFillColor(r, g, b);
+    doc.rect(left, ky, 9, 2.6, "F");
+    doc.text(step.label, left + 11, ky + 2.1);
+    ky += 3.8;
+  }
 }
 
 /** Beams and trusses, from the same geometry the sheet draws: a beam's edges dashed, a

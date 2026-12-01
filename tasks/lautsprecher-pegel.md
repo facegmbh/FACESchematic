@@ -179,7 +179,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterium 17.
   - Prüfen: Browser-Probe.
   - Dateien: `FloorplanSectionView.tsx`, Renderer, Reiter, `i18n/de/*`.
-- [ ] Task S6: PDF und Legende des Simulationsplans
+- [x] Task S6: PDF und Legende des Simulationsplans
   - Export beider Ansichten als zwei Blätter (Draufsicht, Seitenschnitt); Grundriss druckt ohne Karte.
   - Akzeptanz: Kriterium 15 am PDF.
   - Prüfen: exportiertes PDF mit Grundriss und Simulationsplan.
@@ -188,7 +188,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
 ### Checkpoint A2 (Freigabe durch Jean-Luc, dann erster Push auf master)
 - [ ] `npm test`, `npx tsc -b`, Build, `npm run i18n:check` grün
 - [ ] Jean-Luc sieht Simulationsplan mit Draufsicht und Seitenschnitt im Browser
-- [ ] Neuigkeiten-Eintrag auf den Simulationsplan umgeschrieben
+- [x] Neuigkeiten-Eintrag auf den Simulationsplan umgeschrieben
 
 ### Phase 4: Herstellerdaten
 
