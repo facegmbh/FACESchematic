@@ -10,6 +10,9 @@ import { jsPDF } from "jspdf";
 import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, FloorplanNote, FloorplanPage, FloorplanSymbolGroup, SchematicNode, SchematicPage, TitleBlock, WallMaterial, WallMaterialSpec } from "./types";
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
+import { planSplKey, type PlanSplKey, type SpeakerDeviceInfo } from "./speakerPlacement";
+import { computeSplGrid, splColor } from "./speakerSpl";
+import { acousticsBrandOf, loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
@@ -123,6 +126,9 @@ export interface FloorplanPdfOptions {
   edges?: ConnectionEdge[];
   /** Where speaker / amplifier load specs come from (store.loadSpecLookup). */
   loadSpecLookup?: LoadSpecLookup;
+  /** The loudspeaker behind a symbol, for the level map (store.speakerDeviceLookup).
+   *  Without it a plan prints without its level map. */
+  speakerLookup?: (deviceNodeId: string) => SpeakerDeviceInfo | undefined;
   schematicName: string;
   titleBlock?: TitleBlock;
   companyProfile?: CompanyProfile;
@@ -151,6 +157,36 @@ function heatmapPng(grid: { cols: number; rows: number; dbm: Float32Array }): st
     const o = i * 4;
     if (!Number.isFinite(dbm)) continue; // transparent: no access point reaches here
     const [r, g, b] = hexToRgb(rssiColor(dbm));
+    img.data[o] = r;
+    img.data[o + 1] = g;
+    img.data[o + 2] = b;
+    img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  try {
+    return canvas.toDataURL("image/png");
+  } catch {
+    return undefined;
+  }
+}
+
+/** The level map as an image, coloured on the plan's own scale — the same picture the
+ *  sheet shows, one pixel per sample. */
+function splPng(grid: { cols: number; rows: number; db: Float32Array }, topDb: number): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const canvas = document.createElement("canvas");
+  canvas.width = grid.cols;
+  canvas.height = grid.rows;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return undefined;
+  const img = ctx.createImageData(grid.cols, grid.rows);
+  for (let i = 0; i < grid.db.length; i++) {
+    const db = grid.db[i];
+    if (!Number.isFinite(db)) continue; // transparent: behind a wall from every loudspeaker
+    const color = splColor(db, topDb);
+    if (!color) continue; // transparent: below the end of the scale
+    const [r, g, b] = hexToRgb(color);
+    const o = i * 4;
     img.data[o] = r;
     img.data[o + 1] = g;
     img.data[o + 2] = b;
@@ -283,8 +319,8 @@ function pictureForSymbol(
 }
 
 /** Legend box: one row per symbol group, then the free-text installation notes. */
-function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map(), structureRows: LegendStructureRow[] = []) {
-  const colorKeys = legendColorKeys(page);
+function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map(), structureRows: LegendStructureRow[] = [], splKey: PlanSplKey | null = null) {
+  const colorKeys = legendColorKeys(page, undefined, splKey);
   const { positionMm: pos, widthMm } = page.legend;
   const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm, structureRows.length);
 
@@ -754,6 +790,22 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
   const doc = new jsPDF({ orientation: planPages[0].orientation, unit: "mm", format: [first.w, first.h] });
   await loadInterFont(doc);
 
+  // The makers' acoustic data files are fetched on demand. A plan that was never on screen
+  // in this session has not asked for them yet, and would print without its level map.
+  const brands = new Set<AcousticsBrand>();
+  for (const page of planPages) {
+    if (!page.splMap?.visible || page.hidePlanning) continue;
+    for (const symbol of page.symbols) {
+      const data = opts.nodes.find((n) => n.id === symbol.deviceNodeId)?.data as DeviceData | undefined;
+      if (!data) continue;
+      const template = data.templateId ? getTemplateById(data.templateId, opts.customTemplates ?? []) : undefined;
+      const brand = acousticsBrandOf(template?.manufacturer ?? data.manufacturer);
+      if (brand) brands.add(brand);
+    }
+  }
+  // A file that does not load leaves its loudspeakers out of the map; the plan still prints.
+  if (brands.size > 0) await loadSpeakerAcoustics(brands).catch(() => undefined);
+
   for (let i = 0; i < planPages.length; i++) {
     const page = planPages[i];
     const { w: pageW, h: pageH } = sizeOf(page);
@@ -843,6 +895,30 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
           }
           if (alpha < 1) setPdfAlpha(doc, 1);
         }
+      }
+    }
+
+    // Loudspeaker level map: the same raster on the same colour scale as on screen. Null on
+    // an execution plan and while the map is off.
+    const splKey = opts.speakerLookup ? planSplKey(page, opts.speakerLookup) : null;
+    if (splKey) {
+      const area = drawingAreaMm(page);
+      const grid = computeSplGrid(splKey.speakers, area, splKey.cfg.quantity, {
+        scaleDenominator: page.scaleDenominator,
+        earHeightM: splKey.cfg.earHeightM,
+        walls: page.walls ?? [],
+        pitchMm: splKey.cfg.gridMm,
+      });
+      const png = splPng(grid, splKey.topDb);
+      if (png) {
+        const alpha = Math.min(1, Math.max(0, splKey.cfg.opacity));
+        if (alpha < 1) setPdfAlpha(doc, alpha);
+        try {
+          doc.addImage(png, "PNG", area.x, area.y, (grid.cols - 1) * grid.pitchMm, (grid.rows - 1) * grid.pitchMm, undefined, "FAST");
+        } catch {
+          // A map that will not embed is left out rather than taking the plan down.
+        }
+        if (alpha < 1) setPdfAlpha(doc, 1);
       }
     }
 
@@ -1176,7 +1252,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       ? buildLegendLineRows(computeLineLoads(page, opts.nodes, opts.edges, opts.loadSpecLookup))
       : [];
     const structureRows = buildLegendStructureRows(page);
-    if (page.legend.visible && (rows.length > 0 || structureRows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page).length > 0)) {
+    if (page.legend.visible && (rows.length > 0 || structureRows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page, undefined, splKey).length > 0)) {
       // Uploaded images are data URLs already; remote references are fetched now so the
       // legend prints the same picture the screen shows — when the host allows it.
       const images = new Map<string, string>();
@@ -1188,7 +1264,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
           if (data) images.set(row.groupId, data);
         }));
       }
-      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols, structureRows);
+      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols, structureRows, splKey);
     }
 
     if (page.drawingBlock.visible) {

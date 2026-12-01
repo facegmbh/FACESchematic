@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { drawingAreaMm } from "../floorplan";
 import { useT } from "../i18n";
 import { useSchematicStore, speakerDeviceLookup } from "../store";
 import {
   collectSpeakers,
   effectiveSpeakerMount,
+  planSplKey,
   sharedMount,
   speakerMountWith,
   SPEAKER_MOUNT_LIMITS,
 } from "../speakerPlacement";
 import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
-import { splScaleRows, splScaleTopDb } from "../speakerSpl";
 import { getTemplateById } from "../templateApi";
 import { DEFAULT_SPL_MAP, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -84,13 +83,8 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     });
   };
 
-  const top = cfg.visible
-    ? splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
-        scaleDenominator: page.scaleDenominator,
-        earHeightM: cfg.earHeightM,
-        walls: page.walls ?? [],
-      })
-    : null;
+  // The same scale the sheet and the legend show.
+  const key = useMemo(() => planSplKey(page, lookup), [page, lookup]);
 
   const quantityLabel = (q: FloorplanSplMap["quantity"]) =>
     q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
@@ -157,12 +151,12 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{cfg.gridMm} mm</span>
         </label>
 
-        {top !== null && (
+        {key && (
           <div className="flex flex-col gap-0.5 pt-0.5" data-testid="spl-scale">
-            {splScaleRows(top).map((row) => (
+            {key.steps.map((row) => (
               <div key={row.label} className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
                 <span className="shrink-0 rounded-sm" style={{ width: 14, height: 10, background: row.color }} />
-                <span>{row.label}{cfg.quantity === "A" ? "(A)" : ""}</span>
+                <span>{row.label}</span>
               </div>
             ))}
           </div>

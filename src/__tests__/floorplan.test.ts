@@ -1274,6 +1274,35 @@ describe("the Wi-Fi coverage plan type", () => {
     expect(coveragesHidden({ hidePlanning: true })).toBe(true);
   });
 
+  it("carries the level map's colour key when the map is on", () => {
+    const steps = [{ color: "#b91c1c", label: "90 … 93 dB" }, { color: "#ea580c", label: "87 … 90 dB" }];
+    const page = (over: Record<string, unknown> = {}) => ({
+      legend: { visible: true, positionMm: { x: 0, y: 0 }, widthMm: 60, showImages: false, onlyUsedGroups: true },
+      scaleDenominator: 100, symbols: [], groups: [], projections: [],
+      splMap: { visible: true, quantity: 2000, earHeightM: 1.2, opacity: 0.55, gridMm: 2.5 },
+      ...over,
+    }) as never as Parameters<typeof legendColorKeys>[0];
+
+    const keys = legendColorKeys(page(), "de", { steps });
+    expect(keys.map((k) => k.id)).toEqual(["spl"]);
+    // The title says what the map is, so nobody reads it as the level in the room.
+    expect(keys[0].title).toBe("DIREKTSCHALLPEGEL · 2 kHz");
+    expect(keys[0].steps).toEqual(steps);
+    expect(legendKeyRows(keys[0])).toBe(2);
+
+    expect(legendColorKeys(page(), "en", { steps })[0].title).toBe("DIRECT SOUND LEVEL · 2 kHz");
+    expect(legendColorKeys(page({ splMap: { visible: true, quantity: "A", earHeightM: 1.2, opacity: 0.5, gridMm: 2.5 } }), "de", { steps })[0].title)
+      .toBe("DIREKTSCHALLPEGEL · Breitband");
+    expect(legendColorKeys(page({ splMap: { visible: true, quantity: 500, earHeightM: 1.2, opacity: 0.5, gridMm: 2.5 } }), "de", { steps })[0].title)
+      .toBe("DIREKTSCHALLPEGEL · 500 Hz");
+
+    // No key without the map's scale, with the map off, or on an execution plan.
+    expect(legendColorKeys(page(), "de")).toEqual([]);
+    expect(legendColorKeys(page(), "de", null)).toEqual([]);
+    expect(legendColorKeys(page({ splMap: undefined }), "de", { steps })).toEqual([]);
+    expect(legendColorKeys(page({ hidePlanning: true }), "de", { steps })).toEqual([]);
+  });
+
   it("prints the Wi-Fi key first when a plan has both", () => {
     const legend = { ...createDefaultLegend(paper), showRssiScale: true, rssiScaleTitle: "PEGEL" };
     const keys = legendColorKeys({

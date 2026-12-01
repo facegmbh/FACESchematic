@@ -1,4 +1,4 @@
-import { useSchematicStore, loadSpecLookup } from "./store";
+import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "./store";
 
 /**
  * Run the floorplan PDF export from current store state.
@@ -18,6 +18,9 @@ export async function runFloorplanExport(): Promise<void> {
     nodes: state.nodes,
     edges: state.edges,
     loadSpecLookup: loadSpecLookup(state),
+    // The level map needs the loudspeaker behind each symbol: its acoustic data, its tap
+    // and how it hangs.
+    speakerLookup: speakerDeviceLookup(state),
     // The heatmap needs to resolve each access point's radio, and to honour a measured
     // wall calibration rather than silently printing the defaults.
     customTemplates: state.customTemplates,

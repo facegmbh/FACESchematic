@@ -101,7 +101,8 @@ import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSideb
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
 import { DEFAULT_HEATMAP, DEFAULT_TRUSS_TYPE, DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM } from "../types";
 import { collectAccessPoints } from "../wifiCoverage";
-import { collectSpeakers } from "../speakerPlacement";
+import { planSplKey } from "../speakerPlacement";
+import type { SpeakerPlacement } from "../speakerSpl";
 import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
 import type { WallCandidateSet } from "../pdfWalls";
 import { getTemplateById } from "../templateApi";
@@ -146,6 +147,9 @@ export type Selection =
   | { kind: "wall"; id: string }
   | { kind: "structure"; id: string }
   | { kind: "dimension"; id: string };
+
+/** One empty list for every render, so the level map's memo does not see a new one. */
+const NO_SPEAKERS: readonly SpeakerPlacement[] = [];
 
 type DragState =
   | { kind: "symbols"; startClient: Vec2; starts: Record<string, Vec2> }
@@ -594,13 +598,14 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     void loadSpeakerAcoustics(wanted).then(() => { if (live) setAcousticsLoaded((n) => n + 1); }, () => undefined);
     return () => { live = false; };
   }, [splVisible, page.symbols, deviceDataMap, customTemplates]);
-  const splSpeakers = useMemo(() => {
-    if (!splVisible) return [];
+  const splKey = useMemo(() => {
+    if (!splVisible) return null;
     // The lookup reads the data files' cache, which React cannot see: the counter is what
     // brings the loudspeakers back in once a file has arrived.
     void acousticsLoaded;
-    return collectSpeakers(page, speakerDeviceLookup({ customTemplates, nodes })).speakers;
+    return planSplKey(page, speakerDeviceLookup({ customTemplates, nodes }));
   }, [splVisible, page, customTemplates, nodes, acousticsLoaded]);
+  const splSpeakers = splKey?.speakers ?? NO_SPEAKERS;
 
   const snapVec = useCallback((p: Vec2, free: boolean): Vec2 => ({ x: snap(p.x, free), y: snap(p.y, free) }), []);
 
@@ -1218,7 +1223,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   // The signal colour key prints on a coverage plan whose heatmap is on — a heatmap
   // handed over without its scale cannot be read by the customer.
   // The same goes for the heatmap of a projection's audience area.
-  const legendKeys = legendColorKeys(page);
+  // And for the loudspeaker level map: its steps are levels, which only the key names.
+  const legendKeys = legendColorKeys(page, undefined, splKey);
   const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm, legendStructureRows.length);
 
   const blockLogo = titleBlock.logo || companyProfile.logo || undefined;
@@ -1406,6 +1412,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             page={page}
             mmToPx={mmToPx}
             speakers={splSpeakers}
+            topDb={splKey?.topDb ?? null}
             coarse={dragging?.kind === "symbols"}
           />
 

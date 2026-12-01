@@ -3,6 +3,7 @@ import {
   collectSpeakers,
   defaultSpeakerAim,
   effectiveSpeakerMount,
+  planSplKey,
   sharedMount,
   speakerDrive,
   speakerMountWith,
@@ -175,5 +176,38 @@ describe("mounting a loudspeaker", () => {
     };
     // Ears at 1.2 m: 1.8 m below the loudspeaker at 3 m, 4.8 m below it at 6 m.
     expect(at(speakerMountWith(undefined, { mountHeightM: 6 })) - at(undefined)).toBeCloseTo(-8.52, 2);
+  });
+});
+
+describe("planSplKey", () => {
+  const device: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 30 }, planSymbol: { shape: "circle", footprint: "height" } };
+  const page = (over: Record<string, unknown> = {}) => ({
+    widthMm: 420, heightMm: 297, scaleDenominator: 100, walls: [],
+    symbols: [{ id: "s", groupId: "g", deviceNodeId: "n", positionMm: { x: 100, y: 100 }, label: "1" }],
+    groups: [{ id: "g" }],
+    splMap: { visible: true, quantity: 1000, earHeightM: 1.2, opacity: 0.55, gridMm: 2.5 },
+    ...over,
+  }) as never as Parameters<typeof planSplKey>[0];
+
+  it("gives the map's loudspeakers, the top of its scale and the colour key's rows", () => {
+    const key = planSplKey(page(), () => device)!;
+    expect(key.speakers).toHaveLength(1);
+    // 90 dB at 2.83 V, 30 W into 8 Ω is +14.8 dB, 1.8 m below is -5.1 dB: 99.7 dB → 102.
+    expect(key.topDb).toBe(102);
+    expect(key.steps.map((s) => s.label)).toEqual([
+      "99 … 102 dB", "96 … 99 dB", "93 … 96 dB", "90 … 93 dB", "84 … 90 dB", "78 … 84 dB",
+    ]);
+  });
+
+  it("marks the levels as A-weighted when the map shows the broadband level", () => {
+    const key = planSplKey(page({ splMap: { visible: true, quantity: "A", earHeightM: 1.2, opacity: 0.55, gridMm: 2.5 } }), () => device)!;
+    expect(key.steps.every((s) => s.label.endsWith("dB(A)"))).toBe(true);
+  });
+
+  it("is nothing while the map is off, on an execution plan, or without a loudspeaker in it", () => {
+    expect(planSplKey(page({ splMap: undefined }), () => device)).toBeNull();
+    expect(planSplKey(page({ splMap: { visible: false, quantity: 1000, earHeightM: 1.2, opacity: 0.5, gridMm: 2.5 } }), () => device)).toBeNull();
+    expect(planSplKey(page({ hidePlanning: true }), () => device)).toBeNull();
+    expect(planSplKey(page(), () => ({ isSpeaker: true }))).toBeNull();
   });
 });

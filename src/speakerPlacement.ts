@@ -13,8 +13,10 @@ import {
   type SpeakerAcousticSpec,
   type SpeakerLoadSpec,
 } from "./types";
+import { DEFAULT_SPL_MAP, type FloorplanSplMap, type FloorplanWall } from "./types";
+import { drawingAreaMm } from "./floorplan";
 import { defaultTapW, pickTapW } from "./speakerLoad";
-import { speakerVoltageV, type SpeakerPlacement } from "./speakerSpl";
+import { splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement } from "./speakerSpl";
 
 /** What the plan needs to know about the device behind a symbol. */
 export interface SpeakerDeviceInfo {
@@ -157,4 +159,50 @@ export function collectSpeakers(
     });
   }
   return out;
+}
+
+/** A plan's level map, as far as everything that shows it has to agree: which loudspeakers
+ *  are in it, where its colour scale starts, and the rows of its colour key. */
+export interface PlanSplKey {
+  cfg: FloorplanSplMap;
+  collected: CollectedSpeakers;
+  speakers: SpeakerPlacement[];
+  topDb: number;
+  /** The colour key in absolute levels; "dB(A)" when the map shows the broadband level. */
+  steps: { color: string; label: string }[];
+}
+
+/**
+ * The level map of a plan — null while it is switched off, on an execution plan, or when
+ * no loudspeaker with acoustic data is on the plan.
+ *
+ * The sheet, the Planning tab, the legend and the PDF all go through here, so they show
+ * the same loudspeakers on the same scale.
+ */
+export function planSplKey(
+  page: Parameters<typeof drawingAreaMm>[0] & {
+    symbols: FloorplanPage["symbols"];
+    groups: readonly { id: string; hidden?: boolean }[];
+    lines?: readonly FloorplanLine[];
+    walls?: readonly FloorplanWall[];
+    scaleDenominator: number;
+    splMap?: FloorplanSplMap;
+    hidePlanning?: boolean;
+  },
+  resolve: (deviceNodeId: string) => SpeakerDeviceInfo | undefined,
+): PlanSplKey | null {
+  if (!page.splMap?.visible || page.hidePlanning) return null;
+  const cfg = { ...DEFAULT_SPL_MAP, ...page.splMap };
+  const collected = collectSpeakers(page, resolve);
+  const topDb = splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
+    scaleDenominator: page.scaleDenominator,
+    earHeightM: cfg.earHeightM,
+    walls: page.walls ?? [],
+  });
+  if (topDb === null) return null;
+  const steps = splScaleRows(topDb).map((row) => ({
+    color: row.color,
+    label: cfg.quantity === "A" ? `${row.label}(A)` : row.label,
+  }));
+  return { cfg, collected, speakers: collected.speakers, topDb, steps };
 }

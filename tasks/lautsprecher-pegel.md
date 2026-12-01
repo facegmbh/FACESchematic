@@ -95,11 +95,18 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     Undo-Schritt). Die Farbskala kommt jetzt aus einer Funktion (`splScaleTopDb`), damit
     Karte, Reiter und später Legende dieselben Stufen zeigen. Das Repo hat keine
     React-Komponententests; geprüft sind die reinen Funktionen und der Ablauf im Browser.
-- [ ] Task 7: Farbschlüssel in Legende und PDF
+- [x] Task 7: Farbschlüssel in Legende und PDF
   - Pegel-Farbschlüssel wie der RSSI-Schlüssel (`showRssiScale`), Karte als Bild im PDF.
   - Akzeptanz: Kriterium 10.
   - Prüfen: PDF-Test nach dem Muster der WLAN-Karte, Sichtprüfung eines Exports.
   - Dateien: Legenden-Komponente, PDF-Export, Test.
+  - Ergebnis: `planSplKey` beschreibt die Karte eines Plans einmal (Lautsprecher, Spitze
+    der Skala, Zeilen des Schlüssels); Blatt, Reiter, Legende und PDF lesen dort. Der
+    Schlüssel heißt „DIREKTSCHALLPEGEL · 2 kHz“ bzw. „· Breitband“ und erscheint, sobald die
+    Karte an ist; einen eigenen Schalter in den Legenden-Optionen gibt es nicht. Der Export
+    lädt die Herstellerdaten selbst nach. Geprüft an einem PDF mit drei Plänen (Karte,
+    Ausführungsplan ohne Karte, nie angezeigter Plan mit Karte); einen PDF-Test hat das
+    Repo auch für die WLAN-Karte nicht.
 
 ### Checkpoint A (Zwischenstand zeigen, kein Push)
 - [ ] `npm test`, `npx tsc -b`, Build in den Scratchpad grün

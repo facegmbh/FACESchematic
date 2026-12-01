@@ -816,7 +816,7 @@ export function legendShowsViewingKey(
 
 /** A block of colour swatches in the legend: what a heatmap's colours mean. */
 export interface LegendColorKey {
-  id: "rssi" | "viewing" | "contrast";
+  id: "rssi" | "spl" | "viewing" | "contrast";
   title: string;
   /** One swatch and caption per row. Empty for a key that is a gradient. */
   steps: { color: string; label: string }[];
@@ -904,15 +904,32 @@ export function pictureContrastRows(
   return rows;
 }
 
+/** Heading of the level map's colour key. It names the map for what it is — direct sound —
+ *  so the sheet is not read as the level in the room. */
+const SPL_KEY_TEXT: Record<Locale, { title: string; broadband: string }> = {
+  de: { title: "DIREKTSCHALLPEGEL", broadband: "Breitband" },
+  en: { title: "DIRECT SOUND LEVEL", broadband: "broadband" },
+};
+
 /** The colour keys this plan's legend carries, in the order they are printed. The screen,
- *  the PDF and the legend's height all read this one list. */
+ *  the PDF and the legend's height all read this one list.
+ *
+ *  `splKey` is the level map's scale (speakerPlacement.planSplKey). It is handed in because
+ *  working it out takes the devices behind the symbols, which a page alone does not have. */
 export function legendColorKeys(
-  page: Pick<FloorplanPage, "legend" | "heatmap" | "projections" | "symbols" | "groups" | "scaleDenominator" | "hidePlanning">,
+  page: Pick<FloorplanPage, "legend" | "heatmap" | "splMap" | "projections" | "symbols" | "groups" | "scaleDenominator" | "hidePlanning">,
   locale: Locale = getLocale(),
+  splKey?: { steps: { color: string; label: string }[] } | null,
 ): LegendColorKey[] {
   const keys: LegendColorKey[] = [];
   if (legendShowsRssiScale(page)) {
     keys.push({ id: "rssi", title: page.legend.rssiScaleTitle ?? DEFAULT_RSSI_SCALE_TITLE, steps: RSSI_STEPS.map((s) => ({ color: s.color, label: s.label })) });
+  }
+  if (splKey && splKey.steps.length > 0 && page.splMap?.visible && !page.hidePlanning) {
+    const text = SPL_KEY_TEXT[locale] ?? SPL_KEY_TEXT.en;
+    const q = page.splMap.quantity;
+    const what = q === "A" ? text.broadband : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
+    keys.push({ id: "spl", title: `${text.title} · ${what}`, steps: splKey.steps });
   }
   if (legendShowsViewingKey(page)) {
     const text = VIEWING_KEY_TEXT[locale] ?? VIEWING_KEY_TEXT.en;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { computeSplGrid, splColor, splScaleTopDb, type SpeakerPlacement } from "../speakerSpl";
+import { computeSplGrid, splColor, type SpeakerPlacement } from "../speakerSpl";
 import { drawingAreaMm } from "../floorplan";
 import { DEFAULT_SPL_MAP, type FloorplanPage } from "../types";
 
@@ -15,6 +15,9 @@ interface Props {
   page: FloorplanPage;
   mmToPx: (mm: number) => number;
   speakers: readonly SpeakerPlacement[];
+  /** Where the plan's colour scale starts (speakerPlacement.planSplKey) — the plan's, not
+   *  this picture's: the colour key beside it and in the legend must show the same steps. */
+  topDb: number | null;
   /** A loudspeaker is being dragged: compute on the coarse grid. */
   coarse?: boolean;
 }
@@ -29,7 +32,7 @@ interface Props {
  * Recomputed whenever a loudspeaker moves, a wall changes or a setting is switched. A map
  * that lags the plan invites a decision on a picture that is no longer true.
  */
-export default function FloorplanSplLayer({ page, mmToPx, speakers, coarse }: Props) {
+export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, coarse }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // An execution plan carries no level map: it is planning, not something that gets built.
   const cfg = { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}), ...(page.hidePlanning ? { visible: false } : {}) };
@@ -46,17 +49,6 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, coarse }: Pr
       pitchMm: cfg.gridMm * (coarse ? DRAG_COARSER : 1),
     });
   }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, coarse, speakers, area, page.scaleDenominator, page.walls]);
-
-  // The colour scale is the plan's, not this picture's: the panel's colour key and the
-  // legend have to show the same steps, whatever pitch each of them samples at.
-  const top = useMemo(() => {
-    if (!cfg.visible) return null;
-    return splScaleTopDb(speakers, area, cfg.quantity, {
-      scaleDenominator: page.scaleDenominator,
-      earHeightM: cfg.earHeightM,
-      walls: page.walls ?? [],
-    });
-  }, [cfg.visible, cfg.quantity, cfg.earHeightM, speakers, area, page.scaleDenominator, page.walls]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
