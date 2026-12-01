@@ -1063,7 +1063,13 @@ export interface SplAreaStats {
   /** Share of the whole area within ±3 dB of the mean — the usual "is it even" figure.
    *  Samples nothing reaches count as outside. */
   within3DbFraction: number;
+  /** How the area is spread over the levels: 3 dB steps, quietest first, each with its
+   *  share of the whole area. The honest long form of the ±3 dB figure. */
+  distribution: { fromDb: number; fraction: number }[];
 }
+
+/** Width of a step of the distribution, dB — the colour key's step. */
+export const DISTRIBUTION_STEP_DB = 3;
 
 function insidePolygon(x: number, y: number, polygon: readonly Vec2[]): boolean {
   let inside = false;
@@ -1106,7 +1112,7 @@ export function areaStats(grid: SplGrid, polygonMm: readonly Vec2[]): SplAreaSta
   if (served.length === 0) {
     return {
       samples, silentFraction: 1, minDb: -Infinity, maxDb: -Infinity, meanDb: -Infinity,
-      spreadDb: 0, within3DbFraction: 0,
+      spreadDb: 0, within3DbFraction: 0, distribution: [],
     };
   }
   let min = Infinity, max = -Infinity, sum = 0;
@@ -1118,7 +1124,11 @@ export function areaStats(grid: SplGrid, polygonMm: readonly Vec2[]): SplAreaSta
   const mean = sum / served.length;
   let within = 0;
   for (const level of served) if (Math.abs(level - mean) <= 3) within++;
+  const first = Math.floor(min / DISTRIBUTION_STEP_DB);
+  const counts = new Array<number>(Math.floor(max / DISTRIBUTION_STEP_DB) - first + 1).fill(0);
+  for (const level of served) counts[Math.floor(level / DISTRIBUTION_STEP_DB) - first]++;
   return {
+    distribution: counts.map((n, i) => ({ fromDb: (first + i) * DISTRIBUTION_STEP_DB, fraction: n / samples })),
     samples,
     silentFraction: (samples - served.length) / samples,
     minDb: min,

@@ -12,7 +12,7 @@ import {
 } from "../speakerPlacement";
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
-import { criticalDistanceM } from "../speakerSpl";
+import { criticalDistanceM, splColor } from "../speakerSpl";
 import { useSplKey } from "../useSplKey";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -303,6 +303,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                       data-testid={`spl-area-remove-${area.id}`} onClick={() => removeFloorplanListeningArea(page.id, area.id)}>×</button>
                   </div>
                   {f && f.silentFraction < 1 ? (
+                    <>
                     <p className="text-[var(--color-text-muted)] leading-snug tabular-nums" style={{ fontSize: 10 }} data-testid={`spl-area-figures-${area.id}`}>
                       {t("mean")} <strong>{db(f.meanDb)}</strong> {unit} · {db(f.minDb)} … {db(f.maxDb)} · {t("spread")} {db(f.spreadDb)} dB
                       <br />
@@ -312,6 +313,19 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                       {t("within ±3 dB")}
                       {f.silentFraction > 0 && <> · <span className="text-amber-600">{Math.round(f.silentFraction * 100)}% {t("not reached")}</span></>}
                     </p>
+                    {/* How the area is spread over the levels, loudest on top like the colour key. */}
+                    <div className="flex flex-col gap-px pt-0.5" data-testid={`spl-area-distribution-${area.id}`} title={t("Share of the area at each level")}>
+                      {[...f.distribution].reverse().map((step) => (
+                        <div key={step.fromDb} className="flex items-center gap-1 text-[var(--color-text-muted)] tabular-nums" style={{ fontSize: 9 }}>
+                          <span className="shrink-0 w-12 text-right">{step.fromDb} … {step.fromDb + 3}</span>
+                          <span className="flex-1 min-w-0 h-2 rounded-sm bg-[var(--color-border)] overflow-hidden">
+                            <span className="block h-full" style={{ width: `${Math.round(step.fraction * 100)}%`, background: (key && splColor(step.fromDb + 1.5, key.topDb)) || "#94a3b8" }} />
+                          </span>
+                          <span className="shrink-0 w-7 text-right">{Math.round(step.fraction * 100)}%</span>
+                        </div>
+                      ))}
+                    </div>
+                    </>
                   ) : (
                     <p className="text-amber-600 leading-snug" style={{ fontSize: 10 }}>{t("No loudspeaker reaches this area.")}</p>
                   )}

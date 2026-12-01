@@ -373,6 +373,10 @@ nicht"). Der genauere Export mit Diagonalschnitten entfällt („Der Gewinn ist 
 - **Maximalpegel** (`splMap.atMax`): Spannung aus dem Maximalpegel der Daten (Median über
   die Bänder von Maximum − Empfindlichkeit + 10 dB) statt aus dem Abgriff.
 
-Noch offen aus der Focus-Liste: Pegelkurve entlang der Schnittlinie, Messpunkte mit
-Frequenzgang, Verteilungsgrafik, geneigte Hörflächen, Temperatur und Feuchte einstellbar.
+- **Verteilung je Hörfläche** (3-dB-Stufen, Anteil der Fläche) und **Pegelkurve auf
+  Hörhöhe** im Seitenschnitt, auf dem Bereich des Farbschlüssels (oben = Skalenspitze,
+  Boden = 24 dB darunter).
+
+Noch offen aus der Focus-Liste: Messpunkte mit Frequenzgang, geneigte Hörflächen,
+Temperatur und Feuchte einstellbar.
 

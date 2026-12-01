@@ -30,6 +30,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Subwoofer aufstellen: Je Lautsprecher gibt es jetzt Gain, Delay und gedrehte Polarität. Mit „Auslöschungen zeigen“ siehst du damit Cardioid- und Delay-Aufstellungen — auf Wunsch im Terzband, damit die Auslöschungen scharf bleiben." },
       { area: "Grundriss", text: "„Wände reflektieren“ spiegelt die Lautsprecher bis 250 Hz in den Wänden des Plans: Du siehst, was eine Wand hinter oder neben einem Subwoofer bewirkt." },
       { area: "Grundriss", text: "„Bei Maximalpegel“ zeichnet die Karte mit dem, was die Lautsprecher laut ihren Daten höchstens können, statt mit dem Abgriff." },
+      { area: "Grundriss", text: "Hörflächen zeigen jetzt, wie viel Prozent der Fläche welchen Pegel bekommen, und der Seitenschnitt zeichnet die Pegelkurve auf Hörhöhe." },
     ],
   },
   {

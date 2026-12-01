@@ -654,6 +654,14 @@ describe("areaStats", () => {
     expect(stats.spreadDb).toBe(10);
   });
 
+  it("spreads the area over 3 dB steps, quietest first, adding up to the served share", () => {
+    const stats = areaStats(grid, inner)!;
+    expect(stats.distribution[0].fromDb).toBe(Math.floor(stats.minDb / 3) * 3);
+    expect(stats.distribution.at(-1)!.fromDb).toBe(Math.floor(stats.maxDb / 3) * 3);
+    const total = stats.distribution.reduce((sum, step) => sum + step.fraction, 0);
+    expect(total).toBeCloseTo(1 - stats.silentFraction, 6);
+  });
+
   it("reports the share of the area within ±3 dB of the mean", () => {
     // Mean 83: 80, 82, 84, 80, 82 are inside, 90 is not.
     expect(areaStats(grid, inner)!.within3DbFraction).toBeCloseTo(5 / 6, 6);
@@ -690,7 +698,7 @@ describe("areaStats", () => {
     const all = [at(-1, -1), at(3, -1), at(3, 3), at(-1, 3)];
     expect(areaStats(silent, all)).toEqual({
       samples: 4, silentFraction: 1, minDb: -Infinity, maxDb: -Infinity, meanDb: -Infinity,
-      spreadDb: 0, within3DbFraction: 0,
+      spreadDb: 0, within3DbFraction: 0, distribution: [],
     });
   });
 });

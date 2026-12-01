@@ -941,6 +941,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Loudspeaker level map": "Pegelkarte Lautsprecher",
   "Show the level map": "Pegelkarte anzeigen",
   "Show cancellations": "Auslöschungen zeigen",
+  "Share of the area at each level": "Anteil der Fläche je Pegelstufe",
+  "Level at listening height": "Pegel auf Hörhöhe",
   "Third-octave instead of octave": "Terzband statt Oktave",
   "Averages the phase over a third-octave around the band's centre instead of the whole octave. Notches stay deep further from the loudspeakers — the sharper picture a subwoofer set-up is judged by.": "Mittelt die Phase über ein Terzband um die Bandmitte statt über die ganze Oktave. Auslöschungen bleiben weiter weg von den Lautsprechern tief — das schärfere Bild, an dem man eine Subwoofer-Aufstellung beurteilt.",
   "Walls reflect (up to 250 Hz)": "Wände reflektieren (bis 250 Hz)",

@@ -14,7 +14,7 @@ interface Props {
 
 const INK = "#0f172a";
 /** Room left around the drawing for the scales, px. */
-const PAD = { left: 56, right: 24, top: 28, bottom: 44 };
+const PAD = { left: 56, right: 130, top: 28, bottom: 44 };
 /** How long a loudspeaker's axis is drawn, metres in the room. */
 const AXIS_M = 1.2;
 
@@ -34,6 +34,9 @@ type Drag =
  * tip of its axis for its tilt. Both are the loudspeaker's own and are written to its
  * symbol on the floorplan, once, when the mouse is released.
  */
+/** The range of the level curve, top to bottom of the section: the colour key's range. */
+const CURVE_RANGE_DB = 24;
+
 export default function SimulationSectionView({ page }: Props) {
   const t = useT();
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
@@ -101,6 +104,20 @@ export default function SimulationSectionView({ page }: Props) {
   const X = (alongM: number) => x0 + alongM * pxPerM;
   const Y = (upM: number) => y0 + (heightM - upM) * pxPerM;
 
+  // The level along the line at listening height, as a curve over the section.
+  let curve: string | null = null;
+  if (section && key && h > 0) {
+    const row = Math.min(section.rows - 1, Math.max(0, Math.round((heightM - earM) / section.pitchM)));
+    const points: string[] = [];
+    for (let c = 0; c < section.cols; c++) {
+      const level = section.db[row * section.cols + c];
+      if (!Number.isFinite(level)) continue;
+      const below = Math.min(CURVE_RANGE_DB, Math.max(0, key.topDb - level));
+      points.push(`${X(Math.min(lengthM, c * section.pitchM)).toFixed(1)},${(y0 + (below / CURVE_RANGE_DB) * h).toFixed(1)}`);
+    }
+    if (points.length > 1) curve = points.join(" ");
+  }
+
   const inSection = sectionSpeakers(speakers, lineMm, page.scaleDenominator);
   const walls = sectionWallCrossings(lineMm, page.walls, page.scaleDenominator);
   const tick = lengthM > 40 ? 5 : lengthM > 16 ? 2 : 1;
@@ -160,6 +177,17 @@ export default function SimulationSectionView({ page }: Props) {
         <text x={x0 + w - 4} y={Y(earM) - 5} fontSize={11} textAnchor="end" fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">
           {t("Listening height")} {earM.toFixed(2)} m
         </text>
+        {/* The level along the line at listening height, on the colour key's range: the top
+            of the section is the top of the scale, the floor 24 dB below. */}
+        {curve && (
+          <g data-testid="section-level-curve">
+            <polyline points={curve} fill="none" stroke="#fff" strokeWidth={4} strokeLinejoin="round" opacity={0.85} />
+            <polyline points={curve} fill="none" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
+            <text x={x0 + w + 6} y={y0 + 10} fontSize={10} fill="var(--color-text-muted)">{key!.topDb} dB</text>
+            <text x={x0 + w + 6} y={Y(0)} fontSize={10} fill="var(--color-text-muted)">{key!.topDb - CURVE_RANGE_DB} dB</text>
+            <text x={x0 + w + 6} y={y0 + 24} fontSize={10} fill={INK}>{t("Level at listening height")}</text>
+          </g>
+        )}
         {/* Scales, in metres. */}
         {ticks.map((d) => (
           <g key={`t${d}`}>
