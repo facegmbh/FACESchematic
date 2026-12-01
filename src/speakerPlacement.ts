@@ -8,6 +8,7 @@ import {
   DEFAULT_SPEAKER_HEIGHT_M,
   type FloorplanLine,
   type FloorplanPage,
+  type FloorplanSpeakerMount,
   type PlanSymbolSpec,
   type SpeakerAcousticSpec,
   type SpeakerLoadSpec,
@@ -32,6 +33,55 @@ export function defaultSpeakerAim(
   planSymbol: Pick<PlanSymbolSpec, "shape" | "footprint"> | undefined,
 ): "down" | "horizontal" {
   return planSymbol?.footprint === "height" || planSymbol?.shape === "circle" ? "down" : "horizontal";
+}
+
+/** How a loudspeaker hangs once every default is filled in. */
+export interface EffectiveSpeakerMount {
+  aim: "down" | "horizontal";
+  mountHeightM: number;
+  tiltDeg: number;
+}
+
+/** A symbol's mounting with the model's defaults for whatever it does not say. The default
+ *  height goes with the direction: turned to face the floor, a box hangs at ceiling height. */
+export function effectiveSpeakerMount(
+  mount: FloorplanSpeakerMount | undefined,
+  planSymbol: Pick<PlanSymbolSpec, "shape" | "footprint"> | undefined,
+): EffectiveSpeakerMount {
+  const aim = mount?.aim ?? defaultSpeakerAim(planSymbol);
+  return { aim, mountHeightM: mount?.mountHeightM ?? DEFAULT_SPEAKER_HEIGHT_M[aim], tiltDeg: mount?.tiltDeg ?? 0 };
+}
+
+/** Limits of what can be typed: no room is 30 m high, no loudspeaker points past straight
+ *  up or down. */
+export const SPEAKER_MOUNT_LIMITS = { heightM: { min: 0, max: 30 }, tiltDeg: { min: -90, max: 90 } } as const;
+
+const clamp = (v: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, v));
+
+/**
+ * A symbol's mounting with some fields changed. A field given as undefined goes back to
+ * the model's default; when nothing is left the symbol carries no mounting at all, so a
+ * plan nobody has touched stays as small as it was.
+ */
+export function speakerMountWith(
+  current: FloorplanSpeakerMount | undefined,
+  patch: Partial<FloorplanSpeakerMount>,
+): FloorplanSpeakerMount | undefined {
+  const next: FloorplanSpeakerMount = { ...(current ?? {}), ...patch };
+  if (next.mountHeightM !== undefined) next.mountHeightM = clamp(next.mountHeightM, SPEAKER_MOUNT_LIMITS.heightM);
+  if (next.tiltDeg !== undefined) next.tiltDeg = clamp(next.tiltDeg, SPEAKER_MOUNT_LIMITS.tiltDeg);
+  for (const key of Object.keys(next) as (keyof FloorplanSpeakerMount)[]) {
+    if (next[key] === undefined) delete next[key];
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+
+/** What several loudspeakers have in common, field by field — what a form for all of them
+ *  shows. Undefined where they differ. */
+export function sharedMount(mounts: readonly EffectiveSpeakerMount[]): Partial<EffectiveSpeakerMount> {
+  const same = <K extends keyof EffectiveSpeakerMount>(key: K): EffectiveSpeakerMount[K] | undefined =>
+    mounts.length > 0 && mounts.every((m) => m[key] === mounts[0][key]) ? mounts[0][key] : undefined;
+  return { aim: same("aim"), mountHeightM: same("mountHeightM"), tiltDeg: same("tiltDeg") };
 }
 
 /** How a power figure was arrived at. "assumed" is shown as a warning. */
@@ -94,14 +144,14 @@ export function collectSpeakers(
     const line = lineNo ? page.lines?.find((l) => l.lineNo === lineNo) : undefined;
     const drive = speakerDrive(device.load, line);
     if (drive.basis === "assumed") out.assumedPower.push(symbol.id);
-    const aim = symbol.speaker?.aim ?? defaultSpeakerAim(device.planSymbol);
+    const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol);
     out.speakers.push({
       id: symbol.id,
       positionMm: { ...symbol.positionMm },
-      mountHeightM: symbol.speaker?.mountHeightM ?? DEFAULT_SPEAKER_HEIGHT_M[aim],
-      aim,
+      mountHeightM: mount.mountHeightM,
+      aim: mount.aim,
       rotationDeg: symbol.rotationDeg ?? 0,
-      tiltDeg: symbol.speaker?.tiltDeg ?? 0,
+      tiltDeg: mount.tiltDeg,
       voltageV: speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm }),
       acoustics: device.acoustics,
     });

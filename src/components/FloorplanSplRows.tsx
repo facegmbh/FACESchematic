@@ -1,0 +1,212 @@
+import { useEffect, useMemo, useState } from "react";
+import { drawingAreaMm } from "../floorplan";
+import { useT } from "../i18n";
+import { useSchematicStore, speakerDeviceLookup } from "../store";
+import {
+  collectSpeakers,
+  effectiveSpeakerMount,
+  sharedMount,
+  speakerMountWith,
+  SPEAKER_MOUNT_LIMITS,
+} from "../speakerPlacement";
+import { acousticsBrandOf, loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "../speakerAcousticsData";
+import { splScaleRows, splScaleTopDb } from "../speakerSpl";
+import { getTemplateById } from "../templateApi";
+import { DEFAULT_SPL_MAP, type DeviceData, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
+import HelpTip from "./HelpTip";
+import { FIELD, NumberField, ROW } from "./ProjectionViewingRows";
+
+interface Props {
+  page: FloorplanPage;
+  /** The symbols selected on the plan; the mounting fields apply to the loudspeakers among
+   *  them, or to every loudspeaker of the plan when none is selected. */
+  selectedSymbols: readonly FloorplanSymbol[];
+}
+
+const QUANTITIES: FloorplanSplMap["quantity"][] = ["A", 500, 1000, 2000, 4000];
+const LABEL = "shrink-0 w-[5.25rem] leading-tight";
+
+/**
+ * The level map's section of the Planning tab (SPEC-lautsprecher-pegel.md): the switch,
+ * what the map shows, the listening height — and how the loudspeakers hang, because a
+ * level map is only as true as the mounting heights behind it.
+ */
+export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
+  const t = useT();
+  const nodes = useSchematicStore((s) => s.nodes);
+  const customTemplates = useSchematicStore((s) => s.customTemplates);
+  const updateFloorplanSplMap = useSchematicStore((s) => s.updateFloorplanSplMap);
+  const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
+  const runAsSingleUndoStep = useSchematicStore((s) => s.runAsSingleUndoStep);
+
+  const cfg = { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}) };
+  const patchMap = (p: Partial<FloorplanSplMap>) => updateFloorplanSplMap(page.id, p);
+
+  // The makers' data files arrive on demand; until then their loudspeakers count as
+  // "without data", and the counter brings the section up to date when they are in.
+  const [loadedTick, setLoadedTick] = useState(0);
+  useEffect(() => {
+    if (!cfg.visible) return;
+    const wanted = new Set<AcousticsBrand>();
+    for (const symbol of page.symbols) {
+      const data = nodes.find((n) => n.id === symbol.deviceNodeId)?.data as DeviceData | undefined;
+      if (!data) continue;
+      const template = data.templateId ? getTemplateById(data.templateId, customTemplates) : undefined;
+      const brand = acousticsBrandOf(template?.manufacturer ?? data.manufacturer);
+      if (brand && !speakerAcousticsLoaded(brand)) wanted.add(brand);
+    }
+    if (wanted.size === 0) return;
+    let live = true;
+    void loadSpeakerAcoustics(wanted).then(() => { if (live) setLoadedTick((n) => n + 1); }, () => undefined);
+    return () => { live = false; };
+  }, [cfg.visible, page.symbols, nodes, customTemplates]);
+
+  const lookup = useMemo(() => {
+    void loadedTick;
+    return speakerDeviceLookup({ customTemplates, nodes });
+  }, [customTemplates, nodes, loadedTick]);
+  const collected = useMemo(() => collectSpeakers(page, lookup), [page, lookup]);
+
+  // Every loudspeaker symbol of the plan, with or without acoustic data: the mounting is
+  // worth setting before the data is there.
+  const speakerSymbols = useMemo(
+    () => page.symbols.filter((s) => s.deviceNodeId && lookup(s.deviceNodeId)?.isSpeaker),
+    [page.symbols, lookup],
+  );
+  const selectedSpeakers = speakerSymbols.filter((s) => selectedSymbols.some((sel) => sel.id === s.id));
+  const targets = selectedSpeakers.length > 0 ? selectedSpeakers : speakerSymbols;
+  const shared = sharedMount(
+    targets.map((s) => effectiveSpeakerMount(s.speaker, s.deviceNodeId ? lookup(s.deviceNodeId)?.planSymbol : undefined)),
+  );
+  const patchMount = (p: Partial<FloorplanSpeakerMount>) => {
+    runAsSingleUndoStep(() => {
+      for (const s of targets) updateFloorplanSymbol(page.id, s.id, { speaker: speakerMountWith(s.speaker, p) });
+    });
+  };
+
+  const top = cfg.visible
+    ? splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
+        scaleDenominator: page.scaleDenominator,
+        earHeightM: cfg.earHeightM,
+        walls: page.walls ?? [],
+      })
+    : null;
+
+  const quantityLabel = (q: FloorplanSplMap["quantity"]) =>
+    q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
+
+  return (
+    <details className="border-t border-[var(--color-border)]" open={cfg.visible} data-testid="spl-section">
+      <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
+        {t("Loudspeaker level map")}
+      </summary>
+      <div className="px-2 pb-3 flex flex-col gap-1.5">
+        <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+          <input type="checkbox" data-testid="spl-visible" checked={cfg.visible} onChange={(e) => patchMap({ visible: e.target.checked })} />
+          <span>{t("Show the level map")}</span>
+          <HelpTip>{t("Direct sound on the listening plane, from each loudspeaker's sensitivity, directivity, tap and mounting height. No room in it: no reflections, no reverberation — in a real room it is louder and more even away from the loudspeakers than this shows.")}</HelpTip>
+        </label>
+
+        {speakerSymbols.length === 0 ? (
+          <p className="text-[var(--color-text-muted)] leading-snug">{t("No loudspeakers on this plan yet.")}</p>
+        ) : (
+          <p className="text-[var(--color-text-muted)] leading-snug" data-testid="spl-status">
+            {t("{n} of {total} loudspeaker(s) in the map", { n: collected.speakers.length, total: speakerSymbols.length })}
+            {collected.withoutData.length > 0 && (
+              <> · <span className="text-amber-600" data-testid="spl-without-data">{t("{n} without acoustic data", { n: collected.withoutData.length })}</span></>
+            )}
+            {collected.assumedPower.length > 0 && (
+              <> · <span className="text-amber-600">{t("{n} at an assumed 1 W", { n: collected.assumedPower.length })}</span></>
+            )}
+          </p>
+        )}
+
+        <label className={ROW}>
+          <span className={LABEL}>{t("Shows")}</span>
+          <select
+            data-testid="spl-quantity"
+            className={`flex-1 min-w-0 ${FIELD}`}
+            value={String(cfg.quantity)}
+            onChange={(e) => patchMap({ quantity: e.target.value === "A" ? "A" : (Number(e.target.value) as FloorplanSplMap["quantity"]) })}
+          >
+            {QUANTITIES.map((q) => <option key={q} value={String(q)}>{quantityLabel(q)}</option>)}
+          </select>
+        </label>
+
+        {/* Wraps: the two shortcuts do not fit beside the field in a narrow panel. */}
+        <label className={`${ROW} flex-wrap`} title={t("Height of the listeners' ears above the floor: 1.2 m seated, 1.7 m standing.")}>
+          <span className={LABEL}>{t("Listening height")}</span>
+          <NumberField className={`w-14 ${FIELD}`} digits={2} min={0} value={cfg.earHeightM} testId="spl-ear-height"
+            onCommit={(v) => { if (v !== undefined && v <= 10) patchMap({ earHeightM: v }); }} />
+          <span style={{ fontSize: 10 }}>m</span>
+          <button type="button" className="underline cursor-pointer" style={{ fontSize: 10 }} onClick={() => patchMap({ earHeightM: 1.2 })}>{t("seated")}</button>
+          <button type="button" className="underline cursor-pointer" style={{ fontSize: 10 }} onClick={() => patchMap({ earHeightM: 1.7 })}>{t("standing")}</button>
+        </label>
+
+        <label className={ROW}>
+          <span className={LABEL}>{t("Opacity")}</span>
+          <input type="range" min={0.15} max={0.9} step={0.05} value={cfg.opacity}
+            onChange={(e) => patchMap({ opacity: Number(e.target.value) })} className="flex-1 min-w-0" />
+          <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(cfg.opacity * 100)}%</span>
+        </label>
+
+        <label className={ROW} title={t("Sample spacing on paper. Finer is smoother and slower.")}>
+          <span className={LABEL}>{t("Detail")}</span>
+          <input type="range" min={1} max={8} step={0.5} value={cfg.gridMm}
+            onChange={(e) => patchMap({ gridMm: Number(e.target.value) })} className="flex-1 min-w-0" />
+          <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{cfg.gridMm} mm</span>
+        </label>
+
+        {top !== null && (
+          <div className="flex flex-col gap-0.5 pt-0.5" data-testid="spl-scale">
+            {splScaleRows(top).map((row) => (
+              <div key={row.label} className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                <span className="shrink-0 rounded-sm" style={{ width: 14, height: 10, background: row.color }} />
+                <span>{row.label}{cfg.quantity === "A" ? "(A)" : ""}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {speakerSymbols.length > 0 && (
+          <div className="flex flex-col gap-1.5 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-mounting">
+            <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+              <strong>{t("Mounting")}</strong>
+              <span>
+                {selectedSpeakers.length > 0
+                  ? t("— {n} selected loudspeaker(s)", { n: selectedSpeakers.length })
+                  : t("— all {n} loudspeaker(s) of the plan", { n: speakerSymbols.length })}
+              </span>
+              <HelpTip>{t("Select loudspeakers on the plan to set them alone; with none selected the fields set every loudspeaker of the plan. An empty field goes back to the model's default. Where the selected loudspeakers differ, the field is empty.")}</HelpTip>
+            </p>
+            <label className={ROW} title={t("Height of the loudspeaker above the floor.")}>
+              <span className={LABEL}>{t("Mounted")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={2} min={SPEAKER_MOUNT_LIMITS.heightM.min} value={shared.mountHeightM} testId="spl-mount-height"
+                onCommit={(v) => patchMount({ mountHeightM: v })} />
+              <span style={{ fontSize: 10 }}>m</span>
+            </label>
+            <label className={ROW} title={t("A box: how far it is tilted down from the horizontal. A ceiling speaker: how far it is tilted off straight down, towards where its symbol points.")}>
+              <span className={LABEL}>{t("Tilt")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.tiltDeg.min} value={shared.tiltDeg} testId="spl-mount-tilt"
+                onCommit={(v) => patchMount({ tiltDeg: v })} />
+              <span style={{ fontSize: 10 }}>°</span>
+            </label>
+            <label className={ROW}>
+              <span className={LABEL}>{t("Radiates")}</span>
+              <select
+                data-testid="spl-mount-aim"
+                className={`flex-1 min-w-0 ${FIELD}`}
+                value={shared.aim ?? ""}
+                onChange={(e) => patchMount({ aim: e.target.value === "" ? undefined : (e.target.value as "down" | "horizontal") })}
+              >
+                {shared.aim === undefined && <option value="">—</option>}
+                <option value="down">{t("down, at the floor")}</option>
+                <option value="horizontal">{t("along the symbol's direction")}</option>
+              </select>
+            </label>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}

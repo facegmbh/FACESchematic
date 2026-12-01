@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { computeSplGrid, splColor, splTopDb, type SpeakerPlacement } from "../speakerSpl";
+import { computeSplGrid, splColor, splScaleTopDb, type SpeakerPlacement } from "../speakerSpl";
 import { drawingAreaMm } from "../floorplan";
 import { DEFAULT_SPL_MAP, type FloorplanPage } from "../types";
 
@@ -47,12 +47,22 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, coarse }: Pr
     });
   }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, coarse, speakers, area, page.scaleDenominator, page.walls]);
 
+  // The colour scale is the plan's, not this picture's: the panel's colour key and the
+  // legend have to show the same steps, whatever pitch each of them samples at.
+  const top = useMemo(() => {
+    if (!cfg.visible) return null;
+    return splScaleTopDb(speakers, area, cfg.quantity, {
+      scaleDenominator: page.scaleDenominator,
+      earHeightM: cfg.earHeightM,
+      walls: page.walls ?? [],
+    });
+  }, [cfg.visible, cfg.quantity, cfg.earHeightM, speakers, area, page.scaleDenominator, page.walls]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const top = grid ? splTopDb(grid) : null;
     if (!grid || top === null) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
@@ -84,7 +94,7 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, coarse }: Pr
       img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-  }, [grid]);
+  }, [grid, top]);
 
   if (!cfg.visible || !grid) return null;
 
@@ -92,7 +102,7 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, coarse }: Pr
     <canvas
       ref={canvasRef}
       data-testid="floorplan-spl-map"
-      data-spl-top={splTopDb(grid) ?? ""}
+      data-spl-top={top ?? ""}
       className="absolute"
       style={{
         left: mmToPx(grid.originMm.x),

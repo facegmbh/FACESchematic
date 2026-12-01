@@ -5,6 +5,7 @@ import {
   areaStats,
   splColor,
   splScaleRows,
+  splScaleTopDb,
   splTopDb,
   computeSplGrid,
   datasheetAcoustics,
@@ -512,5 +513,26 @@ describe("the colour scale of the map", () => {
       "90 … 93 dB", "87 … 90 dB", "84 … 87 dB", "81 … 84 dB", "75 … 81 dB", "69 … 75 dB",
     ]);
     expect(splScaleRows(93)[0].color).toBe(SPL_STEPS[0].color);
+  });
+});
+
+describe("splScaleTopDb", () => {
+  const speakers = [box({ positionMm: at(2, 2), aim: "down", mountHeightM: 3, acoustics: viro5(), voltageV: 10 })];
+  const area = { x: 0, y: 0, w: 8 * MM_PER_M, h: 6 * MM_PER_M };
+
+  it("is the same whatever grid the picture is drawn on", () => {
+    // The picture, the panel's colour key and the legend each need the scale. They must
+    // agree, so the scale is worked out on a grid of its own rather than on theirs.
+    const top = splScaleTopDb(speakers, area, 1000, opts)!;
+    // Straight below: 86.2 dB + 20·log(10 / 2.83) − 20·log(1.8) = 92.1 dB → 93.
+    expect(top).toBe(93);
+    for (const pitchMm of [1, 2.5, 7, 10]) {
+      const drawn = computeSplGrid(speakers, area, 1000, { ...opts, pitchMm });
+      expect(splTopDb(drawn)! <= top + 3).toBe(true);
+    }
+  });
+
+  it("has no scale without loudspeakers", () => {
+    expect(splScaleTopDb([], area, "A", opts)).toBeNull();
   });
 });

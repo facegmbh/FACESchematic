@@ -1,6 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { collectSpeakers, defaultSpeakerAim, speakerDrive, type SpeakerDeviceInfo } from "../speakerPlacement";
-import { datasheetAcoustics, speakerVoltageV } from "../speakerSpl";
+import {
+  collectSpeakers,
+  defaultSpeakerAim,
+  effectiveSpeakerMount,
+  sharedMount,
+  speakerDrive,
+  speakerMountWith,
+  type SpeakerDeviceInfo,
+} from "../speakerPlacement";
+import { datasheetAcoustics, speakerVoltageV, splAtDb } from "../speakerSpl";
 import type { FloorplanLine, FloorplanSymbol } from "../types";
 
 const acoustics = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 });
@@ -116,5 +124,56 @@ describe("collectSpeakers", () => {
     );
     expect(result.speakers).toEqual([]);
     expect(result.withoutData).toEqual([]);
+  });
+});
+
+describe("mounting a loudspeaker", () => {
+  const ceiling = { shape: "circle" as const, footprint: "height" as const };
+  const boxSymbol = { shape: "square" as const };
+
+  it("falls back to the model's way of hanging for whatever the symbol does not say", () => {
+    expect(effectiveSpeakerMount(undefined, ceiling)).toEqual({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
+    expect(effectiveSpeakerMount(undefined, boxSymbol)).toEqual({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 0 });
+    expect(effectiveSpeakerMount({ tiltDeg: 20 }, boxSymbol)).toEqual({ aim: "horizontal", mountHeightM: 2.5, tiltDeg: 20 });
+    // Turned to face the floor, a box hangs at ceiling height unless told otherwise.
+    expect(effectiveSpeakerMount({ aim: "down" }, boxSymbol)).toEqual({ aim: "down", mountHeightM: 3, tiltDeg: 0 });
+    expect(effectiveSpeakerMount({ aim: "down", mountHeightM: 4 }, boxSymbol).mountHeightM).toBe(4);
+  });
+
+  it("changes one thing and keeps the rest", () => {
+    expect(speakerMountWith(undefined, { mountHeightM: 6 })).toEqual({ mountHeightM: 6 });
+    expect(speakerMountWith({ mountHeightM: 6 }, { tiltDeg: 15 })).toEqual({ mountHeightM: 6, tiltDeg: 15 });
+  });
+
+  it("goes back to the default when a field is emptied, and to nothing when all are", () => {
+    expect(speakerMountWith({ mountHeightM: 6, tiltDeg: 15 }, { tiltDeg: undefined })).toEqual({ mountHeightM: 6 });
+    expect(speakerMountWith({ mountHeightM: 6 }, { mountHeightM: undefined })).toBeUndefined();
+    expect(speakerMountWith({ aim: "down" }, { aim: undefined })).toBeUndefined();
+  });
+
+  it("keeps heights and tilts within what a room can be", () => {
+    expect(speakerMountWith(undefined, { mountHeightM: 80 })).toEqual({ mountHeightM: 30 });
+    expect(speakerMountWith(undefined, { mountHeightM: -2 })).toEqual({ mountHeightM: 0 });
+    expect(speakerMountWith(undefined, { tiltDeg: 120 })).toEqual({ tiltDeg: 90 });
+    expect(speakerMountWith(undefined, { tiltDeg: -120 })).toEqual({ tiltDeg: -90 });
+  });
+
+  it("shows what several loudspeakers have in common", () => {
+    const a = { aim: "down" as const, mountHeightM: 3, tiltDeg: 0 };
+    const b = { aim: "down" as const, mountHeightM: 4.5, tiltDeg: 0 };
+    expect(sharedMount([a, a])).toEqual(a);
+    expect(sharedMount([a, b])).toEqual({ aim: "down", mountHeightM: undefined, tiltDeg: 0 });
+    expect(sharedMount([])).toEqual({ aim: undefined, mountHeightM: undefined, tiltDeg: undefined });
+  });
+
+  it("makes it 8.5 dB quieter under a ceiling speaker raised from 3 m to 6 m", () => {
+    const device: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 30 }, planSymbol: ceiling };
+    const at = (speaker: FloorplanSymbol["speaker"]) => {
+      const symbol: FloorplanSymbol = { id: "s", groupId: "g", deviceNodeId: "n", positionMm: { x: 50, y: 50 }, label: "1", speaker };
+      const { speakers } = collectSpeakers({ symbols: [symbol], groups: [{ id: "g" }] }, () => device);
+      return splAtDb(speakers[0], { x: 50, y: 50 }, 4, { scaleDenominator: 100, earHeightM: 1.2 });
+    };
+    // Ears at 1.2 m: 1.8 m below the loudspeaker at 3 m, 4.8 m below it at 6 m.
+    expect(at(speakerMountWith(undefined, { mountHeightM: 6 })) - at(undefined)).toBeCloseTo(-8.52, 2);
   });
 });

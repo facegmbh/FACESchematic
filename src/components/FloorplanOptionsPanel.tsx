@@ -23,6 +23,7 @@ import FloorplanProjectionPanel from "./FloorplanProjectionPanel";
 import FloorplanDisplayPanel from "./FloorplanDisplayPanel";
 import { FLOORPLAN_PANEL_TABS, tabForSelection, useFloorplanPanelTab, type FloorplanPanelTab } from "../floorplanPanelTab";
 import MicCoverageRows from "./MicCoverageRows";
+import FloorplanSplRows from "./FloorplanSplRows";
 import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCoverage, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
@@ -1959,6 +1960,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </details>
         );
       })()}
+      {/* ── Loudspeaker level map ─────────────────────────────────── */}
+      <FloorplanSplRows page={page} selectedSymbols={selectedSymbols} />
       {/* ── Measured wall attenuation ─────────────────────────────── */}
       <details className="border-t border-[var(--color-border)]">
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>

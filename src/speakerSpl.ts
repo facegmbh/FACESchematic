@@ -481,6 +481,28 @@ export function splTopDb(grid: Pick<SplGrid, "db">): number | null {
   return max > -Infinity ? Math.ceil(max / 3 - 1e-9) * 3 : null;
 }
 
+/** Grid the colour scale is worked out on, in paper mm — see `splScaleTopDb`. */
+const SPL_SCALE_PITCH_MM = 5;
+
+/**
+ * Where the colour scale of a plan's map starts.
+ *
+ * The picture on the sheet, the colour key in the panel, the legend and the PDF all need
+ * this number, and each would get a slightly different one from its own grid: a finer grid
+ * lands closer to the spot right under a loudspeaker. So the scale is taken from one fixed
+ * grid, whatever pitch the picture is drawn at. A sample of the picture that is louder
+ * than this simply takes the top colour.
+ */
+export function splScaleTopDb(
+  speakers: readonly SpeakerPlacement[],
+  area: { x: number; y: number; w: number; h: number },
+  quantity: SplQuantity,
+  opts: SplOptions,
+): number | null {
+  if (speakers.length === 0) return null;
+  return splTopDb(computeSplGrid(speakers, area, quantity, { ...opts, pitchMm: SPL_SCALE_PITCH_MM }));
+}
+
 /** The colour of a level on a scale that starts at `topDb`; null below the scale's end. */
 export function splColor(db: number, topDb: number): string | null {
   const below = topDb - db;

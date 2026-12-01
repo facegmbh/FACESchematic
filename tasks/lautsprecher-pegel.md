@@ -83,13 +83,18 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     Karte selbst kommt mit Task 6. Die Farbskala hängt am lautesten Pegel der Karte (auf
     3 dB gerundet) und endet 24 dB darunter, sonst füllt die letzte Farbe das ganze Blatt.
     Geprüft im Browser mit vier VIRO5 und einer Wand, ohne Komponententest (Canvas).
-- [ ] Task 6: Reiter „Planung“ — Aufstellung und Karteneinstellungen
+- [x] Task 6: Reiter „Planung“ — Aufstellung und Karteneinstellungen
   - Je Lautsprecher: Montagehöhe, Neigung, Abstrahlrichtung; je Plan: Karte an/aus, Größe
     (Breitband A, 500 Hz, 1, 2, 4 kHz), Hörebene, Deckkraft, Raster. Deutsche Texte über `t()`.
   - Akzeptanz: Höhe von 3 m auf 6 m ändert den Pegel unter dem Lautsprecher um −8,5 dB
     (Hörebene 1,2 m: 1,8 m → 4,8 m), sichtbar in der Karte.
   - Prüfen: Komponententest, `npm run i18n:check`, Sichtprüfung.
   - Dateien: Inspektor-Dateien des Grundrisses, `i18n/de/*`, Test.
+  - Ergebnis: eigener Abschnitt `FloorplanSplRows.tsx` im Reiter „Planung“. Die Montage-
+    Felder gelten für die ausgewählten Lautsprecher, ohne Auswahl für alle des Plans (ein
+    Undo-Schritt). Die Farbskala kommt jetzt aus einer Funktion (`splScaleTopDb`), damit
+    Karte, Reiter und später Legende dieselben Stufen zeigen. Das Repo hat keine
+    React-Komponententests; geprüft sind die reinen Funktionen und der Ablauf im Browser.
 - [ ] Task 7: Farbschlüssel in Legende und PDF
   - Pegel-Farbschlüssel wie der RSSI-Schlüssel (`showRssiScale`), Karte als Bild im PDF.
   - Akzeptanz: Kriterium 10.
