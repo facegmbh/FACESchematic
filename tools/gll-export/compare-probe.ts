@@ -37,11 +37,14 @@ const probes = readdirSync(dir)
   .filter((m): m is RegExpExecArray => Boolean(m) && m![2] !== "0")
   .map((m) => ({ mer: Number(m[1]), par: Number(m[2]), level: spectrum(join(dir, m[0])) }));
 
-// How the viewer's meridian maps onto our φ (0° = the loudspeaker's right, 90° = up).
+// How the viewer's meridian maps onto our φ (0° = the loudspeaker's right, 90° = up). The
+// viewer calls meridian 0° "Left", 180° "Right", 90° "Top" (checked 01.12.2026 through its
+// Transfer Function Overlays), so the first mapping is the one that should win; the others
+// are kept as a check that it does.
 const mappings: [string, (mer: number) => number][] = [
+  ["φ = 180° − meridian", (m) => 180 - m],
   ["φ = meridian", (m) => m],
   ["φ = −meridian", (m) => -m],
-  ["φ = 180° − meridian", (m) => 180 - m],
   ["φ = meridian + 180°", (m) => m + 180],
 ];
 const bands = [2, 3, 4, 5, 6, 7]; // 250 Hz … 8 kHz: where a pattern is a pattern

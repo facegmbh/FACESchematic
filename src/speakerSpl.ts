@@ -125,6 +125,11 @@ function polarAt(cut: readonly number[] | undefined, angleDeg: number): number {
  * Between the cuts the two are mixed by cos² / sin² of φ — the elliptical interpolation
  * ODEON uses for the same data — each cut read on the side the direction lies on. This is
  * the one place that would change if a full balloon ever became available.
+ *
+ * Checked against the EASE GLL Viewer's own balloon on 01.12.2026 (tools/gll-export/
+ * VERGLEICH.md): the sides are as assumed here — the viewer's "Right" is 0…180° of the
+ * horizontal cut, its "Top" 0…180° of the vertical one — and of five rules tried for the
+ * directions in between this one came closest, 0.9 dB off on average up to 60° off axis.
  */
 export function directivityDb(
   spec: SpeakerAcousticSpec,

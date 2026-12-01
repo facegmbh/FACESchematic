@@ -218,7 +218,8 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Dateien: `src/devices/acoustics/bose.json`, `voice-acoustic.json`, Zuordnung, Test.
 
 ### Checkpoint B (Vergleich mit EASE Focus, kein Push)
-- [ ] Vergleichsraum der Spec (Kriterium 9): fünf Punkte, höchstens 1,5 dB Abweichung.
+- [x] Vergleich mit der AFMG-Rechnung im GLL Viewer, sieben Lautsprecher, 32 Richtungen: `tools/gll-export/VERGLEICH.md`
+- [ ] Vergleichsraum der Spec (Kriterium 9) in EASE Focus: fünf Punkte, höchstens 1,5 dB Abweichung — prüft Geometrie und Summe, noch offen.
   Dafür muss EASE Focus 3 auf dem Windows-Rechner laufen.
 - [ ] Jean-Luc sieht den Bericht der drei Hersteller durch
 
