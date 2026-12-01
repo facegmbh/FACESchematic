@@ -1,0 +1,237 @@
+# Spec: lautsprecher-pegel
+
+Stand: 2026-12-01 · freigegeben von Jean-Luc am 01.12.2026 · Plan: `tasks/lautsprecher-pegel.md` · eigenständiges Modul (nicht in
+`CAPABILITY-MAP.md`, wie `mikrofon-abdeckung` und `projektion`) · Grundlage: Wunsch von
+Jean-Luc am 01.12. („sowas wie EASE Focus bei uns einbauen“), Machbarkeit am selben Tag an
+der Audac VIRO5 geprüft.
+
+## Objective
+
+Ein Lautsprecherplan zeigt, wie laut es wo wird: eine Pegelkarte des Direktschalls auf der
+Hörebene, gerechnet aus den Richtdaten des Herstellers, der Montagehöhe und dem gewählten
+Abgriff. Damit beantwortet der Planer am Grundriss, was er heute in EASE Focus oder aus dem
+Bauch entscheidet: Raster, Anzahl, Abgriff, Ausrichtung.
+
+Nutzer: Planer bei FACE; der Kunde bekommt die Karte als Blatt im PDF.
+
+Die Richtdaten stammen aus den GLL-Dateien der Hersteller. Schematic liest keine GLL. Die
+Daten kommen als Texttabellen aus dem kostenlosen EASE GLL Viewer (AFMG), der sie über
+„File → Send Table To → File“ ausgibt, und liegen danach als Akustikdaten am Gerät.
+
+### Was gebaut wird
+
+1. **Akustikdaten am Lautsprecher** (`speakerAcoustics` an der Gerätevorlage, vererbt wie
+   `speakerLoad`):
+   - Empfindlichkeit je Oktavband 63 Hz – 16 kHz (dB bei 2,83 V, 1 m);
+   - Richtwirkung je Oktavband: Horizontal- und Vertikalschnitt, 72 Werte in 5°-Schritten;
+   - Maximalpegel je Oktavband (wenn vorhanden);
+   - Herkunft: GLL-Dateiname, Viewer-Version, Datum, Rechenparameter.
+   **Ohne GLL-Daten** reicht das Datenblatt: Empfindlichkeit (eine Zahl) und Nennabstrahlwinkel
+   (Kegel, −6 dB am Rand). Daraus entsteht dieselbe Struktur, als „Datenblatt“ gekennzeichnet.
+2. **Import der Viewer-Tabellen**: im Gerätedialog „Akustikdaten importieren…“ — die
+   Textdateien eines Lautsprechers auswählen (Polar je Band, Empfindlichkeit, Maximalpegel).
+   Der Import prüft jede Datei an ihrer Kopfzeile (Modell, Frequenz, Bandbreite), nicht am
+   Dateinamen, und sagt, was fehlt.
+3. **Stapel-Export** (`tools/gll-export/`, PowerShell, Windows): bedient den GLL Viewer für
+   eine Liste von GLL-Dateien und legt je Lautsprecher die Tabellen ab. Arbeitet ohne
+   Tastatur und Fokus, prüft jede Ausgabe an der Kopfzeile und räumt offene Dialoge ab.
+   Daraus erzeugt ein Skript die Akustikdaten je Hersteller (`src/devices/acoustics/*.json`)
+   für Audac, Bose Professional und Voice-Acoustic. Die App lädt sie erst, wenn eine
+   Pegelkarte im Spiel ist.
+4. **Aufstellung am Symbol**: Montagehöhe, Neigung und Abstrahlrichtung je Lautsprecher im
+   Reiter „Planung“. Vorgabe aus der Bauform: Decken- und Pendellautsprecher strahlen nach
+   unten, Boxen waagerecht in Richtung des Symbols. Der Abgriff kommt vom Gerät (`tapW`,
+   bestehende Lastberechnung); ohne Übertrager zählt die eingetragene Leistung.
+5. **Pegelkarte** auf Lautsprecherplänen (eigene Ebene, Auge blendet auch im PDF aus,
+   `hidePlanning` nimmt sie vom Ausführungsplan):
+   - Hörebene 1,2 m (sitzend) oder 1,7 m (stehend), je Plan einstellbar;
+   - Anzeige: Breitband A-bewertet oder ein Oktavband (500 Hz, 1, 2, 4 kHz);
+   - Farbstufen in 3 dB, Farbschlüssel in Legende und PDF;
+   - Wände schatten ab: ein Punkt hinter einer Wand bekommt von diesem Lautsprecher nichts.
+6. **Hörflächen und Kennzahlen**: eine oder mehrere Flächen auf dem Plan (Rechteck oder
+   Vieleck). Je Fläche im Reiter „Planung“: Minimum, Maximum, Mittel, Spanne (Max − Min) und
+   Anteil der Fläche innerhalb ±3 dB um das Mittel. Ohne Hörfläche gibt es die Karte, aber
+   keine Kennzahlen.
+7. **Hinweise**: Pegel über dem Maximalpegel des Lautsprechers; Lautsprecher ohne
+   Akustikdaten (zählt nicht mit, wird genannt); Datenblatt- statt GLL-Daten.
+8. **Neuigkeiten und Handbuch**: Eintrag in `src/releaseNotes.ts`, Abschnitt im Handbuch
+   (`docs/src/pages-de/Floorplans.tsx`, `docs/src/pages/Floorplans.tsx`).
+
+### Nicht Teil dieses Moduls
+
+- GLL-Dateien lesen, entschlüsseln oder die AFMG-Programme zerlegen.
+- Nachhall, Raumakustik, STI. Die Karte zeigt nur Direktschall, wie EASE Focus.
+- Phasenrichtige Summation, Line-Array-Mechanik, Subwoofer-Arrays.
+- Der volle 3D-Ballon: der Viewer gibt nur die beiden Schnitte her.
+- Schnittansicht des Schallfelds.
+- Pegelkarte über den Odoo-Connector für Claude (→ Open Questions).
+
+## Rechenmodell
+
+Pegel eines Lautsprechers an einem Punkt der Hörebene, je Oktavband `b`:
+
+```
+Lp_b = S_b + 20·log10(U / 2,83 V) − 20·log10(r / 1 m) + D_b(θ, φ)
+```
+
+- `S_b` Empfindlichkeit im Band; `U = √(P · Z)` aus Abgriffleistung `P` und Nennimpedanz `Z`
+  (ohne `Z`: 8 Ω). Die Einfügedämpfung des Übertragers (typisch um 1 dB) ist nicht enthalten.
+- `r` Abstand im Raum: Grundrissabstand über den Maßstab und Höhenunterschied
+  Montagehöhe − Hörebene.
+- `D_b(θ, φ)` Richtwirkung: `θ` Winkel zur Achse, `φ` Drehung um die Achse. Zwischen den
+  Schnitten wird elliptisch gemischt: `D = H(θ)·cos²φ + V(θ)·sin²φ` (in dB), mit der Seite des
+  Schnitts, auf der der Punkt liegt; zwischen den 5°-Stützstellen linear.
+- Mehrere Lautsprecher: energetische Summe je Band (`10·log10 Σ 10^(Lp/10)`).
+- Breitband: gleiche Leistung je Oktavband über die vorhandenen Bänder (Rosa Rauschen),
+  A-Bewertung je Band, energetische Summe.
+- Wand zwischen Lautsprecher und Punkt (Strahlprüfung wie `wallLossAlongDb`): Beitrag entfällt.
+
+Grenzen, die im Handbuch stehen: kein Nachhall (im echten Raum ist es abseits der Achse
+lauter und gleichmäßiger), Mischung aus zwei Schnitten statt Ballon, Übertragerverlust.
+
+## Datenmodell
+
+```ts
+/** Octave bands the acoustic data is kept in, Hz. */
+export const SPEAKER_BANDS_HZ = [63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+
+export interface SpeakerAcousticSpec {
+  /** dB SPL at 2.83 V, 1 m, per band of SPEAKER_BANDS_HZ. */
+  sensitivityDb: number[];
+  /** Attenuation in dB against the axis, per band: 72 values, 0°…355° in 5° steps. */
+  polarH: number[][];
+  polarV: number[][];
+  /** dB SPL at 1 m per band at rated input. Undefined = not stated. */
+  maxSplDb?: number[];
+  /** "gll" = exported from the manufacturer's GLL; "datasheet" = built from a sensitivity
+   *  figure and a nominal coverage angle. */
+  source: "gll" | "datasheet";
+  /** Where the figures come from, shown in the device dialog. */
+  origin?: { file?: string; viewer?: string; date?: string; note?: string };
+}
+```
+
+- `DeviceTemplate.speakerAcoustics?` und, vererbt, am Geräteknoten (wie `speakerLoad`).
+- `FloorplanSymbol.speaker?: { mountHeightM?: number; tiltDeg?: number; aim?: "down" | "horizontal" }`.
+- `FloorplanPage.splMap?: { visible, quantity: "A" | 500 | 1000 | 2000 | 4000, earHeightM,
+  opacity, gridMm }` und `FloorplanPage.listeningAreas?: { id, points: Vec2[] }[]`.
+- Alles optional: bestehende Dateien brauchen keine Migration.
+- Die Vorlagenprüfung des Connectors (`templateValidation`) lässt `speakerAcoustics` durch.
+
+## Tech Stack
+
+React + TypeScript + Vite (bestehend), Rechnung als reine Funktionen ohne neue Abhängigkeit.
+Stapel-Export: Windows PowerShell 5.1 und der EASE GLL Viewer 1.1.61.260 (.NET 3.5), nur auf
+dem Windows-Rechner, nicht Teil der App.
+
+## Commands
+
+```
+Tests:        npx vitest run src/__tests__/speakerSpl.test.ts src/__tests__/gllViewerImport.test.ts
+Alle Tests:   npm test
+Typprüfung:   npx tsc -b            (statt eslint, das läuft > 7 min)
+Dev:          npm run dev
+Build:        npm run build -- --outDir <Scratchpad>   (OneDrive zerlegt lokale dist)
+E2E:          im Worktree, Playwright aus dem Scratchpad (siehe e2e/floorplan-wifi.spec.ts)
+Stapel-Export (Windows): powershell -File tools\gll-export\export.ps1 -List speakers.csv -Out out
+```
+
+## Project Structure
+
+```
+src/speakerSpl.ts                      → Rechenmodell (Pegel, Richtwirkung, Summe, Raster, Kennzahlen)
+src/gllViewerImport.ts                 → Tabellen des GLL Viewers lesen und prüfen
+src/devices/acoustics/<hersteller>.json → erzeugte Akustikdaten (Audac, Bose Professional, Voice-Acoustic)
+src/speakerAcousticsData.ts            → Lader und Zuordnung Modell → Akustikdaten
+src/components/FloorplanSplLayer.tsx   → Pegelkarte (nach dem Muster FloorplanHeatmapLayer.tsx)
+src/components/…                       → Reiter „Planung“, Gerätedialog, Legende (bestehende Dateien)
+src/__tests__/speakerSpl.test.ts, gllViewerImport.test.ts
+src/__tests__/fixtures/gll-viewer/     → Tabellen der VIRO5 als Prüfdaten
+e2e/floorplan-spl.spec.ts
+tools/gll-export/                      → PowerShell-Skripte und Anleitung
+```
+
+## Code Style
+
+Wie `src/wifiCoverage.ts`: reine Funktionen, Einheiten im Namen, Kommentar sagt das Warum.
+
+```ts
+/** Level in dB SPL of one loudspeaker at a point of the listening plane, for one band.
+ *  Direct sound only: no room, no reflections. */
+export function splAtDb(
+  speaker: SpeakerPlacement,
+  pointMm: Vec2,
+  band: number,
+  opts: { mmPerMetre: number; earHeightM: number; walls: readonly WallSegment[] },
+): number {
+  // …
+}
+```
+
+## Testing Strategy
+
+- **Vitest, Test zuerst** für `speakerSpl.ts` und `gllViewerImport.ts`.
+- **Playwright** für Karte, Kennzahlen und PDF-Ausblendung.
+- **Vergleich mit EASE Focus** einmalig von Hand (siehe Success Criteria 9).
+
+## Boundaries
+
+- **Always:** Test vor Code; `tsc -b` und `npm test` vor jedem Commit; nur eigene Hunks
+  stagen; Eintrag in den Neuigkeiten; Zahlen nur aus Viewer-Export oder Datenblatt, nichts
+  schätzen.
+- **Ask first:** Push auf `master` (geht ungeprüft live); neue Abhängigkeiten; Änderungen am
+  Odoo-Modul; Herstellerdaten für weitere Marken als Audac, Bose Professional und
+  Voice-Acoustic; Viewer auf einem anderen Rechner einrichten.
+- **Never:** GLL-Dateien oder den GLL Viewer ins Repo oder in den Build; GLL-Binärdaten
+  lesen oder AFMG-Programme dekompilieren; AFMG-DLLs direkt aufrufen; Pegel ohne Datenquelle
+  anzeigen.
+
+## Success Criteria
+
+1. Auf der Achse in 1 m Abstand bei 2,83 V ergibt die Rechnung die Empfindlichkeit des
+   Bands (±0,05 dB); doppelter Abstand −6,0 dB.
+2. Zwei gleiche Lautsprecher im gleichen Abstand: +3,0 dB gegenüber einem.
+3. VIRO5, 1 kHz, 80° neben der Achse: −6,0 dB gegenüber der Achse (Wert aus dem Export).
+4. Abgriff 15 W statt 60 W: −6,0 dB.
+5. Der Import liest die neun Polartabellen, Empfindlichkeit und Maximalpegel der VIRO5
+   vollständig (Dezimalkomma, CRLF, 72 Zeilen je Band) und lehnt eine Datei mit falscher
+   Frequenz oder falschem Modell mit einer verständlichen Meldung ab.
+6. Datenblatt-Modell: Empfindlichkeit 90 dB, 90° Kegel → auf der Achse 90 dB in 1 m, bei
+   45° neben der Achse −6 dB.
+7. Ein Punkt hinter einer Wand bekommt vom Lautsprecher davor keinen Beitrag.
+8. A1-Blatt, Raster 2,5 mm, 20 Lautsprecher: Karte in unter 1 s neu gerechnet; Ziehen eines
+   Lautsprechers bleibt flüssig (gröberes Raster während des Ziehens).
+9. Vergleichsraum (10 × 8 m, Decke 3 m, vier VIRO5 im Raster, 1 kHz, Hörebene 1,2 m): an
+   fünf Punkten höchstens 1,5 dB Abweichung zu EASE Focus.
+10. Auge und `hidePlanning` nehmen Karte und Farbschlüssel aus Bildschirm, Blatt und PDF.
+11. Der Stapel-Export liefert für fünf Audac-GLLs hintereinander vollständige, an der
+    Kopfzeile geprüfte Tabellen und hinterlässt keine offenen Dialoge. Für Audac, Bose
+    Professional und Voice-Acoustic nennt ein Bericht je Bibliotheksmodell: Daten vorhanden,
+    keine GLL gefunden oder Export gescheitert.
+12. Bestehende Projektdateien öffnen unverändert; ohne Akustikdaten sieht ein Plan aus wie heute.
+
+## Reihenfolge (Vorschlag für den Plan)
+
+1. Rechenmodell + Tests (Kriterien 1–4, 6, 7).
+2. Import + Prüfdaten VIRO5 (Kriterium 5).
+3. Datenmodell, Aufstellung am Symbol, Pegelkarte, Farbschlüssel (Kriterien 8, 10, 12).
+   **Checkpoint: Karte mit VIRO5 im Browser ansehen.**
+4. Hörflächen, Kennzahlen, Hinweise.
+5. Stapel-Export, Audac-Daten erzeugen (Kriterium 11). **Checkpoint: Vergleich mit EASE Focus (9).**
+6. Handbuch, Neuigkeiten.
+
+## Entscheidungen (Jean-Luc, 01.12.2026)
+
+1. **Nutzung nur intern bei FACE.** Die exportierten Tabellen gehen ins Repo, eine Anfrage
+   bei AFMG oder den Herstellern entfällt. Sollte Schematic je an Dritte gehen, ist das neu
+   zu klären.
+2. **Breitband:** Rosa Rauschen mit A-Bewertung ist die Vorgabe; Oktavbänder wählbar.
+3. **Wände** schatten ganz ab.
+4. **Hörflächen** werden von Hand gezeichnet.
+5. **Export-Rechner** bleibt FACE-CPC-240225.
+6. **Hersteller:** Audac, Bose Professional und Voice-Acoustic.
+7. Claude über den Connector: nicht Teil dieses Moduls.
+
+## Open Questions
+
+Keine.

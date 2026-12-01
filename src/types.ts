@@ -1068,6 +1068,34 @@ export interface SpeakerLoadSpec {
   profile?: SpeakerLoadProfile;
 }
 
+/** Octave bands a loudspeaker's acoustic data is kept in, in Hz. */
+export const SPEAKER_BANDS_HZ = [63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
+export type SpeakerBandHz = (typeof SPEAKER_BANDS_HZ)[number];
+
+/**
+ * How loud a loudspeaker is and where it sends the sound — what the level map on a
+ * loudspeaker plan is computed from (src/speakerSpl.ts, SPEC-lautsprecher-pegel.md).
+ *
+ * The figures come out of the manufacturer's GLL file through the EASE GLL Viewer's own
+ * table export, or, where there is no GLL, from the datasheet's sensitivity and nominal
+ * coverage angle. Every array runs over SPEAKER_BANDS_HZ.
+ */
+export interface SpeakerAcousticSpec {
+  /** dB SPL at 2.83 V, 1 m, on axis. NaN / null = the data does not carry that band. */
+  sensitivityDb: number[];
+  /** Horizontal cut per band: 72 values, 0°…355° in 5° steps, dB against the axis. */
+  polarH: number[][];
+  /** Vertical cut per band, same layout; 0°…180° is the upper half. */
+  polarV: number[][];
+  /** dB SPL at 1 m per band at rated input. Undefined = not stated. */
+  maxSplDb?: number[];
+  /** "gll" = exported from the manufacturer's GLL; "datasheet" = built from a sensitivity
+   *  figure and a nominal coverage angle, and labelled as such wherever it is shown. */
+  source: "gll" | "datasheet";
+  /** Where the figures come from, shown in the device dialog. */
+  origin?: { file?: string; viewer?: string; date?: string; note?: string };
+}
+
 /** How an amplifier channel drives its line. */
 export type SpeakerLineMode = "lo-z" | "70v" | "100v";
 export const SPEAKER_LINE_MODES: SpeakerLineMode[] = ["lo-z", "70v", "100v"];

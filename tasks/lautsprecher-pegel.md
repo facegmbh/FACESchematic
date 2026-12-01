@@ -1,0 +1,171 @@
+# Plan: lautsprecher-pegel
+
+Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · Plan freigegeben am 01.12.2026
+
+## Architecture Decisions
+
+- **Rechnung getrennt vom Plan:** `src/speakerSpl.ts` kennt weder Store noch React, nach dem
+  Muster von `src/wifiCoverage.ts`. Bildschirm, PDF und Kennzahlen lesen dasselbe Raster.
+- **Akustikdaten je Hersteller als JSON**, im Repo (`src/devices/acoustics/audac.json`,
+  `bose.json`, `voice-acoustic.json`), nachgeladen per `import()` erst, wenn ein Plan eine
+  Pegelkarte zeigt. Zuordnung über Hersteller + Modell (`speakerAcousticsFor`, wie
+  `micCoverageSpecFor`), damit `audac-speakers.ts` und `face-library.json` unberührt bleiben.
+  Eigene Daten an der Vorlage (`speakerAcoustics`, importiert oder aus dem Datenblatt) gehen vor.
+- **Zwei Schnitte, elliptisch gemischt:** der Viewer gibt nur Horizontal- und
+  Vertikalschnitt her. Die Mischung steht an einer Stelle (`directivityDb`), damit ein
+  späterer voller Ballon nur diese Funktion ersetzt.
+- **Kein neues Schema-Feld mit Pflicht:** alles optional, keine Migration.
+- **Der Stapel-Export ist ein Werkzeug, kein Teil der App:** `tools/gll-export/` läuft auf
+  FACE-CPC-240225, bedient den GLL Viewer per Fenster-Nachrichten in der angemeldeten
+  Sitzung und schreibt Tabellen. Ein Node-Skript macht daraus die JSON-Dateien. Die App
+  kennt weder GLL noch Viewer.
+- **Jede Tabelle wird an ihrer Kopfzeile geprüft** (Modell, Frequenz, Bandbreite), im
+  Export wie im Import. Beim Handversuch am 01.12. landete einmal die 1-kHz-Tabelle unter
+  dem Namen der 63-Hz-Datei.
+- **Karte nur auf der Hörebene, eine Größe zur Zeit** (Breitband A oder ein Oktavband), wie
+  die WLAN-Karte ein Band zeigt.
+
+## Task List
+
+### Phase 1: Rechnen (ohne Oberfläche)
+
+- [x] Task 1: `src/speakerSpl.ts` — Pegel eines Lautsprechers und Summe (Tests zuerst)
+  - Richtwirkung aus zwei Schnitten (`directivityDb`), `splAtDb` je Band aus Empfindlichkeit,
+    Spannung (Abgriff, Impedanz), Abstand im Raum, Neigung und Abstrahlrichtung;
+    energetische Summe; Breitband mit A-Bewertung; Datenblatt-Modell (Kegel, −6 dB am Rand).
+  - Akzeptanz: Kriterien 1, 2, 3, 4, 6 der Spec als Tests grün.
+  - Prüfen: `npx vitest run src/__tests__/speakerSpl.test.ts`, `npx tsc -b`.
+  - Dateien: `src/speakerSpl.ts`, `src/__tests__/speakerSpl.test.ts`, `src/types.ts` (nur `SpeakerAcousticSpec`, `SPEAKER_BANDS_HZ`).
+- [ ] Task 2: Raster, Wandschatten, Kennzahlen
+  - `computeSplGrid` (Raster wie `computeHeatmap`), Wand zwischen Lautsprecher und Punkt
+    nimmt den Beitrag weg (`segmentsCross` wiederverwenden), `areaStats` für ein Vieleck:
+    Min, Max, Mittel, Spanne, Anteil innerhalb ±3 dB.
+  - Akzeptanz: Kriterium 7; Kriterium 8 als Zeittest (A1, 2,5 mm, 20 Lautsprecher < 1 s).
+  - Prüfen: vitest, `tsc -b`.
+  - Dateien: `src/speakerSpl.ts`, Test.
+- [ ] Task 3: `src/gllViewerImport.ts` — Tabellen des GLL Viewers lesen (Tests zuerst)
+  - Polar-, Empfindlichkeits- und Maximalpegel-Tabellen; Dezimalkomma, CRLF, Kopfzeile;
+    Zusammenbau zu `SpeakerAcousticSpec`; Meldungen für fehlendes Band, falsches Modell,
+    falsche Bandbreite.
+  - Prüfdaten: die elf Tabellen der VIRO5 vom 01.12. unter `src/__tests__/fixtures/gll-viewer/viro5/`.
+  - Akzeptanz: Kriterium 5.
+  - Prüfen: `npx vitest run src/__tests__/gllViewerImport.test.ts`.
+  - Dateien: `src/gllViewerImport.ts`, Test, Fixtures.
+
+### Phase 2: Auf dem Plan
+
+- [ ] Task 4: Datenmodell, Zuordnung, erste Daten
+  - `speakerAcoustics` an Vorlage und Geräteknoten (vererbt wie `speakerLoad`),
+    `FloorplanSymbol.speaker`, `FloorplanPage.splMap`, `listeningAreas`; Store-Aktionen;
+    `src/speakerAcousticsData.ts` (Lader, `speakerAcousticsFor`); `audac.json` zunächst nur
+    mit der VIRO5; `collectSpeakers` (Symbol → Aufstellung, Abgriff aus der Linie, Vorgabe
+    der Abstrahlrichtung aus der Bauform); Vorlagenprüfung des Connectors lässt das Feld durch.
+  - Akzeptanz: Kriterium 12 (alte Datei öffnet unverändert, Test mit bestehender Fixture);
+    `collectSpeakers` liefert für eine VIRO5 an einer 100-V-Linie mit 15 W die richtige Spannung.
+  - Prüfen: vitest, `tsc -b`, `npm test` gesamt.
+  - Dateien: `src/types.ts`, `src/store.ts`, `src/speakerAcousticsData.ts`, `src/devices/acoustics/audac.json`, Vorlagenprüfung, Tests.
+- [ ] Task 5: `FloorplanSplLayer.tsx` — Pegelkarte
+  - Canvas nach dem Muster `FloorplanHeatmapLayer.tsx`, 3-dB-Stufen, eigene Ebene mit Auge
+    in der rechten Leiste, `hidePlanning` blendet aus, gröberes Raster während des Ziehens.
+  - Akzeptanz: VIRO5 auf einem Lautsprecherplan zeigt die Karte; Auge und Ausführungsplan
+    nehmen sie weg.
+  - Prüfen: Komponententest, Sichtprüfung im Dev-Server (Port 5180 nach HMR neu starten).
+  - Dateien: `FloorplanSplLayer.tsx`, Einbindung in die Grundriss-Ansicht, Ebenenleiste, Test.
+- [ ] Task 6: Reiter „Planung“ — Aufstellung und Karteneinstellungen
+  - Je Lautsprecher: Montagehöhe, Neigung, Abstrahlrichtung; je Plan: Karte an/aus, Größe
+    (Breitband A, 500 Hz, 1, 2, 4 kHz), Hörebene, Deckkraft, Raster. Deutsche Texte über `t()`.
+  - Akzeptanz: Höhe von 3 m auf 6 m ändert den Pegel unter dem Lautsprecher um −8,5 dB
+    (Hörebene 1,2 m: 1,8 m → 4,8 m), sichtbar in der Karte.
+  - Prüfen: Komponententest, `npm run i18n:check`, Sichtprüfung.
+  - Dateien: Inspektor-Dateien des Grundrisses, `i18n/de/*`, Test.
+- [ ] Task 7: Farbschlüssel in Legende und PDF
+  - Pegel-Farbschlüssel wie der RSSI-Schlüssel (`showRssiScale`), Karte als Bild im PDF.
+  - Akzeptanz: Kriterium 10.
+  - Prüfen: PDF-Test nach dem Muster der WLAN-Karte, Sichtprüfung eines Exports.
+  - Dateien: Legenden-Komponente, PDF-Export, Test.
+
+### Checkpoint A (Zwischenstand zeigen, kein Push)
+- [ ] `npm test`, `npx tsc -b`, Build in den Scratchpad grün
+- [ ] Jean-Luc sieht die Karte mit vier VIRO5 im Browser und im PDF
+
+### Phase 3: Auswerten und Daten pflegen
+
+- [ ] Task 8: Hörflächen, Kennzahlen, Hinweise
+  - Hörfläche zeichnen (Rechteck, Vieleck), verschieben, löschen; Kennzahlen je Fläche im
+    Reiter „Planung“; Hinweise: über Maximalpegel, Lautsprecher ohne Akustikdaten,
+    Datenblatt- statt GLL-Daten.
+  - Akzeptanz: Kennzahlen stimmen mit `areaStats` überein; ein Lautsprecher ohne Daten
+    wird genannt und fehlt in der Karte.
+  - Prüfen: vitest, Sichtprüfung.
+  - Dateien: Zeichenwerkzeug, Inspektor, `i18n/de/*`, Tests.
+- [ ] Task 9: Gerätedialog — Akustikdaten
+  - „Akustikdaten importieren…“ (mehrere Textdateien, Ergebnis mit Liste des Fehlenden),
+    Eingabe nach Datenblatt (Empfindlichkeit, Winkel), Anzeige der Herkunft, Entfernen.
+    Speichert an der Vorlage, also auch zentral in Odoo.
+  - Akzeptanz: Import der VIRO5-Tabellen im Dialog ergibt dieselben Zahlen wie `audac.json`.
+  - Prüfen: Komponententest, Sichtprüfung.
+  - Dateien: Gerätedialog, `i18n/de/*`, Test.
+
+### Phase 4: Herstellerdaten
+
+- [ ] Task 10: `tools/gll-export/` — Stapel-Export auf FACE-CPC-240225
+  - Ausgangspunkt: die Handskripte vom 01.12. in `C:\Users\jean-luc.doijen\gll`
+    (Menü über MSAA, Dialoge über Fenster-Nachrichten, Start über geplante Aufgabe).
+  - Ein Lauf je GLL: öffnen, Ballon 5° / 10 m / ohne Luftdämpfung / AES2 Breitband, neun
+    Polartabellen, Empfindlichkeit, Maximalpegel; jede Datei an der Kopfzeile prüfen, bei
+    Abweichung wiederholen; offene Dialoge abräumen; Viewer am Ende schließen; Protokoll je GLL.
+  - Akzeptanz: Kriterium 11, erster Teil (fünf Audac-GLLs hintereinander, keine offenen Dialoge).
+  - Prüfen: Lauf auf dem Rechner, Protokoll, Stichprobe von Hand im Viewer.
+  - Dateien: `tools/gll-export/*.ps1`, `tools/gll-export/README.md`.
+- [ ] Task 11: Audac — GLLs holen, exportieren, `audac.json` erzeugen
+  - GLL-Dateien von audac.eu je Modell der Bibliothek; `tools/gll-export/build-acoustics.mjs`
+    liest die Tabellen mit `gllViewerImport` und schreibt die JSON-Datei; Bericht je Modell.
+  - Akzeptanz: Bericht nennt für jedes Audac-Modell in `audac-speakers.ts` den Stand; ein
+    Test prüft, dass jeder Eintrag der JSON-Datei zu einem Modell der Bibliothek passt.
+  - Prüfen: vitest, Bericht durchsehen.
+  - Dateien: `build-acoustics.mjs`, `src/devices/acoustics/audac.json`, Test.
+- [ ] Task 12: Bose Professional und Voice-Acoustic
+  - GLLs von den Herstellerseiten, Zuordnung zu den 46 und 35 Einträgen in
+    `face-library.json`; bei GLLs mit mehreren Konfigurationen (Arrays) die einzelne Box in
+    der Grundkonfiguration; Subwoofer und reine Array-Elemente ohne sinnvolle Einzeldaten
+    kommen in den Bericht statt in die Daten.
+  - Akzeptanz: Kriterium 11, zweiter Teil (Bericht für alle drei Hersteller).
+  - Prüfen: Bericht, Stichprobe je Hersteller gegen den Viewer.
+  - Dateien: `src/devices/acoustics/bose.json`, `voice-acoustic.json`, Zuordnung, Test.
+
+### Checkpoint B (Vergleich mit EASE Focus, kein Push)
+- [ ] Vergleichsraum der Spec (Kriterium 9): fünf Punkte, höchstens 1,5 dB Abweichung.
+  Dafür muss EASE Focus 3 auf dem Windows-Rechner laufen.
+- [ ] Jean-Luc sieht den Bericht der drei Hersteller durch
+
+### Phase 5: Abschluss
+
+- [ ] Task 13: Ende-zu-Ende, Handbuch, Neuigkeiten
+  - `e2e/floorplan-spl.spec.ts` (im Worktree, Playwright aus dem Scratchpad): Lautsprecher
+    setzen → Karte → Hörfläche → Kennzahlen → Ausführungsplan ohne Karte.
+  - Handbuch de/en mit den Grenzen (nur Direktschall, zwei Schnitte, Übertragerverlust),
+    Eintrag in `src/releaseNotes.ts`.
+  - Dateien: `e2e/floorplan-spl.spec.ts`, `docs/src/pages-de/Floorplans.tsx`, `docs/src/pages/Floorplans.tsx`, `src/releaseNotes.ts`.
+
+### Checkpoint C (Freigabe durch Jean-Luc, dann Push auf master)
+- [ ] `npm test`, `npx tsc -b`, `npm run build`, `npm run i18n:check` grün
+- [ ] Abnahme an einem echten Projekt mit Deckenlautsprechern
+
+## Risks and Mitigations
+
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Viewer-Fernbedienung läuft aus dem Takt, falsche Tabelle unter richtigem Namen | Hoch | Prüfung jeder Datei an der Kopfzeile, Wiederholung, Abräumen offener Dialoge (Task 10) |
+| Export braucht die angemeldete Sitzung an FACE-CPC-240225 | Mittel | Lauf ohne Tastatur und Fokus; Protokoll je GLL, Wiederaufnahme dort, wo es abbrach |
+| GLLs mit Arrays oder mehreren Eingängen passen nicht zu „ein Lautsprecher“ | Mittel | Einzelbox in Grundkonfiguration, sonst Bericht statt Daten (Task 12) |
+| Modellnamen in GLL und Bibliothek weichen ab | Mittel | Zuordnungstabelle je Hersteller, Test auf verwaiste Einträge |
+| Mischung aus zwei Schnitten weicht bei Hörnern und Säulen vom Ballon ab | Mittel | Vergleich mit EASE Focus (Checkpoint B) auch mit einer Box, nicht nur der VIRO5; Grenze im Handbuch |
+| Empfindlichkeit der GLL gilt für den Niederohm-Eingang, 100-V-Betrieb hat Übertragerverlust | Niedrig | Im Handbuch genannt; wenn der Vergleich es zeigt, fester Abzug je Modell |
+| Karte ohne Nachhall wird als Raumpegel gelesen | Mittel | Farbschlüssel und Handbuch sagen „Direktschall“ |
+| JSON der drei Hersteller bläht das Bundle auf | Niedrig | Nachladen per `import()` je Hersteller, erst mit sichtbarer Karte |
+| Parallele Sitzungen im selben Checkout | Mittel | Eigener Plan in dieser Datei statt in `tasks/plan.md`; nur eigene Dateien stagen |
+| Rechenzeit bei vielen Lautsprechern und feinem Raster | Mittel | Zeittest in Task 2; grobes Raster beim Ziehen |
+
+## Open Questions
+
+Keine.
