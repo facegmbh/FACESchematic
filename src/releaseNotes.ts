@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01m",
+    items: [
+      { area: "Grundriss", text: "Neu: Pegelkarte für Lautsprecher. Im Reiter „Planung“ unter „Pegelkarte Lautsprecher“ einschalten — sie zeigt den Direktschall auf der Hörebene, gerechnet aus Richtwirkung, Abgriff und Montagehöhe, breitbandig oder je Oktavband. Wände schatten ab, die Karte steht mit Farbschlüssel auch im PDF. Sie zeigt nur Direktschall, keinen Nachhall." },
+      { area: "Grundriss", text: "Hörflächen: Im selben Abschnitt eine Fläche anlegen und auf dem Blatt an Umriss und Ecken zurechtziehen. Du siehst je Fläche Mittel, leiseste und lauteste Stelle und den Anteil innerhalb ±3 dB." },
+      { area: "Gerätebibliothek", text: "Lautsprecher haben im Gerätedialog einen Abschnitt „Akustikdaten“: Tabellen aus dem EASE GLL Viewer importieren oder Empfindlichkeit und Abstrahlwinkel aus dem Datenblatt eintragen. Gemessene Daten bringt bisher nur die Audac VIRO5 mit; weitere Modelle folgen." },
+    ],
+  },
+  {
     id: "2026-12-01l",
     items: [
       { area: "Schaltplan", text: "Überlappen sich Räume, legst du per Rechtsklick fest, welcher vorne liegt: In den Vordergrund, eine Ebene nach vorne oder hinten, in den Hintergrund. Geräte und Leitungen bleiben immer über den Räumen." },
