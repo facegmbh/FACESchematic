@@ -440,7 +440,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
     mit Grund.
   - Prüfen: vitest (Komponente) + Sichtprüfung im Dev-Server.
   - Dateien: `VersionsDialog.tsx`, `MenuBar.tsx`, `i18n/de/*`, Test.
-- [ ] Task 80: Ende-zu-Ende, Handbuch, Pläne.
+- [x] Task 80 (01.12.; Handbuch nur deutsch, die englische Seite beschreibt noch die Upstream-Cloud): Ende-zu-Ende, Handbuch, Pläne.
   - Playwright gegen Dev-Server + Backend mit Mock-Odoo: speichern → ändern → „Anordnen“ → Dialog zeigt
     beide Punkte → Wiederherstellen → Inhalt wie vorher → ⌘Z.
   - Handbuch „Versionen“ (de/en), `CAPABILITY-MAP.md` (gebaut), `SPEC-odoo-drawings.md` (Verweis).

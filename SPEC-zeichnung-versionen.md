@@ -1,6 +1,6 @@
 # Spec: zeichnung-versionen
 
-Stand: 2026-11-30 · Entwurf · Modul aus `CAPABILITY-MAP.md` (hängt ab von `odoo-drawings`) ·
+Stand: 2026-11-30 · freigegeben 30.11., gebaut 01.12. (Tasks 73–80, lokal; Abnahme an Checkpoint O offen) · Modul aus `CAPABILITY-MAP.md` (hängt ab von `odoo-drawings`) ·
 Grundlage: Wunsch von Jean-Luc am 30.11. („Versionshistorie, wenn man mal was verkackt —
 Autosave-Punkte“), Annahmen am selben Tag freigegeben.
 

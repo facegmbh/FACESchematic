@@ -37,7 +37,7 @@ User Stories:
 In Odoo erscheint eine Zeichnung als Anhang des Projekts (`<Name>.faceschematic.json`) — dort
 lässt sie sich auch herunterladen oder löschen.
 
-**Nicht Teil dieses Moduls:** Versionen (Speichern überschreibt), Löschen und Umbenennen in
+**Nicht Teil dieses Moduls:** Versionen (seit 01.12. eigenes Modul, `SPEC-zeichnung-versionen.md`), Löschen und Umbenennen in
 der App, Zuordnung zu einer Anlage (`face.installation`), Claude-Werkzeuge (claude-connector).
 
 ## Schnittstelle (Backend, alle unter `/face/api`, Sitzung nötig, sonst 401)
@@ -96,7 +96,7 @@ Wie `SPEC-backend-deploy.md`. Neu: `mcp-server/src/cloud/drawings.ts` (+ Tests),
 ## Boundaries
 
 - Always: nur eigene `.faceschematic.json`-Anhänge an Projekten anfassen; Odoo-Rechte gelten.
-- Ask first: Speichern an anderen Modellen (Anlage, Aufgabe), Löschen aus der App, Versionen.
+- Ask first: Speichern an anderen Modellen (Anlage, Aufgabe), Löschen aus der App. (Versionen: `SPEC-zeichnung-versionen.md`.)
 - Never: fremde Sperren brechen; Zeichnungen im Backend zwischenspeichern.
 
 ## Success Criteria
