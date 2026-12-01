@@ -113,6 +113,18 @@ describe("collectSpeakers", () => {
     expect(result.speakers[0].voltageV).toBeCloseTo(2.828, 3);
   });
 
+  it("names loudspeakers driven above their rating and those on datasheet figures", () => {
+    const small: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 6, tapsW: [6, 3] } };
+    const custom: SpeakerDeviceInfo = { isSpeaker: true, acoustics, load: { rmsPowerW: 6 } }; // no taps: the line's figure is taken as it is
+    const result = collectSpeakers(
+      page([sym({ id: "ok", deviceNodeId: "small", lineNo: "1" }), sym({ id: "hot", deviceNodeId: "custom", lineNo: "1" })], [{ lineNo: "1", mode: "100v", tapW: 20 }]),
+      (id) => (id === "small" ? small : custom),
+    );
+    // The model with taps falls back to its 6 W tap; the one without is run at the 20 W asked for.
+    expect(result.overRated).toEqual(["hot"]);
+    expect(result.fromDatasheet).toEqual(["ok", "hot"]);
+  });
+
   it("leaves out what is not a loudspeaker, has no device, or sits on a hidden layer", () => {
     const result = collectSpeakers(
       page([

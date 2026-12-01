@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useT } from "../i18n";
+import { drawingAreaMm } from "../floorplan";
+import { getLocale, useT } from "../i18n";
+import { defaultListeningArea, listeningAreaStats } from "../listeningAreas";
 import { useSchematicStore, speakerDeviceLookup } from "../store";
 import {
   collectSpeakers,
@@ -36,8 +38,12 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const customTemplates = useSchematicStore((s) => s.customTemplates);
   const updateFloorplanSplMap = useSchematicStore((s) => s.updateFloorplanSplMap);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
+  const addFloorplanListeningArea = useSchematicStore((s) => s.addFloorplanListeningArea);
+  const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
+  const removeFloorplanListeningArea = useSchematicStore((s) => s.removeFloorplanListeningArea);
   const runAsSingleUndoStep = useSchematicStore((s) => s.runAsSingleUndoStep);
 
+  const decimalMark = getLocale() === "de" ? "," : ".";
   const cfg = { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}) };
   const patchMap = (p: Partial<FloorplanSplMap>) => updateFloorplanSplMap(page.id, p);
 
@@ -85,6 +91,29 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
 
   // The same scale the sheet and the legend show.
   const key = useMemo(() => planSplKey(page, lookup), [page, lookup]);
+
+  // The figures of each listening area, from the same loudspeakers the map is drawn from.
+  const areas = page.listeningAreas ?? [];
+  const areaFigures = useMemo(
+    () =>
+      new Map(
+        (key ? areas : []).map((area) => [
+          area.id,
+          listeningAreaStats(key!.speakers, area.pointsMm, key!.cfg.quantity, {
+            scaleDenominator: page.scaleDenominator,
+            earHeightM: key!.cfg.earHeightM,
+            walls: page.walls ?? [],
+          }),
+        ]),
+      ),
+    [key, areas, page.scaleDenominator, page.walls],
+  );
+  const addArea = () => {
+    const pointsMm = defaultListeningArea(speakerSymbols.map((s) => s.positionMm), drawingAreaMm(page), page.scaleDenominator);
+    addFloorplanListeningArea(page.id, { pointsMm });
+  };
+  const db = (v: number) => v.toFixed(1).replace(".", decimalMark);
+  const unit = cfg.quantity === "A" ? "dB(A)" : "dB";
 
   const quantityLabel = (q: FloorplanSplMap["quantity"]) =>
     q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
@@ -159,6 +188,63 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 <span>{row.label}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {(collected.overRated.length > 0 || collected.fromDatasheet.length > 0) && (
+          <p className="text-amber-600 leading-snug" style={{ fontSize: 10 }} data-testid="spl-hints">
+            {collected.overRated.length > 0 && <>{t("{n} loudspeaker(s) driven above their rating — the map shows a level they cannot hold.", { n: collected.overRated.length })} </>}
+            {collected.fromDatasheet.length > 0 && <>{t("{n} loudspeaker(s) on datasheet figures instead of measured directivity.", { n: collected.fromDatasheet.length })}</>}
+          </p>
+        )}
+
+        {cfg.visible && (
+          <div className="flex flex-col gap-1.5 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-areas">
+            <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+              <strong>{t("Listening areas")}</strong>
+              <HelpTip>{t("Where people sit or stand. Each area reports the quietest and loudest spot, the mean, and how much of it lies within ±3 dB of the mean. On the sheet: drag the outline to move it, a corner to reshape it; double-click the outline for a new corner, a corner to remove it.")}</HelpTip>
+              <button type="button" data-testid="spl-area-add" className="ml-auto text-emerald-600 font-semibold cursor-pointer" style={{ fontSize: 10 }} onClick={addArea}>
+                + {t("Add")}
+              </button>
+            </p>
+            {areas.length === 0 && (
+              <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
+                {t("No listening area yet — the map is drawn, but there are no figures.")}
+              </p>
+            )}
+            {areas.map((area, i) => {
+              const f = areaFigures.get(area.id);
+              return (
+                <div key={area.id} className="flex flex-col gap-0.5" data-testid={`spl-area-${area.id}`}>
+                  <div className="flex items-center gap-1">
+                    <input
+                      className={`flex-1 min-w-0 ${FIELD}`}
+                      defaultValue={area.name ?? ""}
+                      key={`${area.id}:${area.name ?? ""}`}
+                      placeholder={t("Area {n}", { n: i + 1 })}
+                      aria-label={t("Name of the listening area")}
+                      onBlur={(e) => { if (e.target.value !== (area.name ?? "")) updateFloorplanListeningArea(page.id, area.id, { name: e.target.value }); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                    />
+                    <button type="button" className="shrink-0 px-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer" title={t("Remove this listening area")}
+                      data-testid={`spl-area-remove-${area.id}`} onClick={() => removeFloorplanListeningArea(page.id, area.id)}>×</button>
+                  </div>
+                  {f && f.silentFraction < 1 ? (
+                    <p className="text-[var(--color-text-muted)] leading-snug tabular-nums" style={{ fontSize: 10 }} data-testid={`spl-area-figures-${area.id}`}>
+                      {t("mean")} <strong>{db(f.meanDb)}</strong> {unit} · {db(f.minDb)} … {db(f.maxDb)} · {t("spread")} {db(f.spreadDb)} dB
+                      <br />
+                      <strong className={f.within3DbFraction >= 0.9 ? "text-emerald-600" : f.within3DbFraction >= 0.7 ? "" : "text-amber-600"}>
+                        {Math.round(f.within3DbFraction * 100)}%
+                      </strong>{" "}
+                      {t("within ±3 dB")}
+                      {f.silentFraction > 0 && <> · <span className="text-amber-600">{Math.round(f.silentFraction * 100)}% {t("not reached")}</span></>}
+                    </p>
+                  ) : (
+                    <p className="text-amber-600 leading-snug" style={{ fontSize: 10 }}>{t("No loudspeaker reaches this area.")}</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 

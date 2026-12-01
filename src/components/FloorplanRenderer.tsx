@@ -96,6 +96,7 @@ import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStruc
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanSplLayer from "./FloorplanSplLayer";
+import FloorplanListeningAreaLayer from "./FloorplanListeningAreaLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
@@ -1457,6 +1458,16 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               const rest = wallCandidates.candidates.filter((_, i) => i !== index);
               onWallCandidatesChange(rest.length ? { ...wallCandidates, candidates: rest } : null);
             }}
+          />
+
+          {/* Listening areas: where the level map's figures are taken. Only while the map
+              is on — without it an outline on the sheet explains nothing. */}
+          <FloorplanListeningAreaLayer
+            page={page}
+            mmToPx={mmToPx}
+            sheetPx={{ w: pageWPx, h: pageHPx }}
+            zoom={zoom}
+            interactive={tool === "select"}
           />
 
           <FloorplanProjectionLayer

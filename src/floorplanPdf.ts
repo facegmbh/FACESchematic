@@ -922,6 +922,29 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       }
     }
 
+    // Listening areas: the outline the figures were taken in, dashed, with its name. They
+    // go with the map — no map, no outlines.
+    if (splKey) {
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.25);
+      doc.setLineDashPattern([1.6, 1.1], 0);
+      for (const area of page.listeningAreas ?? []) {
+        const pts = area.pointsMm;
+        if (pts.length < 3) continue;
+        const deltas: [number, number][] = [];
+        for (let k = 1; k < pts.length; k++) deltas.push([pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y]);
+        doc.lines(deltas, pts[0].x, pts[0].y, [1, 1], "S", true);
+        if (area.name) {
+          const top = pts.reduce((a2, b2) => (b2.y < a2.y || (b2.y === a2.y && b2.x < a2.x) ? b2 : a2));
+          doc.setFont(doc.getFont().fontName, "normal");
+          doc.setFontSize(6);
+          doc.setTextColor(15, 23, 42);
+          doc.text(area.name, top.x + 0.8, top.y - 0.8);
+        }
+      }
+      doc.setLineDashPattern([], 0);
+    }
+
     // Walls at their real thickness — the same conversion the screen uses, so the printed
     // plan measures the way the editor showed it.
     for (const wall of page.walls ?? []) {

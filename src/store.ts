@@ -68,6 +68,7 @@ import type {
   FloorplanDimension,
   FloorplanHeatmap,
   FloorplanSplMap,
+  FloorplanListeningArea,
   WallMaterial,
   WallMaterialSpec,
   CompanyProfile,
@@ -1353,6 +1354,10 @@ interface SchematicState {
   updateFloorplanHeatmap: (pageId: string, patch: Partial<FloorplanHeatmap>) => void;
   /** Settings of the loudspeaker level map (SPEC-lautsprecher-pegel.md). */
   updateFloorplanSplMap: (pageId: string, patch: Partial<FloorplanSplMap>) => void;
+  /** Listening areas the level map is evaluated in. Ids are unique within their plan. */
+  addFloorplanListeningArea: (pageId: string, area: Omit<FloorplanListeningArea, "id">) => string;
+  updateFloorplanListeningArea: (pageId: string, areaId: string, patch: Partial<Omit<FloorplanListeningArea, "id">>) => void;
+  removeFloorplanListeningArea: (pageId: string, areaId: string) => void;
   /** Move a rack (and all its placements + accessories) from one rack-elevation page to another. */
   moveRackToPage: (srcPageId: string, rackId: string, dstPageId: string) => void;
 
@@ -8736,6 +8741,60 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         ...p,
         splMap: { ...DEFAULT_SPL_MAP, ...(p.splMap ?? {}), ...patch },
       })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  addFloorplanListeningArea: (pageId, area) => {
+    const state = get();
+    const page = state.pages.find((p) => p.id === pageId);
+    const used = page && page.type === "floorplan" ? (page.listeningAreas ?? []) : [];
+    // Numbered within the plan: an area never leaves its plan, so no project-wide counter
+    // has to survive saving and loading.
+    const n = used.reduce((max, a) => Math.max(max, Number(/^la-(\d+)$/.exec(a.id)?.[1] ?? 0)), 0) + 1;
+    const id = `la-${n}`;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        listeningAreas: [...(p.listeningAreas ?? []), { ...area, id, pointsMm: area.pointsMm.map((pt) => ({ ...pt })) }],
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanListeningArea: (pageId, areaId, patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        listeningAreas: (p.listeningAreas ?? []).map((a) => {
+          if (a.id !== areaId) return a;
+          const next = { ...a, ...patch };
+          if (patch.name !== undefined && !patch.name.trim()) delete next.name;
+          return next;
+        }),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanListeningArea: (pageId, areaId) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => {
+        const rest = (p.listeningAreas ?? []).filter((a) => a.id !== areaId);
+        // The last area gone leaves the plan as it was before the first: no empty list in the file.
+        const { listeningAreas: _gone, ...without } = p;
+        void _gone;
+        return rest.length ? { ...p, listeningAreas: rest } : (without as typeof p);
+      }),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();

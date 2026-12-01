@@ -118,6 +118,11 @@ export interface CollectedSpeakers {
   withoutData: string[];
   /** Symbols of loudspeakers drawn at an assumed 1 W. */
   assumedPower: string[];
+  /** Symbols of loudspeakers driven above their continuous rating — a tap the model does
+   *  not have, set by hand. The map then shows a level the loudspeaker cannot hold. */
+  overRated: string[];
+  /** Symbols of loudspeakers whose pattern is built from datasheet figures, not measured. */
+  fromDatasheet: string[];
 }
 
 /**
@@ -132,7 +137,7 @@ export function collectSpeakers(
   },
   resolve: (deviceNodeId: string) => SpeakerDeviceInfo | undefined,
 ): CollectedSpeakers {
-  const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [] };
+  const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [], overRated: [], fromDatasheet: [] };
   for (const symbol of page.symbols) {
     if (!symbol.deviceNodeId) continue;
     if (page.groups.find((g) => g.id === symbol.groupId)?.hidden) continue;
@@ -146,6 +151,8 @@ export function collectSpeakers(
     const line = lineNo ? page.lines?.find((l) => l.lineNo === lineNo) : undefined;
     const drive = speakerDrive(device.load, line);
     if (drive.basis === "assumed") out.assumedPower.push(symbol.id);
+    if (device.load?.rmsPowerW !== undefined && device.load.rmsPowerW > 0 && drive.powerW > device.load.rmsPowerW + 1e-9) out.overRated.push(symbol.id);
+    if (device.acoustics.source === "datasheet") out.fromDatasheet.push(symbol.id);
     const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol);
     out.speakers.push({
       id: symbol.id,

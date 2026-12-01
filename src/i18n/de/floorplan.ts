@@ -960,6 +960,22 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "A box: how far it is tilted down from the horizontal. A ceiling speaker: how far it is tilted off straight down, towards where its symbol points.":
     "Box: Neigung aus der Waagerechten nach unten. Deckenlautsprecher: Neigung aus der Senkrechten, in die Richtung, in die das Symbol zeigt.",
   "Tilt": "Neigung",
+  "{n} loudspeaker(s) driven above their rating — the map shows a level they cannot hold.":
+    "{n} Lautsprecher über der Dauerbelastbarkeit betrieben — die Karte zeigt einen Pegel, den sie nicht halten.",
+  "{n} loudspeaker(s) on datasheet figures instead of measured directivity.":
+    "{n} Lautsprecher mit Datenblattwerten statt gemessener Richtwirkung.",
+  "Listening areas": "Hörflächen",
+  "Where people sit or stand. Each area reports the quietest and loudest spot, the mean, and how much of it lies within ±3 dB of the mean. On the sheet: drag the outline to move it, a corner to reshape it; double-click the outline for a new corner, a corner to remove it.":
+    "Wo Menschen sitzen oder stehen. Jede Fläche nennt die leiseste und lauteste Stelle, das Mittel und den Anteil innerhalb ±3 dB um das Mittel. Auf dem Blatt: am Umriss ziehen verschiebt, an einer Ecke ziehen formt um; Doppelklick auf den Umriss setzt eine neue Ecke, Doppelklick auf eine Ecke entfernt sie.",
+  "No listening area yet — the map is drawn, but there are no figures.": "Noch keine Hörfläche — die Karte wird gezeichnet, Kennzahlen gibt es aber keine.",
+  "Area {n}": "Fläche {n}",
+  "Name of the listening area": "Name der Hörfläche",
+  "Remove this listening area": "Diese Hörfläche entfernen",
+  "mean": "Mittel",
+  "spread": "Spanne",
+  "within ±3 dB": "innerhalb ±3 dB",
+  "not reached": "nicht erreicht",
+  "No loudspeaker reaches this area.": "Kein Lautsprecher erreicht diese Fläche.",
   "Radiates": "Strahlt",
   "down, at the floor": "nach unten",
   "along the symbol's direction": "in Symbolrichtung",

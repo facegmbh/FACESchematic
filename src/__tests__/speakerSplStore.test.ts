@@ -102,6 +102,44 @@ describe("updateFloorplanSplMap", () => {
   });
 });
 
+describe("listening areas", () => {
+  const st = () => store.useSchematicStore.getState();
+  const page = (id: string) => st().pages.find((p) => p.id === id) as FloorplanPage;
+  const rect = [{ x: 10, y: 10 }, { x: 60, y: 10 }, { x: 60, y: 40 }, { x: 10, y: 40 }];
+
+  it("are added, numbered within their plan, changed and removed", () => {
+    const id = st().addFloorplanPage("Gastraum", "loudspeaker");
+    const a = st().addFloorplanListeningArea(id, { pointsMm: rect });
+    const b = st().addFloorplanListeningArea(id, { pointsMm: rect, name: "Bar" });
+    expect([a, b]).toEqual(["la-1", "la-2"]);
+    expect(page(id).listeningAreas!.map((x) => x.name)).toEqual([undefined, "Bar"]);
+    // The outline is the plan's own copy.
+    expect(page(id).listeningAreas![0].pointsMm).not.toBe(rect);
+
+    st().updateFloorplanListeningArea(id, a, { name: "Saal", pointsMm: [...rect, { x: 5, y: 25 }] });
+    expect(page(id).listeningAreas![0]).toMatchObject({ id: "la-1", name: "Saal" });
+    expect(page(id).listeningAreas![0].pointsMm).toHaveLength(5);
+    st().updateFloorplanListeningArea(id, a, { name: "  " });
+    expect(page(id).listeningAreas![0].name).toBeUndefined();
+
+    st().removeFloorplanListeningArea(id, a);
+    expect(page(id).listeningAreas!.map((x) => x.id)).toEqual(["la-2"]);
+    // A new one does not take the number of the one still there.
+    expect(st().addFloorplanListeningArea(id, { pointsMm: rect })).toBe("la-3");
+  });
+
+  it("leave no empty list behind, and every change is one step for undo", () => {
+    const id = st().addFloorplanPage("Foyer 2", "loudspeaker");
+    const a = st().addFloorplanListeningArea(id, { pointsMm: rect });
+    st().removeFloorplanListeningArea(id, a);
+    expect("listeningAreas" in page(id)).toBe(false);
+    st().undo();
+    expect(page(id).listeningAreas).toHaveLength(1);
+    st().undo();
+    expect(page(id).listeningAreas).toBeUndefined();
+  });
+});
+
 describe("templates with acoustic data", () => {
   const acoustics = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 });
   const template = { id: "t1", label: "Box", deviceType: "speaker", ports: [], speakerAcoustics: acoustics };

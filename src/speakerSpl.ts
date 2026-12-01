@@ -393,7 +393,9 @@ export function computeSplGrid(
   quantity: SplQuantity,
   opts: SplOptions & { pitchMm: number },
 ): SplGrid {
-  const pitch = Math.max(0.5, opts.pitchMm);
+  // The floor only keeps a zero or negative pitch from asking for an endless grid: the
+  // figures of a small listening area are sampled well below half a millimetre.
+  const pitch = Math.max(0.05, opts.pitchMm);
   const cols = Math.max(1, Math.ceil(area.w / pitch) + 1);
   const rows = Math.max(1, Math.ceil(area.h / pitch) + 1);
   const origin = { x: area.x, y: area.y };
