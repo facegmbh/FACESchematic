@@ -108,7 +108,8 @@ export type CommandType =
   // FACE: device templates (SPEC-device-template.md)
   | "get_device_template"
   | "create_device_template"
-  | "update_device_template";
+  | "update_device_template"
+  | "update_devices_from_template";
 
 /** Max items accepted by a single batch tool call (input arrives over the bridge,
  *  so it is capped). The mcp-server tool schemas mirror this as `maxItems`. */
@@ -1054,3 +1055,13 @@ export const SAFE_DEVICE_FIELDS: Record<string, SafeFieldKind> = {
   useShortName: "patch",
   wrapLabel: "patch",
 };
+
+/** Bring the devices placed from a template up to its current definition (asked for
+ *  01.12.2026, when the Audac speakers gained an output). Connections stay on their ports. */
+export interface UpdateDevicesFromTemplateParams {
+  /** Template id; every device on the schematic placed from it is updated. */
+  templateId?: string;
+  /** Or these devices: each is updated against its own template (all instances of those
+   *  templates follow, so one model never reads two ways in one drawing). */
+  deviceIds?: string[];
+}

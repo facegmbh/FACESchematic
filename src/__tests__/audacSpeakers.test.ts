@@ -26,6 +26,21 @@ describe("Audac loudspeakers", () => {
     expect(new Set(models).size).toBe(models.length);
   });
 
+  it("every passive speaker has a way out to the next one on the line", () => {
+    // Reported 01.12.2026 on Arnolds Hof: "Die Audac haben keinen Out".
+    const passive = templates.filter((t) => t.speakerLoad && t.modelNumber !== "CELO8S");
+    expect(passive.length).toBeGreaterThan(80);
+    for (const t of passive) {
+      const outs = t.ports.filter((p) => p.direction === "output" && p.signalType === "speaker-level");
+      expect(outs, t.modelNumber).toHaveLength(1);
+    }
+    // A model with its own link connector names it; the others loop through at the terminal.
+    expect(byModel("VEXO208I").ports.map((p) => p.label)).toEqual(["Speaker In", "Speaker Link"]);
+    const ateo = byModel("ATEO4M").ports;
+    expect(ateo.map((p) => p.label)).toEqual(["Speaker In", "Speaker Out"]);
+    expect(ateo[1].notes).toMatch(/Eingangsklemme/);
+  });
+
   it("all carry their dimensions and ask for a true-size top view", () => {
     for (const t of templates) {
       for (const v of [t.widthMm, t.heightMm, t.depthMm]) expect(v, t.label).toBeGreaterThan(0);

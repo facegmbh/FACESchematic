@@ -39,6 +39,7 @@ import {
   LockedError,
 } from "./faceDrawings";
 import { getPortAbsolutePositions } from "./snapUtils";
+import { syncDeviceWithTemplate } from "./templateSync";
 import { getBundledTemplates, getTemplateById, getCardsByFamily, fetchTemplates, getKnownLibraryTemplates } from "./templateApi";
 import { parseTemplateInput } from "./mcp/templateValidation";
 import { createTemplateForClaude, updateTemplateForClaude, claudeWritesToOdoo, isCentral, type StoredIn } from "./centralLibrary";
@@ -105,6 +106,7 @@ import {
   type AddFloorplanRevisionParams,
   type AddFloorplanNotesParams,
   type AddFloorplanStructuresParams,
+  type UpdateDevicesFromTemplateParams,
   type FloorplanStructureSpec,
   type UpdateFloorplanStructureParams,
   type RemoveFloorplanStructureParams,
@@ -1358,6 +1360,42 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       ...(result.entry?.productName ? { productName: result.entry.productName } : {}),
       ports: templatePortSummary(template),
     };
+  },
+
+  update_devices_from_template: (params) => {
+    const p = (params ?? {}) as unknown as UpdateDevicesFromTemplateParams;
+    const s = st();
+    const templateIds = new Set<string>();
+    if (p.templateId !== undefined) templateIds.add(String(p.templateId));
+    for (const id of p.deviceIds ?? []) {
+      const node = requireDevice(id);
+      const tid = (node.data as DeviceData).templateId;
+      if (!tid) throw new CommandError(`Device "${id}" was not placed from a template, so there is nothing to update it from.`);
+      templateIds.add(tid);
+    }
+    if (templateIds.size === 0) throw new CommandError("Pass templateId or deviceIds.");
+    const results = [...templateIds].map((templateId) => {
+      const template = getTemplateById(templateId, s.customTemplates);
+      if (!template) throw new CommandError(`No template "${templateId}" — search_templates first.`);
+      // What changes, worked out before applying, so the answer can say it per device.
+      const live = st();
+      const devices = live.nodes
+        .filter((n) => n.type === "device" && (n.data as DeviceData).templateId === templateId)
+        .map((n) => {
+          const { preview } = syncDeviceWithTemplate(n.data as DeviceData, template, n.id, live.edges);
+          return {
+            deviceId: n.id,
+            label: (n.data as DeviceData).label,
+            portsAdded: preview.portsAdded.map((pt) => pt.label),
+            portsRemoved: preview.portsRemovedSafe.map((pt) => pt.label),
+            // Ports the template no longer has but a connection still uses: kept, for the user to clean up.
+            portsKeptForConnections: preview.portsOrphanedWithEdges.map((pt) => pt.label),
+          };
+        });
+      const { updated } = devices.length > 0 ? live.propagateTemplateToInstances(templateId, template) : { updated: 0 };
+      return { templateId, label: template.label, updated, devices };
+    });
+    return { results };
   },
 
   update_device_template: async (params) => {

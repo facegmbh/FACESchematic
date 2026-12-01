@@ -221,7 +221,11 @@ function passivePorts(row: Row): PortSpec[] {
     ];
   }
   const ports: PortSpec[] = [["Speaker In", "speaker-level", "input", connector, "Lautsprecher", note]];
+  // Every passive speaker hangs on a line that goes on to the next one, so every one has a
+  // way out (asked for 01.12.2026: "Die Audac haben keinen Out"). A model with its own link
+  // connector names it; the others are looped through at the input terminal.
   if (row.link) ports.push(["Speaker Link", "speaker-level", "output", connector, "Lautsprecher", note]);
+  else ports.push(["Speaker Out", "speaker-level", "output", connector, "Lautsprecher", "an der Eingangsklemme weitergeschleift"]);
   return ports;
 }
 

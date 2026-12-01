@@ -1387,6 +1387,19 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "update_devices_from_template",
+    description:
+      "Bring devices already on the schematic up to their template's current definition — e.g. after a library model gained a port. Pass templateId (every device placed from it) or deviceIds (their templates, and so every instance of those). Ports the template added appear, factual data (manufacturer, model, dimensions, power) is refreshed, connections stay on their ports; a port the template dropped is kept while a connection still uses it, removed otherwise. Per-device overrides (label, notes) stay. The answer lists per device the ports added, removed and kept for a connection. Undo in the editor reverts it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        templateId: { type: "string", description: "Template id (get_device / search_templates)." },
+        deviceIds: { type: "array", items: { type: "string" }, maxItems: 100, description: "Device ids from list_devices." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "update_device_template",
     description:
       "Change an own device template — in the central library in Odoo (needs baseVersion from get_device_template; refused if someone changed it since, then read again) or one only this browser has. Only the fields you pass change; a load / detector / microphone block is replaced whole and null removes it. ports is the new complete list: an entry with the id of an existing port changes only what it names, one without id is a new port, existing ports you leave out are removed — the answer lists addedPorts and removedPorts and whether a removed port is wired in the open drawing. productId links the template to an Odoo product (null unlinks) without changing its version. Built-in and community templates cannot be changed — derive with create_device_template instead. Devices already placed keep the old version; the editor shows them as out of date. Tell the user when other drawings may use the template.",

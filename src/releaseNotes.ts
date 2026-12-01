@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01j",
+    items: [
+      { area: "Gerätebibliothek", text: "Alle passiven Audac-Lautsprecher haben jetzt einen Ausgang zum nächsten Lautsprecher: „Speaker Link“, wo das Modell einen eigenen Anschluss hat, sonst „Speaker Out“ (an der Eingangsklemme weitergeschleift)." },
+      { area: "Claude", text: "Claude kann Geräte, die schon in der Zeichnung stehen, auf den Stand ihrer Vorlage bringen — neue Anschlüsse kommen dazu, Verbindungen bleiben." },
+    ],
+  },
+  {
     id: "2026-12-01i",
     items: [
       { area: "Grundriss", text: "Bauteile lassen sich mit der Maus verschieben; im ausgewählten Bauteil ziehst du die Eckpunkte, um Länge und Verlauf zu ändern. Ein Balken ist nach dem zweiten Klick fertig." },
