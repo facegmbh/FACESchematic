@@ -83,6 +83,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             scaleDenominator: page.scaleDenominator,
             earHeightM: key!.cfg.earHeightM,
             walls: page.walls ?? [],
+            coherent: key!.cfg.coherent,
           }),
         ]),
       ),
@@ -166,6 +167,12 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           >
             {QUANTITIES.map((q) => <option key={q} value={String(q)}>{quantityLabel(q)}</option>)}
           </select>
+        </label>
+
+        <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+          <input type="checkbox" data-testid="spl-coherent" checked={Boolean(cfg.coherent)} onChange={(e) => patchMap({ coherent: e.target.checked })} />
+          <span>{t("Show cancellations")}</span>
+          <HelpTip>{t("Adds the loudspeakers with the phase of their path lengths instead of as energy. Where two loudspeakers on the same signal are equally far away they reinforce each other; beside that they cancel. Clear at low frequencies, washed out at high ones. It assumes the same signal on all loudspeakers, no delays and no room — EASE Focus draws the energy sum, which is this switch turned off.")}</HelpTip>
         </label>
 
         {/* Wraps: the two shortcuts do not fit beside the field in a narrow panel. */}

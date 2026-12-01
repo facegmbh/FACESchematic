@@ -127,7 +127,7 @@ describe("acousticsFromGllTables", () => {
       rotationDeg: 0, tiltDeg: 0, voltageV: 2.83, acoustics,
     };
     const opts = { scaleDenominator: 50, earHeightM: 1.2 };
-    expect(splAtDb(speaker, { x: 20, y: 0 }, band(4000), opts)).toBeCloseTo(90.6, 2);
+    expect(splAtDb(speaker, { x: 20, y: 0 }, band(4000), opts)).toBeCloseTo(90.6 - 10 - 0.03, 2); // a tenth of the power, 1 m of air
     expect(directivityDb(acoustics, band(1000), 80, 0)).toBeCloseTo(-6, 6);
   });
 

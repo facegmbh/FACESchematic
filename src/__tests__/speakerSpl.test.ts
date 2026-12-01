@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
   A_WEIGHTING_DB,
+  PINK_NOISE_OCTAVES,
   SPL_STEPS,
+  airAbsorptionDbPerM,
+  computeSplSection,
   areaStats,
   splColor,
   splScaleRows,
@@ -68,6 +71,12 @@ function box(over: Partial<SpeakerPlacement> = {}): SpeakerPlacement {
 
 const opts = { scaleDenominator: scale, earHeightM: 1.2 };
 const at = (xM: number, yM = 0) => ({ x: xM * MM_PER_M, y: yM * MM_PER_M });
+/** What one octave band of the pink noise lies below the full voltage, and what the air
+ *  takes at 1 kHz over `m` metres: both are in every level below. */
+const SHARE = 10 * Math.log10(PINK_NOISE_OCTAVES);
+const air = (m: number, hz = 1000) => airAbsorptionDbPerM(hz) * m;
+/** A sensitivity as the level of one band `m` metres out on the axis. */
+const band = (sensitivityDb: number, m: number) => sensitivityDb - SHARE - 20 * Math.log10(m) - air(m);
 
 describe("speakerVoltageV", () => {
   it("is the voltage that puts the power into the nominal impedance", () => {
@@ -133,14 +142,14 @@ describe("directivityDb", () => {
 });
 
 describe("splAtDb", () => {
-  it("is the sensitivity on axis at 1 m and 2.83 V", () => {
-    expect(splAtDb(box(), at(1), KHZ1, opts)).toBeCloseTo(90, 2);
+  it("is the sensitivity on axis at 1 m and 2.83 V, less the band's tenth of the power", () => {
+    expect(splAtDb(box(), at(1), KHZ1, opts)).toBeCloseTo(90 - 10 - air(1), 2);
   });
 
   it("falls 6 dB when the distance doubles", () => {
     const one = splAtDb(box(), at(1), KHZ1, opts);
-    expect(splAtDb(box(), at(2), KHZ1, opts) - one).toBeCloseTo(-6.02, 2);
-    expect(splAtDb(box(), at(4), KHZ1, opts) - one).toBeCloseTo(-12.04, 2);
+    expect(splAtDb(box(), at(2), KHZ1, opts) - one).toBeCloseTo(-6.02 - air(1), 2);
+    expect(splAtDb(box(), at(4), KHZ1, opts) - one).toBeCloseTo(-12.04 - air(3), 2);
   });
 
   it("falls 6 dB from the 60 W tap to the 15 W tap", () => {
@@ -167,16 +176,16 @@ describe("splAtDb", () => {
     const speaker = box({ acoustics: viro5(), rotationDeg: 90 });
     const below = splAtDb(speaker, at(0, 2), KHZ1, opts);
     const right = splAtDb(speaker, at(2, 0), KHZ1, opts);
-    expect(below).toBeCloseTo(86.2 - 6.02, 2);
+    expect(below).toBeCloseTo(band(86.2, 2), 2);
     expect(right - below).toBeCloseTo(-6.7, 2);
   });
 
   it("measures the distance in the room, not on the sheet", () => {
     // A ceiling speaker 3 m up, ears at 1.2 m: 1.8 m straight below.
     const ceiling = box({ aim: "down", mountHeightM: 3 });
-    expect(splAtDb(ceiling, at(0), KHZ1, opts)).toBeCloseTo(90 - 20 * Math.log10(1.8), 2);
+    expect(splAtDb(ceiling, at(0), KHZ1, opts)).toBeCloseTo(band(90, 1.8), 2);
     // 2.4 m to the side: 3 m away.
-    expect(splAtDb(ceiling, at(2.4), KHZ1, opts)).toBeCloseTo(90 - 20 * Math.log10(3), 2);
+    expect(splAtDb(ceiling, at(2.4), KHZ1, opts)).toBeCloseTo(band(90, 3), 2);
   });
 
   it("takes a ceiling speaker's pattern off the vertical", () => {
@@ -185,8 +194,8 @@ describe("splAtDb", () => {
     const r = Math.hypot(1.8, 1.8);
     // 45°: H -2.5, V -2.7. Towards the symbol's heading is the cabinet's top, so the
     // vertical cut applies there and the horizontal cut to the side.
-    expect(splAtDb(ceiling, at(1.8, 0), KHZ1, opts)).toBeCloseTo(86.2 - 20 * Math.log10(r) - 2.7, 2);
-    expect(splAtDb(ceiling, at(0, 1.8), KHZ1, opts)).toBeCloseTo(86.2 - 20 * Math.log10(r) - 2.5, 2);
+    expect(splAtDb(ceiling, at(1.8, 0), KHZ1, opts)).toBeCloseTo(band(86.2, r) - 2.7, 2);
+    expect(splAtDb(ceiling, at(0, 1.8), KHZ1, opts)).toBeCloseTo(band(86.2, r) - 2.5, 2);
   });
 
   it("tilts a box down towards the listeners", () => {
@@ -194,9 +203,9 @@ describe("splAtDb", () => {
     const tilted = box({ mountHeightM: 3, tiltDeg: 45, acoustics: viro5() });
     const level = box({ mountHeightM: 3, tiltDeg: 0, acoustics: viro5() });
     const r = Math.hypot(1.8, 1.8);
-    expect(splAtDb(tilted, at(1.8), KHZ1, opts)).toBeCloseTo(86.2 - 20 * Math.log10(r), 2);
+    expect(splAtDb(tilted, at(1.8), KHZ1, opts)).toBeCloseTo(band(86.2, r), 2);
     // Untilted, the same seat is 45° below the axis: the vertical cut's lower side (315°).
-    expect(splAtDb(level, at(1.8), KHZ1, opts)).toBeCloseTo(86.2 - 20 * Math.log10(r) - 2.7, 2);
+    expect(splAtDb(level, at(1.8), KHZ1, opts)).toBeCloseTo(band(86.2, r) - 2.7, 2);
   });
 
   it("does not run away to infinity at the loudspeaker itself", () => {
@@ -220,28 +229,96 @@ describe("totalSplDb", () => {
     expect(totalSplDb([a, b], at(0), 1000, opts) - one).toBeCloseTo(3.01, 2);
   });
 
-  it("shows one octave band at the full voltage", () => {
-    expect(totalSplDb([box()], at(1), 1000, opts)).toBeCloseTo(90, 2);
+  it("shows one octave band of pink noise: a tenth of the power, as EASE Focus does", () => {
+    expect(totalSplDb([box()], at(1), 1000, opts)).toBeCloseTo(90 - 10 - air(1), 2);
   });
 
-  it("spreads the voltage over the bands for the A-weighted level (pink noise)", () => {
-    // Flat 90 dB in nine bands: each band gets a ninth of the power, then A-weighting.
-    const weights = SPEAKER_BANDS_HZ.map((hz) => A_WEIGHTING_DB[hz]);
-    const expected = 90 - 10 * Math.log10(BANDS) + sumDb(weights);
-    expect(totalSplDb([box()], at(1), "A", opts)).toBeCloseTo(expected, 2);
+  it("adds the A-weighted bands for the broadband level", () => {
+    // Flat 90 dB in nine bands, each a tenth of the power, each weighted and thinned by the air.
+    const levels = SPEAKER_BANDS_HZ.map((hz) => 90 - SHARE + A_WEIGHTING_DB[hz] - air(1, hz));
+    expect(totalSplDb([box()], at(1), "A", opts)).toBeCloseTo(sumDb(levels), 2);
   });
 
-  it("spreads the voltage only over the bands the data carries", () => {
+  it("does not make a loudspeaker louder for the bands its data lacks", () => {
+    // The voltage is spread over ten octaves whatever the loudspeaker radiates: a
+    // subwoofer does not get the tweeter's share on top.
     const spec = omni();
     spec.sensitivityDb[0] = Number.NaN; // no 63 Hz
     spec.sensitivityDb[8] = Number.NaN; // no 16 kHz
-    const weights = SPEAKER_BANDS_HZ.slice(1, 8).map((hz) => A_WEIGHTING_DB[hz]);
-    const expected = 90 - 10 * Math.log10(7) + sumDb(weights);
-    expect(totalSplDb([box({ acoustics: spec })], at(1), "A", opts)).toBeCloseTo(expected, 2);
+    const levels = SPEAKER_BANDS_HZ.slice(1, 8).map((hz) => 90 - SHARE + A_WEIGHTING_DB[hz] - air(1, hz));
+    expect(totalSplDb([box({ acoustics: spec })], at(1), "A", opts)).toBeCloseTo(sumDb(levels), 2);
   });
 
   it("is silent without loudspeakers", () => {
     expect(totalSplDb([], at(1), "A", opts)).toBe(-Infinity);
+  });
+});
+
+describe("air absorption", () => {
+  it("follows ISO 9613-1 at 20 °C", () => {
+    // The standard's table for 20 °C and 70 % humidity, dB per kilometre.
+    expect(airAbsorptionDbPerM(1000, 20, 70) * 1000).toBeCloseTo(4.98, 1);
+    expect(airAbsorptionDbPerM(4000, 20, 70) * 1000).toBeCloseTo(22.9, 0);
+    expect(Math.abs(airAbsorptionDbPerM(8000, 20, 70) * 1000 - 76.6)).toBeLessThan(1.5);
+  });
+
+  it("takes the highs first: 2 dB at 8 kHz over 20 m, next to nothing at 250 Hz", () => {
+    const khz8 = SPEAKER_BANDS_HZ.indexOf(8000);
+    const hz250 = SPEAKER_BANDS_HZ.indexOf(250);
+    const spread = 20 * Math.log10(21);
+    expect(splAtDb(box(), at(1), khz8, opts) - splAtDb(box(), at(21), khz8, opts) - spread).toBeGreaterThan(1.5);
+    expect(splAtDb(box(), at(1), hz250, opts) - splAtDb(box(), at(21), hz250, opts) - spread).toBeLessThan(0.05);
+  });
+});
+
+describe("adding with phase", () => {
+  // Two boxes 8 m apart facing each other, ears at their height.
+  const a = box({ positionMm: at(-4) });
+  const b = box({ positionMm: at(4), rotationDeg: 180 });
+  const coherent = { ...opts, coherent: true };
+  const wavelength = 343.2 / 250;
+
+  it("adds two equal loudspeakers to 6 dB more where their paths are equal", () => {
+    const one = totalSplDb([a], at(0), 250, coherent);
+    expect(totalSplDb([a, b], at(0), 250, coherent) - one).toBeCloseTo(6.02, 1);
+  });
+
+  it("cancels beside that: a quarter wavelength off the middle the paths differ by half a wave", () => {
+    const energy = totalSplDb([a, b], at(wavelength / 4), 250, opts);
+    const withPhase = totalSplDb([a, b], at(wavelength / 4), 250, coherent);
+    // Not a null: the octave band holds other frequencies that do not cancel there.
+    expect(energy - withPhase).toBeGreaterThan(3);
+    expect(energy - withPhase).toBeLessThan(10);
+  });
+
+  it("is the plain energy sum where the paths differ by many wavelengths", () => {
+    const khz8 = totalSplDb([a, b], at(2.5), 8000, coherent);
+    expect(khz8).toBeCloseTo(totalSplDb([a, b], at(2.5), 8000, opts), 0);
+  });
+
+  it("changes nothing for a single loudspeaker", () => {
+    expect(totalSplDb([a], at(1, 2), "A", coherent)).toBeCloseTo(totalSplDb([a], at(1, 2), "A", opts), 6);
+  });
+
+  it("draws the same in the map and the section as point by point", () => {
+    const area = { x: at(-4).x, y: at(-2).y, w: 8 * MM_PER_M, h: 4 * MM_PER_M };
+    for (const quantity of ["A", 250] as const) {
+      const grid = computeSplGrid([a, b], area, quantity, { ...coherent, pitchMm: 5 });
+      let worst = 0;
+      for (let r = 0; r < grid.rows; r++) {
+        for (let c = 0; c < grid.cols; c++) {
+          const p = { x: grid.originMm.x + c * grid.pitchMm, y: grid.originMm.y + r * grid.pitchMm };
+          worst = Math.max(worst, Math.abs(grid.db[r * grid.cols + c] - totalSplDb([a, b], p, quantity, coherent)));
+        }
+      }
+      expect(worst).toBeLessThan(0.3);
+    }
+    // The section through both boxes at ear height shows the notch the map shows.
+    const section = computeSplSection([a, b], [at(-4), at(4)], 250, { scaleDenominator: scale, heightM: 2.4, pitchM: 0.1, coherent: true });
+    const row = Math.round((2.4 - 1.2) / 0.1);
+    const middle = section.db[row * section.cols + Math.round(4 / 0.1)];
+    const notch = section.db[row * section.cols + Math.round((4 + wavelength / 4) / 0.1)];
+    expect(middle - notch).toBeGreaterThan(6);
   });
 });
 
@@ -257,7 +334,7 @@ describe("datasheetAcoustics", () => {
 
   it("is 6 dB down at the edge of the stated cone", () => {
     const speaker = box({ acoustics: spec });
-    expect(splAtDb(speaker, at(1), KHZ1, opts)).toBeCloseTo(90, 2);
+    expect(splAtDb(speaker, at(1), KHZ1, opts)).toBeCloseTo(band(90, 1), 2);
     expect(directivityDb(spec, KHZ1, 45, 0)).toBeCloseTo(-6, 6);
     expect(directivityDb(spec, KHZ1, 45, 90)).toBeCloseTo(-6, 6);
     expect(directivityDb(spec, KHZ1, 45, 180)).toBeCloseTo(-6, 6);
@@ -289,20 +366,20 @@ describe("walls", () => {
   });
 
   it("leave the point in front of them and the point past their end alone", () => {
-    expect(splAtDb(box(), at(1.5), KHZ1, { ...opts, walls })).toBeCloseTo(90 - 20 * Math.log10(1.5), 2);
+    expect(splAtDb(box(), at(1.5), KHZ1, { ...opts, walls })).toBeCloseTo(band(90, 1.5), 2);
     const past = splAtDb(box(), at(3, 3), KHZ1, { ...opts, walls });
-    expect(past).toBeCloseTo(90 - 20 * Math.log10(Math.hypot(3, 3)), 2);
+    expect(past).toBeCloseTo(band(90, Math.hypot(3, 3)), 2);
   });
 
   it("only shadow the loudspeaker on the other side", () => {
     const behind = box({ positionMm: at(4), rotationDeg: 180 });
     const level = totalSplDb([box(), behind], at(3), 1000, { ...opts, walls });
-    expect(level).toBeCloseTo(90, 2); // 1 m from the one behind the wall, the other is gone
+    expect(level).toBeCloseTo(band(90, 1), 2); // 1 m from the one behind the wall, the other is gone
   });
 
   it("do not count while hidden", () => {
     const hidden = [wall([[2, -1], [2, 1]], { hidden: true })];
-    expect(splAtDb(box(), at(3), KHZ1, { ...opts, walls: hidden })).toBeCloseTo(90 - 20 * Math.log10(3), 2);
+    expect(splAtDb(box(), at(3), KHZ1, { ...opts, walls: hidden })).toBeCloseTo(band(90, 3), 2);
   });
 });
 
@@ -524,8 +601,8 @@ describe("splScaleTopDb", () => {
     // The picture, the panel's colour key and the legend each need the scale. They must
     // agree, so the scale is worked out on a grid of its own rather than on theirs.
     const top = splScaleTopDb(speakers, area, 1000, opts)!;
-    // Straight below: 86.2 dB + 20·log(10 / 2.83) − 20·log(1.8) = 92.1 dB → 93.
-    expect(top).toBe(93);
+    // Straight below: 86.2 dB + 20·log(10 / 2.83) − 10 − 20·log(1.8) = 82.1 dB → 84.
+    expect(top).toBe(84);
     for (const pitchMm of [1, 2.5, 7, 10]) {
       const drawn = computeSplGrid(speakers, area, 1000, { ...opts, pitchMm });
       expect(splTopDb(drawn)! <= top + 3).toBe(true);

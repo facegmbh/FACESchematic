@@ -101,7 +101,7 @@ export function listeningAreaStats(
   speakers: readonly SpeakerPlacement[],
   pointsMm: readonly Vec2[],
   quantity: SplQuantity,
-  opts: { scaleDenominator: number; earHeightM: number; walls?: readonly FloorplanWall[] },
+  opts: { scaleDenominator: number; earHeightM: number; walls?: readonly FloorplanWall[]; coherent?: boolean },
 ): SplAreaStats | null {
   if (pointsMm.length < 3 || speakers.length === 0) return null;
   const x0 = Math.min(...pointsMm.map((p) => p.x));

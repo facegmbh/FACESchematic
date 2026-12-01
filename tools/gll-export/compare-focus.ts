@@ -17,7 +17,7 @@
  * Focus's frame: X forward, Y to the left, Z up; Hor. turns towards +Y, Ver. negative = down.
  */
 import { readFileSync } from "node:fs";
-import { splAtDb, sumDb, totalSplDb, A_WEIGHTING_DB, type SpeakerPlacement, type SplOptions } from "../../src/speakerSpl";
+import { sumDb, totalSplDb, type SpeakerPlacement, type SplOptions } from "../../src/speakerSpl";
 import { sanitizeSpeakerAcoustics } from "../../src/speakerAcousticsData";
 import { SPEAKER_BANDS_HZ, type SpeakerBandHz } from "../../src/types";
 
@@ -49,16 +49,10 @@ const points = readFileSync(readingsFile, "utf8")
 const perSetting = points.length / scene.settings.length;
 if (!Number.isInteger(perSetting)) throw new Error(`${points.length} readings do not divide into ${scene.settings.length} settings`);
 
-/** Pink noise over the carried bands, unweighted — `totalSplDb(…, "A")` without the weighting. */
+/** The bands added without weighting — `totalSplDb(…, "A")` less the A-curve. */
 function flat(point: { x: number; y: number }, opts: SplOptions): number {
-  const perBand = SPEAKER_BANDS_HZ.map(() => 0);
-  for (const sp of speakers) {
-    const carried = SPEAKER_BANDS_HZ.map((_, b) => b).filter((b) => Number.isFinite(sp.acoustics.sensitivityDb[b]));
-    for (const b of carried) perBand[b] += 10 ** ((splAtDb(sp, point, b, opts) - 10 * Math.log10(carried.length)) / 10);
-  }
-  return sumDb(perBand.map((e) => (e > 0 ? 10 * Math.log10(e) : -Infinity)));
+  return sumDb(SPEAKER_BANDS_HZ.map((hz) => totalSplDb(speakers, point, hz, opts)));
 }
-void A_WEIGHTING_DB;
 
 const fmt = (v: number) => (v >= 0 ? "+" : "") + v.toFixed(1);
 console.log("setting   points   offset   scatter(rms)   worst   worst at             per metre   scatter without it");

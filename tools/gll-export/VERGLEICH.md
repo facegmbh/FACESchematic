@@ -63,24 +63,46 @@ Was das heißt:
 - **Geometrie stimmt.** Abstand, Montagehöhe, Neigung und Drehung ergeben bei 250 Hz und
   1 kHz dieselbe Verteilung wie in Focus, auf 0,1 bis 0,2 dB. Vorzeichen: Focus „Hor."
   positiv dreht gegen den Uhrzeigersinn, „Ver." negativ neigt nach unten.
-- **Summe stimmt.** Vier Boxen bei 1 kHz: 0,09 dB Streuung. Bei 250 Hz weicht Focus an
-  einzelnen Punkten bis 1,8 dB ab – bei einer Box nicht. Das spricht dafür, dass Focus dort
-  mit Phase summiert; wir addieren energetisch.
-- **Versatz 10 dB je Oktavband ist eine Festlegung, kein Fehler in der Geometrie.** Focus
-  verteilt die Eingangsspannung auf zehn Oktaven (31,5 Hz bis 16 kHz); unsere Bandanzeige
-  gibt jedem Band die volle Spannung. Die Bandwerte der Karte liegen deshalb 10 dB über
-  denen von Focus.
-- **Breitband liegen wir 1,6 bis 2,6 dB über Focus.** 0,5 dB davon erklärt die Zahl der
-  Bänder (wir teilen auf die neun getragenen, Focus auf zehn), ein weiterer Teil die
-  Luftdämpfung. Der Rest ist nicht aufgeklärt.
-- **Luftdämpfung fehlt bei uns.** Focus zieht bei 8 kHz rund 0,1 dB je Meter ab, bei 4 kHz
-  0,015 bis 0,03 dB je Meter (20 °C, 60 %). Auf 20 m sind das bei 8 kHz 2 dB.
+- **Summe stimmt, und Focus summiert energetisch.** Vier Boxen bei 1 kHz: 0,09 dB Streuung
+  mit unserer Energiesumme. Eine Summe mit Phase (über das Oktavband gemittelt) passt
+  schlechter zu Focus (0,57 dB) – getrennte Schallquellen addiert Focus also als Energie.
+  Die 1,8 dB bei 250 Hz in Szene C kommen demnach nicht von der Phase; naheliegend ist die
+  Richtwirkung schräg zwischen den beiden Schnitten (Box 4 ist 45° gedreht und geneigt).
+- **Versatz 10 dB je Oktavband**: Focus verteilt die Eingangsspannung auf zehn Oktaven
+  (31,5 Hz bis 16 kHz). Die Tabelle oben zeigt den Stand vor der Angleichung.
+- **Luftdämpfung**: Focus zieht bei 8 kHz rund 0,1 dB je Meter ab, bei 4 kHz 0,015 bis
+  0,03 dB je Meter (20 °C, 60 %).
 - **Hohe Bänder abseits der Achse** streuen um 0,9 dB (4 kHz) und 1,6 dB (8 kHz, ohne den
   Anteil der Luft) – dieselbe Schwäche wie oben: zwei Schnitte statt des ganzen Ballons.
 
-Kriterium 9 der Spec (fünf Punkte, höchstens 1,5 dB): für die Verteilung erfüllt, für den
-absoluten Breitbandwert nicht – dort entscheidet die Festlegung, wie die Spannung auf die
-Bänder verteilt wird.
+### Nach der Angleichung (01.12.2026)
+
+Daraufhin übernommen: Rosa Rauschen über zehn Oktaven (jedes Band −10 dB, unabhängig davon,
+welche Bänder ein Lautsprecher trägt) und Luftdämpfung nach ISO 9613-1 bei 20 °C und 60 %.
+Dieselben Messwerte, neu gerechnet:
+
+| Szene | Band | Versatz | Streuung (rms) |
+|---|---|---|---|
+| A: eine Box | 250 Hz | −0,1 dB | 0,06 dB |
+| | 1 kHz | +0,1 dB | 0,17 dB |
+| | 4 kHz | +1,1 dB | 0,93 dB |
+| | 8 kHz | +2,4 dB | 1,64 dB |
+| | Breitband Z | +0,5 dB | 0,47 dB |
+| | Breitband A | +0,8 dB | 0,57 dB |
+| C: vier Boxen | 250 Hz | +0,1 dB | 0,61 dB |
+| | 1 kHz | 0,0 dB | 0,07 dB |
+| | 4 kHz | +1,4 dB | 0,34 dB |
+| | Breitband Z | +0,8 dB | 0,48 dB |
+| | Breitband A | +1,2 dB | 0,44 dB |
+
+Bis 1 kHz stimmen jetzt auch die absoluten Werte. Der Abstand je Meter ist weg (Luft). Es
+bleibt ein Versatz von 1 bis 2,4 dB in den Bändern ab 4 kHz, der auch den Breitbandwert um
+rund 1 dB hebt: Dort ist unsere Empfindlichkeit aus dem Viewer-Export höher als das, was
+Focus aus der GLL rechnet. Kriterium 9 der Spec (höchstens 1,5 dB) ist damit für die
+Breitbandwerte und die Bänder bis 4 kHz erfüllt, für 8 kHz nicht.
+
+Die Summe mit Phase („Auslöschungen zeigen") ist eine eigene Rechnung ohne Gegenstück in
+dieser Messung: Focus zeigt für getrennte Quellen die Energiesumme.
 
 ## Was der Viewer-Vergleich nicht prüft
 

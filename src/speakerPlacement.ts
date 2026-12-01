@@ -228,6 +228,7 @@ export function planSplKey(
     scaleDenominator: page.scaleDenominator,
     earHeightM: cfg.earHeightM,
     walls: page.walls ?? [],
+    coherent: cfg.coherent,
   });
   if (topDb === null) return null;
   const steps = splScaleRows(topDb).map((row) => ({

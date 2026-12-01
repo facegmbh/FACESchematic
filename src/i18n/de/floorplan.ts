@@ -940,6 +940,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   // Pegelkarte (SPEC-lautsprecher-pegel.md)
   "Loudspeaker level map": "Pegelkarte Lautsprecher",
   "Show the level map": "Pegelkarte anzeigen",
+  "Show cancellations": "Auslöschungen zeigen",
+  "Adds the loudspeakers with the phase of their path lengths instead of as energy. Where two loudspeakers on the same signal are equally far away they reinforce each other; beside that they cancel. Clear at low frequencies, washed out at high ones. It assumes the same signal on all loudspeakers, no delays and no room — EASE Focus draws the energy sum, which is this switch turned off.": "Addiert die Lautsprecher mit der Phase ihrer Laufwege statt als Energie. Wo zwei Lautsprecher mit demselben Signal gleich weit entfernt sind, verstärken sie sich; daneben löschen sie sich aus. Bei tiefen Tönen deutlich, bei hohen verwaschen. Angenommen sind dasselbe Signal auf allen Lautsprechern, keine Delays und kein Raum — EASE Focus zeichnet die Energiesumme, also diesen Schalter ausgeschaltet.",
   "Direct sound on the listening plane, from each loudspeaker's sensitivity, directivity, tap and mounting height. No room in it: no reflections, no reverberation — in a real room it is louder and more even away from the loudspeakers than this shows.":
     "Direktschall auf der Hörebene, aus Empfindlichkeit, Richtwirkung, Abgriff und Montagehöhe jedes Lautsprechers. Ohne Raum: keine Reflexionen, kein Nachhall — im echten Raum ist es abseits der Lautsprecher lauter und gleichmäßiger, als die Karte zeigt.",
   "No loudspeakers on this plan yet.": "Noch keine Lautsprecher auf diesem Plan.",

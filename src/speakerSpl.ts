@@ -4,11 +4,19 @@
  *
  * Per octave band:
  *
- *     Lp = S + 20·log₁₀(U / 2.83 V) − 20·log₁₀(r / 1 m) + D(θ, φ)
+ *     Lp = S + 20·log₁₀(U / 2.83 V) − 10 dB − 20·log₁₀(r / 1 m) − α·r + D(θ, φ)
  *
  * `S` is the sensitivity, `U` the voltage at the loudspeaker, `r` the distance in the room
- * (not on the sheet: the mounting height counts), `D` the directivity towards the point.
- * Several loudspeakers add as energy.
+ * (not on the sheet: the mounting height counts), `α` what the air takes per metre, `D`
+ * the directivity towards the point.
+ *
+ * The signal is pink noise with the voltage `U` over ten octaves (31.5 Hz to 16 kHz), so
+ * one octave band holds a tenth of the power — the 10 dB. That is EASE Focus's convention,
+ * taken over so the figures agree with it (tools/gll-export/VERGLEICH.md).
+ *
+ * Several loudspeakers add as energy, as in EASE Focus. With `coherent` they add with the
+ * phase of their path lengths instead, averaged over each octave band: loudspeakers fed
+ * the same signal reinforce each other where their paths are equal and cancel beside it.
  *
  * This is direct sound only, which is also all EASE Focus shows. There is no room in it:
  * no reflections, no reverberant field. In a real room it is louder and more even away
@@ -43,6 +51,69 @@ const POLAR_STEP_DEG = 5;
 /** Closer than this the far-field figures stop meaning anything; clamping keeps the spot
  *  under a loudspeaker from going to +∞ instead of producing a hot dot. */
 const MIN_DISTANCE_M = 0.1;
+
+/** The octaves the input voltage is spread over: pink noise from 31.5 Hz to 16 kHz. */
+export const PINK_NOISE_OCTAVES = 10;
+/** What one octave band of that noise lies below the full voltage, dB. */
+const BAND_SHARE_DB = 10 * Math.log10(PINK_NOISE_OCTAVES);
+
+/** Speed of sound at 20 °C, m/s. */
+const SPEED_OF_SOUND = 343.2;
+
+/**
+ * What still air takes from a pure tone per metre, in dB (ISO 9613-1), at one atmosphere.
+ * Nothing below 1 kHz worth drawing, 0.09 dB/m at 8 kHz — 2 dB at the back of a 20 m hall.
+ */
+export function airAbsorptionDbPerM(hz: number, celsius = 20, humidityPercent = 60): number {
+  const T = celsius + 273.15;
+  const T0 = 293.15;
+  const psat = 10 ** (-6.8346 * (273.16 / T) ** 1.261 + 4.6151);
+  const h = humidityPercent * psat;
+  const frO = 24 + (4.04e4 * h * (0.02 + h)) / (0.391 + h);
+  const frN = (T / T0) ** -0.5 * (9 + 280 * h * Math.exp(-4.17 * ((T / T0) ** (-1 / 3) - 1)));
+  const f2 = hz * hz;
+  return (
+    8.686 * f2 *
+    (1.84e-11 * (T / T0) ** 0.5 +
+      (T / T0) ** -2.5 *
+        ((0.01275 * Math.exp(-2239.1 / T)) / (frO + f2 / frO) + (0.1068 * Math.exp(-3352 / T)) / (frN + f2 / frN)))
+  );
+}
+
+/** Air absorption per band at 20 °C and 60 % humidity — the air EASE Focus assumes. */
+const AIR_DB_PER_M: number[] = SPEAKER_BANDS_HZ.map((hz) => airAbsorptionDbPerM(hz));
+
+/** Steps per wavelength and reach, in wavelengths, of the coherence table. */
+const COHERENCE_STEPS = 64;
+const COHERENCE_REACH = 16;
+/**
+ * How much of two equal signals' interference is left in an octave band, by their path
+ * difference in wavelengths of the band centre: the mean of cos(2π·x·f/f₀) over the band.
+ * 1 at no difference (the two add to +6 dB), about −0.6 half a wavelength on (the notch),
+ * swinging out to nothing after a few wavelengths — the band holds every phase by then.
+ */
+const COHERENCE: Float32Array = (() => {
+  const table = new Float32Array(COHERENCE_STEPS * COHERENCE_REACH + 2);
+  const samples = 1024;
+  for (let i = 0; i < table.length; i++) {
+    const x = i / COHERENCE_STEPS;
+    let sum = 0;
+    for (let k = 0; k < samples; k++) sum += Math.cos(2 * Math.PI * x * 2 ** ((k + 0.5) / samples - 0.5));
+    table[i] = sum / samples;
+  }
+  return table;
+})();
+
+function coherence(wavelengths: number): number {
+  const x = Math.abs(wavelengths) * COHERENCE_STEPS;
+  if (x >= COHERENCE_STEPS * COHERENCE_REACH) return 0;
+  const i = Math.floor(x);
+  return COHERENCE[i] + (COHERENCE[i + 1] - COHERENCE[i]) * (x - i);
+}
+
+/** With phase a sum can fall to nothing; this far below the plain sum it is held, so a
+ *  notch stays a notch on the scale and not a hole in the map. */
+const NOTCH_FLOOR = 1e-3;
 
 /** A-weighting at the octave band centres (IEC 61672-1), dB. */
 export const A_WEIGHTING_DB: Record<SpeakerBandHz, number> = {
@@ -156,6 +227,9 @@ export interface SplOptions {
   /** The plan's walls. A wall between a loudspeaker and a point takes that loudspeaker
    *  away from the point; hidden walls do not count. */
   walls?: readonly FloorplanWall[];
+  /** Add the loudspeakers with the phase of their path lengths instead of as energy: shows
+   *  where loudspeakers on the same signal reinforce and cancel each other. */
+  coherent?: boolean;
 }
 
 /** Is there a wall between two points of the sheet? */
@@ -217,8 +291,8 @@ function directionFrom(
 }
 
 /**
- * Level in dB SPL of one loudspeaker at a point of the listening plane, for one band, at
- * the loudspeaker's full voltage in that band. Direct sound only.
+ * Level in dB SPL of one loudspeaker at a point of the listening plane, for one octave band
+ * of the pink noise it is fed. Direct sound only.
  *
  * A band the data does not carry is silent rather than guessed.
  */
@@ -236,7 +310,9 @@ export function splAtDb(
   return (
     sensitivity +
     20 * Math.log10(speaker.voltageV / SENSITIVITY_REF_V) -
-    20 * Math.log10(distanceM) +
+    BAND_SHARE_DB -
+    20 * Math.log10(distanceM) -
+    AIR_DB_PER_M[bandIndex] * distanceM +
     directivityDb(speaker.acoustics, bandIndex, thetaDeg, phiDeg)
   );
 }
@@ -254,13 +330,14 @@ function carriedBands(spec: SpeakerAcousticSpec): number[] {
 /**
  * What all loudspeakers together deliver at a point.
  *
- * One octave band: every loudspeaker at its full voltage in that band — the figure to
- * compare against a datasheet. EASE Focus reads 10 dB lower per octave band: it spreads the
- * input voltage over ten octaves (tools/gll-export/VERGLEICH.md).
+ * One octave band: that band of the pink noise the loudspeakers are fed — what EASE Focus
+ * shows at "1 Octave". A datasheet's figure at full voltage in one band is 10 dB higher.
  *
- * "A": pink noise. The loudspeaker's power is spread evenly over the octave bands its data
- * carries, each band is A-weighted, and the bands add as energy. That is the level a sound
- * level meter set to dB(A) would read in the direct field.
+ * "A": every band A-weighted, the bands added as energy. That is the level a sound level
+ * meter set to dB(A) would read in the direct field.
+ *
+ * Within a band the loudspeakers add as energy, or with `opts.coherent` with the phase of
+ * their path lengths (see `coherence`).
  */
 export function totalSplDb(
   speakers: readonly SpeakerPlacement[],
@@ -268,25 +345,25 @@ export function totalSplDb(
   quantity: SplQuantity,
   opts: SplOptions,
 ): number {
-  if (quantity !== "A") {
-    const band = SPEAKER_BANDS_HZ.indexOf(quantity);
-    return sumDb(speakers.map((sp) => splAtDb(sp, pointMm, band, opts)));
-  }
-  const perBand: number[] = SPEAKER_BANDS_HZ.map(() => 0);
-  for (const sp of speakers) {
-    const bands = carriedBands(sp.acoustics);
-    if (bands.length === 0) continue;
-    const share = 10 * Math.log10(bands.length);
-    for (const band of bands) {
-      const level = splAtDb(sp, pointMm, band, opts);
-      if (level > -Infinity) perBand[band] += 10 ** ((level - share) / 10);
+  const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
+  const distances = opts.coherent ? speakers.map((sp) => directionFrom(sp, pointMm, opts).distanceM) : [];
+  let total = 0;
+  for (const band of bands) {
+    const amps = speakers.map((sp) => 10 ** (splAtDb(sp, pointMm, band, opts) / 20));
+    const plain = amps.reduce((sum, a) => sum + a * a, 0);
+    let energy = plain;
+    if (opts.coherent) {
+      const perMetre = SPEAKER_BANDS_HZ[band] / SPEED_OF_SOUND;
+      for (let i = 0; i < amps.length; i++) {
+        for (let j = i + 1; j < amps.length; j++) {
+          if (amps[i] > 0 && amps[j] > 0) energy += 2 * amps[i] * amps[j] * coherence((distances[i] - distances[j]) * perMetre);
+        }
+      }
+      energy = Math.max(energy, plain * NOTCH_FLOOR);
     }
+    total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[SPEAKER_BANDS_HZ[band]] / 10) : energy;
   }
-  return sumDb(
-    perBand.map((energy, band) =>
-      energy > 0 ? 10 * Math.log10(energy) + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[band]] : -Infinity,
-    ),
-  );
+  return total > 0 ? 10 * Math.log10(total) : -Infinity;
 }
 
 /** A computed level map: `db[y * cols + x]`, with the grid's origin and pitch in paper mm.
@@ -325,11 +402,9 @@ function levelTable(speaker: SpeakerPlacement, quantity: SplQuantity): Float32Ar
       ? carriedBands(spec)
       : carriedBands(spec).filter((b) => SPEAKER_BANDS_HZ[b] === quantity);
   if (bands.length === 0) return table;
-  // "A": the power spread over the carried bands, each band weighted. One band: as it is.
-  const offsets = bands.map((b) =>
-    quantity === "A"
-      ? spec.sensitivityDb[b] + drive - 10 * Math.log10(bands.length) + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]]
-      : spec.sensitivityDb[b] + drive,
+  // Each band holds a tenth of the power; "A" weights the bands on top.
+  const offsets = bands.map(
+    (b) => spec.sensitivityDb[b] + drive - BAND_SHARE_DB + (quantity === "A" ? A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]] : 0),
   );
   for (let t = 0; t < TABLE_THETA; t++) {
     for (let p = 0; p < TABLE_PHI; p++) {
@@ -343,6 +418,37 @@ function levelTable(speaker: SpeakerPlacement, quantity: SplQuantity): Float32Ar
     }
   }
   return table;
+}
+
+/** Reach and step, metres, of the table `airLoss` reads the broadband loss from. */
+const AIR_TABLE_M = 400;
+
+/**
+ * What the air leaves of a loudspeaker's energy after `d` metres, as a factor.
+ *
+ * One band: its own loss per metre. "A": the bands lose differently, so the loss is taken
+ * for the spectrum the loudspeaker sends along its axis — the highs go first and the rest
+ * carries on. Off the axis the spectrum is duller and loses a little less than this says;
+ * that stays within a few tenths of a dB.
+ */
+function airLoss(speaker: SpeakerPlacement, quantity: SplQuantity): (d: number) => number {
+  const spec = speaker.acoustics;
+  if (quantity !== "A") {
+    const perMetre = AIR_DB_PER_M[SPEAKER_BANDS_HZ.indexOf(quantity)] / 10;
+    return (d) => 10 ** (-perMetre * d);
+  }
+  const bands = carriedBands(spec);
+  const weights = bands.map((b) => 10 ** ((spec.sensitivityDb[b] + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]]) / 10));
+  const all = weights.reduce((sum, w) => sum + w, 0);
+  const table = new Float32Array(AIR_TABLE_M + 2);
+  for (let d = 0; d < table.length; d++) {
+    table[d] = all > 0 ? bands.reduce((sum, b, i) => sum + weights[i] * 10 ** ((-AIR_DB_PER_M[b] * d) / 10), 0) / all : 1;
+  }
+  return (d) => {
+    if (d >= AIR_TABLE_M) return table[AIR_TABLE_M];
+    const i = Math.floor(d);
+    return table[i] + (table[i + 1] - table[i]) * (d - i);
+  };
 }
 
 /**
@@ -401,6 +507,7 @@ function speakerSampler(
   metresPerMm: number,
 ): (pxMm: number, pyMm: number, dz: number) => number {
   const table = levelTable(speaker, quantity);
+  const air = airLoss(speaker, quantity);
   const reach = shadowTable(speaker.positionMm, walls);
   const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
   const binsPerRad = SHADOW_BINS / (2 * Math.PI);
@@ -432,8 +539,88 @@ function speakerSampler(
       (table[i + TABLE_PHI] * (1 - fp) + table[i + TABLE_PHI + 1] * fp) * ft;
     if (level === -Infinity || Number.isNaN(level)) return 0;
     const d = dist < MIN_DISTANCE_M ? MIN_DISTANCE_M : dist;
-    return 10 ** (level / 10) / (d * d);
+    return (10 ** (level / 10) / (d * d)) * air(d);
   };
+}
+
+/** Where sample `i` lies as a loudspeaker sees it: across the sheet in paper mm, and in
+ *  height in metres, written into `out`. */
+type RelativePoint = (speaker: SpeakerPlacement, i: number, out: Float64Array) => void;
+
+/**
+ * The energy of all loudspeakers at `count` samples — the sum behind the top view and the
+ * section alike.
+ *
+ * As energy it is one pass per loudspeaker. With phase it goes band by band: every
+ * loudspeaker's amplitude at every sample, then for each pair what their path difference
+ * leaves of the interference in that band. That is loudspeakers² × bands × samples, which
+ * is why it is a switch and not the way the map is always drawn.
+ */
+function sumEnergy(
+  speakers: readonly SpeakerPlacement[],
+  quantity: SplQuantity,
+  env: { walls: readonly FloorplanWall[] | undefined; metresPerMm: number; coherent?: boolean },
+  count: number,
+  relative: RelativePoint,
+): Float64Array {
+  const energy = new Float64Array(count);
+  const at = new Float64Array(3);
+  if (!env.coherent || speakers.length < 2) {
+    for (const speaker of speakers) {
+      const sample = speakerSampler(speaker, quantity, env.walls, env.metresPerMm);
+      for (let i = 0; i < count; i++) {
+        relative(speaker, i, at);
+        energy[i] += sample(at[0], at[1], at[2]);
+      }
+    }
+    return energy;
+  }
+
+  const distances = speakers.map((speaker) => {
+    const d = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      relative(speaker, i, at);
+      d[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]);
+    }
+    return d;
+  });
+  const plain = new Float64Array(count);
+  const inBand = new Float64Array(count);
+  const bands = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
+  for (const hz of bands) {
+    const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
+    const perMetre = hz / SPEED_OF_SOUND;
+    const amps: (Float32Array | null)[] = speakers.map((speaker) => {
+      const sample = speakerSampler(speaker, hz, env.walls, env.metresPerMm);
+      const a = new Float32Array(count);
+      let any = false;
+      for (let i = 0; i < count; i++) {
+        relative(speaker, i, at);
+        const e = sample(at[0], at[1], at[2]);
+        if (e > 0) { a[i] = Math.sqrt(e); any = true; }
+      }
+      return any ? a : null;
+    });
+    plain.fill(0);
+    for (const a of amps) if (a) for (let i = 0; i < count; i++) plain[i] += a[i] * a[i];
+    inBand.set(plain);
+    for (let s = 0; s < amps.length; s++) {
+      const a = amps[s];
+      if (!a) continue;
+      for (let o = s + 1; o < amps.length; o++) {
+        const b = amps[o];
+        if (!b) continue;
+        const da = distances[s];
+        const db = distances[o];
+        for (let i = 0; i < count; i++) {
+          const both = a[i] * b[i];
+          if (both > 0) inBand[i] += 2 * both * coherence((da[i] - db[i]) * perMetre);
+        }
+      }
+    }
+    for (let i = 0; i < count; i++) energy[i] += weight * Math.max(inBand[i], plain[i] * NOTCH_FLOOR);
+  }
+  return energy;
 }
 
 /**
@@ -455,19 +642,12 @@ export function computeSplGrid(
   const cols = Math.max(1, Math.ceil(area.w / pitch) + 1);
   const rows = Math.max(1, Math.ceil(area.h / pitch) + 1);
   const origin = { x: area.x, y: area.y };
-  const energy = new Float64Array(cols * rows);
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
-
-  for (const speaker of speakers) {
-    const sample = speakerSampler(speaker, quantity, opts.walls, metresPerMm);
-    const dz = opts.earHeightM - speaker.mountHeightM;
-    for (let r = 0; r < rows; r++) {
-      const pyMm = origin.y + r * pitch - speaker.positionMm.y;
-      for (let c = 0; c < cols; c++) {
-        energy[r * cols + c] += sample(origin.x + c * pitch - speaker.positionMm.x, pyMm, dz);
-      }
-    }
-  }
+  const energy = sumEnergy(speakers, quantity, { walls: opts.walls, metresPerMm, coherent: opts.coherent }, cols * rows, (speaker, i, out) => {
+    out[0] = origin.x + (i % cols) * pitch - speaker.positionMm.x;
+    out[1] = origin.y + Math.floor(i / cols) * pitch - speaker.positionMm.y;
+    out[2] = opts.earHeightM - speaker.mountHeightM;
+  });
 
   const db = new Float32Array(cols * rows);
   for (let i = 0; i < db.length; i++) db[i] = energy[i] > 0 ? 10 * Math.log10(energy[i]) : -Infinity;
@@ -571,7 +751,7 @@ export function computeSplSection(
   speakers: readonly SpeakerPlacement[],
   lineMm: readonly [Vec2, Vec2],
   quantity: SplQuantity,
-  opts: { scaleDenominator: number; heightM: number; pitchM: number; walls?: readonly FloorplanWall[] },
+  opts: { scaleDenominator: number; heightM: number; pitchM: number; walls?: readonly FloorplanWall[]; coherent?: boolean },
 ): SplSection {
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
   const [a, b] = lineMm;
@@ -581,21 +761,15 @@ export function computeSplSection(
   const pitchM = Math.max(0.01, opts.pitchM);
   const cols = Math.max(1, Math.ceil(lengthM / pitchM) + 1);
   const rows = Math.max(1, Math.ceil(heightM / pitchM) + 1);
-  const energy = new Float64Array(cols * rows);
   const ux = lengthMm > 0 ? (b.x - a.x) / lengthMm : 1;
   const uy = lengthMm > 0 ? (b.y - a.y) / lengthMm : 0;
   const stepMm = metresPerMm > 0 ? pitchM / metresPerMm : 0;
-
-  for (const speaker of speakers) {
-    const sample = speakerSampler(speaker, quantity, opts.walls, metresPerMm);
-    for (let c = 0; c < cols; c++) {
-      const pxMm = a.x + ux * c * stepMm - speaker.positionMm.x;
-      const pyMm = a.y + uy * c * stepMm - speaker.positionMm.y;
-      for (let r = 0; r < rows; r++) {
-        energy[r * cols + c] += sample(pxMm, pyMm, heightM - r * pitchM - speaker.mountHeightM);
-      }
-    }
-  }
+  const energy = sumEnergy(speakers, quantity, { walls: opts.walls, metresPerMm, coherent: opts.coherent }, cols * rows, (speaker, i, out) => {
+    const c = i % cols;
+    out[0] = a.x + ux * c * stepMm - speaker.positionMm.x;
+    out[1] = a.y + uy * c * stepMm - speaker.positionMm.y;
+    out[2] = heightM - Math.floor(i / cols) * pitchM - speaker.mountHeightM;
+  });
   const db = new Float32Array(cols * rows);
   for (let i = 0; i < db.length; i++) db[i] = energy[i] > 0 ? 10 * Math.log10(energy[i]) : -Infinity;
   return { cols, rows, pitchM, lengthM, heightM, db };

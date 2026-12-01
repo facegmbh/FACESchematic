@@ -332,3 +332,22 @@ sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
 ## Open Questions
 
 Keine. (01.12.: Positionen im Simulationsplan fest; PDF mit beiden Ansichten.)
+
+## Nachtrag 01.12.2026: Angleichung an EASE Focus, Luftdämpfung, Summe mit Phase
+
+Nach dem Vergleich mit einer Szene in EASE Focus 3 (`tools/gll-export/VERGLEICH.md`) von
+Jean-Luc freigegeben („Ja alles machen"):
+
+- **Signal wie in Focus.** Rosa Rauschen mit der Lautsprecherspannung über zehn Oktaven
+  (31,5 Hz bis 16 kHz); ein Oktavband trägt ein Zehntel der Leistung. Das ersetzt „volle
+  Spannung je Band" und „Leistung auf die getragenen Bänder verteilt": Bandwerte liegen
+  10 dB tiefer als ein Datenblattwert bei voller Spannung, und ein Subwoofer wird nicht
+  lauter, weil seine Daten weniger Bänder tragen.
+- **Luftdämpfung** nach ISO 9613-1, fest bei 20 °C und 60 % Feuchte. Im Breitbandbild wird
+  sie für das Spektrum auf der Achse angesetzt (wenige Zehntel dB Fehler abseits davon).
+- **Summe mit Phase** als Schalter „Auslöschungen zeigen" (`splMap.coherent`, aus =
+  Energiesumme wie Focus). Phase nur aus dem Laufweg, über das Oktavband gemittelt; je Paar
+  bleibt vom Interferenzterm, was die Wegdifferenz in Wellenlängen übrig lässt. Annahmen:
+  dasselbe Signal auf allen Lautsprechern, keine Delays, kein Phasengang der Box, kein Raum.
+  Gilt für Draufsicht, Seitenschnitt, Hörflächen-Kennzahlen, Farbskala und PDF.
+

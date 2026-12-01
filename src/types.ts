@@ -1796,6 +1796,10 @@ export interface FloorplanSplMap {
   opacity: number;
   /** Grid pitch in paper mm. Smaller is smoother and slower. */
   gridMm: number;
+  /** Add the loudspeakers with the phase of their path lengths instead of as energy: the
+   *  map then shows where loudspeakers on the same signal reinforce and cancel each other.
+   *  Undefined counts as off — the energy sum, as EASE Focus draws it. */
+  coherent?: boolean;
 }
 
 export const DEFAULT_SPL_MAP: FloorplanSplMap = {

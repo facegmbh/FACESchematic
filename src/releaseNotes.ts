@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01p",
+    items: [
+      { area: "Grundriss", text: "Simulationsplan gegen EASE Focus 3 geprüft und angeglichen: Die Pegel folgen jetzt derselben Festlegung (Rosa Rauschen über zehn Oktaven). Die Werte je Oktavband liegen dadurch 10 dB tiefer als bisher, der Breitbandwert etwa 1 dB." },
+      { area: "Grundriss", text: "Die Pegelkarte rechnet die Luftdämpfung mit: Hohe Töne verlieren auf langen Wegen spürbar, bei 8 kHz rund 2 dB auf 20 m." },
+      { area: "Grundriss", text: "Neuer Schalter „Auslöschungen zeigen“ im Simulationsplan: Die Lautsprecher werden mit Phase addiert. Du siehst, wo sich Lautsprecher mit demselben Signal verstärken und wo sie sich auslöschen — auch im Seitenschnitt und im PDF." },
+    ],
+  },
+  {
     id: "2026-12-01o",
     items: [
       { area: "Grundriss", text: "Im Simulationsplan kannst du Lautsprecher jetzt auch verschieben, nicht nur drehen. Die Änderung gilt auch im Grundriss." },

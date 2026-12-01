@@ -89,8 +89,8 @@ describe("listeningAreaStats", () => {
 
   it("gives the figures of the map inside the area", () => {
     const stats = listeningAreaStats([ceiling(100, 100)], around, 1000, opts)!;
-    // Straight below: 90 − 20·log(1.8) = 84.9 dB, the loudest spot.
-    expect(stats.maxDb).toBeCloseTo(84.9, 1);
+    // Straight below: 90 − 10 − 20·log(1.8) = 74.9 dB, the loudest spot.
+    expect(stats.maxDb).toBeCloseTo(74.9, 1);
     expect(stats.minDb).toBeLessThan(stats.maxDb - 3);
     expect(stats.meanDb).toBeGreaterThan(stats.minDb);
     expect(stats.meanDb).toBeLessThan(stats.maxDb);

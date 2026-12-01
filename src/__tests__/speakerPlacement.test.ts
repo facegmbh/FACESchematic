@@ -203,7 +203,7 @@ describe("mounting a loudspeaker", () => {
       return splAtDb(speakers[0], { x: 50, y: 50 }, 4, { scaleDenominator: 100, earHeightM: 1.2 });
     };
     // Ears at 1.2 m: 1.8 m below the loudspeaker at 3 m, 4.8 m below it at 6 m.
-    expect(at(speakerMountWith(undefined, { mountHeightM: 6 })) - at(undefined)).toBeCloseTo(-8.52, 2);
+    expect(at(speakerMountWith(undefined, { mountHeightM: 6 })) - at(undefined)).toBeCloseTo(-8.53, 2); // 8.52 dB of distance, the rest is 3 m of air
   });
 });
 
@@ -221,10 +221,11 @@ describe("planSplKey", () => {
   it("gives the map's loudspeakers, the top of its scale and the colour key's rows", () => {
     const key = planSplKey(page(), () => device)!;
     expect(key.speakers).toHaveLength(1);
-    // 90 dB at 2.83 V, 30 W into 8 Ω is +14.8 dB, 1.8 m below is -5.1 dB: 99.7 dB → 102.
-    expect(key.topDb).toBe(102);
+    // 90 dB at 2.83 V, 30 W into 8 Ω is +14.8 dB, one band of ten is -10 dB, 1.8 m below
+    // is -5.1 dB: 89.7 dB → 90.
+    expect(key.topDb).toBe(90);
     expect(key.steps.map((s) => s.label)).toEqual([
-      "99 … 102 dB", "96 … 99 dB", "93 … 96 dB", "90 … 93 dB", "84 … 90 dB", "78 … 84 dB",
+      "87 … 90 dB", "84 … 87 dB", "81 … 84 dB", "78 … 81 dB", "72 … 78 dB", "66 … 72 dB",
     ]);
   });
 

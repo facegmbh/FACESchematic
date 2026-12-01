@@ -47,8 +47,9 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
       earHeightM: cfg.earHeightM,
       walls: page.walls ?? [],
       pitchMm: cfg.gridMm * (coarse ? DRAG_COARSER : 1),
+      coherent: cfg.coherent,
     });
-  }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, coarse, speakers, area, page.scaleDenominator, page.walls]);
+  }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, cfg.coherent, coarse, speakers, area, page.scaleDenominator, page.walls]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
