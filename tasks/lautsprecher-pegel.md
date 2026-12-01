@@ -145,9 +145,9 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     Winkel. Auf dem Gerät landen nur eigene Daten; was der Dialog nur aus der Vorlage zeigt,
     bleibt bei der Vorlage. „Als Vorlage speichern“ nimmt die Daten mit, also auch nach Odoo.
 
-### Phase 3b: Simulationsplan (Nachtrag 01.12., wartet auf Freigabe; vor Phase 4 und vor dem ersten Push)
+### Phase 3b: Simulationsplan (Nachtrag 01.12., freigegeben; vor Phase 4 und vor dem ersten Push)
 
-- [ ] Task S1: Datenmodell und Auflösung
+- [x] Task S1: Datenmodell und Auflösung
   - `FloorplanPage.simulationOf`, eigene Felder (Ansicht, Schnittlinie, Raumhöhe);
     `resolveSimulationPage(page, pages)`; Store: `addSimulationPage`, Mitlöschen mit dem
     Grundriss, Umleiten von Drehung und Montage auf das Symbol des Grundrisses.
@@ -180,7 +180,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Prüfen: Browser-Probe.
   - Dateien: `FloorplanSectionView.tsx`, Renderer, Reiter, `i18n/de/*`.
 - [ ] Task S6: PDF und Legende des Simulationsplans
-  - Export der gewählten Ansicht; Grundriss druckt ohne Karte.
+  - Export beider Ansichten als zwei Blätter (Draufsicht, Seitenschnitt); Grundriss druckt ohne Karte.
   - Akzeptanz: Kriterium 15 am PDF.
   - Prüfen: exportiertes PDF mit Grundriss und Simulationsplan.
   - Dateien: `floorplanPdf.ts`, `floorplanExport.ts`.

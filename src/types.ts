@@ -1805,6 +1805,19 @@ export const DEFAULT_SPL_MAP: FloorplanSplMap = {
  *  ordinary room, a box above head height. */
 export const DEFAULT_SPEAKER_HEIGHT_M = { down: 3, horizontal: 2.5 } as const;
 
+/** What a Simulationsplan shows and where its section is cut. */
+export interface FloorplanSimulation {
+  /** "plan" = the level map on the listening plane, seen from above; "section" = the level
+   *  in the vertical plane through the section line. */
+  view: "plan" | "section";
+  /** The section line on the sheet, in paper mm, from its left end as the section is
+   *  drawn to its right. Undefined = a default through the loudspeakers. */
+  sectionLineMm?: [{ x: number; y: number }, { x: number; y: number }];
+  /** Floor to ceiling, metres — the height of the section. Undefined = a little above the
+   *  highest loudspeaker. */
+  roomHeightM?: number;
+}
+
 /** An area the level map's figures are taken over: where people actually sit or stand. */
 export interface FloorplanListeningArea {
   id: string;
@@ -2244,6 +2257,14 @@ export interface FloorplanPage {
   splMap?: FloorplanSplMap;
   /** Listening areas the level map is evaluated in. Undefined counts as none. */
   listeningAreas?: FloorplanListeningArea[];
+  /** Set → this page is a Simulationsplan of the floorplan with that id
+   *  (SPEC-lautsprecher-pegel.md). It keeps nothing of the building itself: sheet, scale,
+   *  underlay, walls and the loudspeakers are read from that floorplan every time it is
+   *  drawn (src/simulationPlan.ts). What it stores is its own: name, map settings,
+   *  listening areas, the section, legend and drawing block. */
+  simulationOf?: string;
+  /** A Simulationsplan's view and section. Undefined counts as the top view. */
+  simulation?: FloorplanSimulation;
   /** Show the fixed project title block in the sheet corner as well. Off by default on
    *  floorplans — the drawing block carries the same information and can be moved. */
   showTitleBlock: boolean;

@@ -69,6 +69,7 @@ import type {
   FloorplanHeatmap,
   FloorplanSplMap,
   FloorplanListeningArea,
+  FloorplanSimulation,
   WallMaterial,
   WallMaterialSpec,
   CompanyProfile,
@@ -157,6 +158,7 @@ import { getTemplateById } from "./templateApi";
 import { compareLineNo, isSpeakerDevice, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
 import { speakerAcousticsFor } from "./speakerAcousticsData";
 import type { SpeakerDeviceInfo } from "./speakerPlacement";
+import { isSimulationPage, newSimulationPage, simulationPagesOf, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
 import { syncDeviceWithTemplate, type SyncResult } from "./templateSync";
@@ -1354,6 +1356,12 @@ interface SchematicState {
   updateFloorplanHeatmap: (pageId: string, patch: Partial<FloorplanHeatmap>) => void;
   /** Settings of the loudspeaker level map (SPEC-lautsprecher-pegel.md). */
   updateFloorplanSplMap: (pageId: string, patch: Partial<FloorplanSplMap>) => void;
+  /** A Simulationsplan for a floorplan (SPEC-lautsprecher-pegel.md): a plan of its own for
+   *  the level map that reads building and loudspeakers from the floorplan. Returns its id,
+   *  or "" when `sourcePageId` is no floorplan. */
+  addSimulationPage: (sourcePageId: string) => string;
+  /** View and section of a Simulationsplan. */
+  updateFloorplanSimulation: (pageId: string, patch: Partial<FloorplanSimulation>) => void;
   /** Listening areas the level map is evaluated in. Ids are unique within their plan. */
   addFloorplanListeningArea: (pageId: string, area: Omit<FloorplanListeningArea, "id">) => string;
   updateFloorplanListeningArea: (pageId: string, areaId: string, patch: Partial<Omit<FloorplanListeningArea, "id">>) => void;
@@ -8065,8 +8073,11 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const state = get();
     if (state.pages.some((p) => p.id === pageId)) get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
-    const pages = state.pages.filter((p) => p.id !== pageId);
-    const activePage = state.activePage === pageId ? "schematic" : state.activePage;
+    // A floorplan takes its Simulationspläne with it: without the building they read from,
+    // they are empty sheets.
+    const gone = new Set([pageId, ...simulationPagesOf(pageId, state.pages).map((p) => p.id)]);
+    const pages = state.pages.filter((p) => !gone.has(p.id));
+    const activePage = gone.has(state.activePage) ? "schematic" : state.activePage;
     set({ pages, activePage, undoSize: undoStack.length, redoSize: 0 });
     get().saveToLocalStorage();
   },
@@ -8320,6 +8331,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   addFloorplanSymbol: (pageId, symbol) => {
     const state = get();
+    // A Simulationsplan has no symbols of its own; loudspeakers are placed on its floorplan.
+    if (isSimulationPage(state.pages.find((p) => p.id === pageId))) return "";
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const id = nextFloorplanSymbolId();
     set({
@@ -8368,11 +8381,16 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   updateFloorplanSymbol: (pageId, symbolId, patch) => {
     const state = get();
+    // On a Simulationsplan the loudspeakers are the floorplan's: the change goes there, and
+    // only how a loudspeaker is aimed and mounted may change — not where it is.
+    const homeId = symbolHomePageId(pageId, state.pages);
+    const change = homeId === pageId ? patch : simulationSymbolPatch(patch);
+    if (Object.keys(change).length === 0) return;
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
-      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+      pages: mapFloorplanPage(state.pages, homeId, (p) => ({
         ...p,
-        symbols: p.symbols.map((sym) => sym.id === symbolId ? { ...sym, ...patch } : sym),
+        symbols: p.symbols.map((sym) => sym.id === symbolId ? { ...sym, ...change } : sym),
       })),
       undoSize: undoStack.length, redoSize: 0,
     });
@@ -8381,6 +8399,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeFloorplanSymbol: (pageId, symbolId) => {
     const state = get();
+    if (isSimulationPage(state.pages.find((p) => p.id === pageId))) return;
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       // An area anchored to the symbol documented *that* device's reach, so it goes with
@@ -8741,6 +8760,32 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         ...p,
         splMap: { ...DEFAULT_SPL_MAP, ...(p.splMap ?? {}), ...patch },
       })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  addSimulationPage: (sourcePageId) => {
+    const state = get();
+    const source = state.pages.find((p) => p.id === sourcePageId);
+    if (!source || source.type !== "floorplan" || source.simulationOf) return "";
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const id = nextFloorplanPageId();
+    const page = newSimulationPage(id, source, simulationPagesOf(sourcePageId, state.pages), DEFAULT_SPL_MAP);
+    // Right after its floorplan in the tab row, behind any it already has.
+    const at = state.pages.reduce((last, p, i) => (p.id === sourcePageId || (p.type === "floorplan" && p.simulationOf === sourcePageId) ? i : last), -1);
+    const pages = [...state.pages.slice(0, at + 1), page, ...state.pages.slice(at + 1)];
+    set({ pages, activePage: id, undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanSimulation: (pageId, patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) =>
+        p.simulationOf ? { ...p, simulation: { view: "plan", ...(p.simulation ?? {}), ...patch } } : p),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();

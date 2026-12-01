@@ -222,7 +222,7 @@ export function splAtDb(
 5. Stapel-Export, Audac-Daten erzeugen (Kriterium 11). **Checkpoint: Vergleich mit EASE Focus (9).**
 6. Handbuch, Neuigkeiten.
 
-## Nachtrag 01.12.2026: Simulationsplan — Entwurf, wartet auf Freigabe
+## Nachtrag 01.12.2026: Simulationsplan — freigegeben von Jean-Luc am 01.12.2026
 
 Vorgabe von Jean-Luc nach Task 9: „Die ganze Darstellung sollte in einem eigenen Plan sein,
 der aus dem Grundriss kommt mit den Positionen und sich synced“ — Name **Simulationsplan**,
@@ -274,7 +274,7 @@ sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
   tragen bei, auch die neben der Schnittebene; diese sind blass gezeichnet.
 - **Ausrichten im Schnitt:** an der Achse eines Lautsprechers ziehen stellt die Neigung, am
   Lautsprecher senkrecht ziehen die Montagehöhe.
-- **PDF:** druckt die gewählte Ansicht (→ Open Questions).
+- **PDF:** druckt beide Ansichten, Draufsicht und Seitenschnitt, als zwei Blätter.
 
 ### Technik
 
@@ -314,7 +314,4 @@ sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
 
 ## Open Questions
 
-1. **PDF des Simulationsplans:** nur die gewählte Ansicht (Vorschlag), oder Draufsicht und
-   Seitenschnitt als zwei Blätter?
-2. **Positionen im Simulationsplan fest** (Vorschlag) — oder soll Verschieben dort erlaubt
-   sein und den Grundriss mitziehen?
+Keine. (01.12.: Positionen im Simulationsplan fest; PDF mit beiden Ansichten.)
