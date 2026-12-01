@@ -222,6 +222,84 @@ export function splAtDb(
 5. Stapel-Export, Audac-Daten erzeugen (Kriterium 11). **Checkpoint: Vergleich mit EASE Focus (9).**
 6. Handbuch, Neuigkeiten.
 
+## Nachtrag 01.12.2026: Simulationsplan — Entwurf, wartet auf Freigabe
+
+Vorgabe von Jean-Luc nach Task 9: „Die ganze Darstellung sollte in einem eigenen Plan sein,
+der aus dem Grundriss kommt mit den Positionen und sich synced“ — Name **Simulationsplan**,
+mit **Draufsicht und Seitenschnitt zum Umschalten**, und die **Ausrichtung** der Lautsprecher
+muss dort einstellbar sein. Das kommt vor dem Stapel-Export (Tasks 10–12) und vor dem ersten Push.
+
+Dieser Nachtrag ersetzt in „Was gebaut wird“ die Punkte 4–6, soweit sie die Karte auf den
+Lautsprecherplan selbst legen. Rechnung, Akustikdaten, Import und Gerätedialog bleiben.
+
+### Was der Simulationsplan ist
+
+Ein eigener Plan (eigener Reiter), der zu genau einem Grundriss gehört. Er hat nichts
+Eigenes vom Gebäude: Blattformat, Maßstab, Unterlage, Wände und die Lautsprecher mit ihren
+Positionen liest er bei jedem Zeichnen aus dem Grundriss. Was sich dort ändert, ist hier
+sofort geändert; es gibt keine Kopie, die auseinanderlaufen kann.
+
+- **Anlegen:** im Grundriss, Reiter „Planung“ → „Simulationsplan anlegen“ (öffnet ihn);
+  besteht einer, heißt der Knopf „Simulationsplan öffnen“. Ein Grundriss darf mehrere haben
+  (sitzend und stehend, 1 kHz und 4 kHz).
+- **Zeigt:** Unterlage und Wände des Grundrisses, alle seine Lautsprecher — unabhängig
+  davon, welche Ebenen im Grundriss gerade ausgeblendet sind — sonst keine Symbole.
+- **Eigenes:** Name, Karteneinstellungen (Größe, Hörebene, Deckkraft, Raster), Hörflächen,
+  Schnittlinie und Raumhöhe, gewählte Ansicht, Lage von Legende und Plankopf.
+- **Der Grundriss wird frei:** Karte, Hörflächen und Farbschlüssel gibt es nur noch im
+  Simulationsplan. Der Abschnitt „Pegelkarte Lautsprecher“ im Grundriss schrumpft auf den
+  Knopf. (Nichts davon war live; es braucht keine Migration.)
+- **Grundriss gelöscht:** seine Simulationspläne gehen nach Rückfrage mit. Grundriss
+  dupliziert: die Kopie hat zunächst keinen.
+
+### Was man im Simulationsplan ändert
+
+- **Positionen nicht.** Ein Lautsprecher wird im Grundriss verschoben; im Simulationsplan
+  ist er fest (sonst verschiebt eine Simulation unbemerkt die Montagepunkte des Elektrikers).
+- **Ausrichtung ja:** Drehung (Griff am Symbol, Taste R, Feld), Neigung, Montagehöhe,
+  Abstrahlrichtung. Das sind Eigenschaften des Lautsprechers; sie werden am Symbol des
+  Grundrisses gespeichert, die Drehung dreht also auch dort das Symbol.
+- Jeder Lautsprecher zeigt seine Achse als Pfeil, damit die Ausrichtung ablesbar ist.
+
+### Zwei Ansichten, umschaltbar
+
+- **Draufsicht:** die Pegelkarte auf der Hörebene, wie in Tasks 5–8 gebaut, mit Hörflächen
+  und Kennzahlen.
+- **Seitenschnitt:** der Pegel in einer senkrechten Ebene. Die Schnittlinie setzt man in der
+  Draufsicht (zwei Punkte; Vorgabe: durch den ausgewählten Lautsprecher in seine
+  Abstrahlrichtung, sonst längs durch die Mitte der Lautsprecher). Der Schnitt zeigt Boden,
+  Decke (Raumhöhe als Eingabe), die Hörebene als Linie, die Lautsprecher in ihrer Höhe mit
+  Achse und den Pegel als Farbfläche auf derselben Skala wie die Draufsicht. Wände, die die
+  Schnittlinie kreuzt, stehen als senkrechte Linien und schatten ab. Alle Lautsprecher
+  tragen bei, auch die neben der Schnittebene; diese sind blass gezeichnet.
+- **Ausrichten im Schnitt:** an der Achse eines Lautsprechers ziehen stellt die Neigung, am
+  Lautsprecher senkrecht ziehen die Montagehöhe.
+- **PDF:** druckt die gewählte Ansicht (→ Open Questions).
+
+### Technik
+
+- Ein Simulationsplan ist eine Grundriss-Seite mit `simulationOf: <Grundriss-ID>`. Vor dem
+  Zeichnen und Exportieren wird er aufgelöst (`resolveSimulationPage`): Gebäude und
+  Lautsprecher vom Grundriss, der Rest von ihm selbst. Damit arbeiten Blatt, Reiter,
+  Legende und PDF unverändert auf einer gewöhnlichen Grundriss-Seite.
+- Änderungen an Lautsprechern (Drehung, Montage) leitet der Store auf den Grundriss um.
+- Stücklisten, Linien-Tabellen und Berichte zählen die Symbole eines Simulationsplans nicht
+  noch einmal: gespeichert trägt er keine.
+- Schnitt: `computeSplSection` neben `computeSplGrid`, dieselbe Rechnung in einer
+  senkrechten statt der waagerechten Ebene.
+
+### Success Criteria (zusätzlich)
+
+13. Einen Lautsprecher im Grundriss verschieben, drehen oder löschen: der Simulationsplan
+    zeigt es ohne weiteres Zutun, auch nach Speichern und Laden.
+14. Im Simulationsplan lässt sich kein Lautsprecher verschieben; Drehung, Neigung und Höhe
+    dort geändert stehen danach am Symbol des Grundrisses (ein Undo-Schritt).
+15. Der Grundriss druckt ohne Karte, Hörflächen und Farbschlüssel; der Simulationsplan mit.
+16. Seitenschnitt: Punkt senkrecht unter einem Deckenlautsprecher auf der Hörebene hat im
+    Schnitt denselben Pegel wie in der Draufsicht (±0,1 dB).
+17. Umschalten zwischen Draufsicht und Seitenschnitt ändert weder Skala noch Lautsprecher.
+18. Geräteliste und Linientabelle des Projekts ändern sich durch einen Simulationsplan nicht.
+
 ## Entscheidungen (Jean-Luc, 01.12.2026)
 
 1. **Nutzung nur intern bei FACE.** Die exportierten Tabellen gehen ins Repo, eine Anfrage
@@ -236,4 +314,7 @@ export function splAtDb(
 
 ## Open Questions
 
-Keine.
+1. **PDF des Simulationsplans:** nur die gewählte Ansicht (Vorschlag), oder Draufsicht und
+   Seitenschnitt als zwei Blätter?
+2. **Positionen im Simulationsplan fest** (Vorschlag) — oder soll Verschieben dort erlaubt
+   sein und den Grundriss mitziehen?

@@ -108,7 +108,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     Ausführungsplan ohne Karte, nie angezeigter Plan mit Karte); einen PDF-Test hat das
     Repo auch für die WLAN-Karte nicht.
 
-### Checkpoint A (Zwischenstand zeigen, kein Push)
+### Checkpoint A (Zwischenstand zeigen, kein Push) — abgelöst durch Checkpoint A2
 - [ ] `npm test`, `npx tsc -b`, Build in den Scratchpad grün
 - [ ] Jean-Luc sieht die Karte mit vier VIRO5 im Browser und im PDF
 
@@ -144,6 +144,51 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     in Worten (die Meldungen zu den Codes aus Task 3). Datenblatt: Empfindlichkeit und
     Winkel. Auf dem Gerät landen nur eigene Daten; was der Dialog nur aus der Vorlage zeigt,
     bleibt bei der Vorlage. „Als Vorlage speichern“ nimmt die Daten mit, also auch nach Odoo.
+
+### Phase 3b: Simulationsplan (Nachtrag 01.12., wartet auf Freigabe; vor Phase 4 und vor dem ersten Push)
+
+- [ ] Task S1: Datenmodell und Auflösung
+  - `FloorplanPage.simulationOf`, eigene Felder (Ansicht, Schnittlinie, Raumhöhe);
+    `resolveSimulationPage(page, pages)`; Store: `addSimulationPage`, Mitlöschen mit dem
+    Grundriss, Umleiten von Drehung und Montage auf das Symbol des Grundrisses.
+  - Akzeptanz: Kriterien 13, 14 (Store-Teil), 18 als Tests.
+  - Prüfen: vitest, `tsc -b`.
+  - Dateien: `src/types.ts`, `src/simulationPlan.ts`, `src/store.ts`, Tests.
+- [ ] Task S2: Reiter, Anlegen, Darstellung
+  - Knopf im Grundriss, eigener Reiter mit Kennzeichen; der Simulationsplan zeichnet
+    Unterlage, Wände und Lautsprecher des Grundrisses, Positionen fest, Werkzeuge auf das
+    Nötige beschränkt. Karte, Hörflächen und Farbschlüssel ziehen aus dem Grundriss um.
+  - Akzeptanz: Kriterium 15 am Bildschirm; im Grundriss nur noch der Knopf.
+  - Prüfen: Browser-Probe (anlegen, im Grundriss verschieben, Simulationsplan folgt).
+  - Dateien: `PageTabs.tsx`, `FloorplanPage.tsx`, `FloorplanRenderer.tsx`, `FloorplanSplRows.tsx`, `i18n/de/*`.
+- [ ] Task S3: Ausrichtung im Simulationsplan
+  - Achspfeil je Lautsprecher; Drehen per Griff, R und Feld; Höhe, Neigung, Richtung im
+    Reiter — alles schreibt auf den Grundriss, je Eingabe ein Undo-Schritt.
+  - Akzeptanz: Kriterium 14 am Bildschirm.
+  - Prüfen: Browser-Probe.
+  - Dateien: Renderer, `FloorplanSplRows.tsx`, Test.
+- [ ] Task S4: Schnitt rechnen (Tests zuerst)
+  - `computeSplSection(speakers, line, heights, …)`; Wandkreuzungen entlang der Schnittlinie.
+  - Akzeptanz: Kriterium 16; Zeittest wie Kriterium 8.
+  - Prüfen: vitest.
+  - Dateien: `src/speakerSpl.ts`, Test.
+- [ ] Task S5: Seitenschnitt-Ansicht
+  - Umschalter Draufsicht / Seitenschnitt; Schnittlinie in der Draufsicht setzen und
+    ziehen; Schnitt mit Boden, Decke, Hörebene, Lautsprechern, Wänden, Farbfläche;
+    Neigung und Höhe im Schnitt ziehen.
+  - Akzeptanz: Kriterium 17.
+  - Prüfen: Browser-Probe.
+  - Dateien: `FloorplanSectionView.tsx`, Renderer, Reiter, `i18n/de/*`.
+- [ ] Task S6: PDF und Legende des Simulationsplans
+  - Export der gewählten Ansicht; Grundriss druckt ohne Karte.
+  - Akzeptanz: Kriterium 15 am PDF.
+  - Prüfen: exportiertes PDF mit Grundriss und Simulationsplan.
+  - Dateien: `floorplanPdf.ts`, `floorplanExport.ts`.
+
+### Checkpoint A2 (Freigabe durch Jean-Luc, dann erster Push auf master)
+- [ ] `npm test`, `npx tsc -b`, Build, `npm run i18n:check` grün
+- [ ] Jean-Luc sieht Simulationsplan mit Draufsicht und Seitenschnitt im Browser
+- [ ] Neuigkeiten-Eintrag auf den Simulationsplan umgeschrieben
 
 ### Phase 4: Herstellerdaten
 
