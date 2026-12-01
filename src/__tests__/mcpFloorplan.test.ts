@@ -1180,6 +1180,10 @@ describe("beams and trusses", () => {
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: id })).toThrow(/Nothing to update/);
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: id, heightM: -1 })).toThrow(/heightM/);
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: "nope", label: "x" })).toThrow(/No structure/);
+    // The legend lists them unless switched off.
+    const legend = handlers.set_floorplan_legend({ pageId, showStructures: false }) as unknown;
+    expect(legend).toBeDefined();
+    expect(floorplans()[0].legend.showStructures).toBe(false);
     handlers.remove_floorplan_structure({ pageId, structureId: id });
     expect(floorplans()[0].structures).toHaveLength(0);
   });

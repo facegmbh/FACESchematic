@@ -13,7 +13,7 @@ import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
-import { isStructureVisible, structureCaption, structureGeometry, STRUCTURE_CAPTION_MM, STRUCTURE_COLOR, STRUCTURE_DASH_MM, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM } from "./floorplanStructures";
+import { buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendStructureSwatch, structureCaption, structureGeometry, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM, STRUCTURE_CAPTION_MM, STRUCTURE_COLOR, STRUCTURE_DASH_MM, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM, type LegendStructureRow } from "./floorplanStructures";
 import { getPaperSize } from "./printConfig";
 import { loadInterFont } from "./rackPdf";
 import { drawTitleBlockMm } from "./printSheetPdf";
@@ -280,10 +280,10 @@ function pictureForSymbol(
 }
 
 /** Legend box: one row per symbol group, then the free-text installation notes. */
-function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map()) {
+function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map(), structureRows: LegendStructureRow[] = []) {
   const colorKeys = legendColorKeys(page);
   const { positionMm: pos, widthMm } = page.legend;
-  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm);
+  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm, structureRows.length);
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(68, 68, 68);
@@ -356,6 +356,31 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
       }
     }
     y += rowH;
+  }
+
+  // Beams and trusses: a short piece of each in front of its type and total length.
+  for (const row of structureRows) {
+    const g = legendStructureSwatch(row.kind, innerX, y + LEGEND_STRUCTURE_ROW_MM / 2, page.symbolSizeMm);
+    const [sr, sg, sb] = hexToRgb(STRUCTURE_COLOR);
+    doc.setDrawColor(sr, sg, sb);
+    doc.setLineDashPattern(g.dashed ? [...LEGEND_STRUCTURE_DASH_MM] : [], 0);
+    doc.setLineWidth(STRUCTURE_EDGE_MM);
+    for (const e of g.edges) doc.line(e[0].x, e[0].y, e[e.length - 1].x, e[e.length - 1].y);
+    for (const [a, c] of g.caps) doc.line(a.x, a.y, c.x, c.y);
+    doc.setLineWidth(STRUCTURE_LACING_MM);
+    for (const [a, c] of g.lacing) doc.line(a.x, a.y, c.x, c.y);
+    doc.setLineDashPattern([], 0);
+    const textX = innerX + page.symbolSizeMm + 2;
+    const top = y + (LEGEND_STRUCTURE_ROW_MM - LEGEND_LABEL_LINE_MM - LEGEND_SMALL_LINE_MM) / 2;
+    doc.setFont("Inter", "bold");
+    doc.setFontSize(LEGEND_LABEL_FONT_MM * MM_TO_PT);
+    doc.setTextColor(17, 17, 17);
+    doc.text(row.trussType ? `${t("Truss")} ${row.trussType}` : t("Beam"), textX, top + LEGEND_LABEL_LINE_MM / 2, { baseline: "middle" });
+    doc.setFont("Inter", "normal");
+    doc.setFontSize(LEGEND_SMALL_FONT_MM * MM_TO_PT);
+    doc.setTextColor(51, 51, 51);
+    doc.text(legendStructureDetail(row, t("total")), textX, top + LEGEND_LABEL_LINE_MM + LEGEND_SMALL_LINE_MM / 2, { baseline: "middle" });
+    y += LEGEND_STRUCTURE_ROW_MM;
   }
 
   // Line table: line → amplifier channel, speaker count, load.
@@ -1112,7 +1137,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     const lineRows = legendShowsLines(page) && opts.edges && opts.loadSpecLookup
       ? buildLegendLineRows(computeLineLoads(page, opts.nodes, opts.edges, opts.loadSpecLookup))
       : [];
-    if (page.legend.visible && (rows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page).length > 0)) {
+    const structureRows = buildLegendStructureRows(page);
+    if (page.legend.visible && (rows.length > 0 || structureRows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page).length > 0)) {
       // Uploaded images are data URLs already; remote references are fetched now so the
       // legend prints the same picture the screen shows — when the host allows it.
       const images = new Map<string, string>();
@@ -1124,7 +1150,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
           if (data) images.set(row.groupId, data);
         }));
       }
-      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols);
+      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols, structureRows);
     }
 
     if (page.drawingBlock.visible) {
@@ -1150,7 +1176,7 @@ function drawStructures(doc: jsPDF, page: FloorplanPage): void {
   doc.setTextColor(r, g, b);
   doc.setLineJoin("miter");
   doc.setLineCap("butt");
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Inter", "normal");
   doc.setFontSize(STRUCTURE_CAPTION_MM * MM_TO_PT);
   for (const st of list) {
     const geo = structureGeometry(st, page.scaleDenominator);

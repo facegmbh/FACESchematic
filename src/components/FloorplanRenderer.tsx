@@ -92,6 +92,7 @@ import { useFloorplanPanelTab } from "../floorplanPanelTab";
 import FloorplanCoverageContextMenu from "./FloorplanCoverageContextMenu";
 import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
+import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM, STRUCTURE_COLOR, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
@@ -1139,6 +1140,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
 
   // ── Legend ───────────────────────────────────────────────────────
   const legendRows = useMemo(() => buildLegendRows(page), [page]);
+  const legendStructureRows = useMemo(() => buildLegendStructureRows(page), [page]);
   const legendLineRows = useMemo(
     () => (legendShowsLines(page) ? buildLegendLineRows(computeLineLoads(page, nodes, edges, loadSpecLookup({ customTemplates }))) : []),
     [page, nodes, edges, customTemplates],
@@ -1149,7 +1151,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   // handed over without its scale cannot be read by the customer.
   // The same goes for the heatmap of a projection's audience area.
   const legendKeys = legendColorKeys(page);
-  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm);
+  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm, legendStructureRows.length);
 
   const blockLogo = titleBlock.logo || companyProfile.logo || undefined;
   const drawingLayout = useMemo(
@@ -1733,7 +1735,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           })()}
 
           {/* Legend box */}
-          {page.legend.visible && (legendRows.length > 0 || legendNotes.length > 0 || legendKeys.length > 0) && (
+          {page.legend.visible && (legendRows.length > 0 || legendStructureRows.length > 0 || legendNotes.length > 0 || legendKeys.length > 0) && (
             <div
               className="absolute bg-white"
               style={{
@@ -1801,6 +1803,32 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                       </div>
                     )}
                   </div>
+                  );
+                })}
+                {/* Beams and trusses: one row per kind and truss type, with the total length. */}
+                {legendStructureRows.map((row) => {
+                  const swatchW = page.symbolSizeMm;
+                  const g = legendStructureSwatch(row.kind, 0, LEGEND_STRUCTURE_ROW_MM / 2, swatchW);
+                  const dash = g.dashed ? LEGEND_STRUCTURE_DASH_MM.map((d) => mmToPx(d)).join(" ") : undefined;
+                  const line = ([a, b]: [{ x: number; y: number }, { x: number; y: number }], i: number, w: number) => (
+                    <line key={i} x1={mmToPx(a.x)} y1={mmToPx(a.y)} x2={mmToPx(b.x)} y2={mmToPx(b.y)} stroke={STRUCTURE_COLOR} strokeWidth={Math.max(0.75, mmToPx(w))} strokeDasharray={dash} />
+                  );
+                  return (
+                    <div key={row.key} className="flex items-center" style={{ height: mmToPx(LEGEND_STRUCTURE_ROW_MM), gap: mmToPx(2) }} data-legend-structure={row.key}>
+                      <svg width={mmToPx(swatchW)} height={mmToPx(LEGEND_STRUCTURE_ROW_MM)} className="shrink-0" style={{ overflow: "visible" }}>
+                        {g.edges.map((e, i) => line([e[0], e[e.length - 1]], i, STRUCTURE_EDGE_MM))}
+                        {g.caps.map((c, i) => line(c, 10 + i, STRUCTURE_EDGE_MM))}
+                        {g.lacing.map((c, i) => line(c, 20 + i, STRUCTURE_LACING_MM))}
+                      </svg>
+                      <div className="flex-1 min-w-0">
+                        <div style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), height: mmToPx(LEGEND_LABEL_LINE_MM), lineHeight: `${mmToPx(LEGEND_LABEL_LINE_MM)}px`, fontWeight: 700, whiteSpace: "nowrap" }}>
+                          {row.trussType ? `${t("Truss")} ${row.trussType}` : t("Beam")}
+                        </div>
+                        <div style={{ fontSize: mmToPx(LEGEND_SMALL_FONT_MM), height: mmToPx(LEGEND_SMALL_LINE_MM), lineHeight: `${mmToPx(LEGEND_SMALL_LINE_MM)}px`, color: "#333", whiteSpace: "nowrap" }}>
+                          {legendStructureDetail(row, t("total"))}
+                        </div>
+                      </div>
+                    </div>
                   );
                 })}
                 {legendLineRows.length > 0 && (

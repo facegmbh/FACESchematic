@@ -765,6 +765,7 @@ export const TOOLS: ToolDef[] = [
         showImages: { type: "boolean", description: "Show each group's product image." },
         onlyUsedGroups: { type: "boolean", description: "List only groups that have symbols on this plan." },
         showLines: { type: "boolean", description: "Print the line table (line → amplifier channel, quantity, load). Default on for loudspeaker plans with lines." },
+        showStructures: { type: "boolean", description: "List beams and trusses: one row per truss type and one for beams, each with its total length. Default on when the plan has some." },
         linesTitle: { type: "string", description: "Heading of the line table, e.g. \"LINIEN / ENDSTUFENKANÄLE\"." },
       },
       required: ["pageId"],

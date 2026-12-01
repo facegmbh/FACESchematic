@@ -632,6 +632,8 @@ export interface SetFloorplanLegendParams extends FloorplanPageRef {
   visible?: boolean;
   /** Print the line table (line → amplifier channel, quantity, load). Default: on for loudspeaker plans. */
   showLines?: boolean;
+  /** List beams and trusses (one row per truss type and for beams, with total length). Default on when the plan has some. */
+  showStructures?: boolean;
   /** Heading of the line table, e.g. "LINIEN / ENDSTUFENKANÄLE". */
   linesTitle?: string;
   /** Box headline, e.g. "BESCHALLUNG – LEGENDE & MONTAGE". */

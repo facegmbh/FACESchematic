@@ -711,7 +711,7 @@ function floorplanSummary(page: FloorplanPage) {
       notes: page.legend.notes ?? [], showImages: page.legend.showImages, onlyUsedGroups: page.legend.onlyUsedGroups,
       positionMm: page.legend.positionMm, widthMm: page.legend.widthMm, minHeightMm: page.legend.minHeightMm,
       showCompany: legendShowsCompany(page.legend),
-      showLines: page.legend.showLines, linesTitle: page.legend.linesTitle,
+      showLines: page.legend.showLines, linesTitle: page.legend.linesTitle, showStructures: page.legend.showStructures !== false,
     },
     /** The planning company's block (Preferences → Company) prints at the foot of the legend when set. */
     companyProfile: { present: Boolean(st().companyProfile.name.trim() || st().companyProfile.logo), name: st().companyProfile.name },
@@ -2269,7 +2269,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
   },
 
   set_floorplan_legend: (params) => {
-    const { pageId, visible, title, notesTitle, notes, showImages, onlyUsedGroups, showLines, linesTitle } = (params ?? {}) as unknown as SetFloorplanLegendParams;
+    const { pageId, visible, title, notesTitle, notes, showImages, onlyUsedGroups, showLines, linesTitle, showStructures } = (params ?? {}) as unknown as SetFloorplanLegendParams;
     const page = requireFloorplan(pageId);
     const patch: Partial<FloorplanPage["legend"]> = {};
     if (visible !== undefined) patch.visible = Boolean(visible);
@@ -2282,6 +2282,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (showImages !== undefined) patch.showImages = Boolean(showImages);
     if (onlyUsedGroups !== undefined) patch.onlyUsedGroups = Boolean(onlyUsedGroups);
     if (showLines !== undefined) patch.showLines = Boolean(showLines);
+    if (showStructures !== undefined) patch.showStructures = Boolean(showStructures);
     if (linesTitle !== undefined) patch.linesTitle = String(linesTitle) || undefined;
     if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one legend property.");
     st().updateFloorplanLegend(page.id, patch);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { isStructureVisible, offsetPolyline, structureCaption, structureGeometry, structureLengthM, structureWidthMm } from "../floorplanStructures";
+import { buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendShowsStructures, offsetPolyline, structureCaption, structureGeometry, structureLengthM, structureWidthMm, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
+import { legendHeightMm } from "../floorplan";
 import type { FloorplanStructure } from "../types";
 
 const truss = (over: Partial<FloorplanStructure> = {}): FloorplanStructure => ({
@@ -59,5 +60,33 @@ describe("structures on the plan", () => {
     expect(g.caption.at.y).toBeLessThan(0);
     const v = structureGeometry(truss({ pointsMm: [{ x: 0, y: 100 }, { x: 0, y: 0 }] }), 50);
     expect(Math.abs(v.caption.angleDeg)).toBe(90);
+  });
+
+  it("lists them in the legend, one row per truss type and one for beams, unless switched off", () => {
+    // Asked for 01.12.2026: "Bauteile auch in der Legende anzeigen, optional".
+    const page = {
+      scaleDenominator: 50,
+      groups: [{ id: "off", hidden: true }],
+      legend: {} as never as { showStructures?: boolean },
+      structures: [
+        truss({ id: "a", trussType: "F44" }),
+        truss({ id: "b" }), // F34, 12 m
+        truss({ id: "c", pointsMm: [{ x: 0, y: 0 }, { x: 0, y: 120 }] }), // F34, 6 m
+        { ...truss({ id: "d" }), kind: "beam" as const },
+        truss({ id: "e", trussType: "F23", groupId: "off" }), // its layer is off: not listed
+      ],
+    };
+    const rows = buildLegendStructureRows(page as never);
+    expect(rows.map((r) => r.key)).toEqual(["truss:F34", "truss:F44", "beam"]);
+    expect(rows[0].count).toBe(2);
+    expect(rows[0].totalLengthM).toBeCloseTo(18);
+    expect(legendStructureDetail(rows[0], "gesamt")).toBe("gesamt 18,00 m");
+    expect(buildLegendStructureRows({ ...page, legend: { showStructures: false } } as never)).toEqual([]);
+    expect(legendShowsStructures({ ...page, structures: [] } as never)).toBe(false);
+  });
+
+  it("makes the legend box taller by one row height per structure row", () => {
+    const legend = { visible: true, positionMm: { x: 0, y: 0 }, widthMm: 80, showImages: false, onlyUsedGroups: false };
+    expect(legendHeightMm([], legend, null, 0, 0, 6, 3) - legendHeightMm([], legend, null, 0, 0, 6, 0)).toBeCloseTo(3 * LEGEND_STRUCTURE_ROW_MM);
   });
 });

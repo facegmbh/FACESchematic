@@ -1359,6 +1359,9 @@ export interface FloorplanLegendBox {
   showRssiScale?: boolean;
   /** Heading above the colour key, e.g. "SIGNALSTÄRKE". */
   rssiScaleTitle?: string;
+  /** List the beams and trusses on the plan, one row per kind and truss type with the total
+   *  length. Undefined counts as on whenever the plan has some. */
+  showStructures?: boolean;
 }
 
 /** Who drew the plan: the planning company's identity as it prints on every sheet —

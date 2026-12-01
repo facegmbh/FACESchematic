@@ -958,4 +958,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "e.g. HEB 300": "z. B. HEB 300",
   "e.g. Truss front": "z. B. Traverse vorne",
   "on the sheet like a wall run. They are drawn at their real width, a beam dashed (it is overhead), a truss with its lacing, and labelled with type, length and underside height.": "auf dem Blatt, wie eine Wand. Sie werden in echter Breite gezeichnet, ein Balken gestrichelt (er liegt über Kopf), eine Traverse mit ihren Diagonalen, und mit Typ, Länge und Unterkante beschriftet.",
+  "Beams and trusses in the legend": "Balken und Traversen in der Legende",
+  "One row per truss type and for the beams, with the total length — only when the plan has some.": "Eine Zeile je Traversentyp und für die Balken, mit der Gesamtlänge — nur wenn der Plan welche hat.",
+  "total": "gesamt",
 };

@@ -43,6 +43,7 @@ import type { FloorplanSymbolShape,
 import { DEFAULT_FLOORPLAN_SCALE, DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM, DEFAULT_HEATMAP, DORI_PX_PER_M, RSSI_STEPS, WALL_AP_APERTURE_DEG } from "./types";
 import { VIEWING_KEY_LIMIT_AT, viewingKeyColors, viewingLacksResolution } from "./projectionViewing";
 import { visibleProjections } from "./projection";
+import { LEGEND_STRUCTURE_ROW_MM } from "./floorplanStructures";
 import { CONTRAST_BAND_COLORS, contrastApplication, formatContrast, pictureContrast, rateContrast, type ContrastApplication, type ContrastBand } from "./projectionContrast";
 
 export const IN_TO_MM = 25.4;
@@ -679,9 +680,10 @@ export function legendShowsCompany(legend: Pick<FloorplanLegendBox, "showCompany
 
 /** Legend box height in mm for the given rows — the renderer and the PDF export share
  *  this so the on-screen box and the printed one agree. */
-export function legendHeightMm(rows: LegendRow[], legend: FloorplanLegendBox, company?: CompanyProfile | null, lineRowCount = 0, keyStepCounts: number | number[] = 0, symbolSizeMm = DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM): number {
+export function legendHeightMm(rows: LegendRow[], legend: FloorplanLegendBox, company?: CompanyProfile | null, lineRowCount = 0, keyStepCounts: number | number[] = 0, symbolSizeMm = DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM, structureRowCount = 0): number {
   let h = LEGEND_TITLE_MM + LEGEND_PAD_MM * 2;
   for (const row of rows) h += legendRowLayout(row, legend, symbolSizeMm).heightMm;
+  h += structureRowCount * LEGEND_STRUCTURE_ROW_MM;
   if (lineRowCount > 0) h += LEGEND_LINES_GAP_MM + LEGEND_LINES_TITLE_MM + LEGEND_LINE_ROW_MM * (lineRowCount + 1);
   // One block per colour key (Wi-Fi signal, viewing quality), each with its own heading.
   for (const steps of Array.isArray(keyStepCounts) ? keyStepCounts : [keyStepCounts]) {

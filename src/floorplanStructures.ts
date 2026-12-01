@@ -7,7 +7,7 @@
  * between them, one diagonal per bay roughly as long as the truss is wide, which is how
  * rigging plans show it.
  */
-import { DEFAULT_BEAM_WIDTH_MM, DEFAULT_TRUSS_TYPE, TRUSS_TYPES, type FloorplanStructure, type FloorplanSymbolGroup } from "./types";
+import { DEFAULT_BEAM_WIDTH_MM, DEFAULT_TRUSS_TYPE, TRUSS_TYPES, type FloorplanPage, type FloorplanStructure, type FloorplanSymbolGroup } from "./types";
 
 export interface Vec2 { x: number; y: number }
 type Seg = [Vec2, Vec2];
@@ -164,3 +164,59 @@ export const STRUCTURE_EDGE_MM = 0.35;
 export const STRUCTURE_LACING_MM = 0.2;
 export const STRUCTURE_DASH_MM: [number, number] = [2.5, 1.5];
 export const STRUCTURE_CAPTION_MM = 2.5;
+
+// ── Legend ─────────────────────────────────────────────────────────
+
+/** One legend row: every visible truss of one type, or every visible beam, with the total
+ *  length on site. */
+export interface LegendStructureRow {
+  key: string;
+  kind: FloorplanStructure["kind"];
+  /** Truss system label ("F34"); undefined for beams. */
+  trussType?: string;
+  count: number;
+  totalLengthM: number;
+}
+
+/** Height of a structure row in the legend, in paper mm. */
+export const LEGEND_STRUCTURE_ROW_MM = 9;
+
+/** Does the legend list the beams and trusses? Asked for 01.12.2026 as an option: on unless
+ *  switched off, and only when the plan shows some. */
+export function legendShowsStructures(page: Pick<FloorplanPage, "legend" | "structures" | "groups">): boolean {
+  if (page.legend.showStructures === false) return false;
+  return (page.structures ?? []).some((s) => s.pointsMm.length >= 2 && isStructureVisible(s, page.groups));
+}
+
+/** The rows: trusses by type (in the order of TRUSS_TYPES), then beams. Empty when the
+ *  legend does not list them. */
+export function buildLegendStructureRows(page: Pick<FloorplanPage, "legend" | "structures" | "groups" | "scaleDenominator">): LegendStructureRow[] {
+  if (!legendShowsStructures(page)) return [];
+  const rows = new Map<string, LegendStructureRow>();
+  for (const s of page.structures ?? []) {
+    if (s.pointsMm.length < 2 || !isStructureVisible(s, page.groups)) continue;
+    const trussType = s.kind === "truss" ? trussTypeOf(s).id : undefined;
+    const key = trussType ? `truss:${trussType}` : "beam";
+    const row = rows.get(key) ?? { key, kind: s.kind, trussType, count: 0, totalLengthM: 0 };
+    row.count += 1;
+    row.totalLengthM += structureLengthM(s, page.scaleDenominator);
+    rows.set(key, row);
+  }
+  const order = (r: LegendStructureRow) => (r.kind === "beam" ? TRUSS_TYPES.length : TRUSS_TYPES.findIndex((tt) => tt.id === r.trussType));
+  return [...rows.values()].sort((a, b) => order(a) - order(b));
+}
+
+/** The small line under a row's name: "gesamt 24,00 m" — `totalWord` is the translated word. */
+export function legendStructureDetail(row: LegendStructureRow, totalWord: string): string {
+  return `${totalWord} ${metres(row.totalLengthM)} m`;
+}
+
+/** The pattern in front of a legend row, in paper mm, as wide as the symbol column: a
+ *  short piece of truss with its lacing, or a dashed beam. */
+export function legendStructureSwatch(kind: FloorplanStructure["kind"], x: number, y: number, lengthMm: number): StructureGeometry {
+  return structureGeometry({ id: "legend", kind, pointsMm: [{ x, y }, { x: x + lengthMm, y }], widthMm: 2.4 }, 1, 0);
+}
+
+/** Shorter dashes for the swatch — the sheet's would not fit twice into it. */
+export const LEGEND_STRUCTURE_DASH_MM: [number, number] = [0.9, 0.6];
+

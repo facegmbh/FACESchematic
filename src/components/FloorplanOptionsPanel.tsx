@@ -2117,6 +2117,15 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           />
           {t("Company block (logo, address)")}
         </label>
+        <label className="flex items-center gap-2 text-[var(--color-text)]" title={t("One row per truss type and for the beams, with the total length — only when the plan has some.")}>
+          <input
+            type="checkbox"
+            data-testid="legend-show-structures"
+            checked={page.legend.showStructures !== false}
+            onChange={(e) => updateFloorplanLegend(page.id, { showStructures: e.target.checked })}
+          />
+          {t("Beams and trusses in the legend")}
+        </label>
         <label className="flex items-center gap-2 text-[var(--color-text)]" title={t("Print the line table (line → amplifier channel, quantity, load) under the legend rows")}>
           <input type="checkbox" checked={legendShowsLines(page)} onChange={(e) => updateFloorplanLegend(page.id, { showLines: e.target.checked })} />
           {t("Show line table")}

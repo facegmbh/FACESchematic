@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01d",
+    items: [
+      { area: "Grundriss", text: "Balken und Traversen stehen auf Wunsch in der Legende: eine Zeile je Traversentyp und eine für die Balken, mit Muster und Gesamtlänge. Abschalten kannst du das unter Blatt → Legendenkasten." },
+    ],
+  },
+  {
     id: "2026-12-01c",
     items: [
       { area: "Grundriss", text: "Neues Werkzeug „Bauteil“ in der unteren Leiste: Balken und Traversen zeichnen wie eine Wand, in echter Breite. Ein Balken ist gestrichelt (er liegt über Kopf), eine Traverse zeigt ihre Diagonalen. Typ (F34, F44 …), Breite und Unterkante stellst du unter Eigenschaften ein, beschriftet wird automatisch mit Länge und UK-Höhe — auch im PDF." },

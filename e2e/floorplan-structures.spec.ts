@@ -63,6 +63,17 @@ test("floorplan: draw a truss and a beam, set them under Properties, export them
   await expect(beam.locator("polyline[stroke-dasharray]").first()).toBeAttached();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/structures.png` });
 
+  // In the legend: one row per truss type and one for beams, unless switched off.
+  const legendRows = page.locator("[data-legend-structure]");
+  await expect(legendRows).toHaveCount(2);
+  await expect(page.locator('[data-legend-structure="truss:F44"]')).toContainText(/Truss F44.*total \d+,\d\d m/);
+  await page.getByTestId("panel-tab-sheet").click();
+  await page.locator("summary").filter({ hasText: /Legend/i }).first().click();
+  await page.getByTestId("legend-show-structures").uncheck();
+  await expect(legendRows).toHaveCount(0);
+  await page.getByTestId("legend-show-structures").check();
+  await expect(legendRows).toHaveCount(2);
+
   // Listed on the Planning tab.
   await page.getByTestId("panel-tab-planning").click();
   await expect(page.getByText(/Structures \(2\)/)).toBeVisible();
