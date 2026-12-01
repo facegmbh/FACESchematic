@@ -2157,6 +2157,9 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       if (!("symbolLibraryId" in patch) && symbol.libraryId) patch.symbolLibraryId = symbol.libraryId;
       if (patch.outlineColor === undefined && symbol.outlineColor) patch.outlineColor = symbol.outlineColor;
       if (patch.outlineWidthMm === undefined && symbol.outlineWidthMm !== undefined) patch.outlineWidthMm = symbol.outlineWidthMm;
+      // Asked by the caller, not by the patch: "off" and "depth" are stored as nothing there.
+      if (p.trueSize === undefined && symbol.trueSize) patch.trueSize = true;
+      if (p.footprint === undefined && symbol.footprint) patch.footprint = symbol.footprint;
     }
     const groupId = st().addFloorplanGroup(page.id, patch);
     const group = requireGroup(requireFloorplan(page.id), groupId);

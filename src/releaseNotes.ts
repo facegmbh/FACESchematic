@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01e",
+    items: [
+      { area: "Gerätebibliothek", text: "Alle Audac-Lautsprecher sind da: Decke, Pendel, Wand, Säulen, Horn, Subwoofer und aktive Boxen, mit Maßen, Impedanz, Leistung und 100-V-Anzapfungen für die Lastprüfung. Suche einfach nach „audac“ oder dem Modell." },
+      { area: "Grundriss", text: "Audac-Lautsprecher kommen maßstäblich in Draufsicht auf den Plan: Deckenlautsprecher rund in ihrem Durchmesser, Boxen und Säulen in Breite × Tiefe. Der Deckenausschnitt steht automatisch in der Legende." },
+    ],
+  },
+  {
     id: "2026-12-01d",
     items: [
       { area: "Grundriss", text: "Balken und Traversen stehen auf Wunsch in der Legende: eine Zeile je Traversentyp und eine für die Balken, mit Muster und Gesamtlänge. Abschalten kannst du das unter Blatt → Legendenkasten." },

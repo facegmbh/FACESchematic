@@ -1142,6 +1142,12 @@ export interface PlanSymbolSpec {
   outlineColor?: string;
   /** Outline thickness in paper mm; 0 = none. */
   outlineWidthMm?: number;
+  /** Draw the model as its own outline from above, in true size at the page's scale
+   *  (FloorplanSymbolGroup.trueSize). Needs the template's dimensions. */
+  trueSize?: boolean;
+  /** Which two sides are seen from above (FloorplanSymbolGroup.footprint): "height" for a
+   *  device lying in the ceiling, like a ceiling loudspeaker; omitted = width × depth. */
+  footprint?: "depth" | "height";
 }
 
 /** The architect's drawing a floorplan page is built on. Both PDF pages and images

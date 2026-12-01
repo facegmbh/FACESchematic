@@ -635,6 +635,16 @@ describe("plan symbols from the library", () => {
     expect(sym).toEqual({ shape: "square", color: "#1d4ed8", glyph: "Su" }); // glyph capped at two chars
   });
 
+  it("carries a model's true-size top view, so its group starts drawn to scale", () => {
+    const ceiling = planSymbolFor({ planSymbol: { shape: "circle", trueSize: true, footprint: "height" }, templateId: "t1" });
+    expect(ceiling.trueSize).toBe(true);
+    expect(ceiling.footprint).toBe("height");
+    const wall = planSymbolFor({ planSymbol: { shape: "square", trueSize: true }, templateId: "t2" });
+    expect(wall.trueSize).toBe(true);
+    expect(wall.footprint).toBeUndefined(); // "depth", the default
+    expect(planSymbolFor({ deviceType: "speaker", templateId: "t3" }).trueSize).toBeUndefined();
+  });
+
   it("derives shape from the device type and a stable color from the id otherwise", () => {
     expect(defaultSymbolShapeFor("speaker")).toBe("circle");
     expect(defaultSymbolShapeFor("subwoofer")).toBe("square");

@@ -2454,7 +2454,7 @@ export function defaultSymbolColorFor(seed: string): string {
 
 /** The symbol a group for this model should start with: the library's own, completed
  *  with derived defaults where it says nothing. */
-export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: string; templateId?: string; id?: string; modelNumber?: string; label?: string }): Required<Pick<PlanSymbolSpec, "shape" | "color">> & Pick<PlanSymbolSpec, "glyph" | "imageSrc" | "libraryId" | "outlineColor" | "outlineWidthMm"> {
+export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: string; templateId?: string; id?: string; modelNumber?: string; label?: string }): Required<Pick<PlanSymbolSpec, "shape" | "color">> & Pick<PlanSymbolSpec, "glyph" | "imageSrc" | "libraryId" | "outlineColor" | "outlineWidthMm" | "trueSize" | "footprint"> {
   const seed = src.templateId ?? src.id ?? src.modelNumber ?? src.label ?? "";
   return {
     shape: src.planSymbol?.shape ?? defaultSymbolShapeFor(src.deviceType),
@@ -2466,6 +2466,8 @@ export function planSymbolFor(src: { planSymbol?: PlanSymbolSpec; deviceType?: s
     libraryId: src.planSymbol?.libraryId || defaultSymbolLibraryIdFor(src.deviceType),
     outlineColor: src.planSymbol?.outlineColor || undefined,
     outlineWidthMm: src.planSymbol?.outlineWidthMm,
+    trueSize: src.planSymbol?.trueSize || undefined,
+    footprint: src.planSymbol?.footprint === "height" ? "height" : undefined,
   };
 }
 

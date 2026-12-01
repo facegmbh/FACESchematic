@@ -9,7 +9,7 @@ import { generatePortId, generateTemplateId, type ParseResult, type ParsedTempla
 /** Parse a JSON string into one or more device templates.
  * Accepts either a single object or an array. Unknown fields are stripped. */
 const PLAN_SHAPES = new Set<string>(FLOORPLAN_SYMBOL_SHAPES);
-function isPlanSymbol(v: unknown): v is { shape: FloorplanSymbolShape; color?: unknown; glyph?: unknown; imageSrc?: unknown; outlineColor?: unknown; outlineWidthMm?: unknown } {
+function isPlanSymbol(v: unknown): v is { shape: FloorplanSymbolShape; color?: unknown; glyph?: unknown; imageSrc?: unknown; outlineColor?: unknown; outlineWidthMm?: unknown; trueSize?: unknown; footprint?: unknown } {
   return !!v && typeof v === "object" && PLAN_SHAPES.has(String((v as { shape?: unknown }).shape));
 }
 
@@ -98,7 +98,7 @@ function normalizeTemplate(raw: Record<string, unknown>): Partial<DeviceTemplate
     referenceUrl: str(raw.referenceUrl),
     installCable: str(raw.installCable),
     installNotes: str(raw.installNotes),
-    planSymbol: isPlanSymbol(raw.planSymbol) ? { shape: raw.planSymbol.shape, color: str(raw.planSymbol.color), glyph: str(raw.planSymbol.glyph), imageSrc: str(raw.planSymbol.imageSrc), outlineColor: str(raw.planSymbol.outlineColor), outlineWidthMm: typeof raw.planSymbol.outlineWidthMm === "number" ? raw.planSymbol.outlineWidthMm : undefined } : undefined,
+    planSymbol: isPlanSymbol(raw.planSymbol) ? { shape: raw.planSymbol.shape, color: str(raw.planSymbol.color), glyph: str(raw.planSymbol.glyph), imageSrc: str(raw.planSymbol.imageSrc), outlineColor: str(raw.planSymbol.outlineColor), outlineWidthMm: typeof raw.planSymbol.outlineWidthMm === "number" ? raw.planSymbol.outlineWidthMm : undefined, trueSize: raw.planSymbol.trueSize === true || undefined, footprint: raw.planSymbol.footprint === "height" ? "height" : undefined } : undefined,
     speakerLoad: speakerLoad(raw.speakerLoad),
     ampLoad: ampLoad(raw.ampLoad),
     color: str(raw.color),

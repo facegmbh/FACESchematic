@@ -475,6 +475,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       glyph: symbol.glyph,
       symbolImageSrc: symbol.imageSrc,
       symbolLibraryId: symbol.libraryId,
+      // A model with a top view in the library arrives drawn to scale.
+      trueSize: symbol.trueSize,
+      footprint: symbol.footprint,
       label: data.model ?? data.label,
       description: legendDescriptionFor(source),
       // The model's mounting note stands at its own legend row, not in the notes block.
