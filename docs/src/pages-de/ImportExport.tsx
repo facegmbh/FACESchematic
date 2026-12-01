@@ -11,10 +11,38 @@ export default function ImportExportPage() {
       <ul>
         <li>Oben rechts <strong>Mit Odoo anmelden</strong>: Odoo-E-Mail und ein persönlicher Odoo-API-Schlüssel (nicht das Passwort — in Odoo unter Avatar → Mein Profil → Kontosicherheit → Neuer API-Schlüssel)</li>
         <li>Über <strong>Datei → In Odoo speichern unter…</strong> die Zeichnung an einem Odoo-Projekt ablegen; <strong>Datei → Aus Odoo öffnen…</strong> zeigt die Zeichnungen der Projekte. Ein Projekt kann mehrere Zeichnungen haben</li>
-        <li>Danach speichert Ctrl+S zurück an das Projekt. Speichern überschreibt — es gibt keine Versionen</li>
-        <li>Es gelten die eigenen Odoo-Rechte: Wer ein Projekt in Odoo nicht sieht, sieht auch dessen Zeichnungen nicht</li>
+        <li>Danach speichert Ctrl+S zurück an das Projekt. Jedes Speichern legt zusätzlich eine Version an (siehe unten)</li>
+        <li>Es gelten die eigenen Odoo-Rechte: Wer ein Projekt in Odoo nicht sieht, sieht auch dessen Zeichnungen nicht. Wer es sehen darf, darf dort auch Zeichnungen speichern — am Projekt selbst ändert sich dadurch nichts</li>
         <li>Wer eine Zeichnung zuerst öffnet, bearbeitet sie; alle anderen sehen sie so lange nur lesend. Eine Leiste zeigt, wer sie geöffnet hat. Die Sperre endet, wenn der Tab geschlossen wird</li>
       </ul>
+
+      <h3>Versionen</h3>
+      <p>
+        Zu jeder Zeichnung in Odoo hebt FACESchematic frühere Stände auf, falls einmal etwas schiefgeht. Ein Versionspunkt
+        entsteht
+      </p>
+      <ul>
+        <li>bei jedem Speichern nach Odoo,</li>
+        <li>vor großen Änderungen — eine Seite löschen, die Planunterlage ersetzen oder entfernen, eine Symbolgruppe samt Symbolen löschen, etwas in die Zeichnung importieren, Orte anordnen oder Leitungen neu führen (höchstens einer alle 2 Minuten),</li>
+        <li>bevor Claude über den Odoo-Connector etwas ändert, und wieder, wenn Claude 10 Minuten nichts geändert hat,</li>
+        <li>von Hand mit <strong>Datei → Version jetzt anlegen…</strong> und einem Namen, z. B. „vor Umbau Bühne“.</li>
+      </ul>
+      <p>
+        Hat sich seit dem letzten Punkt nichts geändert, entsteht keiner. <strong>Datei → Versionen…</strong> zeigt alle Punkte
+        nach Tagen, mit Uhrzeit, wer, Anlass und Größe:
+      </p>
+      <ul>
+        <li><strong>Wiederherstellen</strong> lädt die Version in den Editor. Vorher wird der aktuelle Stand als „Vor Wiederherstellen“ gesichert. ⌘Z bzw. Ctrl+Z nimmt das Wiederherstellen zurück; in Odoo ändert sich erst beim nächsten Speichern etwas</li>
+        <li><strong>Benennen</strong> gibt einer Version einen Namen. Benannte Versionen bleiben immer</li>
+        <li><strong>Als neue Zeichnung…</strong> legt die Version als eigene Zeichnung im selben Projekt an — auch für Kollegen, die die Zeichnung gerade nur lesen</li>
+        <li>Wiederherstellen und Benennen kann nur, wer die Zeichnung gerade bearbeitet</li>
+      </ul>
+      <p>
+        Ältere Punkte werden ausgedünnt: Aus den letzten 24 Stunden bleiben alle, bis 30 Tage zurück der letzte je Tag,
+        davor der letzte je Woche. Die Planunterlage und große Bilder liegen nur einmal in Odoo, auch wenn viele Versionen sie
+        enthalten — eine Version kostet so nur die Größe des Schaltplans selbst.
+      </p>
+
       <p>
         Die Cloud-Funktionen des ursprünglichen EasySchematic — Konto, „Meine Schaltpläne“, Freigabe-Links — gibt es in
         FACESchematic nicht: Unsere Zeichnungen enthalten Kundenanlagen und verlassen das Haus nicht.

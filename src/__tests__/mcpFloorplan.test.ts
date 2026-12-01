@@ -406,6 +406,17 @@ describe("groups from a library model", () => {
     expect(floorplans()[0].groups[1].glyph).toBe("X");
     useSchematicStore.setState({ customTemplates: [] });
   });
+
+  it("starts a group drawn to scale when the model has a top view (Audac CENA506)", () => {
+    const { pageId } = handlers.create_floorplan({}) as Summary;
+    handlers.add_floorplan_group({ pageId, label: "Decke", templateId: "face-audac-cena506-0000-4000-8000-000000000002" });
+    expect(floorplans()[0].groups[0]).toMatchObject({ trueSize: true, footprint: "height", shape: "circle" });
+    // …with Audac's own drawing of it.
+    expect(floorplans()[0].groups[0].symbolView?.w).toBeCloseTo(179.4);
+    // The caller can still turn it off.
+    handlers.add_floorplan_group({ pageId, label: "Klein", templateId: "face-audac-cena506-0000-4000-8000-000000000002", trueSize: false });
+    expect(floorplans()[0].groups[1].trueSize).toBeFalsy();
+  });
 });
 
 describe("loudspeaker plans: lines and label placement", () => {

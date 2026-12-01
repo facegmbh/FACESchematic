@@ -1142,6 +1142,24 @@ export interface PlanSymbolSpec {
   outlineColor?: string;
   /** Outline thickness in paper mm; 0 = none. */
   outlineWidthMm?: number;
+  /** Draw the model as its own outline from above, in true size at the page's scale
+   *  (FloorplanSymbolGroup.trueSize). Needs the template's dimensions. */
+  trueSize?: boolean;
+  /** Which two sides are seen from above (FloorplanSymbolGroup.footprint): "height" for a
+   *  device lying in the ceiling, like a ceiling loudspeaker; omitted = width × depth. */
+  footprint?: "depth" | "height";
+  /** The model as the plan sees it, off the maker's CAD drawing. Drawn in true size over
+   *  the symbol's area when the group is in true size (FloorplanSymbolGroup.symbolView). */
+  view?: PlanSymbolView;
+}
+
+/** A device's top view (or, for a ceiling device, its view from below) from the maker's CAD
+ *  drawing, in real mm: y down, origin top-left, the device's front toward the bottom. */
+export interface PlanSymbolView {
+  w: number;
+  h: number;
+  /** Polylines, flat [x0, y0, x1, y1, …]. */
+  linien: number[][];
 }
 
 /** The architect's drawing a floorplan page is built on. Both PDF pages and images
@@ -1281,6 +1299,9 @@ export interface FloorplanSymbolGroup {
    *  width × height — a device lying flat in the ceiling or on a table, face down or up,
    *  like a ceiling loudspeaker or an access point. */
   footprint?: "depth" | "height";
+  /** The model's CAD top view (PlanSymbolSpec.view), inherited from the template. In true
+   *  size it is drawn over the symbol's area at the page's scale, and its size is the area's. */
+  symbolView?: PlanSymbolView;
   /** Hidden groups are a layer switched off: their symbols are not drawn on the sheet, not
    *  exported and not listed in the legend, but they stay in the project. One drawing then
    *  yields several sheets — a loudspeaker plan and a video plan from the same underlay. */

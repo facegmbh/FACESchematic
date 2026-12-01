@@ -24,10 +24,36 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: "2026-12-01e",
+    id: "2026-12-01i",
     items: [
       { area: "Grundriss", text: "Bauteile lassen sich mit der Maus verschieben; im ausgewählten Bauteil ziehst du die Eckpunkte, um Länge und Verlauf zu ändern. Ein Balken ist nach dem zweiten Klick fertig." },
       { area: "Grundriss", text: "Darstellung je Bauteil: Farbe, Linienstärke, durchgezogen oder gestrichelt, Füllung. Die Beschriftung lässt sich abschalten oder auf Typ, Länge und UK-Höhe beschränken, oben oder unten setzen und in der Größe ändern. „Auf alle übertragen“ gibt allen Balken oder Traversen dieselbe Darstellung." },
+    ],
+  },
+  {
+    id: "2026-12-01h",
+    items: [
+      { area: "Allgemein", text: "Behoben: Waren zwei Zeichnungen in zwei Tabs offen, kam ein Tab nach einem Update oder Neuladen mit der Zeichnung des anderen Tabs zurück. Jeder Tab behält jetzt seine eigene Zeichnung." },
+    ],
+  },
+  {
+    id: "2026-12-01g",
+    items: [
+      { area: "Odoo", text: "Versionen: Jede Zeichnung in Odoo hebt frühere Stände auf — bei jedem Speichern, vor großen Änderungen wie Seite löschen oder Planunterlage ersetzen, und bevor Claude etwas ändert. Unter Datei → Versionen… stellst du einen alten Stand wieder her (⌘Z nimmt das zurück), benennst ihn oder speicherst ihn als neue Zeichnung." },
+      { area: "Odoo", text: "Mit Datei → Version jetzt anlegen… hältst du einen Stand mit Namen fest, z. B. „vor Umbau Bühne“. Benannte Versionen bleiben immer." },
+    ],
+  },
+  {
+    id: "2026-12-01f",
+    items: [
+      { area: "Grundriss", text: "Die Legende zeigt bei maßstäblich gezeichneten Lautsprechern dieselbe CAD-Draufsicht wie der Plan, am Bildschirm und im PDF." },
+    ],
+  },
+  {
+    id: "2026-12-01e",
+    items: [
+      { area: "Gerätebibliothek", text: "Alle Audac-Lautsprecher sind da: Decke, Pendel, Wand, Säulen, Horn, Subwoofer und aktive Boxen, mit Maßen, Impedanz, Leistung und 100-V-Anzapfungen für die Lastprüfung. Suche einfach nach „audac“ oder dem Modell." },
+      { area: "Grundriss", text: "Audac-Lautsprecher kommen maßstäblich auf den Plan, gezeichnet nach Audacs eigenen CAD-Zeichnungen: Deckenlautsprecher von unten, Boxen von oben samt Halter, in der Farbe ihrer Ebene, am Bildschirm und im PDF. Wo Audac keine Draufsicht zeichnet (Säulen, WX-Wandlautsprecher), steht der Umriss in echter Größe. Der Deckenausschnitt steht automatisch in der Legende." },
     ],
   },
   {

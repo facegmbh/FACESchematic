@@ -66,6 +66,7 @@ import {
   LEGEND_RSSI_SWATCH_SHARE,
   legendColorKeys,
   symbolFootprintMm,
+  symbolViewStroke,
   legendKeyRows,
   LEGEND_LINE_ROW_MM,
   LEGEND_LINE_COLS,
@@ -486,6 +487,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       glyph: symbol.glyph,
       symbolImageSrc: symbol.imageSrc,
       symbolLibraryId: symbol.libraryId,
+      // A model with a top view in the library arrives drawn to scale.
+      trueSize: symbol.trueSize,
+      footprint: symbol.footprint,
+      symbolView: symbol.view,
       label: data.model ?? data.label,
       description: legendDescriptionFor(source),
       // The model's mounting note stands at its own legend row, not in the notes block.
@@ -1550,11 +1555,28 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                           style={{
                             left: "50%", top: "50%", width: mmToPx(footprint.wMm), height: mmToPx(footprint.hMm),
                             transform: `translate(-50%, -50%) rotate(${symbol.rotationDeg ?? 0}deg)`,
-                            background: group.color,
+                            // The maker's drawing is drawn in the layer colour instead of a filled
+                            // area: a filled box would show corners the device does not have.
+                            background: group.symbolView ? "transparent" : group.color,
                             borderRadius: footprint.round ? "50%" : 0,
-                            outline: `1px solid ${group.outlineColor || "#111"}`,
+                            outline: group.symbolView ? undefined : `1px solid ${group.outlineColor || "#111"}`,
                           }}
-                        />
+                        >
+                          {group.symbolView && (
+                            <svg
+                              data-symbol-view={symbol.id}
+                              className="absolute inset-0 overflow-visible pointer-events-none"
+                              width="100%"
+                              height="100%"
+                              viewBox={`0 0 ${group.symbolView.w} ${group.symbolView.h}`}
+                              preserveAspectRatio="none"
+                            >
+                              {group.symbolView.linien.map((l, i) => (
+                                <polyline key={i} points={l.join(" ")} fill="none" stroke={symbolViewStroke(group.color)} strokeWidth={1.25} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                              ))}
+                            </svg>
+                          )}
+                        </div>
                       );
                     }
                     if (!display) return <SymbolGlyph group={group} sizePx={sizePx} rotationDeg={symbol.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
@@ -1814,7 +1836,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                     className="flex items-center"
                     style={{ height: mmToPx(layout.heightMm), gap: mmToPx(2) }}
                   >
-                    <SymbolGlyph group={row} sizePx={mmToPx(page.symbolSizeMm)} symbolSizeMm={page.symbolSizeMm} />
+                    {row.symbolView ? (
+                      // The maker's drawing, as on the plan, fitted into the symbol square.
+                      <svg
+                        data-legend-symbol-view={row.groupId}
+                        className="shrink-0"
+                        width={mmToPx(page.symbolSizeMm)}
+                        height={mmToPx(page.symbolSizeMm)}
+                        viewBox={`0 0 ${row.symbolView.w} ${row.symbolView.h}`}
+                        preserveAspectRatio="xMidYMid meet"
+                      >
+                        {row.symbolView.linien.map((l, i) => (
+                          <polyline key={i} points={l.join(" ")} fill="none" stroke={symbolViewStroke(row.color)} strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                        ))}
+                      </svg>
+                    ) : (
+                      <SymbolGlyph group={row} sizePx={mmToPx(page.symbolSizeMm)} symbolSizeMm={page.symbolSizeMm} />
+                    )}
                     <div className="flex-1 min-w-0" style={{ maxWidth: mmToPx(layout.textWidthMm) }}>
                       <div style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), height: mmToPx(LEGEND_LABEL_LINE_MM), lineHeight: `${mmToPx(LEGEND_LABEL_LINE_MM)}px`, fontWeight: 700, whiteSpace: "nowrap" }}>{row.label}</div>
                       {layout.descriptionLines.map((line, i) => (

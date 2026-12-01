@@ -11,6 +11,19 @@
 import express from "express";
 import { OdooError, type OdooClient } from "./odoo.js";
 import { createFile, writeFile } from "./drawingFiles.js";
+import {
+  BlobHashMismatchError,
+  createVersion,
+  listVersions,
+  loadVersion,
+  putBlob,
+  renameVersion,
+  thinVersions,
+  versionOnSave,
+  VERSION_REASONS,
+  VersionNotFoundError,
+  type VersionReason,
+} from "./versions.js";
 import type { UserRecord } from "./store.js";
 import type { Presence } from "./presence.js";
 
@@ -197,10 +210,11 @@ export function createDrawingsRouter(
       try {
         const body = await fn(req, res);
         if (body === undefined) res.status(204).end();
-        else res.status(status).json(body);
+        else res.status((res.locals.status as number | undefined) ?? status).json(body);
       } catch (err) {
         if (err instanceof ConflictError) res.status(409).json({ ...err.body, error: err.message });
-        else if (err instanceof BadRequestError) res.status(400).json({ error: err.message });
+        else if (err instanceof BadRequestError || err instanceof BlobHashMismatchError) res.status(400).json({ error: err.message });
+        else if (err instanceof VersionNotFoundError) res.status(404).json({ error: err.message });
         else if (err instanceof NotFoundError || (err instanceof OdooError && err.kind === "missing"))
           res.status(404).json({ error: "Diese Zeichnung gibt es nicht (mehr) an einem Odoo-Projekt." });
         // A key revoked in Odoo: the app asks the user to sign in again.
@@ -239,6 +253,16 @@ export function createDrawingsRouter(
       holder: holder && { name: holder.name, since: holder.since, sameUser: holder.uid === uid },
       viewers: presence.viewers(drawingId, uid),
     };
+  };
+
+  /** Changing a drawing — saving, making versions — needs this tab to hold the lock. */
+  const requireLock = (req: express.Request, res: express.Response, id: number) => {
+    if (!presence.holds(id, user(res).uid, tabIdOf(req))) {
+      throw new ConflictError("Diese Zeichnung bearbeitet gerade jemand anderes.", {
+        reason: "locked",
+        ...presenceOf(id, user(res).uid),
+      });
+    }
   };
 
   const bigJson = express.json({ limit: "64mb" });
@@ -284,14 +308,106 @@ export function createDrawingsRouter(
     bigJson,
     handle(async (req, res) => {
       const id = Number(req.params.id);
-      if (!presence.holds(id, user(res).uid, tabIdOf(req))) {
-        throw new ConflictError("Diese Zeichnung bearbeitet gerade jemand anderes.", {
-          reason: "locked",
-          ...presenceOf(id, user(res).uid),
-        });
-      }
-      return saveDrawing(odoo(res), id, req.body?.data, String(req.body?.baseWriteDate ?? ""), req.body?.force === true);
+      requireLock(req, res, id);
+      const saved = await saveDrawing(odoo(res), id, req.body?.data, String(req.body?.baseWriteDate ?? ""), req.body?.force === true);
+      // Every save is a point in the drawing's history; if that fails, the save still stands.
+      return { ...saved, ...(await versionOnSave(odoo(res), { id, name: saved.name }, req.body.data)) };
     }),
+  );
+
+  // --- versions (SPEC-zeichnung-versionen.md) ------------------------------------------
+
+  router.get(
+    "/drawings/:id/versions",
+    withId,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      await readDrawingRow(odoo(res), id, false);
+      return listVersions(odoo(res), id);
+    }),
+  );
+
+  router.post(
+    "/drawings/:id/versions",
+    withId,
+    bigJson,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      requireLock(req, res, id);
+      const reason = String(req.body?.reason ?? "") as VersionReason;
+      if (!VERSION_REASONS.includes(reason)) throw new BadRequestError("Unbekannter Anlass.");
+      assertSchematic(req.body?.data);
+      const row = await readDrawingRow(odoo(res), id, false);
+      const action = typeof req.body?.action === "string" ? req.body.action : undefined;
+      const label = typeof req.body?.label === "string" ? req.body.label : undefined;
+      const result = await createVersion(odoo(res), { id, name: row.name }, { data: req.body.data, reason, action, label });
+      if ("missing" in result) {
+        throw new ConflictError("Abgelegte Inhalte fehlen noch.", { reason: "missing", missing: result.missing });
+      }
+      if ("created" in result) {
+        res.locals.status = 201;
+        await thinVersions(odoo(res), id).catch((e) => console.error("[versions] thinning", id, e));
+      }
+      return result;
+    }),
+  );
+
+  router.put(
+    "/drawings/:id/blobs/:hash",
+    withId,
+    bigJson,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      const hash = String(req.params.hash);
+      if (!/^[0-9a-f]{64}$/.test(hash)) throw new BadRequestError("Ungültige Kennung.");
+      requireLock(req, res, id);
+      const dataUrl = req.body?.dataUrl;
+      if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) throw new BadRequestError("Das ist kein Inhalt.");
+      await readDrawingRow(odoo(res), id, false);
+      return putBlob(odoo(res), id, hash, dataUrl);
+    }),
+  );
+
+  router.get(
+    "/drawings/:id/versions/:vid",
+    withId,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      const vid = idParam(String(req.params.vid));
+      if (vid === null) throw new BadRequestError("Ungültige ID.");
+      await readDrawingRow(odoo(res), id, false);
+      return loadVersion(odoo(res), id, vid);
+    }),
+  );
+
+  router.patch(
+    "/drawings/:id/versions/:vid",
+    withId,
+    smallJson,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      const vid = idParam(String(req.params.vid));
+      if (vid === null) throw new BadRequestError("Ungültige ID.");
+      requireLock(req, res, id);
+      if (typeof req.body?.label !== "string") throw new BadRequestError("Name fehlt.");
+      await readDrawingRow(odoo(res), id, false);
+      return renameVersion(odoo(res), id, vid, req.body.label);
+    }),
+  );
+
+  /** A version as a drawing of its own, in the same project — for readers too, no lock. */
+  router.post(
+    "/drawings/:id/versions/:vid/copy",
+    withId,
+    smallJson,
+    handle(async (req, res) => {
+      const id = Number(req.params.id);
+      const vid = idParam(String(req.params.vid));
+      if (vid === null) throw new BadRequestError("Ungültige ID.");
+      const row = await readDrawingRow(odoo(res), id, false);
+      const version = await loadVersion(odoo(res), id, vid);
+      return createDrawing(odoo(res), row.res_id, String(req.body?.name ?? ""), version.data);
+    }, 201),
   );
 
   router.post(

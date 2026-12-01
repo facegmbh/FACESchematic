@@ -31,6 +31,8 @@ export interface MockAttachment {
   write_uid: Many2one;
   file_size: number;
   description?: string | false;
+  create_date?: string;
+  create_uid?: Many2one;
 }
 
 /** A row of face.schematic.template (Odoo module face_schematic_library). */
@@ -124,6 +126,7 @@ export function seedAttachments(): MockAttachment[] {
   const att = (id: number, name: string, res_model: string, res_id: number, data: unknown): MockAttachment => ({
     id, name, res_model, res_id, mimetype: "application/json", datas: b64(data),
     write_date: "2026-10-21 16:40:00", write_uid: [MOCK_USER.uid, MOCK_USER.name], file_size: 20,
+    create_date: "2026-10-21 16:40:00", create_uid: [MOCK_USER.uid, MOCK_USER.name],
   });
   return [
     att(501, "Beschallung EG.faceschematic.json", "project.project", 101, { version: 49, schematicName: "Beschallung EG", nodes: [], edges: [] }),
@@ -271,11 +274,12 @@ export async function startMockOdoo(
   const createAttachment = (v: Partial<MockAttachment>, uid: number): number => {
     const user = USERS.find((u) => u.uid === uid)!;
     const id = Math.max(0, ...attachments.map((a) => a.id)) + 1;
+    const now = odooNow();
     attachments.push({
       id, name: String(v.name), res_model: v.res_model ?? false, res_id: Number(v.res_id ?? 0),
-      mimetype: String(v.mimetype ?? ""), datas: String(v.datas ?? ""), write_date: odooNow(),
+      mimetype: String(v.mimetype ?? ""), datas: String(v.datas ?? ""), write_date: now,
       write_uid: [user.uid, user.name], file_size: Buffer.from(String(v.datas ?? ""), "base64").length,
-      description: v.description ?? false,
+      description: v.description ?? false, create_date: now, create_uid: [user.uid, user.name],
     });
     return id;
   };

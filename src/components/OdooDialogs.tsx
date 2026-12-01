@@ -2,13 +2,15 @@ import { useEffect, useId } from "react";
 import { create } from "zustand";
 import { FaceApiError, useFaceSession } from "../faceBackend";
 import { LockedError, StaleError, saveOdooDrawing, startOdooPresence, useOdooPresence } from "../faceDrawings";
+import { startDrawingVersions } from "../drawingVersions";
 import { useSchematicStore } from "../store";
 import { t, useT } from "../i18n";
 import FaceLoginDialog from "./FaceLoginDialog";
 import OdooSaveDialog from "./OdooSaveDialog";
 import OdooOpenDialog, { formatOdooDate } from "./OdooOpenDialog";
+import VersionsDialog, { MakeVersionDialog } from "./VersionsDialog";
 
-type OdooDialog = "save" | "open" | null;
+type OdooDialog = "save" | "open" | "versions" | "version-now" | null;
 
 interface Stale {
   writtenBy: string | null;
@@ -144,11 +146,14 @@ export default function OdooDialogs() {
 
   useEffect(() => {
     startOdooPresence();
+    startDrawingVersions();
   }, []);
 
   if (stale) return <StaleDialog stale={stale} onClose={() => useOdooDialogs.setState({ stale: null })} />;
   if (!open) return null;
   // A successful sign-in also "closes" the login dialog — then carry on to the dialog asked for.
   if (!user) return <FaceLoginDialog open onClose={() => !useFaceSession.getState().user && close()} />;
+  if (open === "versions") return <VersionsDialog onClose={close} />;
+  if (open === "version-now") return <MakeVersionDialog onClose={close} />;
   return open === "open" ? <OdooOpenDialog onClose={close} /> : <OdooSaveDialog onClose={close} />;
 }

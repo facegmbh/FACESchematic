@@ -1,6 +1,6 @@
 # Spec: zeichnung-versionen
 
-Stand: 2026-11-30 · Entwurf · Modul aus `CAPABILITY-MAP.md` (hängt ab von `odoo-drawings`) ·
+Stand: 2026-11-30 · freigegeben 30.11., gebaut 01.12. (Tasks 73–80, lokal; Abnahme an Checkpoint O offen) · Modul aus `CAPABILITY-MAP.md` (hängt ab von `odoo-drawings`) ·
 Grundlage: Wunsch von Jean-Luc am 30.11. („Versionshistorie, wenn man mal was verkackt —
 Autosave-Punkte“), Annahmen am selben Tag freigegeben.
 
@@ -64,7 +64,7 @@ Nutzer: alle mit Zugriff auf das Odoo-Projekt der Zeichnung (Planer, Techniker, 
   Inhalt: die Zeichnung als JSON, große Daten-URLs ersetzt durch `face-blob:<sha256>`.
   Metadaten in `description` als JSON:
   `{ "v": 1, "reason": "save" | "before-action" | "claude" | "restore" | "manual",
-     "action"?: string, "label"?: string, "named": boolean, "blobs": string[] }`.
+     "action"?: string, "label"?: string, "named": boolean, "blobs": string[], "fp": string }`.
   Wer und wann: `create_uid`, `create_date` von Odoo.
 - **Inhalt (Blob)** = `ir.attachment` an derselben Zeichnung,
   `name = "<sha256>.faceschematic-blob"`, `mimetype` aus der Daten-URL, `datas` = die
@@ -105,8 +105,13 @@ Nutzer: alle mit Zugriff auf das Odoo-Projekt der Zeichnung (Planer, Techniker, 
   `versionError`, der Client zeigt einen Hinweis.
 - Ausdünnen und Blob-Aufräumen nach jedem neuen Punkt, im selben Request; Fehler dabei
   werden geloggt, nicht gemeldet.
-- „Gleich wie der letzte Punkt“ wird im Backend am Fingerprint des JSON erkannt
-  (FNV-1a wie `faceDrawings.ts`, im `description` mitgeführt) → `200 { unchanged: true }`.
+- „Gleich wie der letzte Punkt“ wird im Backend am Fingerprint des abgelegten JSON erkannt
+  (SHA-256, als `fp` im `description` mitgeführt) → `200 { unchanged: true, version }`.
+  Kommt dabei ein Name mit, bekommt der neueste Punkt diesen Namen.
+- Inhalte (Blobs) liegen als Bytes mit dem Kopf der Daten-URL (`data:…;base64,`) in
+  `description`. Ergibt das Base64 nach Dekodieren und Kodieren nicht genau dieselbe
+  Zeichenfolge, wird die ganze Daten-URL als Text abgelegt. So kommt immer genau der String
+  zurück, über den der Hash gebildet wurde.
 - Größe: wie Speichern (64 MB). Blobs werden einzeln hochgeladen.
 
 ## Frontend
@@ -121,6 +126,9 @@ Nutzer: alle mit Zugriff auf das Odoo-Projekt der Zeichnung (Planer, Techniker, 
   ändernden Befehl mit `reason: "claude"`.
 - Wiederherstellen: neue Store-Aktion `replaceContent(file)` — ein Undo-Schritt, behält
   Odoo-Verknüpfung und Sperre, setzt „geändert seit Speichern“.
+  ⌘Z nimmt wie jeder Undo-Schritt Geräte, Leitungen, Seiten und Bündel zurück; Einstellungen
+  der Zeichnung (Schriftfeld, Druck, Farben) bleiben auf dem wiederhergestellten Stand. Den
+  vollständigen Stand davor hält der Punkt „Vor Wiederherstellen“.
 - `src/components/VersionsDialog.tsx` im Stil der Odoo-Dialoge (Rolle dialog, Tastatur),
   Menüpunkt Datei → „Versionen…“ und „Version jetzt anlegen…“, nur im FACE-Build und nur
   mit verknüpfter Odoo-Zeichnung (sonst ausgegraut mit Hinweis).

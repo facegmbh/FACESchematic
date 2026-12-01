@@ -88,6 +88,9 @@ import {
   legendColorKeys,
   coveragesHidden,
   symbolFootprintMm,
+  symbolViewLinesMm,
+  symbolViewStroke,
+  legendViewLinesMm,
   symbolFootprintOutlineMm,
   legendKeyRows,
   LEGEND_LINE_ROW_MM,
@@ -311,8 +314,21 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     const rowH = layout.heightMm;
     const centerY = y + rowH / 2;
     const rowSymbol = librarySymbols.get(row.groupId);
-    drawSymbol(doc, row, innerX + page.symbolSizeMm / 2, centerY, page.symbolSizeMm, 0,
-      rowSymbol ? { src: rowSymbol, turned: false } : undefined);
+    if (row.symbolView) {
+      // The maker's drawing, as on the plan, fitted into the symbol square.
+      const [vr, vg, vb] = hexToRgb(symbolViewStroke(row.color));
+      doc.setDrawColor(vr, vg, vb);
+      doc.setLineWidth(0.12);
+      for (const flat of legendViewLinesMm(row.symbolView, { x: innerX + page.symbolSizeMm / 2, y: centerY }, page.symbolSizeMm)) {
+        if (flat.length < 4) continue;
+        const steps: [number, number][] = [];
+        for (let k = 2; k + 1 < flat.length; k += 2) steps.push([flat[k] - flat[k - 2], flat[k + 1] - flat[k - 1]]);
+        doc.lines(steps, flat[0], flat[1], [1, 1], "S", false);
+      }
+    } else {
+      drawSymbol(doc, row, innerX + page.symbolSizeMm / 2, centerY, page.symbolSizeMm, 0,
+        rowSymbol ? { src: rowSymbol, turned: false } : undefined);
+    }
 
     const textX = innerX + page.symbolSizeMm + 2;
     const rowImage = images.get(row.groupId);
@@ -1105,10 +1121,24 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         const ring = symbolFootprintOutlineMm(footprint, symbol.positionMm, rot);
         const [fr, fg, fb] = hexToRgb(group.color);
         const [or, og, ob] = hexToRgb(group.outlineColor || "#111111");
-        doc.setFillColor(fr, fg, fb);
-        doc.setDrawColor(or, og, ob);
-        doc.setLineWidth(0.15);
-        doc.lines(ring.slice(1).map((p, k) => [p.x - ring[k].x, p.y - ring[k].y] as [number, number]), ring[0].x, ring[0].y, [1, 1], "FD", true);
+        const view = group.symbolView;
+        if (view) {
+          // The maker's drawing in the layer colour, as on screen — no filled box around it.
+          const [vr, vg, vb] = hexToRgb(symbolViewStroke(group.color));
+          doc.setDrawColor(vr, vg, vb);
+          doc.setLineWidth(0.12);
+          for (const flat of symbolViewLinesMm(view, footprint, symbol.positionMm, rot)) {
+            if (flat.length < 4) continue;
+            const steps: [number, number][] = [];
+            for (let k = 2; k + 1 < flat.length; k += 2) steps.push([flat[k] - flat[k - 2], flat[k + 1] - flat[k - 1]]);
+            doc.lines(steps, flat[0], flat[1], [1, 1], "S", false);
+          }
+        } else {
+          doc.setFillColor(fr, fg, fb);
+          doc.setDrawColor(or, og, ob);
+          doc.setLineWidth(0.15);
+          doc.lines(ring.slice(1).map((p, k) => [p.x - ring[k].x, p.y - ring[k].y] as [number, number]), ring[0].x, ring[0].y, [1, 1], "FD", true);
+        }
       } else {
         drawSymbol(
           doc,

@@ -32,6 +32,7 @@ import FeedbackDialog from "./FeedbackDialog";
 import WhatsNewDialog from "./WhatsNewDialog";
 import { RELEASE_NOTES, markReleaseNotesSeen, pendingReleaseNotes, type ReleaseNote } from "../releaseNotes";
 import OdooDialogs, { OdooViewers, saveToOdooIfLinked, showOdooDialog } from "./OdooDialogs";
+import { useOdooPresence } from "../faceDrawings";
 import { docsUrl } from "../docsUrl";
 
 // ─── Menu data types ─────────────────────────────────────────────
@@ -192,6 +193,7 @@ export default function MenuBar() {
 
   const cloudSchematicId = useSchematicStore((s) => s.cloudSchematicId);
   const odooDrawing = useSchematicStore((s) => s.odooDrawing);
+  const odooRole = useOdooPresence((s) => s.role);
   const cloudSavedAt = useSchematicStore((s) => s.cloudSavedAt);
   const fileHandle = useSchematicStore((s) => s.fileHandle);
   const isOnline = useSchematicStore((s) => s.isOnline);
@@ -673,6 +675,25 @@ export default function MenuBar() {
         ? ([
             { type: "item", label: t("Open from Odoo…"), onClick: () => showOdooDialog("open") },
             { type: "item", label: t("Save to Odoo as…"), onClick: () => showOdooDialog("save") },
+            // Versions of the open Odoo drawing (SPEC-zeichnung-versionen.md).
+            {
+              type: "item",
+              label: t("Versions…"),
+              disabled: !odooDrawing,
+              title: odooDrawing ? undefined : t("Only for drawings stored in Odoo."),
+              onClick: () => showOdooDialog("versions"),
+            },
+            {
+              type: "item",
+              label: t("Create version now…"),
+              disabled: !odooDrawing || odooRole !== "editor",
+              title: !odooDrawing
+                ? t("Only for drawings stored in Odoo.")
+                : odooRole !== "editor"
+                  ? t("Only the tab editing this drawing can create versions.")
+                  : undefined,
+              onClick: () => showOdooDialog("version-now"),
+            },
           ] as MenuEntry[])
         : ([
             { type: "item", label: cloudSaving ? t("Saving...") : isOnline ? t("Save to Cloud") : t("Save to Cloud (Offline)"), disabled: cloudSaving || !isOnline, onClick: handleCloudSave },

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildFloorplanSchedule,
   buildLegendRows,
+  legendViewLinesMm,
   isGroupVisible,
   computeCalibration,
   createDefaultDrawingBlock,
@@ -72,6 +73,8 @@ import {
   companyProfileLines,
   companyContactLine,
   planSymbolFor,
+  symbolViewLinesMm,
+  symbolViewStroke,
   symbolPolygon,
   symbolPrimitives,
   rotateVec,
@@ -314,6 +317,18 @@ describe("legend", () => {
     expect(rows.map((r) => r.label)).toEqual(["LS Gastro", "Subwoofer"]); // g3 has no symbols
     expect(rows[0].count).toBe(2);
     expect(rows[1].count).toBe(1);
+  });
+
+  it("shows a model's CAD top view in its row when the plan draws it, fitted to the symbol", () => {
+    const view = { w: 400, h: 200, linien: [[0, 0, 400, 0, 400, 200]] };
+    const withView = [{ ...groups[0], trueSize: true, symbolView: view }, { ...groups[1], symbolView: view }];
+    const rows = buildLegendRows(makePage({ groups: withView, symbols }));
+    expect(rows[0].symbolView).toBe(view);
+    // Not drawn to scale, the plan shows the pictogram — so does the legend.
+    expect(rows[1].symbolView).toBeUndefined();
+    // Fitted into the 6 mm symbol square, sides kept: 6 × 3 mm around (10, 20).
+    const [line] = legendViewLinesMm(view, { x: 10, y: 20 }, 6);
+    expect(line).toEqual([7, 18.5, 13, 18.5, 13, 21.5]);
   });
 
   it("lists every group by default — a group is created on purpose", () => {
@@ -633,6 +648,41 @@ describe("plan symbols from the library", () => {
   it("takes the template's own symbol when it has one", () => {
     const sym = planSymbolFor({ planSymbol: { shape: "square", color: "#1d4ed8", glyph: "Sub" }, deviceType: "speaker", templateId: "t1" });
     expect(sym).toEqual({ shape: "square", color: "#1d4ed8", glyph: "Su" }); // glyph capped at two chars
+  });
+
+  it("carries a model's true-size top view, so its group starts drawn to scale", () => {
+    const ceiling = planSymbolFor({ planSymbol: { shape: "circle", trueSize: true, footprint: "height" }, templateId: "t1" });
+    expect(ceiling.trueSize).toBe(true);
+    expect(ceiling.footprint).toBe("height");
+    const wall = planSymbolFor({ planSymbol: { shape: "square", trueSize: true }, templateId: "t2" });
+    expect(wall.trueSize).toBe(true);
+    expect(wall.footprint).toBeUndefined(); // "depth", the default
+    expect(planSymbolFor({ deviceType: "speaker", templateId: "t3" }).trueSize).toBeUndefined();
+  });
+
+  it("draws a CAD top view at its own size, turned and centred on the symbol", () => {
+    const view = { w: 400, h: 200, linien: [[0, 0, 400, 0, 400, 200]] };
+    expect(planSymbolFor({ planSymbol: { shape: "square", trueSize: true, view }, templateId: "t4" }).view).toBe(view);
+    // The view says how large it is — a symbol without a device is still drawn to scale.
+    const fp = symbolFootprintMm({ trueSize: true, shape: "square", symbolView: view }, undefined, 100)!;
+    expect(fp).toMatchObject({ wMm: 4, hMm: 2, round: false });
+    // …and wins over the device's datasheet sizes, which may leave out a bracket.
+    expect(symbolFootprintMm({ trueSize: true, shape: "square", symbolView: view }, { widthMm: 100, depthMm: 100 }, 100)).toMatchObject({ wMm: 4, hMm: 2 });
+    // Paper mm: centred on (50, 50), corner (0,0) of the view at (48, 49); turned 90° it
+    // swings to (51, 48).
+    const [line] = symbolViewLinesMm(view, fp, { x: 50, y: 50 }, 0);
+    expect(line.slice(0, 2)).toEqual([48, 49]);
+    const [turned] = symbolViewLinesMm(view, fp, { x: 50, y: 50 }, 90);
+    expect(turned[0]).toBeCloseTo(51);
+    expect(turned[1]).toBeCloseTo(48);
+  });
+
+  it("draws a CAD view in the layer colour, darkened when too light for thin lines", () => {
+    expect(symbolViewStroke("#1d4ed8")).toBe("#1d4ed8");
+    const yellow = symbolViewStroke("#facc15");
+    expect(yellow).not.toBe("#facc15");
+    const n = parseInt(yellow.slice(1), 16);
+    expect(0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)).toBeLessThanOrEqual(151);
   });
 
   it("derives shape from the device type and a stable color from the id otherwise", () => {

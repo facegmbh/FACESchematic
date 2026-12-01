@@ -1,4 +1,4 @@
-import type { AuxRow, DeviceTemplate, FloorplanSymbolShape, Port, PortCapabilities, PortNetworkConfig, SlotDefinition } from "../types";
+import type { AuxRow, DeviceTemplate, FloorplanSymbolShape, PlanSymbolView, Port, PortCapabilities, PortNetworkConfig, SlotDefinition } from "../types";
 import { FLOORPLAN_SYMBOL_SHAPES } from "../types";
 import { DEVICE_TYPE_TO_CATEGORY } from "../deviceTypeCategories";
 import { validateTemplate } from "./validate";
@@ -9,7 +9,16 @@ import { generatePortId, generateTemplateId, type ParseResult, type ParsedTempla
 /** Parse a JSON string into one or more device templates.
  * Accepts either a single object or an array. Unknown fields are stripped. */
 const PLAN_SHAPES = new Set<string>(FLOORPLAN_SYMBOL_SHAPES);
-function isPlanSymbol(v: unknown): v is { shape: FloorplanSymbolShape; color?: unknown; glyph?: unknown; imageSrc?: unknown; outlineColor?: unknown; outlineWidthMm?: unknown } {
+/** A CAD top view as a template file carries it: sizes and flat polylines of finite numbers. */
+function planView(v: unknown): PlanSymbolView | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const { w, h, linien } = v as { w?: unknown; h?: unknown; linien?: unknown };
+  if (typeof w !== "number" || typeof h !== "number" || !(w > 0) || !(h > 0) || !Array.isArray(linien)) return undefined;
+  const ok = linien.every((l) => Array.isArray(l) && l.length % 2 === 0 && l.every((n) => typeof n === "number" && Number.isFinite(n)));
+  return ok ? { w, h, linien: linien as number[][] } : undefined;
+}
+
+function isPlanSymbol(v: unknown): v is { shape: FloorplanSymbolShape; color?: unknown; glyph?: unknown; imageSrc?: unknown; outlineColor?: unknown; outlineWidthMm?: unknown; trueSize?: unknown; footprint?: unknown; view?: unknown } {
   return !!v && typeof v === "object" && PLAN_SHAPES.has(String((v as { shape?: unknown }).shape));
 }
 
@@ -98,7 +107,7 @@ function normalizeTemplate(raw: Record<string, unknown>): Partial<DeviceTemplate
     referenceUrl: str(raw.referenceUrl),
     installCable: str(raw.installCable),
     installNotes: str(raw.installNotes),
-    planSymbol: isPlanSymbol(raw.planSymbol) ? { shape: raw.planSymbol.shape, color: str(raw.planSymbol.color), glyph: str(raw.planSymbol.glyph), imageSrc: str(raw.planSymbol.imageSrc), outlineColor: str(raw.planSymbol.outlineColor), outlineWidthMm: typeof raw.planSymbol.outlineWidthMm === "number" ? raw.planSymbol.outlineWidthMm : undefined } : undefined,
+    planSymbol: isPlanSymbol(raw.planSymbol) ? { shape: raw.planSymbol.shape, color: str(raw.planSymbol.color), glyph: str(raw.planSymbol.glyph), imageSrc: str(raw.planSymbol.imageSrc), outlineColor: str(raw.planSymbol.outlineColor), outlineWidthMm: typeof raw.planSymbol.outlineWidthMm === "number" ? raw.planSymbol.outlineWidthMm : undefined, trueSize: raw.planSymbol.trueSize === true || undefined, footprint: raw.planSymbol.footprint === "height" ? "height" : undefined, view: planView(raw.planSymbol.view) } : undefined,
     speakerLoad: speakerLoad(raw.speakerLoad),
     ampLoad: ampLoad(raw.ampLoad),
     color: str(raw.color),

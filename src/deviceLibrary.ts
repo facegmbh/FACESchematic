@@ -28,6 +28,7 @@ import { templates as wirelessLan } from "./devices/wireless-lan";
 import { templates as faceProducts } from "./devices/face-products";
 import { templates as faceLibrary } from "./devices/face-library";
 import { templates as audacAmps } from "./devices/audac-amps";
+import { templates as audacSpeakers } from "./devices/audac-speakers";
 import { templates as blazeAmps } from "./devices/blaze-amps";
 import { templates as securityFace } from "./devices/security-face";
 
@@ -63,6 +64,7 @@ export const DEVICE_TEMPLATES: DeviceTemplate[] = [
   ...faceProducts,
   ...faceLibrary,
   ...audacAmps,
+  ...audacSpeakers,
   ...blazeAmps,
   ...securityFace,
 ];

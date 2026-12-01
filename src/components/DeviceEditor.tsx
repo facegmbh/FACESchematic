@@ -75,7 +75,7 @@ import {
   type EditorHistoryEntry,
   type EditorShortcut,
 } from "../deviceEditorHistory";
-import { deviceEditorFields, isDeviceEditorDirty, type DeviceEditorFields, type DeviceEditorPorts } from "../deviceEditorDirty";
+import { deviceEditorFields, isDeviceEditorDirty, planCadOf, type DeviceEditorFields, type DeviceEditorPorts } from "../deviceEditorDirty";
 
 /** Grouped connector dropdown order — preserves `connectorGroups()` ordering, alphabetizes within each
  *  group, and sweeps any connector missing from its groups into "Other" so a new ConnectorType
@@ -191,13 +191,14 @@ export default function DeviceEditor() {
   const [planLibraryOpen, setPlanLibraryOpen] = useState(false);
   const [planOutline, setPlanOutline] = useState("");
   const [planOutlineWidth, setPlanOutlineWidth] = useState("");
+  const [planCad, setPlanCad] = useState<DeviceEditorFields["planCad"]>(undefined);
   const planSymbolInputRef = useRef<HTMLInputElement>(null);
 
   // The model's floorplan symbol, saved with the template. An uploaded picture alone is
   // enough — the shape then only matters as what the symbol falls back to if the picture
   // is ever removed.
   const planSymbolSpec = useMemo<PlanSymbolSpec | undefined>(() => {
-    if (!planShape && !planImage && !planLibraryId) return undefined;
+    if (!planShape && !planImage && !planLibraryId && !planCad) return undefined;
     const width = planOutlineWidth.trim() === "" ? undefined : Math.max(0, Number(planOutlineWidth));
     return {
       shape: planShape || "circle",
@@ -207,8 +208,9 @@ export default function DeviceEditor() {
       ...(planLibraryId ? { libraryId: planLibraryId } : {}),
       ...(planOutline ? { outlineColor: planOutline } : {}),
       ...(width !== undefined && Number.isFinite(width) ? { outlineWidthMm: width } : {}),
+      ...planCad,
     };
-  }, [planShape, planColor, planGlyph, planImage, planLibraryId, planOutline, planOutlineWidth]);
+  }, [planShape, planColor, planGlyph, planImage, planLibraryId, planOutline, planOutlineWidth, planCad]);
 
   const handlePlanSymbolPicked = async (file: File | undefined) => {
     if (!file) return;
@@ -374,6 +376,7 @@ export default function DeviceEditor() {
     setPlanLibraryId(init.planLibraryId);
     setPlanOutline(init.planOutline);
     setPlanOutlineWidth(init.planOutlineWidth);
+    setPlanCad(init.planCad);
     setCategory(init.category);
     setColor(init.color);
     setHeaderColor(init.headerColor);
@@ -990,6 +993,7 @@ export default function DeviceEditor() {
       setPlanImage(tpl.planSymbol?.imageSrc ?? "");
       setPlanOutline(tpl.planSymbol?.outlineColor ?? "");
       setPlanOutlineWidth(tpl.planSymbol?.outlineWidthMm === undefined ? "" : String(tpl.planSymbol.outlineWidthMm));
+      setPlanCad(planCadOf(tpl.planSymbol));
       setCategory(tpl.category ?? "");
       setHostname(tpl.hostname ?? "");
       setPowerDrawW(tpl.powerDrawW);
@@ -1166,7 +1170,7 @@ export default function DeviceEditor() {
     isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData,
     searchTermsRaw,
     installCable, installNotes, speakerLoad, ampLoad, planShape, planColor, planGlyph, planImage,
-    planLibraryId, planOutline, planOutlineWidth, knxAddress, daliAddress, busAddress, odooLink,
+    planLibraryId, planOutline, planOutlineWidth, planCad, knxAddress, daliAddress, busAddress, odooLink,
     assetCode, protectionClass, verteiler: verteilerSpec,
   });
 

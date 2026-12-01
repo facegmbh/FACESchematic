@@ -191,6 +191,21 @@ function resolveEdgeStroke(data: ConnectionData | undefined): string {
 }
 
 const STORAGE_KEY = "easyschematic-autosave";
+/** This tab's own copy of the autosave, in sessionStorage. localStorage is one key for every
+ *  tab, so the tab that saved last owned it and a reload of another tab — the silent reload
+ *  after an update — came back with that tab's drawing, Odoo link included (reported
+ *  01.12.2026: Arnolds Hof became Thoss). sessionStorage survives a reload of the same tab
+ *  and belongs to no other; a new tab still starts from the shared, last saved state. */
+const TAB_STORAGE_KEY = "easyschematic-autosave-tab";
+
+/** This tab's sessionStorage, or null where there is none (tests, locked-down browsers). */
+function tabStorage(): Storage | null {
+  try {
+    return typeof sessionStorage !== "undefined" && sessionStorage ? sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
 const TEMPLATES_KEY = "easyschematic-custom-templates";
 const TEMPLATE_META_KEY = "easyschematic-custom-template-meta";
 /** Which own devices come from the central library in Odoo, at which version (SPEC-odoo-device-library). */
@@ -1361,7 +1376,22 @@ interface SchematicState {
    *  because the sources live in IndexedDB. Cloud saves keep using exportToJSON: that path
    *  has a 10 MB ceiling one architect's PDF would blow on its own. */
   exportToJSONWithSources: () => Promise<SchematicFile>;
-  importFromJSON: (data: SchematicFile) => void;
+  /** `keep` (versions only, see replaceContent): fields that stay as they are instead of the
+   *  usual reset of a fresh load — the Odoo link, its load sequence, the name. */
+  importFromJSON: (data: SchematicFile, keep?: ContentKeep) => void;
+  /**
+   * Put another state of the same drawing in place — a version from Odoo
+   * (SPEC-zeichnung-versionen.md). Runs the same migrations as opening, but keeps the Odoo link,
+   * the lock (the link never changes, so nothing lets go of it), the name and the load sequence,
+   * and is one step for ⌘Z: undo brings back the content as it was before.
+   */
+  replaceContent: (data: SchematicFile) => void;
+  /**
+   * Called by big actions right before they change the drawing, with what they are about to do
+   * ("Anordnen", "Seite löschen" …). The FACE build hooks a version point in here (see
+   * drawingVersions.ts); elsewhere it does nothing. Never throws, never waits.
+   */
+  beforeBigAction: (action: string) => void;
   importCsvData: (newNodes: SchematicNode[], newEdges: ConnectionEdge[]) => void;
   newSchematic: (templateData?: SchematicFile) => void;
   setSchematicName: (name: string) => void;
@@ -1706,6 +1736,18 @@ if (typeof window !== "undefined") {
 let _reconnectingEdgeId: string | null = null;
 export function setReconnectingEdgeId(id: string | null) {
   _reconnectingEdgeId = id;
+}
+
+/** What replaceContent keeps across the load (see importFromJSON's `keep`). */
+export type ContentKeep = Pick<
+  SchematicState,
+  "odooDrawing" | "cloudSchematicId" | "cloudSavedAt" | "fileHandle" | "loadSeq" | "schematicName"
+>;
+
+/** The FACE build's version point before big actions (drawingVersions.ts); null elsewhere. */
+let bigActionHook: ((action: string) => void) | null = null;
+export function setBigActionHook(hook: ((action: string) => void) | null): void {
+  bigActionHook = hook;
 }
 
 function pushUndo(partial: { nodes: SchematicNode[]; edges: ConnectionEdge[]; autoRoute?: boolean }) {
@@ -7190,6 +7232,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeRackPage: (pageId) => {
     const state = get();
+    if (state.pages.some((p) => p.id === pageId)) get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const pages = state.pages.filter((p) => p.id !== pageId);
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
@@ -7750,6 +7793,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   removeVerteilerPage: (pageId) => {
     const state = get();
     if (!state.pages.some((p) => p.id === pageId && p.type === "verteiler")) return;
+    get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
     set({ pages: state.pages.filter((p) => p.id !== pageId), activePage, undoSize: undoStack.length, redoSize: 0 });
@@ -7972,6 +8016,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeFloorplanPage: (pageId) => {
     const state = get();
+    if (state.pages.some((p) => p.id === pageId)) get().beforeBigAction("Delete page");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const pages = state.pages.filter((p) => p.id !== pageId);
     const activePage = state.activePage === pageId ? "schematic" : state.activePage;
@@ -8104,6 +8149,10 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   setFloorplanUnderlay: (pageId, underlay) => {
     const state = get();
+    // Replacing or removing a plan underlay is a big step; adjusting the one there is not.
+    const before = state.pages.find((p): p is FloorplanPage => p.id === pageId && p.type === "floorplan")?.underlay;
+    if (before && !underlay) get().beforeBigAction("Remove plan underlay");
+    else if (before && underlay && underlay.src !== before.src) get().beforeBigAction("Replace plan underlay");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
@@ -8205,6 +8254,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeFloorplanGroup: (pageId, groupId, reassignToGroupId) => {
     const state = get();
+    // Only when the group takes its symbols with it.
+    const page = state.pages.find((p): p is FloorplanPage => p.id === pageId && p.type === "floorplan");
+    if (!reassignToGroupId && page?.symbols.some((sym) => sym.groupId === groupId)) get().beforeBigAction("Delete symbol group");
     pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
@@ -8859,16 +8911,28 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       blob.cloudSavedAt = state.cloudSavedAt ?? undefined;
     }
     if (state.odooDrawing) blob.odooDrawing = state.odooDrawing;
+    const json = JSON.stringify(blob);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(blob));
+      localStorage.setItem(STORAGE_KEY, json);
     } catch {
       // Storage full or unavailable — silently fail
+    }
+    const tab = tabStorage();
+    try {
+      tab?.setItem(TAB_STORAGE_KEY, json);
+    } catch {
+      // Too large for sessionStorage: drop the tab's copy rather than keep an older one,
+      // which a reload would otherwise prefer over the newer shared state.
+      try { tab?.removeItem(TAB_STORAGE_KEY); } catch { /* unavailable */ }
     }
   },
 
   loadFromLocalStorage: () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      // This tab's own state first (a reload), else what any tab saved last (a new tab).
+      let own: string | null = null;
+      try { own = tabStorage()?.getItem(TAB_STORAGE_KEY) ?? null; } catch { own = null; }
+      const raw = own ?? localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         // Load default demo schematic for first-time visitors
         // Dynamically import to avoid bundling in the critical path
@@ -9182,7 +9246,32 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     };
   },
 
-  importFromJSON: (rawData) => {
+  replaceContent: (data) => {
+    const s = get();
+    const before: Snapshot = structuredClone({ nodes: s.nodes, edges: s.edges, pages: s.pages, bundles: s.bundles, autoRoute: s.autoRoute });
+    get().importFromJSON(data, {
+      odooDrawing: s.odooDrawing,
+      cloudSchematicId: s.cloudSchematicId,
+      cloudSavedAt: s.cloudSavedAt,
+      fileHandle: s.fileHandle,
+      loadSeq: s.loadSeq,
+      schematicName: s.schematicName,
+    });
+    undoStack.push(before);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+    set({ undoSize: undoStack.length, redoSize: 0 });
+  },
+
+  beforeBigAction: (action) => {
+    try {
+      bigActionHook?.(action);
+    } catch (err) {
+      console.error("beforeBigAction:", err);
+    }
+  },
+
+  importFromJSON: (rawData, keep) => {
     rawData = repairMojibake(rawData) as SchematicFile;
     const data = migrateSchematic(rawData) as SchematicFile;
     let nodes = data.nodes ?? [];
@@ -9300,6 +9389,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       odooDrawing: null,
       fileHandle: null,
       loadSeq: get().loadSeq + 1,
+      // …except another state of the same drawing (replaceContent): one set, so nothing
+      // watching the link ever sees it drop.
+      ...(keep ?? {}),
     });
     // Re-arm autosave for this just-loaded document. If the initial localStorage
     // hydrate failed, `hydrated` is still false; without this an opened / imported
@@ -9331,6 +9423,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   importCsvData: (newNodes, newEdges) => {
     const state = get();
+    get().beforeBigAction("Import into drawing");
     pushUndo({ nodes: state.nodes, edges: state.edges });
 
     const mergedNodes = [...state.nodes, ...newNodes];

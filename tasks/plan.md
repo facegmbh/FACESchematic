@@ -378,7 +378,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: Rundreise byte-gleich; kleine Daten-URLs bleiben drin; Grenzen 24 h / 30 Tage / Woche.
   - Prüfen: vitest + node:test.
   - Dateien: `drawingBlobs.ts`, `versionsKeep.ts`, `sync-protocol.mjs`, zwei Tests.
-- [~] Task 74a (01.12. gebaut, Branch feat/schematic-drawing-store a490b3ad lokal; Odoo-Tests erst nach Merge auf Odoo.sh): Odoo — Speichern mit Leserecht (SPEC-odoo-drawings.md, Nachtrag 01.12.).
+- [x] Task 74a (01.12., Odoo main a490b3ad, 19.0.1.2.0 installiert; FACESchematic 1c2c2ca live): Odoo — Speichern mit Leserecht (SPEC-odoo-drawings.md, Nachtrag 01.12.).
   - `face_schematic_library`: `face.schematic.drawing.store` mit `create_file`, `write_file` und `unlink_file`.
     Geprüft werden interner Nutzer, Name und Ziel sowie das Leserecht auf das Projekt; danach `sudo()`.
   - Akzeptanz: Odoo-Tests mit einem Projekt-Benutzer wie im Nachtrag; Version des Moduls erhöht.
@@ -392,14 +392,14 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
     `drawings.test.ts` ist weiter grün.
   - Prüfen: node:test.
   - Dateien: `cloud/drawings.ts`, `cloud/mockOdoo.ts`, `drawings.test.ts`.
-- [ ] Task 75: Backend — Punkte anlegen, auflisten, laden.
+- [x] Task 75 (01.12.): Backend — Punkte anlegen, auflisten, laden.
   - `POST /drawings/:id/versions` (Sperre; `409 { missing }` → `PUT /blobs/:hash` mit Hash-Prüfung),
     `GET …/versions`, `GET …/versions/:vid` (Blobs wieder eingesetzt), unverändert → `{ unchanged }`.
   - Mock-Odoo: Anhänge an Anhängen, `description`, `unlink`, `create_uid`/`create_date`.
   - Akzeptanz: ohne Sperre 409; fremde Zeichnung 403/404; Laden byte-gleich zum Hochgeladenen.
   - Prüfen: node:test.
   - Dateien: `cloud/versions.ts`, `cloud/drawings.ts` (Router), `cloud/mockOdoo.ts`, `versions.test.ts`.
-- [ ] Task 76: Backend — Punkt beim Speichern, Ausdünnen, Benennen, Kopie.
+- [x] Task 76 (01.12.): Backend — Punkt beim Speichern, Ausdünnen, Benennen, Kopie.
   - `PUT /drawings/:id` legt nach dem Schreiben `reason: "save"` an; scheitert das, bleibt das Speichern
     gültig und die Antwort trägt `versionError`.
   - Ausdünnen und Blob-Aufräumen nach jedem neuen Punkt; `PATCH …/versions/:vid { label }`;
@@ -412,7 +412,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
 - [ ] Backend-Tests grün; lokal gegen Mock-Odoo: speichern → Punkt; 30 Punkte über simulierte Tage →
   ausgedünnt. Kurzbericht an Jean-Luc, wie groß eine Version mit Unterlage ist.
 
-- [ ] Task 77: Client und Store.
+- [x] Task 77 (01.12.): Client und Store.
   - `src/drawingVersions.ts`: Punkt anlegen (Blobs herauslösen, fehlende nachreichen), Drossel
     (2 min für große Aktionen, Claude-Fenster 10 min), Liste, Laden, Benennen, Kopie.
   - Store: `beforeBigAction(action)` — klont den Stand synchron, lädt im Hintergrund hoch, tut nichts
@@ -421,7 +421,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: Drossel; nichts ohne Sperre; ⌘Z nach `replaceContent` stellt den vorigen Inhalt her.
   - Prüfen: vitest mit Fake-Backend.
   - Dateien: `drawingVersions.ts`, `store.ts`, `faceDrawings.ts` (`versionError` → Hinweis), Test.
-- [ ] Task 78: Die großen Aktionen und Claude anschließen.
+- [x] Task 78 (01.12.; route_connections/straighten_lines ohne eigenen Test, der Router läuft in vitest nicht; open/save/new_odoo_drawing ohne Claude-Punkt): Die großen Aktionen und Claude anschließen.
   - `beforeBigAction` vor: Anordnen/Ausrichten von Orten und Racks (`arrangeRoom`, `arrangeRooms`,
     `fitRoomSize` über ihre Aufrufer in UI und Connector), Leitungen neu führen (`routeAllEdges`,
     `straighten_lines`), Datei in die Zeichnung importieren, `setFloorplanUnderlay` (ersetzen/entfernen),
@@ -431,7 +431,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   - Akzeptanz: je Aktion ein Test, dass der Punkt vor der Änderung entsteht und den alten Inhalt trägt.
   - Prüfen: vitest.
   - Dateien: `store.ts`, `mcpBridge.ts`, die UI-Aufrufer von Anordnen/Leitungen, Test.
-- [ ] Task 79: Versionen-Dialog.
+- [x] Task 79 (01.12.): Versionen-Dialog.
   - `VersionsDialog.tsx`: nach Tagen gruppiert, Uhrzeit, wer, Anlass, Größe; Wiederherstellen (nur mit
     Sperre, vorher Punkt „Vor Wiederherstellen“), Als neue Zeichnung speichern…, Benennen.
   - Datei → „Versionen…“ und „Version jetzt anlegen…“, nur FACE-Build und verknüpfte Odoo-Zeichnung,
@@ -440,7 +440,7 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
     mit Grund.
   - Prüfen: vitest (Komponente) + Sichtprüfung im Dev-Server.
   - Dateien: `VersionsDialog.tsx`, `MenuBar.tsx`, `i18n/de/*`, Test.
-- [ ] Task 80: Ende-zu-Ende, Handbuch, Pläne.
+- [x] Task 80 (01.12.; Handbuch nur deutsch, die englische Seite beschreibt noch die Upstream-Cloud): Ende-zu-Ende, Handbuch, Pläne.
   - Playwright gegen Dev-Server + Backend mit Mock-Odoo: speichern → ändern → „Anordnen“ → Dialog zeigt
     beide Punkte → Wiederherstellen → Inhalt wie vorher → ⌘Z.
   - Handbuch „Versionen“ (de/en), `CAPABILITY-MAP.md` (gebaut), `SPEC-odoo-drawings.md` (Verweis).
