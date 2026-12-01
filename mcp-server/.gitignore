@@ -3,3 +3,4 @@ node_modules/
 # Single-source: generated from ../src/mcp/*.ts by scripts/sync-protocol.mjs
 src/protocol.generated.ts
 src/templateValidation.generated.ts
+src/drawingBlobs.generated.ts

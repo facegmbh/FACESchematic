@@ -5,6 +5,9 @@
 // templateValidation.ts (SPEC-odoo-device-library.md) comes along: the backend checks
 // templates for the central library with the same function as the editor. Its one import,
 // "./protocol", is pointed at the generated copy.
+//
+// drawingBlobs.ts (SPEC-zeichnung-versionen.md) comes along too: the backend puts stored
+// contents back into a version with the same function the editor takes them out with.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +19,7 @@ const out = resolve(here, "../src");
 const copies = [
   { from: "protocol.ts", to: "protocol.generated.ts" },
   { from: "templateValidation.ts", to: "templateValidation.generated.ts", imports: { "./protocol": "./protocol.generated.js" } },
+  { from: "drawingBlobs.ts", to: "drawingBlobs.generated.ts" },
 ];
 
 mkdirSync(out, { recursive: true });
