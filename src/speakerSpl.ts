@@ -15,14 +15,24 @@
  * from the axis than this says — the map answers "does the direct sound reach every seat",
  * not "how loud is the room".
  *
+ * Walls shadow: a point with a wall between it and a loudspeaker gets nothing from that
+ * loudspeaker. Real walls let some sound through and sound bends around their ends; for
+ * direct sound in the next room "nothing" is the honest planning answer.
+ *
  * The directivity is not a full balloon. The EASE GLL Viewer exports the horizontal and the
  * vertical cut only, so directions between the two are mixed from them (`directivityDb`).
  * For anything rotationally symmetric — every ceiling speaker — that is exact; for horns
  * and columns it is an approximation between the cuts.
  */
 
-import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec, type SpeakerBandHz } from "./types";
+import {
+  SPEAKER_BANDS_HZ,
+  type FloorplanWall,
+  type SpeakerAcousticSpec,
+  type SpeakerBandHz,
+} from "./types";
 import { paperMmToRealMm, type Vec2 } from "./floorplan";
+import { segmentsCross } from "./wifiCoverage";
 
 /** The voltage sensitivities are stated at: 1 W into 8 Ω. */
 export const SENSITIVITY_REF_V = 2.83;
@@ -138,6 +148,43 @@ export interface SplOptions {
   scaleDenominator: number;
   /** Listening plane above the floor, metres: 1.2 seated, 1.7 standing. */
   earHeightM: number;
+  /** The plan's walls. A wall between a loudspeaker and a point takes that loudspeaker
+   *  away from the point; hidden walls do not count. */
+  walls?: readonly FloorplanWall[];
+}
+
+/** Is there a wall between two points of the sheet? */
+export function isShadowed(from: Vec2, to: Vec2, walls: readonly FloorplanWall[] | undefined): boolean {
+  if (!walls) return false;
+  for (const wall of walls) {
+    if (wall.hidden) continue;
+    const pts = wall.pointsMm;
+    for (let i = 1; i < pts.length; i++) {
+      if (segmentsCross(from, to, pts[i - 1], pts[i])) return true;
+    }
+  }
+  return false;
+}
+
+/** The loudspeaker's own frame in room coordinates (x and y as on the sheet, y running
+ *  down it, z up): its axis, the top of the cabinet, and its right-hand side seen from
+ *  behind — clockwise from the heading on the sheet. */
+interface SpeakerFrame {
+  ax: number; ay: number; az: number;
+  ux: number; uy: number; uz: number;
+  rx: number; ry: number;
+}
+
+function frameOf(speaker: SpeakerPlacement): SpeakerFrame {
+  const heading = (speaker.rotationDeg * Math.PI) / 180;
+  const hx = Math.cos(heading);
+  const hy = Math.sin(heading);
+  const tilt = (speaker.tiltDeg * Math.PI) / 180;
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  return speaker.aim === "down"
+    ? { ax: st * hx, ay: st * hy, az: -ct, ux: ct * hx, uy: ct * hy, uz: st, rx: -hy, ry: hx }
+    : { ax: ct * hx, ay: ct * hy, az: -st, ux: st * hx, uy: st * hy, uz: ct, rx: -hy, ry: hx };
 }
 
 /** Where a point of the listening plane lies as the loudspeaker sees it. */
@@ -153,26 +200,7 @@ function directionFrom(
   const dist = Math.hypot(dx, dy, dz);
   if (dist < 1e-9) return { distanceM: MIN_DISTANCE_M, thetaDeg: 0, phiDeg: 0 };
 
-  const heading = (speaker.rotationDeg * Math.PI) / 180;
-  const hx = Math.cos(heading);
-  const hy = Math.sin(heading);
-  const tilt = (speaker.tiltDeg * Math.PI) / 180;
-  const ct = Math.cos(tilt);
-  const st = Math.sin(tilt);
-
-  // The loudspeaker's own frame. `up` is the top of the cabinet, `right` its right-hand
-  // side seen from behind — clockwise from the heading on a sheet whose y runs down.
-  let ax: number, ay: number, az: number, ux: number, uy: number, uz: number;
-  if (speaker.aim === "down") {
-    ax = st * hx; ay = st * hy; az = -ct;
-    ux = ct * hx; uy = ct * hy; uz = st;
-  } else {
-    ax = ct * hx; ay = ct * hy; az = -st;
-    ux = st * hx; uy = st * hy; uz = ct;
-  }
-  const rx = -hy;
-  const ry = hx;
-
+  const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
   const along = (dx * ax + dy * ay + dz * az) / dist;
   const up = dx * ux + dy * uy + dz * uz;
   const right = dx * rx + dy * ry;
@@ -198,6 +226,7 @@ export function splAtDb(
   const sensitivity = speaker.acoustics.sensitivityDb[bandIndex];
   if (typeof sensitivity !== "number" || !Number.isFinite(sensitivity)) return -Infinity;
   if (!(speaker.voltageV > 0)) return -Infinity;
+  if (isShadowed(speaker.positionMm, pointMm, opts.walls)) return -Infinity;
   const { distanceM, thetaDeg, phiDeg } = directionFrom(speaker, pointMm, opts);
   return (
     sensitivity +
@@ -252,6 +281,252 @@ export function totalSplDb(
       energy > 0 ? 10 * Math.log10(energy) + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[band]] : -Infinity,
     ),
   );
+}
+
+/** A computed level map: `db[y * cols + x]`, with the grid's origin and pitch in paper mm.
+ *  The same layout as the Wi-Fi heatmap's grid. -Infinity = no direct sound reaches there. */
+export interface SplGrid {
+  cols: number;
+  rows: number;
+  /** Paper mm between samples. */
+  pitchMm: number;
+  originMm: Vec2;
+  db: Float32Array;
+}
+
+/** Steps of the per-loudspeaker lookup tables below. */
+const TABLE_STEP_DEG = 5;
+const TABLE_THETA = 180 / TABLE_STEP_DEG + 1;
+const TABLE_PHI = 360 / TABLE_STEP_DEG + 1;
+/** Bearing bins of the shadow table: a tenth of a degree is 1 cm at 6 m. */
+const SHADOW_BINS = 3600;
+
+/**
+ * What a loudspeaker sends in each direction, as a level at 1 m: sensitivity, voltage and
+ * directivity folded into one table over (θ, φ), for the quantity being drawn.
+ *
+ * A map is a hundred thousand points times every loudspeaker; doing the band sums and the
+ * two polar interpolations at each of them is what would make dragging a loudspeaker
+ * sluggish. Per direction they do not change, so they are done once here.
+ */
+function levelTable(speaker: SpeakerPlacement, quantity: SplQuantity): Float32Array {
+  const table = new Float32Array(TABLE_THETA * TABLE_PHI).fill(-Infinity);
+  if (!(speaker.voltageV > 0)) return table;
+  const drive = 20 * Math.log10(speaker.voltageV / SENSITIVITY_REF_V);
+  const spec = speaker.acoustics;
+  const bands =
+    quantity === "A"
+      ? carriedBands(spec)
+      : carriedBands(spec).filter((b) => SPEAKER_BANDS_HZ[b] === quantity);
+  if (bands.length === 0) return table;
+  // "A": the power spread over the carried bands, each band weighted. One band: as it is.
+  const offsets = bands.map((b) =>
+    quantity === "A"
+      ? spec.sensitivityDb[b] + drive - 10 * Math.log10(bands.length) + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]]
+      : spec.sensitivityDb[b] + drive,
+  );
+  for (let t = 0; t < TABLE_THETA; t++) {
+    for (let p = 0; p < TABLE_PHI; p++) {
+      const theta = t * TABLE_STEP_DEG;
+      const phi = p * TABLE_STEP_DEG - 180;
+      let energy = 0;
+      for (let i = 0; i < bands.length; i++) {
+        energy += 10 ** ((offsets[i] + directivityDb(spec, bands[i], theta, phi)) / 10);
+      }
+      table[t * TABLE_PHI + p] = 10 * Math.log10(energy);
+    }
+  }
+  return table;
+}
+
+/**
+ * How far a loudspeaker sees in each direction of the sheet before a wall is in the way,
+ * in paper mm per bearing bin. A point is in a wall's shadow when it lies further out than
+ * that — one comparison per point instead of a crossing test against every wall segment.
+ */
+function shadowTable(from: Vec2, walls: readonly FloorplanWall[] | undefined): Float32Array | null {
+  if (!walls || walls.every((w) => w.hidden || w.pointsMm.length < 2)) return null;
+  const reach = new Float32Array(SHADOW_BINS).fill(Infinity);
+  const binsPerRad = SHADOW_BINS / (2 * Math.PI);
+  for (const wall of walls) {
+    if (wall.hidden) continue;
+    const pts = wall.pointsMm;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = pts[i - 1].x - from.x;
+      const ay = pts[i - 1].y - from.y;
+      const bx = pts[i].x - from.x;
+      const by = pts[i].y - from.y;
+      const ex = bx - ax;
+      const ey = by - ay;
+      const a1 = Math.atan2(ay, ax);
+      // The segment's bearings run from a1 over the shorter way round to its other end.
+      let sweep = Math.atan2(by, bx) - a1;
+      if (sweep > Math.PI) sweep -= 2 * Math.PI;
+      if (sweep < -Math.PI) sweep += 2 * Math.PI;
+      const first = Math.ceil(Math.min(a1, a1 + sweep) * binsPerRad);
+      const last = Math.floor(Math.max(a1, a1 + sweep) * binsPerRad);
+      const num = ax * ey - ay * ex;
+      for (let bin = first; bin <= last; bin++) {
+        const angle = bin / binsPerRad;
+        const den = Math.cos(angle) * ey - Math.sin(angle) * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const dist = num / den;
+        if (dist <= 0) continue;
+        const slot = ((bin % SHADOW_BINS) + SHADOW_BINS) % SHADOW_BINS;
+        if (dist < reach[slot]) reach[slot] = dist;
+      }
+    }
+  }
+  return reach;
+}
+
+/**
+ * Sample the level over a rectangle of the sheet — the picture of the level map, and what
+ * the figures of a listening area are taken from.
+ *
+ * Cost is cols × rows × loudspeakers; the pitch is the knob, and the caller owns it (a
+ * coarser grid while a loudspeaker is being dragged).
+ */
+export function computeSplGrid(
+  speakers: readonly SpeakerPlacement[],
+  area: { x: number; y: number; w: number; h: number },
+  quantity: SplQuantity,
+  opts: SplOptions & { pitchMm: number },
+): SplGrid {
+  const pitch = Math.max(0.5, opts.pitchMm);
+  const cols = Math.max(1, Math.ceil(area.w / pitch) + 1);
+  const rows = Math.max(1, Math.ceil(area.h / pitch) + 1);
+  const origin = { x: area.x, y: area.y };
+  const energy = new Float64Array(cols * rows);
+  const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
+  const binsPerRad = SHADOW_BINS / (2 * Math.PI);
+  const toDeg = 180 / Math.PI;
+
+  for (const speaker of speakers) {
+    const table = levelTable(speaker, quantity);
+    const reach = shadowTable(speaker.positionMm, opts.walls);
+    const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
+    const dz = opts.earHeightM - speaker.mountHeightM;
+    for (let r = 0; r < rows; r++) {
+      const pyMm = origin.y + r * pitch - speaker.positionMm.y;
+      const dy = pyMm * metresPerMm;
+      for (let c = 0; c < cols; c++) {
+        const pxMm = origin.x + c * pitch - speaker.positionMm.x;
+        if (reach) {
+          const bin = Math.round(Math.atan2(pyMm, pxMm) * binsPerRad);
+          const slot = ((bin % SHADOW_BINS) + SHADOW_BINS) % SHADOW_BINS;
+          if (Math.hypot(pxMm, pyMm) > reach[slot]) continue;
+        }
+        const dx = pxMm * metresPerMm;
+        const dist = Math.hypot(dx, dy, dz);
+        let t = 0;
+        let p = 180 / TABLE_STEP_DEG;
+        if (dist > 1e-9) {
+          const along = (dx * ax + dy * ay + dz * az) / dist;
+          t = (Math.acos(along > 1 ? 1 : along < -1 ? -1 : along) * toDeg) / TABLE_STEP_DEG;
+          p = (Math.atan2(dx * ux + dy * uy + dz * uz, dx * rx + dy * ry) * toDeg + 180) / TABLE_STEP_DEG;
+        }
+        // Bilinear in the table; both ends of φ are stored, so there is no wrap to handle.
+        const t0 = Math.min(TABLE_THETA - 2, Math.floor(t));
+        const p0 = Math.min(TABLE_PHI - 2, Math.floor(p));
+        const ft = t - t0;
+        const fp = p - p0;
+        const i = t0 * TABLE_PHI + p0;
+        const level =
+          (table[i] * (1 - fp) + table[i + 1] * fp) * (1 - ft) +
+          (table[i + TABLE_PHI] * (1 - fp) + table[i + TABLE_PHI + 1] * fp) * ft;
+        if (level === -Infinity || Number.isNaN(level)) continue;
+        const d = dist < MIN_DISTANCE_M ? MIN_DISTANCE_M : dist;
+        energy[r * cols + c] += 10 ** (level / 10) / (d * d);
+      }
+    }
+  }
+
+  const db = new Float32Array(cols * rows);
+  for (let i = 0; i < db.length; i++) db[i] = energy[i] > 0 ? 10 * Math.log10(energy[i]) : -Infinity;
+  return { cols, rows, pitchMm: pitch, originMm: origin, db };
+}
+
+/** The figures of a listening area. */
+export interface SplAreaStats {
+  /** Samples of the map that lie inside the area. */
+  samples: number;
+  /** Share of those that no loudspeaker reaches at all. */
+  silentFraction: number;
+  /** Quietest and loudest served sample, dB. */
+  minDb: number;
+  maxDb: number;
+  /** Mean of the served samples' levels, dB. */
+  meanDb: number;
+  /** Loudest minus quietest served sample. */
+  spreadDb: number;
+  /** Share of the whole area within ±3 dB of the mean — the usual "is it even" figure.
+   *  Samples nothing reaches count as outside. */
+  within3DbFraction: number;
+}
+
+function insidePolygon(x: number, y: number, polygon: readonly Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Minimum, maximum, mean and evenness of the map inside a listening area (a polygon in
+ * paper mm). Null when the area is not an area or catches no sample of the map.
+ */
+export function areaStats(grid: SplGrid, polygonMm: readonly Vec2[]): SplAreaStats | null {
+  if (polygonMm.length < 3) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of polygonMm) {
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
+  }
+  const c0 = Math.max(0, Math.ceil((x0 - grid.originMm.x) / grid.pitchMm));
+  const c1 = Math.min(grid.cols - 1, Math.floor((x1 - grid.originMm.x) / grid.pitchMm));
+  const r0 = Math.max(0, Math.ceil((y0 - grid.originMm.y) / grid.pitchMm));
+  const r1 = Math.min(grid.rows - 1, Math.floor((y1 - grid.originMm.y) / grid.pitchMm));
+
+  const served: number[] = [];
+  let samples = 0;
+  for (let r = r0; r <= r1; r++) {
+    const y = grid.originMm.y + r * grid.pitchMm;
+    for (let c = c0; c <= c1; c++) {
+      if (!insidePolygon(grid.originMm.x + c * grid.pitchMm, y, polygonMm)) continue;
+      samples++;
+      const level = grid.db[r * grid.cols + c];
+      if (level > -Infinity) served.push(level);
+    }
+  }
+  if (samples === 0) return null;
+  if (served.length === 0) {
+    return {
+      samples, silentFraction: 1, minDb: -Infinity, maxDb: -Infinity, meanDb: -Infinity,
+      spreadDb: 0, within3DbFraction: 0,
+    };
+  }
+  let min = Infinity, max = -Infinity, sum = 0;
+  for (const level of served) {
+    if (level < min) min = level;
+    if (level > max) max = level;
+    sum += level;
+  }
+  const mean = sum / served.length;
+  let within = 0;
+  for (const level of served) if (Math.abs(level - mean) <= 3) within++;
+  return {
+    samples,
+    silentFraction: (samples - served.length) / samples,
+    minDb: min,
+    maxDb: max,
+    meanDb: mean,
+    spreadDb: max - min,
+    within3DbFraction: within / samples,
+  };
 }
 
 /** How far a datasheet pattern is allowed to fall: behind a real cabinet there is still

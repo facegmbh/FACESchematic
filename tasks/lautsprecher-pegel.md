@@ -36,7 +36,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterien 1, 2, 3, 4, 6 der Spec als Tests grün.
   - Prüfen: `npx vitest run src/__tests__/speakerSpl.test.ts`, `npx tsc -b`.
   - Dateien: `src/speakerSpl.ts`, `src/__tests__/speakerSpl.test.ts`, `src/types.ts` (nur `SpeakerAcousticSpec`, `SPEAKER_BANDS_HZ`).
-- [ ] Task 2: Raster, Wandschatten, Kennzahlen
+- [x] Task 2: Raster, Wandschatten, Kennzahlen
   - `computeSplGrid` (Raster wie `computeHeatmap`), Wand zwischen Lautsprecher und Punkt
     nimmt den Beitrag weg (`segmentsCross` wiederverwenden), `areaStats` für ein Vieleck:
     Min, Max, Mittel, Spanne, Anteil innerhalb ±3 dB.

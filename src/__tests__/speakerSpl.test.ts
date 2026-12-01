@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   A_WEIGHTING_DB,
+  areaStats,
+  computeSplGrid,
   datasheetAcoustics,
   directivityDb,
   speakerVoltageV,
@@ -9,7 +11,7 @@ import {
   totalSplDb,
   type SpeakerPlacement,
 } from "../speakerSpl";
-import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "../types";
+import { SPEAKER_BANDS_HZ, type FloorplanWall, type SpeakerAcousticSpec } from "../types";
 
 /** 1:50 — a paper mm is 50 real mm, so 20 paper mm is one metre. */
 const scale = 50;
@@ -259,5 +261,204 @@ describe("datasheetAcoustics", () => {
   it("keeps falling outside the cone but not without limit", () => {
     expect(directivityDb(spec, KHZ1, 60, 0)).toBeLessThan(-6);
     expect(directivityDb(spec, KHZ1, 180, 0)).toBeGreaterThanOrEqual(-20);
+  });
+});
+
+function wall(points: [number, number][], over: Partial<FloorplanWall> = {}): FloorplanWall {
+  return {
+    id: "w",
+    material: "drywall",
+    thicknessMm: 100,
+    pointsMm: points.map(([x, y]) => at(x, y)),
+    ...over,
+  };
+}
+
+describe("walls", () => {
+  // A wall across the sheet at x = 2 m, from y = -1 m to y = +1 m.
+  const walls = [wall([[2, -1], [2, 1]])];
+
+  it("take a loudspeaker away from a point behind them", () => {
+    expect(splAtDb(box(), at(3), KHZ1, { ...opts, walls })).toBe(-Infinity);
+    expect(totalSplDb([box()], at(3), "A", { ...opts, walls })).toBe(-Infinity);
+  });
+
+  it("leave the point in front of them and the point past their end alone", () => {
+    expect(splAtDb(box(), at(1.5), KHZ1, { ...opts, walls })).toBeCloseTo(90 - 20 * Math.log10(1.5), 2);
+    const past = splAtDb(box(), at(3, 3), KHZ1, { ...opts, walls });
+    expect(past).toBeCloseTo(90 - 20 * Math.log10(Math.hypot(3, 3)), 2);
+  });
+
+  it("only shadow the loudspeaker on the other side", () => {
+    const behind = box({ positionMm: at(4), rotationDeg: 180 });
+    const level = totalSplDb([box(), behind], at(3), 1000, { ...opts, walls });
+    expect(level).toBeCloseTo(90, 2); // 1 m from the one behind the wall, the other is gone
+  });
+
+  it("do not count while hidden", () => {
+    const hidden = [wall([[2, -1], [2, 1]], { hidden: true })];
+    expect(splAtDb(box(), at(3), KHZ1, { ...opts, walls: hidden })).toBeCloseTo(90 - 20 * Math.log10(3), 2);
+  });
+});
+
+describe("computeSplGrid", () => {
+  const speakers = [
+    box({ positionMm: at(2, 2), aim: "down", mountHeightM: 3, acoustics: viro5(), voltageV: 10 }),
+    box({ positionMm: at(6, 2), aim: "down", mountHeightM: 3, acoustics: viro5(), voltageV: 10 }),
+    box({ positionMm: at(1, 5), mountHeightM: 2.5, tiltDeg: 20, rotationDeg: -30, acoustics: viro5(), voltageV: 5 }),
+  ];
+  const area = { x: 0, y: 0, w: 8 * MM_PER_M, h: 6 * MM_PER_M };
+
+  it("lays a grid over the area like the Wi-Fi heatmap does", () => {
+    const grid = computeSplGrid(speakers, area, "A", { ...opts, pitchMm: 10 });
+    expect(grid.cols).toBe(17);
+    expect(grid.rows).toBe(13);
+    expect(grid.pitchMm).toBe(10);
+    expect(grid.originMm).toEqual({ x: 0, y: 0 });
+    expect(grid.db).toHaveLength(17 * 13);
+  });
+
+  it("agrees with the level computed point by point", () => {
+    for (const quantity of ["A", 1000, 4000] as const) {
+      const grid = computeSplGrid(speakers, area, quantity, { ...opts, pitchMm: 7 });
+      let worst = 0;
+      for (let r = 0; r < grid.rows; r++) {
+        for (let c = 0; c < grid.cols; c++) {
+          const p = { x: grid.originMm.x + c * grid.pitchMm, y: grid.originMm.y + r * grid.pitchMm };
+          const exact = totalSplDb(speakers, p, quantity, opts);
+          worst = Math.max(worst, Math.abs(grid.db[r * grid.cols + c] - exact));
+        }
+      }
+      expect(worst).toBeLessThan(0.1);
+    }
+  });
+
+  it("is silent behind a wall and without loudspeakers", () => {
+    // A wall right across the sheet at x = 4 m; one loudspeaker on the left.
+    const walls = [wall([[4, -1], [4, 7]])];
+    const grid = computeSplGrid([speakers[0]], area, 1000, { ...opts, walls, pitchMm: 20 });
+    const atCell = (xM: number, yM: number) => grid.db[yM * grid.cols + xM];
+    expect(atCell(2, 2)).toBeGreaterThan(60);
+    expect(atCell(6, 2)).toBe(-Infinity);
+    expect(atCell(7, 5)).toBe(-Infinity);
+
+    const empty = computeSplGrid([], area, "A", { ...opts, pitchMm: 20 });
+    expect(Array.from(empty.db).every((v) => v === -Infinity)).toBe(true);
+  });
+
+  it("draws the edge of a wall's shadow within a sample of where it is", () => {
+    // Loudspeaker at (1, 3), wall from (3, 0) to (3, 3): the shadow's edge runs from the
+    // wall's end straight on, along y = 3. Half a metre either side must be unambiguous.
+    const walls = [wall([[3, 0], [3, 3]])];
+    const one = [box({ positionMm: at(1, 3) })];
+    const grid = computeSplGrid(one, area, 1000, { ...opts, walls, pitchMm: 10 });
+    const cell = (xM: number, yM: number) => grid.db[Math.round(yM * 2) * grid.cols + Math.round(xM * 2)];
+    expect(cell(6, 2.5)).toBe(-Infinity);
+    expect(cell(6, 3.5)).toBeGreaterThan(60);
+  });
+
+  it("recomputes an A1 sheet at 2.5 mm with 20 loudspeakers and walls in under a second", () => {
+    const many: SpeakerPlacement[] = [];
+    for (let i = 0; i < 20; i++) {
+      many.push(
+        box({
+          positionMm: { x: 80 + (i % 5) * 170, y: 80 + Math.floor(i / 5) * 140 },
+          aim: "down",
+          mountHeightM: 3,
+          acoustics: viro5(),
+          voltageV: 10,
+        }),
+      );
+    }
+    const walls: FloorplanWall[] = [];
+    for (let i = 0; i < 10; i++) {
+      walls.push({
+        id: `w${i}`,
+        material: "drywall",
+        thicknessMm: 100,
+        pointsMm: [
+          { x: 60 + i * 80, y: 40 },
+          { x: 60 + i * 80, y: 300 },
+          { x: 120 + i * 80, y: 300 },
+          { x: 120 + i * 80, y: 520 },
+        ],
+      });
+    }
+    const a1 = { x: 0, y: 0, w: 841, h: 594 };
+    const started = performance.now();
+    const grid = computeSplGrid(many, a1, "A", { scaleDenominator: 100, earHeightM: 1.2, walls, pitchMm: 2.5 });
+    const ms = performance.now() - started;
+    expect(grid.db.length).toBeGreaterThan(80_000);
+    expect(ms).toBeLessThan(1000);
+  });
+});
+
+describe("areaStats", () => {
+  /** A 5 × 4 grid at 1 m pitch with the given rows of levels. */
+  function gridOf(rows: number[][]) {
+    return {
+      cols: rows[0].length,
+      rows: rows.length,
+      pitchMm: MM_PER_M,
+      originMm: { x: 0, y: 0 },
+      db: Float32Array.from(rows.flat()),
+    };
+  }
+  const grid = gridOf([
+    [70, 70, 70, 70, 70],
+    [70, 80, 82, 84, 70],
+    [70, 80, 82, 90, 70],
+    [70, 70, 70, 70, 70],
+  ]);
+  /** The inner 3 × 2 block: x 0.5…3.5 m, y 0.5…2.5 m. */
+  const inner = [at(0.5, 0.5), at(3.5, 0.5), at(3.5, 2.5), at(0.5, 2.5)];
+
+  it("reports minimum, maximum, mean and spread of the samples inside the area", () => {
+    const stats = areaStats(grid, inner)!;
+    expect(stats.samples).toBe(6);
+    expect(stats.minDb).toBe(80);
+    expect(stats.maxDb).toBe(90);
+    expect(stats.meanDb).toBeCloseTo(83, 6);
+    expect(stats.spreadDb).toBe(10);
+  });
+
+  it("reports the share of the area within ±3 dB of the mean", () => {
+    // Mean 83: 80, 82, 84, 80, 82 are inside, 90 is not.
+    expect(areaStats(grid, inner)!.within3DbFraction).toBeCloseTo(5 / 6, 6);
+  });
+
+  it("follows the outline of a polygon, not its bounding box", () => {
+    // A triangle over the lower left: catches (1,1), (1,2), (2,2) only.
+    const tri = [at(0.5, 0.4), at(0.5, 2.6), at(2.7, 2.6)];
+    const stats = areaStats(grid, tri)!;
+    expect(stats.samples).toBe(3);
+    expect(stats.maxDb).toBe(82);
+  });
+
+  it("counts silent samples as area that is not served", () => {
+    const withGap = gridOf([
+      [70, 70, 70, 70, 70],
+      [70, 80, -Infinity, 84, 70],
+      [70, 80, 82, -Infinity, 70],
+      [70, 70, 70, 70, 70],
+    ]);
+    const stats = areaStats(withGap, inner)!;
+    expect(stats.samples).toBe(6);
+    expect(stats.silentFraction).toBeCloseTo(2 / 6, 6);
+    expect(stats.minDb).toBe(80);
+    expect(stats.meanDb).toBeCloseTo(81.5, 6);
+    // 80, 80, 82, 84 around 81.5 are all inside; the two silent ones are not.
+    expect(stats.within3DbFraction).toBeCloseTo(4 / 6, 6);
+  });
+
+  it("has nothing to say about an area that catches no sample or no sound", () => {
+    expect(areaStats(grid, [at(10, 10), at(11, 10), at(11, 11)])).toBeNull();
+    expect(areaStats(grid, [at(0, 0), at(1, 0)])).toBeNull();
+    const silent = gridOf([[-Infinity, -Infinity], [-Infinity, -Infinity]]);
+    const all = [at(-1, -1), at(3, -1), at(3, 3), at(-1, 3)];
+    expect(areaStats(silent, all)).toEqual({
+      samples: 4, silentFraction: 1, minDb: -Infinity, maxDb: -Infinity, meanDb: -Infinity,
+      spreadDb: 0, within3DbFraction: 0,
+    });
   });
 });
