@@ -219,8 +219,9 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
 
 ### Checkpoint B (Vergleich mit EASE Focus, kein Push)
 - [x] Vergleich mit der AFMG-Rechnung im GLL Viewer, sieben Lautsprecher, 32 Richtungen: `tools/gll-export/VERGLEICH.md`
-- [ ] Vergleichsraum der Spec (Kriterium 9) in EASE Focus: fünf Punkte, höchstens 1,5 dB Abweichung — prüft Geometrie und Summe, noch offen.
-  Dafür muss EASE Focus 3 auf dem Windows-Rechner laufen.
+- [x] Szene in EASE Focus 3 (01.12.): Geometrie und Summe stimmen (0,1–0,2 dB bei 250 Hz und 1 kHz). Offen als
+  Entscheidung: Focus verteilt die Spannung auf zehn Oktaven, unser Breitbandwert liegt 1,6–2,6 dB höher; Luftdämpfung
+  fehlt. Zahlen in `tools/gll-export/VERGLEICH.md`.
 - [ ] Jean-Luc sieht den Bericht der drei Hersteller durch
 
 ### Phase 5: Abschluss

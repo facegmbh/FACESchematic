@@ -1,0 +1,2 @@
+{ "data": "src/devices/acoustics/audac.json", "inputDbV": 26.8, "settings": ["250","1000","4000"],
+  "speakers": [{ "model": "VIRO5", "x": 40, "y": 0, "z": 4.2, "hor": 30, "ver": -20 }] }

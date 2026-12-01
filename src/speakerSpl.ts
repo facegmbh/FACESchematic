@@ -255,7 +255,8 @@ function carriedBands(spec: SpeakerAcousticSpec): number[] {
  * What all loudspeakers together deliver at a point.
  *
  * One octave band: every loudspeaker at its full voltage in that band — the figure to
- * compare against a datasheet or EASE Focus at that frequency.
+ * compare against a datasheet. EASE Focus reads 10 dB lower per octave band: it spreads the
+ * input voltage over ten octaves (tools/gll-export/VERGLEICH.md).
  *
  * "A": pink noise. The loudspeaker's power is spread evenly over the octave bands its data
  * carries, each band is A-weighted, and the bands add as energy. That is the level a sound
