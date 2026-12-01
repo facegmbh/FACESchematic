@@ -13,7 +13,7 @@ import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
-import { buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendStructureSwatch, structureCaption, structureGeometry, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM, STRUCTURE_CAPTION_MM, STRUCTURE_COLOR, STRUCTURE_DASH_MM, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM, type LegendStructureRow } from "./floorplanStructures";
+import { buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendStructureSwatch, structureCaption, structureGeometry, structureStyle, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM, STRUCTURE_DASH_MM, type LegendStructureRow } from "./floorplanStructures";
 import { getPaperSize } from "./printConfig";
 import { loadInterFont } from "./rackPdf";
 import { drawTitleBlockMm } from "./printSheetPdf";
@@ -360,14 +360,22 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
 
   // Beams and trusses: a short piece of each in front of its type and total length.
   for (const row of structureRows) {
-    const g = legendStructureSwatch(row.kind, innerX, y + LEGEND_STRUCTURE_ROW_MM / 2, page.symbolSizeMm);
-    const [sr, sg, sb] = hexToRgb(STRUCTURE_COLOR);
+    const g = legendStructureSwatch(row.kind, innerX, y + LEGEND_STRUCTURE_ROW_MM / 2, page.symbolSizeMm, row.style);
+    if (row.style.fill) {
+      const [fr, fg, fb] = hexToRgb(row.style.fill.color);
+      doc.setFillColor(fr, fg, fb);
+      setPdfAlpha(doc, row.style.fill.opacity);
+      const o = g.outline;
+      doc.rect(Math.min(...o.map((p) => p.x)), Math.min(...o.map((p) => p.y)), page.symbolSizeMm, 2.4, "F");
+      setPdfAlpha(doc, 1);
+    }
+    const [sr, sg, sb] = hexToRgb(row.style.color);
     doc.setDrawColor(sr, sg, sb);
     doc.setLineDashPattern(g.dashed ? [...LEGEND_STRUCTURE_DASH_MM] : [], 0);
-    doc.setLineWidth(STRUCTURE_EDGE_MM);
+    doc.setLineWidth(row.style.edgeMm);
     for (const e of g.edges) doc.line(e[0].x, e[0].y, e[e.length - 1].x, e[e.length - 1].y);
     for (const [a, c] of g.caps) doc.line(a.x, a.y, c.x, c.y);
-    doc.setLineWidth(STRUCTURE_LACING_MM);
+    doc.setLineWidth(row.style.lacingMm);
     for (const [a, c] of g.lacing) doc.line(a.x, a.y, c.x, c.y);
     doc.setLineDashPattern([], 0);
     const textX = innerX + page.symbolSizeMm + 2;
@@ -1171,26 +1179,39 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
 function drawStructures(doc: jsPDF, page: FloorplanPage): void {
   const list = (page.structures ?? []).filter((s) => s.pointsMm.length >= 2 && isStructureVisible(s, page.groups));
   if (list.length === 0) return;
-  const [r, g, b] = hexToRgb(STRUCTURE_COLOR);
-  doc.setDrawColor(r, g, b);
-  doc.setTextColor(r, g, b);
   doc.setLineJoin("miter");
   doc.setLineCap("butt");
   doc.setFont("Inter", "normal");
-  doc.setFontSize(STRUCTURE_CAPTION_MM * MM_TO_PT);
   for (const st of list) {
     const geo = structureGeometry(st, page.scaleDenominator);
+    const style = structureStyle(st);
+    const [r, g, b] = hexToRgb(style.color);
+    if (style.fill) {
+      const [fr, fg, fb] = hexToRgb(style.fill.color);
+      doc.setFillColor(fr, fg, fb);
+      setPdfAlpha(doc, style.fill.opacity);
+      const o = geo.outline;
+      const deltas: [number, number][] = [];
+      for (let k = 1; k < o.length; k++) deltas.push([o[k].x - o[k - 1].x, o[k].y - o[k - 1].y]);
+      doc.lines(deltas, o[0].x, o[0].y, [1, 1], "F", true);
+      setPdfAlpha(doc, 1);
+    }
+    doc.setDrawColor(r, g, b);
     doc.setLineDashPattern(geo.dashed ? [...STRUCTURE_DASH_MM] : [], 0);
-    doc.setLineWidth(STRUCTURE_EDGE_MM);
+    doc.setLineWidth(style.edgeMm);
     for (const edge of geo.edges) {
       for (let k = 1; k < edge.length; k++) doc.line(edge[k - 1].x, edge[k - 1].y, edge[k].x, edge[k].y);
     }
     for (const [a, c] of geo.caps) doc.line(a.x, a.y, c.x, c.y);
-    doc.setLineWidth(STRUCTURE_LACING_MM);
+    doc.setLineWidth(style.lacingMm);
     for (const [a, c] of geo.lacing) doc.line(a.x, a.y, c.x, c.y);
     doc.setLineDashPattern([], 0);
-    // Centred by hand along the turned baseline; jsPDF's angle is counter-clockwise.
+    if (!style.caption.show) continue;
     const text = structureCaption(st, page.scaleDenominator, t(st.kind === "truss" ? "Truss" : "Beam"));
+    if (!text) continue;
+    // Centred by hand along the turned baseline; jsPDF's angle is counter-clockwise.
+    doc.setTextColor(r, g, b);
+    doc.setFontSize(style.caption.sizeMm * MM_TO_PT);
     const w = doc.getTextWidth(text);
     const rad = (geo.caption.angleDeg * Math.PI) / 180;
     doc.text(text, geo.caption.at.x - (w / 2) * Math.cos(rad), geo.caption.at.y - (w / 2) * Math.sin(rad), { angle: -geo.caption.angleDeg });

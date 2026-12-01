@@ -38,15 +38,47 @@ function metres(m: number): string {
 }
 
 /** What is written next to it: "Traverse F34 · 12,00 m · UK 4,50 m". `kindLabel` is the
- *  translated word for the kind; a label of its own goes first. */
+ *  translated word for the kind; a label of its own goes first. Parts switched off on the
+ *  structure are left out; with everything off the caption is empty. */
 export function structureCaption(s: FloorplanStructure, scaleDenominator: number, kindLabel: string): string {
   const what = s.kind === "truss" ? `${kindLabel} ${trussTypeOf(s).label}` : kindLabel;
   return [
     s.label?.trim() || undefined,
-    what,
-    `${metres(structureLengthM(s, scaleDenominator))} m`,
-    s.heightM !== undefined && Number.isFinite(s.heightM) ? `UK ${metres(s.heightM)} m` : undefined,
+    s.captionType !== false ? what : undefined,
+    s.captionLength !== false ? `${metres(structureLengthM(s, scaleDenominator))} m` : undefined,
+    s.captionHeight !== false && s.heightM !== undefined && Number.isFinite(s.heightM) ? `UK ${metres(s.heightM)} m` : undefined,
   ].filter(Boolean).join(" · ");
+}
+
+/** The full description whatever the caption shows — for the panel, the list and tooltips. */
+export function structureTitle(s: FloorplanStructure, scaleDenominator: number, kindLabel: string): string {
+  return structureCaption({ ...s, captionType: undefined, captionLength: undefined, captionHeight: undefined }, scaleDenominator, kindLabel);
+}
+
+/** How a structure is drawn, with every default filled in — sheet, PDF and legend read this. */
+export interface StructureStyle {
+  color: string;
+  edgeMm: number;
+  lacingMm: number;
+  dashed: boolean;
+  fill?: { color: string; opacity: number };
+  caption: { show: boolean; side: "above" | "below"; sizeMm: number };
+}
+
+export function structureStyle(s: Pick<FloorplanStructure, "kind" | "color" | "lineWidthMm" | "lineStyle" | "fillColor" | "fillOpacity" | "showCaption" | "captionSide" | "captionSizeMm">): StructureStyle {
+  const edgeMm = s.lineWidthMm && s.lineWidthMm > 0 ? s.lineWidthMm : STRUCTURE_EDGE_MM;
+  return {
+    color: s.color || STRUCTURE_COLOR,
+    edgeMm,
+    lacingMm: Math.max(0.1, edgeMm * 0.6),
+    dashed: (s.lineStyle ?? (s.kind === "beam" ? "dashed" : "solid")) === "dashed",
+    ...(s.fillColor ? { fill: { color: s.fillColor, opacity: Math.min(1, Math.max(0, s.fillOpacity ?? 0.25)) } } : {}),
+    caption: {
+      show: s.showCaption !== false,
+      side: s.captionSide ?? "above",
+      sizeMm: s.captionSizeMm && s.captionSizeMm > 0 ? s.captionSizeMm : STRUCTURE_CAPTION_MM,
+    },
+  };
 }
 
 /** Drawn at all: its own switch, then the layer it is filed under. A layer that no longer
@@ -95,8 +127,10 @@ export interface StructureGeometry {
   caps: Seg[];
   /** Truss lacing; empty for a beam. */
   lacing: Seg[];
-  /** Whether the edges are dashed (a beam, overhead). */
+  /** Whether the edges are dashed (a beam by default, overhead). */
   dashed: boolean;
+  /** The outline as one closed polygon, for the fill. */
+  outline: Vec2[];
   /** Where the caption sits and how it is turned: beside the longest piece, readable. */
   caption: { at: Vec2; angleDeg: number };
   /** Half the width on paper, in mm. */
@@ -150,12 +184,17 @@ export function structureGeometry(s: FloorplanStructure, scaleDenominator: numbe
     if (angle > 90) angle -= 180;
     if (angle <= -90) angle += 180;
     const rad = (angle * Math.PI) / 180;
-    // "Up" for text turned by `angle` is (sin, -cos); the caption sits that far out.
-    const off = half + captionGapMm;
+    // "Up" for text turned by `angle` is (sin, -cos); the caption sits that far out. The
+    // text hangs from its baseline, so below the run it moves out by its own size too.
+    const style = structureStyle(s);
+    const off = style.caption.side === "below" ? -(half + captionGapMm + style.caption.sizeMm) : half + captionGapMm;
     caption = { at: { x: (a.x + b.x) / 2 + Math.sin(rad) * off, y: (a.y + b.y) / 2 - Math.cos(rad) * off }, angleDeg: angle };
   }
 
-  return { edges: [left, right], caps, lacing, dashed: s.kind === "beam", caption, halfWidthMm: half };
+  return {
+    edges: [left, right], caps, lacing, dashed: structureStyle(s).dashed, caption, halfWidthMm: half,
+    outline: [...left, ...[...right].reverse()],
+  };
 }
 
 /** Line weights and colour on paper, shared by sheet and PDF. */
@@ -176,6 +215,8 @@ export interface LegendStructureRow {
   trussType?: string;
   count: number;
   totalLengthM: number;
+  /** Drawn the way the first of them is, so the swatch looks like the plan. */
+  style: StructureStyle;
 }
 
 /** Height of a structure row in the legend, in paper mm. */
@@ -197,7 +238,7 @@ export function buildLegendStructureRows(page: Pick<FloorplanPage, "legend" | "s
     if (s.pointsMm.length < 2 || !isStructureVisible(s, page.groups)) continue;
     const trussType = s.kind === "truss" ? trussTypeOf(s).id : undefined;
     const key = trussType ? `truss:${trussType}` : "beam";
-    const row = rows.get(key) ?? { key, kind: s.kind, trussType, count: 0, totalLengthM: 0 };
+    const row = rows.get(key) ?? { key, kind: s.kind, trussType, count: 0, totalLengthM: 0, style: structureStyle(s) };
     row.count += 1;
     row.totalLengthM += structureLengthM(s, page.scaleDenominator);
     rows.set(key, row);
@@ -213,8 +254,11 @@ export function legendStructureDetail(row: LegendStructureRow, totalWord: string
 
 /** The pattern in front of a legend row, in paper mm, as wide as the symbol column: a
  *  short piece of truss with its lacing, or a dashed beam. */
-export function legendStructureSwatch(kind: FloorplanStructure["kind"], x: number, y: number, lengthMm: number): StructureGeometry {
-  return structureGeometry({ id: "legend", kind, pointsMm: [{ x, y }, { x: x + lengthMm, y }], widthMm: 2.4 }, 1, 0);
+export function legendStructureSwatch(kind: FloorplanStructure["kind"], x: number, y: number, lengthMm: number, style?: StructureStyle): StructureGeometry {
+  return structureGeometry({
+    id: "legend", kind, pointsMm: [{ x, y }, { x: x + lengthMm, y }], widthMm: 2.4,
+    ...(style ? { lineStyle: style.dashed ? "dashed" : "solid" } : {}),
+  }, 1, 0);
 }
 
 /** Shorter dashes for the swatch — the sheet's would not fit twice into it. */

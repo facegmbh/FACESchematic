@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendShowsStructures, offsetPolyline, structureCaption, structureGeometry, structureLengthM, structureWidthMm, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
+import { structureStyle, buildLegendStructureRows, isStructureVisible, legendStructureDetail, legendShowsStructures, offsetPolyline, structureCaption, structureGeometry, structureLengthM, structureWidthMm, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import { legendHeightMm } from "../floorplan";
 import type { FloorplanStructure } from "../types";
 
@@ -89,4 +89,26 @@ describe("structures on the plan", () => {
     const legend = { visible: true, positionMm: { x: 0, y: 0 }, widthMm: 80, showImages: false, onlyUsedGroups: false };
     expect(legendHeightMm([], legend, null, 0, 0, 6, 3) - legendHeightMm([], legend, null, 0, 0, 6, 0)).toBeCloseTo(3 * LEGEND_STRUCTURE_ROW_MM);
   });
+
+  it("leaves out the caption parts switched off, and defaults the style by kind", () => {
+    // Asked for 01.12.2026: "Beschriftung abschalten können … Optionen zur Darstellung".
+    const s = truss({ heightM: 4.5, label: "Front" });
+    expect(structureCaption({ ...s, captionLength: false }, 50, "Traverse")).toBe("Front · Traverse F34 · UK 4,50 m");
+    expect(structureCaption({ ...s, captionType: false, captionHeight: false }, 50, "Traverse")).toBe("Front · 12,00 m");
+    expect(structureCaption({ ...s, label: undefined, captionType: false, captionLength: false, captionHeight: false }, 50, "Traverse")).toBe("");
+    expect(structureStyle(truss()).dashed).toBe(false);
+    expect(structureStyle({ kind: "beam" }).dashed).toBe(true);
+    expect(structureStyle({ kind: "beam", lineStyle: "solid" }).dashed).toBe(false);
+    expect(structureStyle({ kind: "truss", fillColor: "#ff0000" }).fill).toEqual({ color: "#ff0000", opacity: 0.25 });
+    expect(structureStyle({ kind: "truss", showCaption: false }).caption.show).toBe(false);
+  });
+
+  it("puts the caption below the run when asked, and outlines the run for the fill", () => {
+    const above = structureGeometry(truss(), 50);
+    const below = structureGeometry(truss({ captionSide: "below" }), 50);
+    expect(above.caption.at.y).toBeLessThan(0);
+    expect(below.caption.at.y).toBeGreaterThan(0);
+    expect(above.outline).toHaveLength(4);
+  });
 });
+

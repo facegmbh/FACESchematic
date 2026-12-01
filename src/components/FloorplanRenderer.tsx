@@ -92,7 +92,7 @@ import { useFloorplanPanelTab } from "../floorplanPanelTab";
 import FloorplanCoverageContextMenu from "./FloorplanCoverageContextMenu";
 import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
-import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM, STRUCTURE_COLOR, STRUCTURE_EDGE_MM, STRUCTURE_LACING_MM } from "../floorplanStructures";
+import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanDrawingBlockView from "./FloorplanDrawingBlockView";
 import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSidebar";
@@ -156,6 +156,8 @@ type DragState =
   | { kind: "legend-height"; startClient: Vec2; startHeight: number }
   | { kind: "drawing-height"; startClient: Vec2; startHeight: number }
   | { kind: "mask-draw"; start: Vec2; current: Vec2 }
+  /** Moving a beam or truss — the whole run, or one vertex of it. */
+  | { kind: "structure"; structureId: string; vertex?: number; startClient: Vec2; startPoints: Vec2[] }
   | { kind: "mask"; maskId: string; startClient: Vec2; start: Vec2 }
   | { kind: "mask-resize"; maskId: string; startClient: Vec2; startSize: { w: number; h: number } }
   | { kind: "coverage"; coverageId: string; startClient: Vec2; start: Vec2 }
@@ -217,6 +219,15 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const addFloorplanStructures = useSchematicStore((s) => s.addFloorplanStructures);
   const updateFloorplanStructure = useSchematicStore((s) => s.updateFloorplanStructure);
   const removeFloorplanStructure = useSchematicStore((s) => s.removeFloorplanStructure);
+  /** False until the first step of a structure drag has been written: one drag, one undo step. */
+  const structureDragStartedRef = useRef(false);
+  const startStructureDrag = useCallback((e: React.MouseEvent, id: string, vertex?: number) => {
+    const st = (page.structures ?? []).find((s) => s.id === id);
+    if (!st || st.locked) return;
+    didMoveRef.current = false;
+    structureDragStartedRef.current = false;
+    setDragging({ kind: "structure", structureId: id, vertex, startClient: { x: e.clientX, y: e.clientY }, startPoints: st.pointsMm.map((p) => ({ ...p })) });
+  }, [page.structures]);
   /** What the structure tool draws next: a beam or a truss, picked next to the tool. */
   const [structureKind, setStructureKind] = useState<FloorplanStructureKind>("truss");
   const addFloorplanDimension = useSchematicStore((s) => s.addFloorplanDimension);
@@ -663,6 +674,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         if (Math.hypot(next.x - last.x, next.y - last.y) < 1) {
           setWallDraft(null);
           finishRun(cur.pointsMm);
+        } else if (tool === "structure" && structureKind === "beam") {
+          // A beam is one straight piece: the second click finishes it (asked for
+          // 01.12.2026: "Balken soll nicht weiterlaufen wie eine Linie").
+          setWallDraft(null);
+          finishRun([...cur.pointsMm, next]);
         } else {
           setWallDraft({ pointsMm: [...cur.pointsMm, next], cursorMm: next });
         }
@@ -702,7 +718,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setNoteDraft(t("Note"));
       onToolChange("select");
     }
-  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, updateFloorplanUnderlay, finishRun, snapVec, addToast, onToolChange]);
+  }, [tool, page.underlay, page.id, page.scaleDenominator, activeGroupId, activeLine, calibPicks, measurePicks, measurePointAt, clientToPaperMm, addFloorplanSymbol, addFloorplanNote, addFloorplanCoverage, updateFloorplanUnderlay, finishRun, structureKind, snapVec, addToast, onToolChange]);
 
   const handleSymbolMouseDown = useCallback((e: React.MouseEvent, symbol: FloorplanSymbol) => {
     if (tool === "calibrate" || tool === "straighten") return;
@@ -798,6 +814,21 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         updateFloorplanDrawingBlock(page.id, { minHeightMm: Math.max(0, snap(dragging.startHeight + d.y, free)) });
       } else if (dragging.kind === "mask-draw") {
         setDragging({ ...dragging, current: clientToPaperMm(e.clientX, e.clientY) });
+      } else if (dragging.kind === "structure") {
+        const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
+        const pts = dragging.startPoints;
+        let next: Vec2[];
+        if (dragging.vertex === undefined) {
+          // The run keeps its shape: its first point snaps, the rest follow by the same offset.
+          const first = { x: snap(pts[0].x + d.x, free), y: snap(pts[0].y + d.y, free) };
+          const dx = first.x - pts[0].x;
+          const dy = first.y - pts[0].y;
+          next = pts.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        } else {
+          next = pts.map((p, i) => (i === dragging.vertex ? { x: snap(p.x + d.x, free), y: snap(p.y + d.y, free) } : p));
+        }
+        updateFloorplanStructure(page.id, dragging.structureId, { pointsMm: next }, structureDragStartedRef.current);
+        structureDragStartedRef.current = true;
       } else if (dragging.kind === "mask") {
         const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
         updateFloorplanMask(page.id, dragging.maskId, { positionMm: { x: snap(dragging.start.x + d.x, free), y: snap(dragging.start.y + d.y, free) } });
@@ -1342,6 +1373,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             drawing={tool === "structure" && wallDraft ? { ...wallDraft, kind: structureKind } : null}
             // A click on it always shows its properties, even when it was selected already.
             onSelect={(id) => { setSelection({ kind: "structure", id }); setPanelTab("properties"); }}
+            onStartDrag={startStructureDrag}
             hitPx={12 / Math.max(zoom, 0.05)}
           />
 
@@ -1808,17 +1840,20 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 {/* Beams and trusses: one row per kind and truss type, with the total length. */}
                 {legendStructureRows.map((row) => {
                   const swatchW = page.symbolSizeMm;
-                  const g = legendStructureSwatch(row.kind, 0, LEGEND_STRUCTURE_ROW_MM / 2, swatchW);
+                  const g = legendStructureSwatch(row.kind, 0, LEGEND_STRUCTURE_ROW_MM / 2, swatchW, row.style);
                   const dash = g.dashed ? LEGEND_STRUCTURE_DASH_MM.map((d) => mmToPx(d)).join(" ") : undefined;
                   const line = ([a, b]: [{ x: number; y: number }, { x: number; y: number }], i: number, w: number) => (
-                    <line key={i} x1={mmToPx(a.x)} y1={mmToPx(a.y)} x2={mmToPx(b.x)} y2={mmToPx(b.y)} stroke={STRUCTURE_COLOR} strokeWidth={Math.max(0.75, mmToPx(w))} strokeDasharray={dash} />
+                    <line key={i} x1={mmToPx(a.x)} y1={mmToPx(a.y)} x2={mmToPx(b.x)} y2={mmToPx(b.y)} stroke={row.style.color} strokeWidth={Math.max(0.75, mmToPx(w))} strokeDasharray={dash} />
                   );
                   return (
                     <div key={row.key} className="flex items-center" style={{ height: mmToPx(LEGEND_STRUCTURE_ROW_MM), gap: mmToPx(2) }} data-legend-structure={row.key}>
                       <svg width={mmToPx(swatchW)} height={mmToPx(LEGEND_STRUCTURE_ROW_MM)} className="shrink-0" style={{ overflow: "visible" }}>
-                        {g.edges.map((e, i) => line([e[0], e[e.length - 1]], i, STRUCTURE_EDGE_MM))}
-                        {g.caps.map((c, i) => line(c, 10 + i, STRUCTURE_EDGE_MM))}
-                        {g.lacing.map((c, i) => line(c, 20 + i, STRUCTURE_LACING_MM))}
+                        {row.style.fill && (
+                          <polygon points={g.outline.map((p) => `${mmToPx(p.x)},${mmToPx(p.y)}`).join(" ")} fill={row.style.fill.color} fillOpacity={row.style.fill.opacity} />
+                        )}
+                        {g.edges.map((e, i) => line([e[0], e[e.length - 1]], i, row.style.edgeMm))}
+                        {g.caps.map((c, i) => line(c, 10 + i, row.style.edgeMm))}
+                        {g.lacing.map((c, i) => line(c, 20 + i, row.style.lacingMm))}
                       </svg>
                       <div className="flex-1 min-w-0">
                         <div style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), height: mmToPx(LEGEND_LABEL_LINE_MM), lineHeight: `${mmToPx(LEGEND_LABEL_LINE_MM)}px`, fontWeight: 700, whiteSpace: "nowrap" }}>

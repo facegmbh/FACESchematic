@@ -1321,7 +1321,8 @@ interface SchematicState {
   removeFloorplanWall: (pageId: string, wallId: string) => void;
   /** Beams and trusses; several at once are one undo step. */
   addFloorplanStructures: (pageId: string, structures: Omit<FloorplanStructure, "id">[]) => string[];
-  updateFloorplanStructure: (pageId: string, structureId: string, patch: Partial<Omit<FloorplanStructure, "id">>) => void;
+  /** `continuing` marks every step of a drag after the first, so one drag is one undo step. */
+  updateFloorplanStructure: (pageId: string, structureId: string, patch: Partial<Omit<FloorplanStructure, "id">>, continuing?: boolean) => void;
   removeFloorplanStructure: (pageId: string, structureId: string) => void;
   /** Keep a measurement as a dimension line. Null when both points are the same spot. */
   addFloorplanDimension: (pageId: string, dim: Omit<FloorplanDimension, "id">) => string | null;
@@ -8562,9 +8563,9 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     return ids;
   },
 
-  updateFloorplanStructure: (pageId, structureId, patch) => {
+  updateFloorplanStructure: (pageId, structureId, patch, continuing) => {
     const state = get();
-    pushUndo({ nodes: state.nodes, edges: state.edges });
+    if (!continuing) pushUndo({ nodes: state.nodes, edges: state.edges });
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
         ...p,

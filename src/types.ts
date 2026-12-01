@@ -1650,7 +1650,35 @@ export interface FloorplanStructure {
   groupId?: string;
   hidden?: boolean;
   locked?: boolean;
+  // ── How it is drawn (asked for 01.12.2026: "es fehlen Optionen zur Darstellung") ──
+  /** Line colour, #rrggbb. Default dark grey. */
+  color?: string;
+  /** Edge line weight on paper in mm. Default 0.35; the truss lacing takes 60 % of it. */
+  lineWidthMm?: number;
+  /** Edges solid or dashed. Default: a beam dashed (overhead), a truss solid. */
+  lineStyle?: "solid" | "dashed";
+  /** Fill between the edges, #rrggbb; undefined leaves it open. */
+  fillColor?: string;
+  /** Opacity of the fill, 0–1. Default 0.25. */
+  fillOpacity?: number;
+  // ── Caption ──
+  /** False hides the caption entirely. */
+  showCaption?: boolean;
+  /** Which parts the caption names; each undefined counts as on. */
+  captionType?: boolean;
+  captionLength?: boolean;
+  captionHeight?: boolean;
+  /** Which side of the run the caption sits on. Default above (left of the direction drawn). */
+  captionSide?: "above" | "below";
+  /** Caption size on paper in mm. Default 2.5. */
+  captionSizeMm?: number;
 }
+
+/** The display settings of a structure — what "apply to all of this kind" copies. */
+export const STRUCTURE_STYLE_KEYS = [
+  "color", "lineWidthMm", "lineStyle", "fillColor", "fillOpacity",
+  "showCaption", "captionType", "captionLength", "captionHeight", "captionSide", "captionSizeMm",
+] as const;
 
 /** How the Wi-Fi heatmap is drawn on a plan. */
 export interface FloorplanHeatmap {

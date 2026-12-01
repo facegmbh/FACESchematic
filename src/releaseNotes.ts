@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01e",
+    items: [
+      { area: "Grundriss", text: "Bauteile lassen sich mit der Maus verschieben; im ausgewählten Bauteil ziehst du die Eckpunkte, um Länge und Verlauf zu ändern. Ein Balken ist nach dem zweiten Klick fertig." },
+      { area: "Grundriss", text: "Darstellung je Bauteil: Farbe, Linienstärke, durchgezogen oder gestrichelt, Füllung. Die Beschriftung lässt sich abschalten oder auf Typ, Länge und UK-Höhe beschränken, oben oder unten setzen und in der Größe ändern. „Auf alle übertragen“ gibt allen Balken oder Traversen dieselbe Darstellung." },
+    ],
+  },
+  {
     id: "2026-12-01d",
     items: [
       { area: "Grundriss", text: "Balken und Traversen stehen auf Wunsch in der Legende: eine Zeile je Traversentyp und eine für die Balken, mit Muster und Gesamtlänge. Abschalten kannst du das unter Blatt → Legendenkasten." },

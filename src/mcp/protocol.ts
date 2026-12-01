@@ -717,6 +717,20 @@ export interface FloorplanStructureSpec {
   label?: string;
   /** Symbol group (layer) it switches off with. */
   groupId?: string;
+  /** #rrggbb line colour. */
+  color?: string;
+  /** Edge line weight on paper, mm (0.1–2). */
+  lineWidthMm?: number;
+  lineStyle?: "solid" | "dashed";
+  /** #rrggbb fill between the edges; null removes it. */
+  fillColor?: string | null;
+  fillOpacity?: number;
+  showCaption?: boolean;
+  captionType?: boolean;
+  captionLength?: boolean;
+  captionHeight?: boolean;
+  captionSide?: "above" | "below";
+  captionSizeMm?: number;
 }
 
 export interface AddFloorplanStructuresParams extends FloorplanPageRef {

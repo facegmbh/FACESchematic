@@ -51,16 +51,62 @@ test("floorplan: draw a truss and a beam, set them under Properties, export them
   await expect(page.getByTestId("structure-width")).toHaveValue("400");
   await expect(truss.locator("[data-structure-caption]")).toContainText(/Truss F44 · .* · UK 4,50 m/);
 
-  // ── A beam: pick the kind next to the tool, three points, the last clicked twice ──
+  // ── A beam: pick the kind next to the tool; it is one straight piece, done on the second click ──
   await page.getByTestId("floorplan-structure-kind").getByRole("button", { name: "Beam" }).click();
   p = at(0.2, 0.6); await page.mouse.click(p.x, p.y);
   p = at(0.5, 0.6); await page.mouse.click(p.x, p.y);
-  p = at(0.5, 0.8); await page.mouse.click(p.x, p.y);
-  await page.mouse.click(p.x, p.y);
   const beam = paper.locator('[data-structure-kind="beam"][data-structure-id]');
   await expect(beam).toHaveCount(1);
+  // Not running on like a line: moving on draws no rubber band from its end.
+  p = at(0.5, 0.8); await page.mouse.move(p.x, p.y);
+  await expect(paper.locator('[data-structure-kind="beam"]:not([data-structure-id])')).toHaveCount(0);
   // Overhead: its edges are dashed.
   await expect(beam.locator("polyline[stroke-dasharray]").first()).toBeAttached();
+
+  // ── Appearance: solid, filled, caption off — and back on ──
+  const caption = beam.locator("[data-structure-caption]");
+  await expect(caption).toHaveCount(1);
+  await page.getByTestId("structure-line-solid").click();
+  await expect(beam.locator("polyline[stroke-dasharray]")).toHaveCount(0);
+  await page.getByTestId("structure-fill").check();
+  await expect(beam.locator("polygon")).toHaveCount(1);
+  await page.getByTestId("structure-captionLength").uncheck();
+  await expect(caption).toHaveText("Beam");
+  await page.getByTestId("structure-caption").uncheck();
+  await expect(caption).toHaveCount(0);
+  await page.getByTestId("structure-caption").check();
+  await expect(caption).toHaveCount(1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/appearance.png` });
+  await page.getByTestId("structure-line-dashed").click();
+
+  // ── Move it with the mouse, then drag its end point ──
+  await page.getByRole("button", { name: /Select/ }).first().click();
+  const pointsOf = () => page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const plan = useSchematicStore.getState().pages.find((pg) => pg.type === "floorplan") as never as { structures: { kind: string; pointsMm: { x: number; y: number }[] }[] };
+    return plan.structures.find((st) => st.kind === "beam")!.pointsMm;
+  });
+  const before = await pointsOf();
+  p = at(0.35, 0.6);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + 40, p.y + 30, { steps: 6 });
+  await page.mouse.up();
+  const moved = await pointsOf();
+  expect(moved[0].x).toBeGreaterThan(before[0].x);
+  expect(moved[0].y).toBeGreaterThan(before[0].y);
+  // Same shape: both points moved by the same amount.
+  expect(moved[1].x - moved[0].x).toBeCloseTo(before[1].x - before[0].x, 1);
+  const grip = beam.locator('[data-structure-vertex="1"]');
+  await expect(grip).toBeVisible();
+  const g = (await grip.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2 + 60, g.y + g.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const stretched = await pointsOf();
+  expect(stretched[0]).toEqual(moved[0]);
+  expect(stretched[1].x).toBeGreaterThan(moved[1].x);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/structures.png` });
 
   // In the legend: one row per truss type and one for beams, unless switched off.
@@ -86,13 +132,11 @@ test("floorplan: draw a truss and a beam, set them under Properties, export them
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   if (process.env.STRUCTURE_PDF) await download.saveAs(process.env.STRUCTURE_PDF);
 
-  // ── Delete with the key ──
-  await page.getByRole("button", { name: /Select/ }).first().click();
-  // On the beam's first piece, where it was drawn.
-  p = at(0.35, 0.6);
-  await page.mouse.click(p.x, p.y);
+  // ── Pick it from the list and delete it ──
+  await page.getByTestId("panel-tab-planning").click();
+  await page.getByTestId("structures-section").getByText(/^Beam/).click();
   await expect(page.getByTestId("structure-properties")).toBeVisible();
-  await page.keyboard.press("Delete");
+  await page.getByTestId("structure-properties").getByRole("button", { name: "Delete" }).click();
   await expect(beam).toHaveCount(0);
   await expect(truss).toHaveCount(1);
 

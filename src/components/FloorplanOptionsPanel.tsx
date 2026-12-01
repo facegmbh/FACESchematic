@@ -33,8 +33,8 @@ import { useT } from "../i18n";
 import HelpTip from "./HelpTip";
 import { PanelResizeHandle, PanelSplitHandle, usePanelHeight, usePanelWidth } from "./PanelResizeHandle";
 import { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
-import { structureCaption, structureLengthM, structureWidthMm, trussTypeOf } from "../floorplanStructures";
-import { DEFAULT_TRUSS_TYPE, FLOORPLAN_STRUCTURE_KINDS, TRUSS_TYPES, type FloorplanStructure } from "../types";
+import { structureLengthM, structureStyle, structureTitle, structureWidthMm, trussTypeOf } from "../floorplanStructures";
+import { DEFAULT_TRUSS_TYPE, FLOORPLAN_STRUCTURE_KINDS, STRUCTURE_STYLE_KEYS, TRUSS_TYPES, type FloorplanStructure } from "../types";
 
 interface Props {
   page: FloorplanPage;
@@ -665,6 +665,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const renderStructureEditor = (st: NonNullable<FloorplanPage["structures"]>[number]) => {
     const patch = (p: Partial<Omit<FloorplanStructure, "id">>) => updateFloorplanStructure(page.id, st.id, p);
     const lengthM = structureLengthM(st, page.scaleDenominator);
+    const style = structureStyle(st);
+    const sameKind = (page.structures ?? []).filter((o) => o.kind === st.kind);
     const row = "flex items-center gap-1.5 text-[var(--color-text-muted)]";
     const label = "shrink-0 w-[5.25rem] leading-tight";
     const input = "border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400";
@@ -672,7 +674,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       <div className="px-2 py-2 flex flex-col gap-1.5 border-b-2 border-slate-400/60 bg-slate-500/5" data-testid="structure-properties">
         <div className="font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>{t("Structure")}</div>
         <div className="text-[var(--color-text)] font-semibold truncate">
-          {structureCaption(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
+          {structureTitle(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
         </div>
         <div className="flex items-center gap-0.5" role="radiogroup">
           {FLOORPLAN_STRUCTURE_KINDS.map((k) => (
@@ -753,8 +755,99 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </select>
         </label>
         <div className="text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
-          {t("Length")}: {lengthM.toFixed(2).replace(".", ",")} m · {t("Arrows move it, R turns it.")}
+          {t("Length")}: {lengthM.toFixed(2).replace(".", ",")} m · {t("Drag it or its corner points; arrows move it, R turns it.")}
         </div>
+
+        {/* ── How it is drawn ── */}
+        <details className="border-t border-[var(--color-border)] pt-1" open data-testid="structure-style">
+          <summary className="font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>{t("Appearance")}</summary>
+          <div className="flex flex-col gap-1.5 pt-1.5">
+            <label className={row}>
+              <span className={label}>{t("Colour")}</span>
+              <input type="color" className="w-7 h-5 border border-[var(--color-border)] rounded cursor-pointer" value={style.color} onChange={(e) => patch({ color: e.target.value })} data-testid="structure-color" />
+              {st.color && <button className="px-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)]" onClick={() => patch({ color: undefined })} title={t("Back to the default")}>↺</button>}
+            </label>
+            <div className={row}>
+              <span className={label}>{t("Line")}</span>
+              {(["solid", "dashed"] as const).map((ls) => (
+                <button
+                  key={ls}
+                  className={`px-1.5 py-0.5 rounded border ${(style.dashed ? "dashed" : "solid") === ls ? "border-slate-500 bg-slate-500/15 text-[var(--color-text)]" : "border-[var(--color-border)] hover:border-slate-400"}`}
+                  onClick={() => patch({ lineStyle: ls })}
+                  aria-pressed={(style.dashed ? "dashed" : "solid") === ls}
+                  data-testid={`structure-line-${ls}`}
+                >
+                  {ls === "solid" ? t("solid") : t("dashed")}
+                </button>
+              ))}
+            </div>
+            <label className={row} title={t("Line weight on paper, in millimetres.")}>
+              <span className={label}>{t("Line weight")}</span>
+              <input type="number" min={0.1} max={2} step={0.05} className={`w-16 ${input}`} value={style.edgeMm}
+                onChange={(e) => { const v = Number(e.target.value); if (v > 0) patch({ lineWidthMm: v }); }} data-testid="structure-line-width" />
+              <span style={{ fontSize: 10 }}>mm</span>
+            </label>
+            <label className={row}>
+              <span className={label}>{t("Fill")}</span>
+              <input type="checkbox" checked={Boolean(st.fillColor)} onChange={(e) => patch({ fillColor: e.target.checked ? (st.color || "#94a3b8") : undefined })} data-testid="structure-fill" />
+              {st.fillColor && (
+                <>
+                  <input type="color" className="w-7 h-5 border border-[var(--color-border)] rounded cursor-pointer" value={st.fillColor} onChange={(e) => patch({ fillColor: e.target.value })} />
+                  <input type="range" min={0.05} max={1} step={0.05} className="flex-1 min-w-0" value={style.fill?.opacity ?? 0.25} onChange={(e) => patch({ fillOpacity: Number(e.target.value) })} title={t("Opacity")} />
+                </>
+              )}
+            </label>
+            <label className={row}>
+              <span className={label}>{t("Caption")}</span>
+              <input type="checkbox" checked={style.caption.show} onChange={(e) => patch({ showCaption: e.target.checked ? undefined : false })} data-testid="structure-caption" />
+              <span>{t("show")}</span>
+            </label>
+            {style.caption.show && (
+              <>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[5.6rem] text-[var(--color-text-muted)]">
+                  {([["captionType", st.kind === "truss" ? t("Type") : t("Kind")], ["captionLength", t("Length")], ["captionHeight", t("UK height")]] as const).map(([key, name]) => (
+                    <label key={key} className="flex items-center gap-1 cursor-pointer">
+                      <input type="checkbox" checked={st[key] !== false} onChange={(e) => patch({ [key]: e.target.checked ? undefined : false })} data-testid={`structure-${key}`} />
+                      {name}
+                    </label>
+                  ))}
+                </div>
+                <div className={row}>
+                  <span className={label}>{t("Side")}</span>
+                  {(["above", "below"] as const).map((side) => (
+                    <button
+                      key={side}
+                      className={`px-1.5 py-0.5 rounded border ${style.caption.side === side ? "border-slate-500 bg-slate-500/15 text-[var(--color-text)]" : "border-[var(--color-border)] hover:border-slate-400"}`}
+                      onClick={() => patch({ captionSide: side })}
+                      aria-pressed={style.caption.side === side}
+                    >
+                      {side === "above" ? t("above") : t("below")}
+                    </button>
+                  ))}
+                </div>
+                <label className={row}>
+                  <span className={label}>{t("Text size")}</span>
+                  <input type="number" min={1} max={10} step={0.25} className={`w-16 ${input}`} value={style.caption.sizeMm}
+                    onChange={(e) => { const v = Number(e.target.value); if (v > 0) patch({ captionSizeMm: v }); }} />
+                  <span style={{ fontSize: 10 }}>mm</span>
+                </label>
+              </>
+            )}
+            {sameKind.length > 1 && (
+              <button
+                className="self-start px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-slate-400"
+                onClick={() => {
+                  const copy = Object.fromEntries(STRUCTURE_STYLE_KEYS.map((k) => [k, st[k]])) as Partial<FloorplanStructure>;
+                  // One undo step for all of them.
+                  sameKind.filter((o) => o.id !== st.id).forEach((other, i) => updateFloorplanStructure(page.id, other.id, copy, i > 0));
+                }}
+                data-testid="structure-style-to-all"
+              >
+                {st.kind === "truss" ? t("Apply to all {n} trusses", { n: sameKind.length }) : t("Apply to all {n} beams", { n: sameKind.length })}
+              </button>
+            )}
+          </div>
+        </details>
         <div className="flex items-center gap-1 pt-0.5">
           <button
             className="px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-slate-400"
@@ -1672,7 +1765,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               <div
                 key={w.id}
                 className={`border rounded px-1.5 py-1 flex flex-col gap-1 cursor-pointer ${isSel ? "border-sky-400 bg-sky-500/10" : "border-[var(--color-border)] hover:border-sky-300"}`}
-                onClick={() => onSelectionChange({ kind: "wall", id: w.id })}
+                onClick={() => { onSelectionChange({ kind: "wall", id: w.id }); setTab("properties"); }}
               >
                 <div className="flex items-center gap-1.5">
                   <span className="shrink-0 rounded-sm" style={{ width: 12, height: 12, background: WALL_MATERIAL_COLORS[w.material] }} />
@@ -1720,10 +1813,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               <div
                 key={st.id}
                 className={`border rounded px-1.5 py-1 flex items-center gap-1.5 cursor-pointer ${isSel ? "border-slate-500 bg-slate-500/10" : "border-[var(--color-border)] hover:border-slate-400"}`}
-                onClick={() => onSelectionChange({ kind: "structure", id: st.id })}
+                onClick={() => { onSelectionChange({ kind: "structure", id: st.id }); setTab("properties"); }}
               >
                 <span className="min-w-0 flex-1 truncate text-[var(--color-text)]">
-                  {structureCaption(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
+                  {structureTitle(st, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[st.kind]))}
                 </span>
                 <button
                   className={`px-1 shrink-0 ${st.hidden ? "text-amber-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}

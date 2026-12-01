@@ -854,6 +854,36 @@ function structurePatchFromSpec(page: FloorplanPage, spec: Partial<FloorplanStru
   }
   if (spec.label !== undefined) patch.label = String(spec.label).trim() || undefined;
   if (spec.groupId !== undefined) patch.groupId = spec.groupId ? requireGroup(page, spec.groupId).id : undefined;
+  const hex = (v: unknown, name: string) => {
+    const c = validateHexColor(v);
+    if (!c.ok) throw new CommandError(`${name}: ${c.error}`);
+    return c.color;
+  };
+  if (spec.color !== undefined) patch.color = hex(spec.color, "color");
+  if (spec.lineWidthMm !== undefined) {
+    if (typeof spec.lineWidthMm !== "number" || !(spec.lineWidthMm >= 0.1 && spec.lineWidthMm <= 2)) throw new CommandError("lineWidthMm must be between 0.1 and 2 (paper mm).");
+    patch.lineWidthMm = spec.lineWidthMm;
+  }
+  if (spec.lineStyle !== undefined) {
+    if (spec.lineStyle !== "solid" && spec.lineStyle !== "dashed") throw new CommandError("lineStyle must be solid or dashed.");
+    patch.lineStyle = spec.lineStyle;
+  }
+  if (spec.fillColor !== undefined) patch.fillColor = spec.fillColor === null ? undefined : hex(spec.fillColor, "fillColor");
+  if (spec.fillOpacity !== undefined) {
+    if (typeof spec.fillOpacity !== "number" || !(spec.fillOpacity >= 0 && spec.fillOpacity <= 1)) throw new CommandError("fillOpacity must be between 0 and 1.");
+    patch.fillOpacity = spec.fillOpacity;
+  }
+  for (const k of ["showCaption", "captionType", "captionLength", "captionHeight"] as const) {
+    if (spec[k] !== undefined) patch[k] = spec[k] ? undefined : false;
+  }
+  if (spec.captionSide !== undefined) {
+    if (spec.captionSide !== "above" && spec.captionSide !== "below") throw new CommandError("captionSide must be above or below.");
+    patch.captionSide = spec.captionSide;
+  }
+  if (spec.captionSizeMm !== undefined) {
+    if (typeof spec.captionSizeMm !== "number" || !(spec.captionSizeMm >= 1 && spec.captionSizeMm <= 10)) throw new CommandError("captionSizeMm must be between 1 and 10 (paper mm).");
+    patch.captionSizeMm = spec.captionSizeMm;
+  }
   return patch;
 }
 
@@ -869,6 +899,12 @@ function structureSummary(page: FloorplanPage, s: FloorplanStructure) {
     ...(s.label ? { label: s.label } : {}),
     ...(s.groupId ? { groupId: s.groupId } : {}),
     ...(s.hidden ? { hidden: true } : {}),
+    ...(s.color ? { color: s.color } : {}),
+    ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}),
+    ...(s.lineWidthMm ? { lineWidthMm: s.lineWidthMm } : {}),
+    ...(s.fillColor ? { fillColor: s.fillColor, fillOpacity: s.fillOpacity ?? 0.25 } : {}),
+    ...(s.showCaption === false ? { showCaption: false } : {}),
+    ...(s.captionSide ? { captionSide: s.captionSide } : {}),
   };
 }
 

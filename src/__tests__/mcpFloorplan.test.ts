@@ -1180,6 +1180,13 @@ describe("beams and trusses", () => {
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: id })).toThrow(/Nothing to update/);
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: id, heightM: -1 })).toThrow(/heightM/);
     expect(() => handlers.update_floorplan_structure({ pageId, structureId: "nope", label: "x" })).toThrow(/No structure/);
+    // How it is drawn, and its caption.
+    const styled = handlers.update_floorplan_structure({ pageId, structureId: id, color: "#c00000", lineStyle: "dashed", fillColor: "#ffcc00", showCaption: false }) as StructureOut & { color?: string; fillColor?: string; showCaption?: boolean };
+    expect(styled).toMatchObject({ color: "#c00000", lineStyle: "dashed", fillColor: "#ffcc00", showCaption: false });
+    expect(() => handlers.update_floorplan_structure({ pageId, structureId: id, lineWidthMm: 9 })).toThrow(/lineWidthMm/);
+    const unfilled = handlers.update_floorplan_structure({ pageId, structureId: id, fillColor: null, showCaption: true }) as { fillColor?: string; showCaption?: boolean };
+    expect(unfilled.fillColor).toBeUndefined();
+    expect(unfilled.showCaption).toBeUndefined();
     // The legend lists them unless switched off.
     const legend = handlers.set_floorplan_legend({ pageId, showStructures: false }) as unknown;
     expect(legend).toBeDefined();
