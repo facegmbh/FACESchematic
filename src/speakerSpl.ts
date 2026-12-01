@@ -381,6 +381,56 @@ function shadowTable(from: Vec2, walls: readonly FloorplanWall[] | undefined): F
 }
 
 /**
+ * What one loudspeaker contributes at a point, as energy (10^(dB/10)): the point is given
+ * relative to the loudspeaker — across the sheet in paper mm, and in height in metres.
+ *
+ * Everything that does not change from point to point is worked out once here: the level
+ * the loudspeaker sends in each direction, how far it sees before a wall, and its own
+ * frame. The top view and the section both sample through this.
+ */
+function speakerSampler(
+  speaker: SpeakerPlacement,
+  quantity: SplQuantity,
+  walls: readonly FloorplanWall[] | undefined,
+  metresPerMm: number,
+): (pxMm: number, pyMm: number, dz: number) => number {
+  const table = levelTable(speaker, quantity);
+  const reach = shadowTable(speaker.positionMm, walls);
+  const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
+  const binsPerRad = SHADOW_BINS / (2 * Math.PI);
+  const toDeg = 180 / Math.PI;
+  return (pxMm, pyMm, dz) => {
+    if (reach) {
+      const bin = Math.round(Math.atan2(pyMm, pxMm) * binsPerRad);
+      const slot = ((bin % SHADOW_BINS) + SHADOW_BINS) % SHADOW_BINS;
+      if (Math.hypot(pxMm, pyMm) > reach[slot]) return 0;
+    }
+    const dx = pxMm * metresPerMm;
+    const dy = pyMm * metresPerMm;
+    const dist = Math.hypot(dx, dy, dz);
+    let t = 0;
+    let p = 180 / TABLE_STEP_DEG;
+    if (dist > 1e-9) {
+      const along = (dx * ax + dy * ay + dz * az) / dist;
+      t = (Math.acos(along > 1 ? 1 : along < -1 ? -1 : along) * toDeg) / TABLE_STEP_DEG;
+      p = (Math.atan2(dx * ux + dy * uy + dz * uz, dx * rx + dy * ry) * toDeg + 180) / TABLE_STEP_DEG;
+    }
+    // Bilinear in the table; both ends of φ are stored, so there is no wrap to handle.
+    const t0 = Math.min(TABLE_THETA - 2, Math.floor(t));
+    const p0 = Math.min(TABLE_PHI - 2, Math.floor(p));
+    const ft = t - t0;
+    const fp = p - p0;
+    const i = t0 * TABLE_PHI + p0;
+    const level =
+      (table[i] * (1 - fp) + table[i + 1] * fp) * (1 - ft) +
+      (table[i + TABLE_PHI] * (1 - fp) + table[i + TABLE_PHI + 1] * fp) * ft;
+    if (level === -Infinity || Number.isNaN(level)) return 0;
+    const d = dist < MIN_DISTANCE_M ? MIN_DISTANCE_M : dist;
+    return 10 ** (level / 10) / (d * d);
+  };
+}
+
+/**
  * Sample the level over a rectangle of the sheet — the picture of the level map, and what
  * the figures of a listening area are taken from.
  *
@@ -401,45 +451,14 @@ export function computeSplGrid(
   const origin = { x: area.x, y: area.y };
   const energy = new Float64Array(cols * rows);
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
-  const binsPerRad = SHADOW_BINS / (2 * Math.PI);
-  const toDeg = 180 / Math.PI;
 
   for (const speaker of speakers) {
-    const table = levelTable(speaker, quantity);
-    const reach = shadowTable(speaker.positionMm, opts.walls);
-    const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
+    const sample = speakerSampler(speaker, quantity, opts.walls, metresPerMm);
     const dz = opts.earHeightM - speaker.mountHeightM;
     for (let r = 0; r < rows; r++) {
       const pyMm = origin.y + r * pitch - speaker.positionMm.y;
-      const dy = pyMm * metresPerMm;
       for (let c = 0; c < cols; c++) {
-        const pxMm = origin.x + c * pitch - speaker.positionMm.x;
-        if (reach) {
-          const bin = Math.round(Math.atan2(pyMm, pxMm) * binsPerRad);
-          const slot = ((bin % SHADOW_BINS) + SHADOW_BINS) % SHADOW_BINS;
-          if (Math.hypot(pxMm, pyMm) > reach[slot]) continue;
-        }
-        const dx = pxMm * metresPerMm;
-        const dist = Math.hypot(dx, dy, dz);
-        let t = 0;
-        let p = 180 / TABLE_STEP_DEG;
-        if (dist > 1e-9) {
-          const along = (dx * ax + dy * ay + dz * az) / dist;
-          t = (Math.acos(along > 1 ? 1 : along < -1 ? -1 : along) * toDeg) / TABLE_STEP_DEG;
-          p = (Math.atan2(dx * ux + dy * uy + dz * uz, dx * rx + dy * ry) * toDeg + 180) / TABLE_STEP_DEG;
-        }
-        // Bilinear in the table; both ends of φ are stored, so there is no wrap to handle.
-        const t0 = Math.min(TABLE_THETA - 2, Math.floor(t));
-        const p0 = Math.min(TABLE_PHI - 2, Math.floor(p));
-        const ft = t - t0;
-        const fp = p - p0;
-        const i = t0 * TABLE_PHI + p0;
-        const level =
-          (table[i] * (1 - fp) + table[i + 1] * fp) * (1 - ft) +
-          (table[i + TABLE_PHI] * (1 - fp) + table[i + TABLE_PHI + 1] * fp) * ft;
-        if (level === -Infinity || Number.isNaN(level)) continue;
-        const d = dist < MIN_DISTANCE_M ? MIN_DISTANCE_M : dist;
-        energy[r * cols + c] += 10 ** (level / 10) / (d * d);
+        energy[r * cols + c] += sample(origin.x + c * pitch - speaker.positionMm.x, pyMm, dz);
       }
     }
   }
@@ -518,6 +537,62 @@ export function splScaleRows(topDb: number): { color: string; label: string }[] 
     const upper = topDb - (i === 0 ? 0 : SPL_STEPS[i - 1].downToDb);
     return { color: step.color, label: `${topDb - step.downToDb} … ${upper} dB` };
   });
+}
+
+/** The level in a vertical plane: `db[row * cols + col]`, column 0 at the start of the
+ *  section line, row 0 at the ceiling — laid out the way a section is drawn. */
+export interface SplSection {
+  cols: number;
+  rows: number;
+  /** Metres between samples, along the line and in height. */
+  pitchM: number;
+  /** Length of the section line and height of the section, metres. */
+  lengthM: number;
+  heightM: number;
+  db: Float32Array;
+}
+
+/**
+ * Sample the level in the vertical plane through a line on the sheet, from the floor to
+ * `heightM` — the side section of a Simulationsplan.
+ *
+ * It is the same computation as the top view, cut the other way: every loudspeaker
+ * contributes with its real distance and direction to each point of the plane, whether it
+ * hangs in that plane or beside it. Walls shadow as they do from above — a wall is a wall
+ * over its whole height.
+ */
+export function computeSplSection(
+  speakers: readonly SpeakerPlacement[],
+  lineMm: readonly [Vec2, Vec2],
+  quantity: SplQuantity,
+  opts: { scaleDenominator: number; heightM: number; pitchM: number; walls?: readonly FloorplanWall[] },
+): SplSection {
+  const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
+  const [a, b] = lineMm;
+  const lengthMm = Math.hypot(b.x - a.x, b.y - a.y);
+  const lengthM = lengthMm * metresPerMm;
+  const heightM = Math.max(0, opts.heightM);
+  const pitchM = Math.max(0.01, opts.pitchM);
+  const cols = Math.max(1, Math.ceil(lengthM / pitchM) + 1);
+  const rows = Math.max(1, Math.ceil(heightM / pitchM) + 1);
+  const energy = new Float64Array(cols * rows);
+  const ux = lengthMm > 0 ? (b.x - a.x) / lengthMm : 1;
+  const uy = lengthMm > 0 ? (b.y - a.y) / lengthMm : 0;
+  const stepMm = metresPerMm > 0 ? pitchM / metresPerMm : 0;
+
+  for (const speaker of speakers) {
+    const sample = speakerSampler(speaker, quantity, opts.walls, metresPerMm);
+    for (let c = 0; c < cols; c++) {
+      const pxMm = a.x + ux * c * stepMm - speaker.positionMm.x;
+      const pyMm = a.y + uy * c * stepMm - speaker.positionMm.y;
+      for (let r = 0; r < rows; r++) {
+        energy[r * cols + c] += sample(pxMm, pyMm, heightM - r * pitchM - speaker.mountHeightM);
+      }
+    }
+  }
+  const db = new Float32Array(cols * rows);
+  for (let i = 0; i < db.length; i++) db[i] = energy[i] > 0 ? 10 * Math.log10(energy[i]) : -Infinity;
+  return { cols, rows, pitchM, lengthM, heightM, db };
 }
 
 /** The figures of a listening area. */

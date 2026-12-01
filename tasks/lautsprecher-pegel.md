@@ -167,7 +167,7 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   - Akzeptanz: Kriterium 14 am Bildschirm.
   - Prüfen: Browser-Probe.
   - Dateien: Renderer, `FloorplanSplRows.tsx`, Test.
-- [ ] Task S4: Schnitt rechnen (Tests zuerst)
+- [x] Task S4: Schnitt rechnen (Tests zuerst)
   - `computeSplSection(speakers, line, heights, …)`; Wandkreuzungen entlang der Schnittlinie.
   - Akzeptanz: Kriterium 16; Zeittest wie Kriterium 8.
   - Prüfen: vitest.
