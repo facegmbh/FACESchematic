@@ -1,6 +1,6 @@
 # Capability Map: Odoo-Speicher und Cloud-Connector
 
-Stand: 2026-10-19 · freigegeben von Jean-Luc Doijen · geändert 2026-11-10 (Claude über den Odoo-Connector statt eigenem Connector; Gerätedatenbank vorgemerkt) · geändert 2026-11-27 (Gerätedatenbank zentral für alle eigenen Geräte, neues Modul `device-template`) · geändert 2026-11-29 (Stromlaufplan für Verteiler, ersetzt stromlaufplan.de: sechs neue Module, freigegeben) · geändert 2026-11-30 (`verteiler-aufbau` gebaut)
+Stand: 2026-10-19 · freigegeben von Jean-Luc Doijen · geändert 2026-11-10 (Claude über den Odoo-Connector statt eigenem Connector; Gerätedatenbank vorgemerkt) · geändert 2026-11-27 (Gerätedatenbank zentral für alle eigenen Geräte, neues Modul `device-template`) · geändert 2026-11-29 (Stromlaufplan für Verteiler, ersetzt stromlaufplan.de: sechs neue Module, freigegeben) · geändert 2026-11-30 (`verteiler-aufbau` gebaut; neue Module `zeichnung-versionen` und `zeichnung-mitlesen` freigegeben)
 
 Ziel: Zeichnungen liegen zentral an Odoo-Projekten, jeder mit Projektzugriff kann sie
 öffnen; Claude (claude.ai, Desktop, Handy, Jarvis) bearbeitet den offenen Schaltplan über den
@@ -27,16 +27,21 @@ FACE-Odoo-Connector, den alle schon verbunden haben. Ersetzt in diesem Punkt die
 | `verteiler-grundriss` | Steckdose/Leuchte im Grundriss trägt ihren Stromkreis, beide Seiten zeigen dasselbe — **vorgemerkt** | verteilerplan |
 | `stromlaufplan-import` | Bestehende Projekte von stromlaufplan.de über deren offizielle API (`export/json`) übernehmen — **vorgemerkt** | verteilerplan |
 | `verteiler-pruefung` | Verteiler ↔ Anlage und Prüfprotokoll (Benning-Prüfgeräte) in „FACE Wartung“ — **vorgemerkt, später** | verteilerplan |
+| `zeichnung-versionen` | Versionen einer Odoo-Zeichnung: Punkte beim Speichern, vor großen Aktionen und vor Änderungen durch Claude, Liste, Wiederherstellen (⌘Z-fähig), benannte Versionen, Ausdünnen (24 h / Tag / Woche); große Inhalte wie die Planunterlage je Inhalt nur einmal abgelegt (`SPEC-zeichnung-versionen.md`, 30.11.) — **im Bau** (Tasks 73–74 fertig) | odoo-drawings |
+| `zeichnung-mitlesen` | Stufe 2: Lesende sehen die ungespeicherten Änderungen des Bearbeiters nach wenigen Sekunden (Long-Polling, Live-Stand nur im Arbeitsspeicher des Backends, Unterlage per Kennung); eigene Änderung pausiert das Mitlesen (30.11.) — **vorgemerkt, Spec folgt** | odoo-drawings, zeichnung-versionen |
 | `schaltplan-lebenszyklus` | Zeichnung durch Kalkulation → Angebot → Auftrag → Montage/Abnahme → Wartung: Abgleich Zeichnung ↔ Positionen, Seriennummern/Asset-IDs, Verknüpfung mit der Anlage (`face.installation`) — **vorgemerkt, Spec folgt** | odoo-mcp-schaltplan, odoo-device-library |
 
-Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → plansymbole-elektro → stromlaufplan-symbole → verteilerplan → (verteiler-aufbau, verteiler-grundriss, stromlaufplan-import, verteiler-pruefung) → schaltplan-lebenszyklus
+Reihenfolge: backend-deploy + face-identity → odoo-drawings, cloud-bridge → odoo-mcp-schaltplan → schaltplan-layout → schaltplan-leitungen → schaltplan-rahmen → odoo-device-library → device-template → plansymbole-elektro → stromlaufplan-symbole → verteilerplan → (verteiler-aufbau, verteiler-grundriss, stromlaufplan-import, verteiler-pruefung) → schaltplan-lebenszyklus; zeichnung-versionen → zeichnung-mitlesen (30.11., vor allem anderen Offenen)
 
 ## Übergreifende Entscheidungen
 
 - Backend erweitert das Paket `mcp-server/` (zweiter Einstiegspunkt), damit die
   Werkzeugliste und die Playbooks nur einmal existieren.
 - Es gelten die Odoo-Rechte des angemeldeten Nutzers; das Backend vergibt keine eigenen.
-- Speichern überschreibt den Anhang — keine Versionshistorie.
+  Ausnahme ab 01.12.: Wer ein Projekt lesen darf, darf dort Zeichnungen speichern. Das prüft
+  das Odoo-Modul `face_schematic_library`, nicht das Backend (Nachtrag in `SPEC-odoo-drawings.md`).
+- ~~Speichern überschreibt den Anhang — keine Versionshistorie.~~ Abgelöst 30.11.: Versionen liegen als Anhänge an der Zeichnung in Odoo (`zeichnung-versionen`); die Zeichnung selbst bleibt vollständig.
+- Das Backend legt Zeichnungen nicht auf seiner Platte ab. Ausnahme ab `zeichnung-mitlesen`: der Live-Stand einer gesperrten Zeichnung im Arbeitsspeicher, solange die Sperre hält.
 - Fremde Sperre: man wartet, oder speichert unter neuem Namen. Niemand übernimmt die
   Sperre eines anderen.
 - Datei speichern und Browser-Sicherung bleiben; Odoo kommt dazu, kein Auto-Speichern nach Odoo.

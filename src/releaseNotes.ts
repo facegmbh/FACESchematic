@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01b",
+    items: [
+      { area: "Odoo", text: "Zeichnungen in Odoo speichern kann jetzt jeder, der das Projekt sehen darf, nicht nur Projekt-Administratoren. Am Projekt selbst ändern darfst du dadurch nichts weiter." },
+    ],
+  },
+  {
     id: "2026-12-01",
     items: [
       { area: "Grundriss", text: "Neues Werkzeug „Bauteil“ in der unteren Leiste: Balken und Traversen zeichnen wie eine Wand, in echter Breite. Ein Balken ist gestrichelt (er liegt über Kopf), eine Traverse zeigt ihre Diagonalen. Typ (F34, F44 …), Breite und Unterkante stellst du unter Eigenschaften ein, beschriftet wird automatisch mit Länge und UK-Höhe — auch im PDF." },

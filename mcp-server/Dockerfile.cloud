@@ -1,12 +1,14 @@
 # FACESchematic backend (see SPEC-backend-deploy.md).
 # Build context is the repository root: the build copies the shared wire protocol from
-# src/mcp/protocol.ts (and the template check in src/mcp/templateValidation.ts) into the
+# src/mcp/protocol.ts (and the template check in src/mcp/templateValidation.ts, the version
+# blobs in src/mcp/drawingBlobs.ts) into the
 # package, exactly as `npm run build` does locally.
 #   docker build -f mcp-server/Dockerfile.cloud .
 FROM node:22-alpine AS build
 WORKDIR /repo
 COPY src/mcp/protocol.ts src/mcp/protocol.ts
 COPY src/mcp/templateValidation.ts src/mcp/templateValidation.ts
+COPY src/mcp/drawingBlobs.ts src/mcp/drawingBlobs.ts
 COPY mcp-server/package.json mcp-server/package-lock.json mcp-server/
 RUN cd mcp-server && npm ci
 COPY mcp-server/ mcp-server/

@@ -30,6 +30,7 @@ export interface MockAttachment {
   write_date: string;
   write_uid: Many2one;
   file_size: number;
+  description?: string | false;
 }
 
 /** A row of face.schematic.template (Odoo module face_schematic_library). */
@@ -66,6 +67,18 @@ export interface MockProduct {
   display_name: string;
   name: string;
   default_code: string | false;
+}
+
+/**
+ * How the mock Odoo stands on rights for FACESchematic's files (SPEC-odoo-drawings.md,
+ * Nachtrag 01.12.2026).
+ */
+export interface MockOdooOptions {
+  /** face_schematic_library 19.0.1.2.0 is installed: face.schematic.drawing.store exists. */
+  drawingStore?: boolean;
+  /** Users who may only read projects ("Projekt / Benutzer"): Odoo refuses them every direct
+   *  create, write or unlink of an attachment on a project or on such an attachment. */
+  projectReaders?: number[];
 }
 
 export interface MockOdoo {
@@ -180,6 +193,7 @@ type Handler = (args: unknown[], kwargs: Record<string, unknown>, uid: number) =
 export async function startMockOdoo(
   extra: Record<string, Handler> = {},
   errors: Record<string, [string, string]> = {},
+  options: MockOdooOptions = {},
 ): Promise<MockOdoo> {
   const authCalls: { login: string; key: string }[] = [];
   const projects = seedProjects();
@@ -217,7 +231,115 @@ export async function startMockOdoo(
     }
   };
 
+  // --- rights on FACESchematic's files ---------------------------------------
+  const readers = new Set(options.projectReaders ?? []);
+  const projectOfAttachment = (a: Pick<MockAttachment, "res_model" | "res_id">): number | null => {
+    if (a.res_model === "project.project") return a.res_id;
+    if (a.res_model === "ir.attachment") {
+      const parent = attachments.find((x) => x.id === a.res_id);
+      return parent ? projectOfAttachment(parent) : null;
+    }
+    return null;
+  };
+  /** Odoo: changing an attachment needs write access to the record behind it. */
+  const checkDirectChange = (uid: number, targets: Pick<MockAttachment, "res_model" | "res_id">[]) => {
+    if (readers.has(uid) && targets.some((t) => projectOfAttachment(t) !== null)) {
+      throw new MockOdooError("odoo.exceptions.AccessError", "Sie dürfen Projekte nicht ändern (Projekt / Benutzer).");
+    }
+  };
+  const fileKind = (name: unknown) => {
+    const n = String(name ?? "");
+    if (n.endsWith(".faceschematic.json")) return "drawing";
+    if (n.endsWith(".faceschematic-version.json")) return "version";
+    if (n.endsWith(".faceschematic-blob")) return "blob";
+    return null;
+  };
+  /** The store's own checks, as far as the backend can run into them. */
+  const checkStoreTarget = (name: unknown, res_model: unknown, res_id: unknown) => {
+    const kind = fileKind(name);
+    const bad = () => new MockOdooError("odoo.exceptions.UserError", "Hier lassen sich nur Zeichnungen, Versionen und ihre Inhalte speichern.");
+    if (!kind) throw bad();
+    if (kind === "drawing" && res_model !== "project.project") throw bad();
+    if (kind !== "drawing") {
+      const parent = attachments.find((x) => x.id === Number(res_id));
+      if (res_model !== "ir.attachment" || !parent || fileKind(parent.name) !== "drawing" || parent.res_model !== "project.project") throw bad();
+    }
+  };
+  const versionMeta = (a: MockAttachment): { named?: boolean; blobs?: string[] } => {
+    try { return JSON.parse(String(a.description || "{}")); } catch { return {}; }
+  };
+  const createAttachment = (v: Partial<MockAttachment>, uid: number): number => {
+    const user = USERS.find((u) => u.uid === uid)!;
+    const id = Math.max(0, ...attachments.map((a) => a.id)) + 1;
+    attachments.push({
+      id, name: String(v.name), res_model: v.res_model ?? false, res_id: Number(v.res_id ?? 0),
+      mimetype: String(v.mimetype ?? ""), datas: String(v.datas ?? ""), write_date: odooNow(),
+      write_uid: [user.uid, user.name], file_size: Buffer.from(String(v.datas ?? ""), "base64").length,
+      description: v.description ?? false,
+    });
+    return id;
+  };
+  const writeAttachments = (ids: number[], v: Partial<MockAttachment>, uid: number) => {
+    const user = USERS.find((u) => u.uid === uid)!;
+    for (const a of attachments.filter((x) => ids.includes(x.id))) {
+      Object.assign(a, v, { write_date: odooNow(), write_uid: [user.uid, user.name] });
+      if (v.datas) a.file_size = Buffer.from(v.datas, "base64").length;
+    }
+  };
+  const unlinkAttachments = (ids: number[]) => {
+    for (const id of ids) {
+      const i = attachments.findIndex((a) => a.id === id);
+      if (i >= 0) attachments.splice(i, 1);
+    }
+  };
+  const storeFiles = (ids: number[]) => {
+    const rows = attachments.filter((a) => ids.includes(a.id));
+    if (rows.length !== new Set(ids).size) throw new MockOdooError("odoo.exceptions.UserError", "Mindestens eine Datei gibt es nicht mehr.");
+    for (const a of rows) checkStoreTarget(a.name, a.res_model, a.res_id);
+    return rows;
+  };
+  const storeHandlers: Record<string, Handler> = options.drawingStore ? {
+    "face.schematic.drawing.store.create_file": (args, _kw, uid) => {
+      const v = args[0] as Partial<MockAttachment>;
+      checkStoreTarget(v.name, v.res_model, v.res_id);
+      return createAttachment(v, uid);
+    },
+    "face.schematic.drawing.store.write_file": (args, _kw, uid) => {
+      const [ids, v] = args as [number[], Partial<MockAttachment>];
+      const extra = Object.keys(v).filter((k) => !["datas", "description", "name"].includes(k));
+      if (extra.length) throw new MockOdooError("odoo.exceptions.UserError", `Nicht erlaubte Felder: ${extra.join(", ")}`);
+      for (const a of storeFiles(ids)) {
+        if ("name" in v && fileKind(v.name) !== fileKind(a.name)) throw new MockOdooError("odoo.exceptions.UserError", "Die Dateiendung lässt sich nicht ändern.");
+      }
+      writeAttachments(ids, v, uid);
+      return true;
+    },
+    "face.schematic.drawing.store.unlink_file": (args) => {
+      const ids = args[0] as number[];
+      const rows = storeFiles(ids);
+      for (const a of rows) {
+        if (fileKind(a.name) === "drawing") throw new MockOdooError("odoo.exceptions.AccessError", "Zeichnungen lassen sich hier nicht löschen.");
+        if (fileKind(a.name) === "version" && versionMeta(a).named) throw new MockOdooError("odoo.exceptions.UserError", "Benannte Versionen werden nicht gelöscht.");
+      }
+      const remaining = attachments.filter((v) => fileKind(v.name) === "version" && !ids.includes(v.id));
+      for (const b of rows.filter((a) => fileKind(a.name) === "blob")) {
+        const hash = b.name.slice(0, -".faceschematic-blob".length);
+        if (remaining.some((v) => v.res_id === b.res_id && (versionMeta(v).blobs ?? []).includes(hash))) {
+          throw new MockOdooError("odoo.exceptions.UserError", "Eine Version verweist noch auf diesen Inhalt.");
+        }
+      }
+      unlinkAttachments(ids);
+      return true;
+    },
+  } : {};
+
   const builtin: Record<string, Handler> = {
+    ...storeHandlers,
+    "ir.model.search_count": (args) => {
+      const domain = (args[0] ?? []) as Domain;
+      const models = options.drawingStore ? [{ model: "face.schematic.drawing.store" }] : [];
+      return models.filter((m) => matchDomain(m, domain)).length;
+    },
     "res.users.read": (args) => {
       const ids = args[0] as number[];
       return USERS.filter((u) => ids.includes(u.uid)).map((u) => ({ id: u.uid, name: u.name, partner_id: partnerOf(u.uid) }));
@@ -273,14 +395,14 @@ export async function startMockOdoo(
     },
     "ir.attachment.create": (args, _kw, uid) => {
       const v = args[0] as Partial<MockAttachment>;
-      const user = USERS.find((u) => u.uid === uid)!;
-      const id = Math.max(0, ...attachments.map((a) => a.id)) + 1;
-      attachments.push({
-        id, name: String(v.name), res_model: v.res_model ?? false, res_id: Number(v.res_id ?? 0),
-        mimetype: String(v.mimetype ?? ""), datas: String(v.datas ?? ""), write_date: odooNow(),
-        write_uid: [user.uid, user.name], file_size: Buffer.from(String(v.datas ?? ""), "base64").length,
-      });
-      return id;
+      checkDirectChange(uid, [{ res_model: v.res_model ?? false, res_id: Number(v.res_id ?? 0) }]);
+      return createAttachment(v, uid);
+    },
+    "ir.attachment.unlink": (args, _kw, uid) => {
+      const ids = args[0] as number[];
+      checkDirectChange(uid, attachments.filter((a) => ids.includes(a.id)));
+      unlinkAttachments(ids);
+      return true;
     },
     "face.schematic.template.search_read": (args, kw) =>
       visibleTemplates(kw)
@@ -337,11 +459,8 @@ export async function startMockOdoo(
         .map((p) => pick(p, kw.fields as string[])),
     "ir.attachment.write": (args, _kw, uid) => {
       const [ids, v] = args as [number[], Partial<MockAttachment>];
-      const user = USERS.find((u) => u.uid === uid)!;
-      for (const a of attachments.filter((x) => ids.includes(x.id))) {
-        Object.assign(a, v, { write_date: odooNow(), write_uid: [user.uid, user.name] });
-        if (v.datas) a.file_size = Buffer.from(v.datas, "base64").length;
-      }
+      checkDirectChange(uid, attachments.filter((a) => ids.includes(a.id)));
+      writeAttachments(ids, v, uid);
       return true;
     },
   };

@@ -357,6 +357,102 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
 ### Checkpoint N (Freigabe, Push)
 - [ ] Aufbauplan an einem echten Verteiler, PDF, Weidmüller-Vorlagen in Odoo nach Freigabe der Liste.
 
+### Phase 14: zeichnung-versionen (SPEC-zeichnung-versionen.md, freigegeben 30.11.)
+Reihenfolge: zuerst die Rechte-Frage in Odoo (Ausweg ändert die Ablage), dann reine Logik, dann Backend,
+dann der Client, zuletzt der Dialog. Bis Checkpoint O bleibt alles lokal: das Backend geht mit dem Push
+live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
+
+- [x] Task 73 (01.12., nur lesend; SSH-Schreibtest abgelehnt, Ergebnis in der Spec): Spike Odoo-Rechte. Kann ein normaler Projektnutzer in Odoo 19 einen Anhang mit
+  `res_model = ir.attachment`, `res_id = <Zeichnung>` anlegen, lesen, `description` schreiben und löschen?
+  - Vorgehen: nur nach deinem OK, an einem Test-Projekt, mit deinem Nutzer; danach alles wieder löschen.
+  - Akzeptanz: Ergebnis steht in der Spec. Ist die Antwort Nein, gilt der Ausweg (Anhänge am Projekt
+    mit eigener Endung) und die Spec ist angepasst.
+  - Prüfen: Lesen und Löschen auch mit einem zweiten Nutzer ohne Schreibrecht auf das Projekt.
+  - Dateien: `SPEC-zeichnung-versionen.md` (Ergebnis).
+- [x] Task 74 (01.12.): Reine Logik, ohne Netz.
+  - `src/mcp/drawingBlobs.ts` (per `sync-protocol.mjs` auch im Backend): Daten-URLs ab 64 KB herauslösen
+    → `face-blob:<sha256>` + Liste; wieder einsetzen; Hash-Funktion von außen hereingereicht
+    (`crypto.subtle` im Browser, `node:crypto` im Backend).
+  - `mcp-server/src/cloud/versionsKeep.ts`: `versionsToKeep(versions, now)` — 24 h alle, 30 Tage je Tag,
+    davor je Woche, benannte und der neueste immer.
+  - Akzeptanz: Rundreise byte-gleich; kleine Daten-URLs bleiben drin; Grenzen 24 h / 30 Tage / Woche.
+  - Prüfen: vitest + node:test.
+  - Dateien: `drawingBlobs.ts`, `versionsKeep.ts`, `sync-protocol.mjs`, zwei Tests.
+- [~] Task 74a (01.12. gebaut, Branch feat/schematic-drawing-store a490b3ad lokal; Odoo-Tests erst nach Merge auf Odoo.sh): Odoo — Speichern mit Leserecht (SPEC-odoo-drawings.md, Nachtrag 01.12.).
+  - `face_schematic_library`: `face.schematic.drawing.store` mit `create_file`, `write_file` und `unlink_file`.
+    Geprüft werden interner Nutzer, Name und Ziel sowie das Leserecht auf das Projekt; danach `sudo()`.
+  - Akzeptanz: Odoo-Tests mit einem Projekt-Benutzer wie im Nachtrag; Version des Moduls erhöht.
+  - Prüfen: Tests auf Odoo.sh (Branch), danach Rückfrage vor dem Merge nach `main`.
+  - Dateien (Repo facegmbh/Odoo, eigener Worktree): `models/drawing_store.py`, `models/__init__.py`,
+    `__manifest__.py`, `tests/test_drawing_store.py`.
+- [x] Task 74b (01.12.): Backend — Zeichnungen über `face.schematic.drawing.store` anlegen und schreiben.
+  - Fehlt das Modell, gilt der direkte Weg wie bisher. Das Mock-Odoo bekommt das Modell und einen
+    Nutzer, der nur lesen darf.
+  - Akzeptanz: Ein Nutzer mit Leserecht speichert gegen das Mock; ohne Modell bleibt alles wie bisher;
+    `drawings.test.ts` ist weiter grün.
+  - Prüfen: node:test.
+  - Dateien: `cloud/drawings.ts`, `cloud/mockOdoo.ts`, `drawings.test.ts`.
+- [ ] Task 75: Backend — Punkte anlegen, auflisten, laden.
+  - `POST /drawings/:id/versions` (Sperre; `409 { missing }` → `PUT /blobs/:hash` mit Hash-Prüfung),
+    `GET …/versions`, `GET …/versions/:vid` (Blobs wieder eingesetzt), unverändert → `{ unchanged }`.
+  - Mock-Odoo: Anhänge an Anhängen, `description`, `unlink`, `create_uid`/`create_date`.
+  - Akzeptanz: ohne Sperre 409; fremde Zeichnung 403/404; Laden byte-gleich zum Hochgeladenen.
+  - Prüfen: node:test.
+  - Dateien: `cloud/versions.ts`, `cloud/drawings.ts` (Router), `cloud/mockOdoo.ts`, `versions.test.ts`.
+- [ ] Task 76: Backend — Punkt beim Speichern, Ausdünnen, Benennen, Kopie.
+  - `PUT /drawings/:id` legt nach dem Schreiben `reason: "save"` an; scheitert das, bleibt das Speichern
+    gültig und die Antwort trägt `versionError`.
+  - Ausdünnen und Blob-Aufräumen nach jedem neuen Punkt; `PATCH …/versions/:vid { label }`;
+    `POST …/versions/:vid/copy { name }` (409 `exists`).
+  - Akzeptanz: Ausdünnen über simulierte Zeit; benannte bleiben; ungenutzte Blobs weg, genutzte nicht.
+  - Prüfen: node:test; bestehende `drawings.test.ts` unverändert grün.
+  - Dateien: `cloud/versions.ts`, `cloud/drawings.ts`, Tests.
+
+### Checkpoint O1 (Zwischenstand, kein Push)
+- [ ] Backend-Tests grün; lokal gegen Mock-Odoo: speichern → Punkt; 30 Punkte über simulierte Tage →
+  ausgedünnt. Kurzbericht an Jean-Luc, wie groß eine Version mit Unterlage ist.
+
+- [ ] Task 77: Client und Store.
+  - `src/drawingVersions.ts`: Punkt anlegen (Blobs herauslösen, fehlende nachreichen), Drossel
+    (2 min für große Aktionen, Claude-Fenster 10 min), Liste, Laden, Benennen, Kopie.
+  - Store: `beforeBigAction(action)` — klont den Stand synchron, lädt im Hintergrund hoch, tut nichts
+    ohne Odoo-Zeichnung oder Sperre; `replaceContent(file)` — Migrationen, ein Undo-Schritt, behält
+    Verknüpfung und Sperre, setzt „geändert seit Speichern“.
+  - Akzeptanz: Drossel; nichts ohne Sperre; ⌘Z nach `replaceContent` stellt den vorigen Inhalt her.
+  - Prüfen: vitest mit Fake-Backend.
+  - Dateien: `drawingVersions.ts`, `store.ts`, `faceDrawings.ts` (`versionError` → Hinweis), Test.
+- [ ] Task 78: Die großen Aktionen und Claude anschließen.
+  - `beforeBigAction` vor: Anordnen/Ausrichten von Orten und Racks (`arrangeRoom`, `arrangeRooms`,
+    `fitRoomSize` über ihre Aufrufer in UI und Connector), Leitungen neu führen (`routeAllEdges`,
+    `straighten_lines`), Datei in die Zeichnung importieren, `setFloorplanUnderlay` (ersetzen/entfernen),
+    `removeFloorplanPage`, `removeVerteilerPage`, Seite löschen im Schaltplan, `removeFloorplanGroup`.
+  - Claude: in `runCommand` vor jedem Befehl, der nicht mit `get_`, `list_`, `search_`, `check_`,
+    `render_` beginnt, `reason: "claude"`.
+  - Akzeptanz: je Aktion ein Test, dass der Punkt vor der Änderung entsteht und den alten Inhalt trägt.
+  - Prüfen: vitest.
+  - Dateien: `store.ts`, `mcpBridge.ts`, die UI-Aufrufer von Anordnen/Leitungen, Test.
+- [ ] Task 79: Versionen-Dialog.
+  - `VersionsDialog.tsx`: nach Tagen gruppiert, Uhrzeit, wer, Anlass, Größe; Wiederherstellen (nur mit
+    Sperre, vorher Punkt „Vor Wiederherstellen“), Als neue Zeichnung speichern…, Benennen.
+  - Datei → „Versionen…“ und „Version jetzt anlegen…“, nur FACE-Build und verknüpfte Odoo-Zeichnung,
+    sonst ausgegraut mit Hinweis. Deutsch über `t()`.
+  - Akzeptanz: Tastatur und Rolle dialog wie die Odoo-Dialoge; Lesende sehen Wiederherstellen ausgegraut
+    mit Grund.
+  - Prüfen: vitest (Komponente) + Sichtprüfung im Dev-Server.
+  - Dateien: `VersionsDialog.tsx`, `MenuBar.tsx`, `i18n/de/*`, Test.
+- [ ] Task 80: Ende-zu-Ende, Handbuch, Pläne.
+  - Playwright gegen Dev-Server + Backend mit Mock-Odoo: speichern → ändern → „Anordnen“ → Dialog zeigt
+    beide Punkte → Wiederherstellen → Inhalt wie vorher → ⌘Z.
+  - Handbuch „Versionen“ (de/en), `CAPABILITY-MAP.md` (gebaut), `SPEC-odoo-drawings.md` (Verweis).
+  - Dateien: `e2e/versions.spec.ts`, `docs/src/pages*/…`, die beiden Pläne.
+
+### Checkpoint O (Freigabe, Push)
+- [ ] Abnahme durch Jean-Luc an einer echten Zeichnung mit PDF-Unterlage in Odoo: Punkte beim Speichern
+  und vor „Anordnen“, Größe der Versionen klein, Wiederherstellen samt ⌘Z, „Als neue Zeichnung“ als
+  Kollege ohne Sperre.
+
+### Danach: zeichnung-mitlesen (Spec folgt nach Checkpoint O)
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
@@ -384,6 +480,12 @@ Reihenfolge: Daten → Regeln → Platz → Zeichnung → PDF. Jede Stufe ist f�
 | Zentrale Vorlage überschreibt eine lokale Änderung beim Laden | Mittel | Höhere Version gewinnt; lokale Änderungen an zentralen Vorlagen gibt es nur über Odoo |
 | Claude ändert eine Vorlage, die viele Zeichnungen nutzen | Mittel | Geräte in Zeichnungen ändern sich nie selbst (Drift); Leitfaden: vorher nennen; Chatter zeigt die Änderung |
 | Fremde OneDrive-Ausführbar-Bits und parallele Sitzungen | Mittel | Nur eigene Dateien stagen, nie `git add -A` |
+| Odoo erlaubt normalen Nutzern keine Anhänge an Anhängen | Mittel | Spike zuerst (Task 73); Ausweg: am Projekt mit eigener Endung, Spec beschreibt ihn |
+| Versionen füllen den Odoo-Speicher | Mittel | Große Inhalte je Hash nur einmal; Ausdünnen; Größe im Abnahme-Test messen |
+| SHA-256 einer 20-MB-Unterlage bremst jede große Aktion | Niedrig | Hash je Daten-URL zwischenspeichern; Hochladen im Hintergrund, die Aktion wartet nicht |
+| Alte Version mit älterem Schema | Mittel | `replaceContent` läuft durch `migrateSchematic` wie das Öffnen; Test mit einer v51-Version |
+| Sperre geht zwischen großer Aktion und Hochladen verloren | Niedrig | Punkte sind „bestmöglich“: 409 → still verwerfen, beim Speichern entsteht ohnehin einer |
+| Ein ändernder Connector-Befehl heißt wie ein lesender | Niedrig | Präfix-Liste an einer Stelle mit Test über alle Befehlsnamen der Werkzeugliste |
 
 ## Open Questions
 
