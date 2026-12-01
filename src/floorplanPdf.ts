@@ -90,6 +90,7 @@ import {
   symbolFootprintMm,
   symbolViewLinesMm,
   symbolViewStroke,
+  legendViewLinesMm,
   symbolFootprintOutlineMm,
   legendKeyRows,
   LEGEND_LINE_ROW_MM,
@@ -313,8 +314,21 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     const rowH = layout.heightMm;
     const centerY = y + rowH / 2;
     const rowSymbol = librarySymbols.get(row.groupId);
-    drawSymbol(doc, row, innerX + page.symbolSizeMm / 2, centerY, page.symbolSizeMm, 0,
-      rowSymbol ? { src: rowSymbol, turned: false } : undefined);
+    if (row.symbolView) {
+      // The maker's drawing, as on the plan, fitted into the symbol square.
+      const [vr, vg, vb] = hexToRgb(symbolViewStroke(row.color));
+      doc.setDrawColor(vr, vg, vb);
+      doc.setLineWidth(0.12);
+      for (const flat of legendViewLinesMm(row.symbolView, { x: innerX + page.symbolSizeMm / 2, y: centerY }, page.symbolSizeMm)) {
+        if (flat.length < 4) continue;
+        const steps: [number, number][] = [];
+        for (let k = 2; k + 1 < flat.length; k += 2) steps.push([flat[k] - flat[k - 2], flat[k + 1] - flat[k - 1]]);
+        doc.lines(steps, flat[0], flat[1], [1, 1], "S", false);
+      }
+    } else {
+      drawSymbol(doc, row, innerX + page.symbolSizeMm / 2, centerY, page.symbolSizeMm, 0,
+        rowSymbol ? { src: rowSymbol, turned: false } : undefined);
+    }
 
     const textX = innerX + page.symbolSizeMm + 2;
     const rowImage = images.get(row.groupId);

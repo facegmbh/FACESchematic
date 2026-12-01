@@ -1804,7 +1804,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                     className="flex items-center"
                     style={{ height: mmToPx(layout.heightMm), gap: mmToPx(2) }}
                   >
-                    <SymbolGlyph group={row} sizePx={mmToPx(page.symbolSizeMm)} symbolSizeMm={page.symbolSizeMm} />
+                    {row.symbolView ? (
+                      // The maker's drawing, as on the plan, fitted into the symbol square.
+                      <svg
+                        data-legend-symbol-view={row.groupId}
+                        className="shrink-0"
+                        width={mmToPx(page.symbolSizeMm)}
+                        height={mmToPx(page.symbolSizeMm)}
+                        viewBox={`0 0 ${row.symbolView.w} ${row.symbolView.h}`}
+                        preserveAspectRatio="xMidYMid meet"
+                      >
+                        {row.symbolView.linien.map((l, i) => (
+                          <polyline key={i} points={l.join(" ")} fill="none" stroke={symbolViewStroke(row.color)} strokeWidth={1} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                        ))}
+                      </svg>
+                    ) : (
+                      <SymbolGlyph group={row} sizePx={mmToPx(page.symbolSizeMm)} symbolSizeMm={page.symbolSizeMm} />
+                    )}
                     <div className="flex-1 min-w-0" style={{ maxWidth: mmToPx(layout.textWidthMm) }}>
                       <div style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), height: mmToPx(LEGEND_LABEL_LINE_MM), lineHeight: `${mmToPx(LEGEND_LABEL_LINE_MM)}px`, fontWeight: 700, whiteSpace: "nowrap" }}>{row.label}</div>
                       {layout.descriptionLines.map((line, i) => (

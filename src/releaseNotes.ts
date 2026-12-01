@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01f",
+    items: [
+      { area: "Grundriss", text: "Die Legende zeigt bei maßstäblich gezeichneten Lautsprechern dieselbe CAD-Draufsicht wie der Plan, am Bildschirm und im PDF." },
+    ],
+  },
+  {
     id: "2026-12-01e",
     items: [
       { area: "Gerätebibliothek", text: "Alle Audac-Lautsprecher sind da: Decke, Pendel, Wand, Säulen, Horn, Subwoofer und aktive Boxen, mit Maßen, Impedanz, Leistung und 100-V-Anzapfungen für die Lastprüfung. Suche einfach nach „audac“ oder dem Modell." },

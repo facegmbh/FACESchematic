@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildFloorplanSchedule,
   buildLegendRows,
+  legendViewLinesMm,
   isGroupVisible,
   computeCalibration,
   createDefaultDrawingBlock,
@@ -316,6 +317,18 @@ describe("legend", () => {
     expect(rows.map((r) => r.label)).toEqual(["LS Gastro", "Subwoofer"]); // g3 has no symbols
     expect(rows[0].count).toBe(2);
     expect(rows[1].count).toBe(1);
+  });
+
+  it("shows a model's CAD top view in its row when the plan draws it, fitted to the symbol", () => {
+    const view = { w: 400, h: 200, linien: [[0, 0, 400, 0, 400, 200]] };
+    const withView = [{ ...groups[0], trueSize: true, symbolView: view }, { ...groups[1], symbolView: view }];
+    const rows = buildLegendRows(makePage({ groups: withView, symbols }));
+    expect(rows[0].symbolView).toBe(view);
+    // Not drawn to scale, the plan shows the pictogram — so does the legend.
+    expect(rows[1].symbolView).toBeUndefined();
+    // Fitted into the 6 mm symbol square, sides kept: 6 × 3 mm around (10, 20).
+    const [line] = legendViewLinesMm(view, { x: 10, y: 20 }, 6);
+    expect(line).toEqual([7, 18.5, 13, 18.5, 13, 21.5]);
   });
 
   it("lists every group by default — a group is created on purpose", () => {

@@ -623,6 +623,8 @@ export interface LegendRow {
   tintSymbol?: boolean;
   /** And whether it is filled inside its outline, in which colour. */
   symbolFill?: string;
+  /** The model's CAD top view, when the plan draws the group to scale with it. */
+  symbolView?: PlanSymbolView;
   /** How many symbols of this group sit on the plan. */
   count: number;
 }
@@ -664,6 +666,8 @@ export function buildLegendRows(page: Pick<FloorplanPage, "groups" | "symbols" |
       symbolLibraryId: g.symbolLibraryId,
       tintSymbol: g.tintSymbol,
       symbolFill: g.symbolFill,
+      // The legend explains what the plan shows: the drawing only where the plan draws it.
+      symbolView: g.trueSize && g.symbolView ? g.symbolView : undefined,
       count: counts.get(g.id) ?? 0,
     }));
 }
@@ -1201,6 +1205,12 @@ export function symbolViewLinesMm(view: PlanSymbolView, footprint: SymbolFootpri
     }
     return out;
   });
+}
+
+/** A CAD top view in a legend row: fitted into the symbol square, sides kept, centred. */
+export function legendViewLinesMm(view: PlanSymbolView, centerMm: Vec2, sizeMm: number): number[][] {
+  const s = sizeMm / Math.max(view.w, view.h);
+  return symbolViewLinesMm(view, { wMm: view.w * s, hMm: view.h * s, round: false, enlarged: false }, centerMm, 0);
 }
 
 /** The outline as a closed polygon on the sheet: four corners of a box, or a ring of
