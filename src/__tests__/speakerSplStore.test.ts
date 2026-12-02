@@ -148,6 +148,11 @@ describe("listening areas", () => {
     expect(page(id).listeningAreas![0].slope).toBeDefined();
     st().updateFloorplanListeningArea(id, a, { slope: undefined });
     expect("slope" in page(id).listeningAreas![0]).toBe(false);
+    // A target level is kept, and gone again when the field is emptied.
+    st().updateFloorplanListeningArea(id, a, { targetDb: 85 });
+    expect(page(id).listeningAreas![0].targetDb).toBe(85);
+    st().updateFloorplanListeningArea(id, a, { targetDb: undefined });
+    expect("targetDb" in page(id).listeningAreas![0]).toBe(false);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { drawingAreaMm } from "../floorplan";
 import { getLocale, useT } from "../i18n";
 import { defaultListeningArea, listeningAreaStats } from "../listeningAreas";
@@ -10,7 +10,8 @@ import {
   speakerMountWith,
   SPEAKER_MOUNT_LIMITS,
 } from "../speakerPlacement";
-import { simulationPagesOf } from "../simulationPlan";
+import { simulationPagesOf, symbolHomePageId } from "../simulationPlan";
+import { ceilingLayout, LAYOUT_DENSITIES, type LayoutDensity } from "../speakerLayout";
 import { defaultSectionLine } from "../splSection";
 import { A_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speedOfSoundMs, splColor, splSpectrumDb } from "../speakerSpl";
 import { axialModesHz } from "../roomModes";
@@ -39,6 +40,8 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const t = useT();
   const updateFloorplanSplMap = useSchematicStore((s) => s.updateFloorplanSplMap);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
+  const addFloorplanSymbol = useSchematicStore((s) => s.addFloorplanSymbol);
+  const [density, setDensity] = useState<LayoutDensity>("overlap");
   const addFloorplanListeningArea = useSchematicStore((s) => s.addFloorplanListeningArea);
   const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
   const removeFloorplanListeningArea = useSchematicStore((s) => s.removeFloorplanListeningArea);
@@ -106,6 +109,26 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
       ),
     [key, areas, page.scaleDenominator, page.walls],
   );
+  // One selected ceiling loudspeaker is the pattern a listening area is filled with.
+  const pattern = selectedSpeakers.length === 1 ? selectedSpeakers[0] : undefined;
+  const patternInfo = pattern ? lookup(pattern.deviceNodeId ?? "", pattern) : undefined;
+  const patternMount = pattern ? effectiveSpeakerMount(pattern.speaker, patternInfo?.planSymbol, patternInfo?.acoustics?.mountAim) : undefined;
+  const layoutFor = (pointsMm: readonly { x: number; y: number }[]) =>
+    pattern && patternMount?.aim === "down"
+      ? ceilingLayout({ polygonMm: pointsMm, scaleDenominator: page.scaleDenominator, mountHeightM: patternMount.mountHeightM, earHeightM: cfg.earHeightM, acoustics: patternInfo?.acoustics, density })
+      : null;
+  const distribute = (pointsMm: readonly { x: number; y: number }[]) => {
+    const layout = layoutFor(pointsMm);
+    if (!pattern || !layout || layout.pointsMm.length === 0) return;
+    // The copies are the pattern again — layer, line, mounting — numbered onward. They go
+    // onto the floorplan: a Simulationsplan has no symbols of its own.
+    const { id: _id, label: _label, seq: _seq, positionMm: _at, ...rest } = pattern;
+    const home = symbolHomePageId(page.id, pages);
+    runAsSingleUndoStep(() => {
+      updateFloorplanSymbol(page.id, pattern.id, { positionMm: layout.pointsMm[0] });
+      for (const positionMm of layout.pointsMm.slice(1)) addFloorplanSymbol(home, { ...rest, positionMm });
+    });
+  };
   const addArea = () => {
     const pointsMm = defaultListeningArea(speakerSymbols.map((s) => s.positionMm), drawingAreaMm(page), page.scaleDenominator);
     addFloorplanListeningArea(page.id, { pointsMm });
@@ -454,6 +477,39 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                       <span>°</span>
                     </div>
                   )}
+                  <div className="flex flex-wrap items-center gap-1 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                    <span>{t("Target")}</span>
+                    <NumberField className={`w-11 ${FIELD}`} digits={0} min={0} value={area.targetDb} testId={`spl-area-target-${area.id}`}
+                      onCommit={(v) => { if (v === undefined || v <= 140) updateFloorplanListeningArea(page.id, area.id, { targetDb: v }); }} />
+                    <span>{unit}</span>
+                    {f && f.silentFraction < 1 && area.targetDb !== undefined && (
+                      <strong className={f.meanDb >= area.targetDb - 0.05 ? "text-emerald-600" : "text-amber-600"} data-testid={`spl-area-target-gap-${area.id}`}>
+                        {f.meanDb >= area.targetDb ? "+" : "−"}{db(Math.abs(f.meanDb - area.targetDb))} dB
+                      </strong>
+                    )}
+                  </div>
+                  {(() => {
+                    const layout = layoutFor(area.pointsMm);
+                    return (
+                      <div className="flex flex-wrap items-center gap-1 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                        <button type="button" data-testid={`spl-area-distribute-${area.id}`}
+                          className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                          disabled={!layout || layout.pointsMm.length === 0}
+                          title={layout ? undefined : t("Select one ceiling loudspeaker as the pattern first.")}
+                          onClick={() => distribute(area.pointsMm)}>
+                          {t("Distribute loudspeakers")}
+                        </button>
+                        <select data-testid={`spl-area-density-${area.id}`} className={FIELD} value={density} onChange={(e) => setDensity(e.target.value as LayoutDensity)}>
+                          {LAYOUT_DENSITIES.map((d) => (
+                            <option key={d} value={d}>{d === "edge" ? t("wide") : d === "overlap" ? t("medium") : t("dense")}</option>
+                          ))}
+                        </select>
+                        {layout && layout.pointsMm.length > 0 && (
+                          <span className="tabular-nums" data-testid={`spl-area-layout-${area.id}`}>{layout.pointsMm.length} × · {db(layout.spacingM)} m</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {f && f.silentFraction < 1 ? (
                     <>
                     <p className="text-[var(--color-text-muted)] leading-snug tabular-nums" style={{ fontSize: 10 }} data-testid={`spl-area-figures-${area.id}`}>

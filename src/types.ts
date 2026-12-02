@@ -1885,6 +1885,9 @@ export interface FloorplanListeningArea {
    *  where the outline begins along `directionDeg` (degrees clockwise on the sheet, 0 = to
    *  the right), `toM` where it ends. Undefined = flat on the room's floor. */
   slope?: { fromM: number; toM: number; directionDeg: number };
+  /** The level this area is planned for, in the quantity the map shows. The figures say
+   *  how far the mean is from it. */
+  targetDb?: number;
 }
 
 /** A measuring point on a Simulationsplan: a seat whose level in every octave band is

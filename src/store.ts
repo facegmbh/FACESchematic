@@ -8950,6 +8950,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
           const next = { ...a, ...patch };
           if (patch.name !== undefined && !patch.name.trim()) delete next.name;
           if ("slope" in patch && !patch.slope) delete next.slope;
+          if ("targetDb" in patch && patch.targetDb === undefined) delete next.targetDb;
           return next;
         }),
       })),
