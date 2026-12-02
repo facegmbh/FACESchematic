@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   A_WEIGHTING_DB,
+  C_WEIGHTING_DB,
+  splUnit,
+  weightingDb,
   PINK_NOISE_OCTAVES,
   SPL_STEPS,
   airAbsorptionDbPerM,
@@ -244,6 +247,21 @@ describe("totalSplDb", () => {
     // Flat 90 dB in nine bands, each a tenth of the power, each weighted and thinned by the air.
     const levels = SPEAKER_BANDS_HZ.map((hz) => 90 - SHARE + A_WEIGHTING_DB[hz] - air(1, hz));
     expect(totalSplDb([box()], at(1), "A", opts)).toBeCloseTo(sumDb(levels), 2);
+  });
+
+  it("weights the bands with the C curve when asked for dB(C)", () => {
+    const levels = SPEAKER_BANDS_HZ.map((hz) => 90 - SHARE + C_WEIGHTING_DB[hz] - air(1, hz));
+    expect(totalSplDb([box()], at(1), "C", opts)).toBeCloseTo(sumDb(levels), 2);
+    // The bass counts: a flat loudspeaker reads about 1.4 dB more in dB(C) than in dB(A).
+    const gap = totalSplDb([box()], at(1), "C", opts) - totalSplDb([box()], at(1), "A", opts);
+    expect(gap).toBeGreaterThan(1);
+    expect(gap).toBeLessThan(3);
+    // The same with phase, and on the map's grid.
+    expect(totalSplDb([box()], at(1), "C", { ...opts, coherent: true })).toBeCloseTo(sumDb(levels), 1);
+    expect(splUnit("C")).toBe("dB(C)");
+    expect(splUnit("A")).toBe("dB(A)");
+    expect(splUnit(250)).toBe("dB");
+    expect(weightingDb(63, 63)).toBe(0);
   });
 
   it("does not make a loudspeaker louder for the bands its data lacks", () => {

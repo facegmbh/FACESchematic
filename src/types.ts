@@ -1803,10 +1803,10 @@ export const DEFAULT_HEATMAP: FloorplanHeatmap = {
 /** How the loudspeaker level map is drawn on a plan (SPEC-lautsprecher-pegel.md). */
 export interface FloorplanSplMap {
   visible: boolean;
-  /** What the picture shows: the A-weighted level of pink noise, or one octave band — the
-   *  low ones included, which is where a subwoofer shows at all. One at a time, like the
-   *  Wi-Fi heatmap's band. */
-  quantity: "A" | SpeakerBandHz;
+  /** What the picture shows: the weighted level of pink noise — A for speech and limits, C
+   *  for music, where the bass counts as it is heard — or one octave band. One at a time,
+   *  like the Wi-Fi heatmap's band. */
+  quantity: "A" | "C" | SpeakerBandHz;
   /** Listening plane above the floor, metres: 1.2 seated, 1.7 standing. */
   earHeightM: number;
   /** Fill opacity over the architect's drawing. */
@@ -1836,6 +1836,9 @@ export interface FloorplanSplMap {
   room?: { enabled: boolean; rt60S: number; volumeM3: number };
   /** Draw every loudspeaker at the highest level its data allows instead of at its tap. */
   atMax?: boolean;
+  /** Outline every loudspeaker's cone (−6 dB at 2 kHz) on the plan. Undefined counts as on.
+   *  The cone itself is the loudspeaker's data and not a setting. */
+  coverage?: boolean;
   /** The air in the room. Undefined = 20 °C and 60 % humidity, the air EASE Focus assumes. */
   air?: { celsius: number; humidityPercent: number };
 }

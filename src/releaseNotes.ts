@@ -24,6 +24,15 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02f",
+    items: [
+      { area: "Grundriss", text: "Pegelkarte in dB(C): Unter „Zeigt“ gibt es neben der A-Bewertung jetzt „Breitband, C-bewertet“ — die passende Größe für Musik, weil der Bass darin so zählt, wie man ihn bei Saalpegel hört. dB(A) bleibt richtig für Sprache und Grenzwerte." },
+      { area: "Grundriss", text: "Abstrahlkegel auf dem Simulationsplan: Jeder Lautsprecher zeigt gestrichelt, wohin er abstrahlt (−6 dB bei 2 kHz, aus seinen eigenen Daten) — auch im PDF. Abschaltbar über „Abstrahlkegel“; einstellen lässt sich der Winkel nicht, er gehört zum Gerät." },
+      { area: "Grundriss", text: "Erfassungsbereiche von Meldern, deren Modell Form und Winkel vorgibt, lassen sich darin nicht mehr verstellen. Reichweite, Richtung und Farbe bleiben frei; ein früher verstellter Winkel lässt sich mit „Herstellerwert“ zurücksetzen." },
+      { area: "Grundriss", text: "Pegelkarte korrigiert: Ein Lautsprecher, der genau auf einer Wandlinie sitzt, konnte beim Verschieben auf die andere Wandseite kippen — die Karte sprang dann komplett um. Er klingt jetzt immer von der Seite, in die er zeigt." },
+    ],
+  },
+  {
     id: "2026-12-02e",
     items: [
       { area: "Grundriss", text: "Pegelkarte korrigiert: Audac CENA306, CENA506, CENA510D, CENA706, CENA710D, CENA812, CENA820D, NELO706 und ASP20 wurden rund 20 dB zu leise gerechnet, weil die Herstellerdaten sich auf den 100-V-Eingang beziehen. Pläne mit diesen Modellen zeigen jetzt deutlich höhere, richtige Pegel." },

@@ -27,6 +27,7 @@ import FloorplanSplRows from "./FloorplanSplRows";
 import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCoverage, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
+import { fixedCoverageFields, fixedDetectionOf, matchesDetection } from "../coverageLock";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
@@ -269,6 +270,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     };
     const isMic = coverage.shape === "box" && Boolean(coverage.mic);
     const sizeLocked = isMic && Boolean(coverage.mic?.fixed);
+    // A detector's lens has no zoom: shape, angle and width are the maker's, not a field.
+    const fixed = fixedDetectionOf(coverage, page, nodes, customTemplates);
+    const fixedTitle = fixed ? t("Fixed by the device") : undefined;
     return (
       <details className="border-b-2 border-sky-400/60 bg-sky-500/5" open>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -307,7 +311,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           {!isMic && <label className="flex items-center gap-2 text-[var(--color-text-muted)]">
             <span className="shrink-0 w-[5.25rem] leading-tight">{t("Shape")}</span>
             <select
-              className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+              className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
+              disabled={Boolean(fixed)}
+              title={fixedTitle}
+              data-testid="coverage-shape"
               value={coverage.shape}
               onChange={(e) => {
                 const shape = e.target.value as CoverageShape;
@@ -437,19 +444,33 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           )}
 
           {coverage.shape === "sector" && (
-            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.")}>
+            <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={fixedTitle ?? t("Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.")}>
               <span className="shrink-0 w-[5.25rem] leading-tight">{coverage.optics ? t("Lens") : t("Angle")}</span>
               <input
                 type="range"
                 min={5}
                 max={360}
                 step={5}
+                disabled={Boolean(fixed)}
+                data-testid="coverage-angle"
                 value={coverageApertureDeg(coverage)}
                 onChange={(e) => patch({ apertureDeg: Number(e.target.value) })}
-                className="flex-1 min-w-0"
+                className="flex-1 min-w-0 disabled:opacity-60"
               />
               <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{Math.round(coverageApertureDeg(coverage))}°</span>
             </label>
+          )}
+
+          {/* A drawing from before the lock may carry a typed angle: one click puts the maker's back. */}
+          {fixed && !matchesDetection(coverage, fixed) && (
+            <button
+              type="button"
+              data-testid="coverage-reset-fixed"
+              className="self-start rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
+              onClick={() => patch(fixedCoverageFields(fixed))}
+            >
+              {t("Manufacturer's value")}
+            </button>
           )}
 
           {(coverage.shape === "rect" || coverage.shape === "box") && (
@@ -459,7 +480,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 type="number"
                 step={0.5}
                 min={0.1}
-                disabled={sizeLocked}
+                disabled={sizeLocked || (Boolean(fixed) && coverage.shape === "rect")}
                 data-testid="coverage-width"
                 className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
                 value={coverage.shape === "box" ? coverageBoxWidthM(coverage) : coverage.widthM ?? 2}

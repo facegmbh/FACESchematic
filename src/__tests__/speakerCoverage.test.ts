@@ -1,0 +1,60 @@
+import { describe, it, expect } from "vitest";
+import { coverageOutlineMm, halfAngleDeg, speakerCoverage } from "../speakerCoverage";
+import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "../types";
+import type { SpeakerPlacement } from "../speakerSpl";
+
+/** 6 dB down `rightDeg` to the right and `leftDeg` to the left of the axis, falling evenly. */
+function horn(rightDeg: number, leftDeg = rightDeg): SpeakerAcousticSpec {
+  const cut = Array.from({ length: 72 }, (_, i) => (i * 5 <= 180 ? (-6 * i * 5) / rightDeg : (-6 * (360 - i * 5)) / leftDeg));
+  return { sensitivityDb: SPEAKER_BANDS_HZ.map(() => 90), polarH: SPEAKER_BANDS_HZ.map(() => cut), polarV: SPEAKER_BANDS_HZ.map(() => cut), source: "gll" };
+}
+const box = (over: Partial<SpeakerPlacement>): SpeakerPlacement => ({
+  positionMm: { x: 100, y: 100 }, mountHeightM: 3, aim: "horizontal", rotationDeg: 0, tiltDeg: 0, voltageV: 10, acoustics: horn(45), ...over,
+});
+/** 1:100 — a millimetre on the sheet is 0.1 m. */
+const M_PER_MM = 0.1;
+
+describe("loudspeaker coverage cone", () => {
+  it("reads the half angle off the directivity, each side on its own", () => {
+    expect(halfAngleDeg(horn(45), 0)).toBe(45);
+    expect(halfAngleDeg(horn(30, 60), 0)).toBe(30);
+    expect(halfAngleDeg(horn(30, 60), 180)).toBe(60);
+    // Never 6 dB down: all round.
+    expect(halfAngleDeg(horn(1e6), 0)).toBe(180);
+  });
+
+  it("gives a box the wedge of its horizontal angle, turned with it", () => {
+    const shape = speakerCoverage(box({ rotationDeg: 90, acoustics: horn(30, 60) }), 1.2, M_PER_MM);
+    expect(shape).toMatchObject({ kind: "wedge", fromDeg: 30, toDeg: 120 });
+    // Not tilted: the axis never meets the listening plane, so the default reach of 8 m.
+    expect(shape && shape.kind === "wedge" && shape.radiusMm).toBeCloseTo(80, 6);
+  });
+
+  it("draws a tilted box as far as its axis reaches the listening plane", () => {
+    // 1.8 m above the ears, 45° down: 1.8 m out.
+    const near = speakerCoverage(box({ tiltDeg: 45 }), 1.2, M_PER_MM);
+    expect(near && near.kind === "wedge" && near.radiusMm).toBeCloseTo(20, 6); // not under 2 m
+    const far = speakerCoverage(box({ tiltDeg: 10 }), 1.2, M_PER_MM);
+    expect(far && far.kind === "wedge" && far.radiusMm).toBeCloseTo(1.8 / Math.tan((10 * Math.PI) / 180) / M_PER_MM, 6);
+  });
+
+  it("gives a ceiling loudspeaker the circle it covers at ear height", () => {
+    // 6 dB down 45° off the axis covers 68° on the plane (speakerLayout): 1.8 m · tan 34°.
+    const shape = speakerCoverage(box({ aim: "down" }), 1.2, M_PER_MM);
+    expect(shape).toMatchObject({ kind: "circle", centreMm: { x: 100, y: 100 } });
+    expect(shape && shape.radiusMm).toBeCloseTo((1.8 * Math.tan((34 * Math.PI) / 180)) / M_PER_MM, 6);
+    // At the listeners' ears or below there is no circle to draw.
+    expect(speakerCoverage(box({ aim: "down", mountHeightM: 1.2 }), 1.2, M_PER_MM)).toBeNull();
+  });
+
+  it("outlines a wedge from its apex and a circle all round", () => {
+    const wedge = coverageOutlineMm({ kind: "wedge", apexMm: { x: 0, y: 0 }, fromDeg: -45, toDeg: 45, radiusMm: 10 });
+    expect(wedge[0]).toEqual({ x: 0, y: 0 });
+    expect(wedge[1].x).toBeCloseTo(10 * Math.SQRT1_2, 6);
+    expect(wedge[1].y).toBeCloseTo(-10 * Math.SQRT1_2, 6);
+    expect(wedge[wedge.length - 1].y).toBeCloseTo(10 * Math.SQRT1_2, 6);
+    const circle = coverageOutlineMm({ kind: "circle", centreMm: { x: 5, y: 5 }, radiusMm: 2 });
+    expect(circle).toHaveLength(72);
+    for (const p of circle) expect(Math.hypot(p.x - 5, p.y - 5)).toBeCloseTo(2, 6);
+  });
+});

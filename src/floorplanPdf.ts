@@ -11,7 +11,8 @@ import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, Floorp
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
-import { computeSplGrid, computeSplSection, floorRiseM, splColor, totalSplDb } from "./speakerSpl";
+import { coverageOutlineMm, speakerCoverage } from "./speakerCoverage";
+import { computeSplGrid, computeSplSection, floorRiseM, splColor, splUnit, totalSplDb } from "./speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
 import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { buildSimulationReport, type SimulationReport } from "./simulationReport";
@@ -925,6 +926,22 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       }
     }
 
+    // Every loudspeaker's cone (−6 dB at 2 kHz), as on screen.
+    if (splKey && splKey.cfg.coverage !== false) {
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.18);
+      doc.setLineDashPattern([1.2, 0.8], 0);
+      for (const sp of splKey.speakers) {
+        const shape = speakerCoverage(sp, splKey.cfg.earHeightM, page.scaleDenominator / 1000);
+        if (!shape) continue;
+        const pts = coverageOutlineMm(shape);
+        const deltas: [number, number][] = [];
+        for (let k = 1; k < pts.length; k++) deltas.push([pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y]);
+        doc.lines(deltas, pts[0].x, pts[0].y, [1, 1], "S", true);
+      }
+      doc.setLineDashPattern([], 0);
+    }
+
     // Listening areas: the outline the figures were taken in, dashed, with its name. They
     // go with the map — no map, no outlines.
     if (splKey) {
@@ -964,7 +981,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         doc.setFont(doc.getFont().fontName, "normal");
         doc.setFontSize(6);
         doc.setTextColor(15, 23, 42);
-        const reading = Number.isFinite(level) ? ` · ${level.toFixed(1)} ${splKey.cfg.quantity === "A" ? "dB(A)" : "dB"}` : "";
+        const reading = Number.isFinite(level) ? ` · ${level.toFixed(1)} ${splUnit(splKey.cfg.quantity)}` : "";
         doc.text(`${probe.name || `M${i + 1}`}${reading}`, x + 2.2, y - 1.2);
       });
     }

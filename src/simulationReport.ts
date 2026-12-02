@@ -9,7 +9,7 @@ import { SPEAKER_BANDS_HZ, type FloorplanLine, type FloorplanListeningArea, type
 import { t, getLocale } from "./i18n";
 import { listeningAreaStats } from "./listeningAreas";
 import { effectiveSpeakerMount, speakerDrive, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
-import { roomModesInfo, splSpectrumDb } from "./speakerSpl";
+import { roomModesInfo, splSpectrumDb, splUnit } from "./speakerSpl";
 import { listeningAreaSti, stiAt } from "./speechIntelligibility";
 
 export interface ReportTable {
@@ -48,7 +48,7 @@ export function buildSimulationReport(
   const mark = getLocale() === "de" ? "," : ".";
   const num = (v: number, digits = 1) => (Number.isFinite(v) ? v.toFixed(digits).replace(".", mark) : "–");
   const { cfg, model } = key;
-  const unit = cfg.quantity === "A" ? "dB(A)" : "dB";
+  const unit = splUnit(cfg.quantity);
   const opts = { scaleDenominator: page.scaleDenominator, earHeightM: cfg.earHeightM, walls: page.walls ?? [], ...model };
   const withSti = Boolean(model.reverb || cfg.noiseDbA !== undefined);
   const stiOpts = { ...opts, noiseDbA: cfg.noiseDbA };
@@ -58,7 +58,7 @@ export function buildSimulationReport(
   if (model.reflectFloor) sum.push(t("floor"));
   if (model.reflectCeiling) sum.push(t("ceiling"));
   const settings: [string, string][] = [
-    [t("Shows"), cfg.quantity === "A" ? t("Broadband, A-weighted") : hzLabel(cfg.quantity)],
+    [t("Shows"), cfg.quantity === "A" ? t("Broadband, A-weighted") : cfg.quantity === "C" ? t("Broadband, C-weighted") : hzLabel(cfg.quantity)],
     [t("Signal"), cfg.atMax ? t("pink noise, every loudspeaker at its maximum") : t("pink noise, every loudspeaker at its tap")],
     [t("Sum"), sum.join(" · ")],
     [t("Listening height"), `${num(cfg.earHeightM, 2)} m`],

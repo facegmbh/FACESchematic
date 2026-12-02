@@ -13,7 +13,7 @@ import {
 import { simulationPagesOf, symbolHomePageId } from "../simulationPlan";
 import { ceilingLayout, LAYOUT_DENSITIES, type LayoutDensity } from "../speakerLayout";
 import { defaultSectionLine } from "../splSection";
-import { A_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speedOfSoundMs, splColor, splSpectrumDb } from "../speakerSpl";
+import { A_WEIGHTING_DB, C_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speedOfSoundMs, splColor, splSpectrumDb, splUnit } from "../speakerSpl";
 import { axialModesHz } from "../roomModes";
 import { listeningAreaSti, stiAt } from "../speechIntelligibility";
 import { useSplKey } from "../useSplKey";
@@ -28,7 +28,7 @@ interface Props {
   selectedSymbols: readonly FloorplanSymbol[];
 }
 
-const QUANTITIES: FloorplanSplMap["quantity"][] = ["A", ...SPEAKER_BANDS_HZ];
+const QUANTITIES: FloorplanSplMap["quantity"][] = ["A", "C", ...SPEAKER_BANDS_HZ];
 const LABEL = "shrink-0 w-[5.25rem] leading-tight";
 
 /**
@@ -191,7 +191,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const criticalM = room.enabled && collected.speakers.length > 0
     ? criticalDistanceM(collected.speakers[0].acoustics, SPEAKER_BANDS_HZ.indexOf(1000), room)
     : null;
-  const unit = cfg.quantity === "A" ? "dB(A)" : "dB";
+  const unit = splUnit(cfg.quantity);
 
   // On a floorplan this section is only the way to its Simulationsplan: map, listening
   // areas and colour key live there, and the floorplan stays free of them.
@@ -225,7 +225,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   }
 
   const quantityLabel = (q: FloorplanSplMap["quantity"]) =>
-    q === "A" ? t("Broadband, A-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
+    q === "A" ? t("Broadband, A-weighted") : q === "C" ? t("Broadband, C-weighted") : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
 
   return (
     <details className="border-t border-[var(--color-border)]" open data-testid="spl-section">
@@ -256,13 +256,18 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           </p>
         )}
 
+        <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Where each loudspeaker is 6 dB below its axis at 2 kHz, from its own data.")}>
+          <input type="checkbox" data-testid="spl-coverage" checked={cfg.coverage !== false} onChange={(e) => patchMap({ coverage: e.target.checked ? undefined : false })} />
+          <span>{t("Coverage cones")}</span>
+        </label>
+
         <label className={ROW}>
           <span className={LABEL}>{t("Shows")}</span>
           <select
             data-testid="spl-quantity"
             className={`flex-1 min-w-0 ${FIELD}`}
             value={String(cfg.quantity)}
-            onChange={(e) => patchMap({ quantity: e.target.value === "A" ? "A" : (Number(e.target.value) as FloorplanSplMap["quantity"]) })}
+            onChange={(e) => patchMap({ quantity: e.target.value === "A" || e.target.value === "C" ? e.target.value : (Number(e.target.value) as FloorplanSplMap["quantity"]) })}
           >
             {QUANTITIES.map((q) => <option key={q} value={String(q)}>{quantityLabel(q)}</option>)}
           </select>
@@ -590,7 +595,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                         const share = Number.isFinite(level) ? Math.max(0.03, Math.min(1, 1 - (top - level) / RANGE)) : 0;
                         return (
                           <div key={hz} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full text-[var(--color-text-muted)] tabular-nums" style={{ fontSize: 8 }}
-                            title={Number.isFinite(level) ? `${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`}: ${db(level)} dB · ${db(level + A_WEIGHTING_DB[hz])} dB(A)` : undefined}>
+                            title={Number.isFinite(level) ? `${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`}: ${db(level)} dB · ${db(level + A_WEIGHTING_DB[hz])} dB(A) · ${db(level + C_WEIGHTING_DB[hz])} dB(C)` : undefined}>
                             <span>{Number.isFinite(level) ? Math.round(level) : "–"}</span>
                             <span className="w-full rounded-t-sm" style={{ height: `${share * 38}px`, background: cfg.quantity === hz ? "#059669" : "#64748b" }} />
                             <span>{hz >= 1000 ? `${hz / 1000}k` : hz}</span>

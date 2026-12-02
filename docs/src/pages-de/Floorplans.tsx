@@ -365,7 +365,7 @@ export default function FloorplansPage() {
           zwischen den Varianten.
         </li>
         <li>
-          <strong>Was die Karte zeigt:</strong> den A-bewerteten Breitbandpegel oder ein einzelnes Oktavband von
+          <strong>Was die Karte zeigt:</strong> den Breitbandpegel in dB(A) oder dB(C) (für Musik, der Bass zählt mit) oder ein einzelnes Oktavband von
           63 Hz bis 16 kHz — die tiefen Bänder sind die, in denen ein Subwoofer überhaupt erscheint.
         </li>
         <li>

@@ -482,3 +482,12 @@ Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
   Stromgrenze gleich, Mindestlast doppelt. Hat der andere Kanal eigene Lautsprecher, gelten
   beide als nicht unterstützt. Ob ein Verstärker brücken kann, steht nicht in den Daten — das
   entscheidet, wer das Häkchen setzt. Die Pegelkarte ändert sich dadurch nicht.
+
+### Nachtrag 02.12.2026 (6): dB(C), Abstrahlkegel, feste Winkel, Lautsprecher auf der Wand
+
+- **dB(C).** `splMap.quantity` kennt neben `"A"` jetzt `"C"` (IEC 61672-1, Oktavmitten). A bildet das Gehör bei leisen Pegeln nach und zieht bei 63 Hz 26 dB ab; bei Saalpegel zählt der Bass, dafür ist C die Größe. `isBroadband`, `weightingDb`, `splUnit` in `speakerSpl.ts` sind die einzigen Stellen, die die Bewertung kennen.
+- **Abstrahlkegel.** `speakerCoverage.ts`: −6 dB bei 2 kHz aus den Daten des Lautsprechers. Box: Keil mit dem horizontalen Winkel (links und rechts getrennt), so weit die Achse bei Neigung bis zur Hörebene reicht (2…30 m, sonst 8 m). Nach unten strahlend: der Kreis auf der Hörebene (`coverageAngleDeg`). Gezeichnet auf dem Simulationsplan und im PDF, abschaltbar (`splMap.coverage === false`). Kein Feld für den Winkel: ein Lautsprecher hat keinen Zoom.
+- **Feste Winkel.** Dieselbe Regel für Erfassungsbereiche (`coverageLock.ts`): Hängt ein Bereich an einem Gerät, dessen Vorlage `detection` angibt, sind Form, Öffnungswinkel und Korridorbreite die des Herstellers — in der Seitenleiste gesperrt, im Kontextmenü nicht angeboten, über den Connector abgelehnt. Die Reichweite bleibt frei (eine Wand kürzt sie). Kameras behalten den Objektivwinkel als Einstellung, freie Bereiche alles.
+- **Lautsprecher auf der Wand.** Eine Wand ist eine Linie ohne Dicke; auf welcher Seite ein daraufgesetztes Symbol liegt, entschied ein Hundertstel Millimeter — und damit, ob der Raum den Lautsprecher hört. `offTheWallMm` setzt eine Box, deren Achse innerhalb von 0,4 m eine Wandlinie schneidet, 5 cm vor die letzte dieser Linien in Blickrichtung (auch durch eine doppelt gezeichnete Wand). `collectSpeakers` wendet das an und merkt sich den gezeichneten Ort (`symbolMm`) für den Pfeil.
+- Nicht nachgestellt am Projekt selbst: Der Connector liefert keine Wände; der Test `speakerOnWall.test.ts` stellt den Sprung an einer Wandfuge nach.
+

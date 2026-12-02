@@ -9,7 +9,7 @@ import { SPEAKER_BANDS_HZ, type FloorplanLine, type FloorplanListeningArea, type
 import type { Vec2 } from "./floorplan";
 import { listeningAreaStats } from "./listeningAreas";
 import { effectiveSpeakerMount, speakerDrive, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
-import { roomModesInfo, splSpectrumDb, totalSplDb } from "./speakerSpl";
+import { isBroadband, roomModesInfo, splSpectrumDb, totalSplDb } from "./speakerSpl";
 import { listeningAreaSti, stiAt } from "./speechIntelligibility";
 
 type SummaryPage = {
@@ -54,7 +54,7 @@ export function simulationSummary(
   return {
     map: {
       /** What `levelDb` means everywhere below. */
-      quantity: cfg.quantity === "A" ? "dB(A), broadband" : `dB in the ${cfg.quantity} Hz octave`,
+      quantity: isBroadband(cfg.quantity) ? `dB(${cfg.quantity}), broadband` : `dB in the ${cfg.quantity} Hz octave`,
       signal: cfg.atMax ? "pink noise, every loudspeaker at the maximum its data allows" : "pink noise over ten octaves, every loudspeaker at its tap (70/100 V) or its continuous rating (Lo-Z)",
       listeningHeightM: cfg.earHeightM,
       sum: model.coherent ? (model.narrow ? "with phase, third-octave" : "with phase, octave") : "energy",

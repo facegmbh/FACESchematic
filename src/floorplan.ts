@@ -928,7 +928,7 @@ export function legendColorKeys(
   if (splKey && splKey.steps.length > 0 && page.splMap?.visible && !page.hidePlanning) {
     const text = SPL_KEY_TEXT[locale] ?? SPL_KEY_TEXT.en;
     const q = page.splMap.quantity;
-    const what = q === "A" ? text.broadband : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
+    const what = q === "A" ? text.broadband : q === "C" ? `${text.broadband} C` : q >= 1000 ? `${q / 1000} kHz` : `${q} Hz`;
     keys.push({ id: "spl", title: `${text.title} · ${what}`, steps: splKey.steps });
   }
   if (legendShowsViewingKey(page)) {

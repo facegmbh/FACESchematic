@@ -45,6 +45,7 @@ import {
 } from "./faceDrawings";
 import { getPortAbsolutePositions } from "./snapUtils";
 import { syncDeviceWithTemplate } from "./templateSync";
+import { fixedDetectionOf, matchesDetection } from "./coverageLock";
 import { getBundledTemplates, getTemplateById, getCardsByFamily, fetchTemplates, getKnownLibraryTemplates } from "./templateApi";
 import { parseTemplateInput } from "./mcp/templateValidation";
 import { createTemplateForClaude, updateTemplateForClaude, claudeWritesToOdoo, isCentral, type StoredIn } from "./centralLibrary";
@@ -2018,6 +2019,15 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     }
     if (existing) {
       if (Object.keys(patch).length === 0 && turnSymbolTo === undefined) throw new CommandError("Nothing to update — pass at least one property of the area.");
+      // A detector's lens has no zoom: what its model states is not for the plan to change.
+      const fixed = fixedDetectionOf(existing, page, st().nodes, st().customTemplates);
+      if (fixed && (patch.shape !== undefined || patch.apertureDeg !== undefined || patch.widthM !== undefined)) {
+        const wanted = { shape: patch.shape ?? existing.shape, apertureDeg: patch.apertureDeg ?? existing.apertureDeg, widthM: patch.widthM ?? existing.widthM };
+        if (!matchesDetection(wanted, fixed)) {
+          const is = fixed.shape === "sector" ? `sector, ${fixed.apertureDeg}°` : fixed.shape === "rect" ? `rect, ${fixed.widthM} m wide` : fixed.shape;
+          throw new CommandError(`This area's shape and angle are fixed by its device (${is}) — the model has no zoom or setting for them. rangeM, direction, colour and caption can be changed.`);
+        }
+      }
       // A shape that needs a measure the old one did not carry gets the default one.
       const shape = patch.shape ?? existing.shape;
       if (shape === "rect" && patch.widthM === undefined && existing.widthM === undefined) patch.widthM = DEFAULT_COVERAGE_WIDTH_M;

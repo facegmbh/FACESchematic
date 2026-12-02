@@ -366,7 +366,7 @@ export default function FloorplansPage() {
           between the variants.
         </li>
         <li>
-          <strong>What the map shows:</strong> the A-weighted broadband level or a single octave band from
+          <strong>What the map shows:</strong> the broadband level in dB(A) or dB(C) (for music, the bass counts) or a single octave band from
           63 Hz to 16 kHz — the low bands are where a subwoofer shows at all.
         </li>
         <li>

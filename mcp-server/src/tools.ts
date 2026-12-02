@@ -668,7 +668,7 @@ export const TOOLS: ToolDef[] = [
         coverageId: { type: "string", description: "An existing area. From list_floorplans → coverages." },
         symbolId: { type: "string", description: "The area anchored to this symbol; created if the symbol has none." },
         shape: { type: "string", enum: ["sector", "circle", "rect"], description: "sector = wedge (camera, PIR), circle = all round, rect = corridor." },
-        apertureDeg: { type: "number", description: "Opening angle of a sector, 1–360 — a lens's horizontal field of view at the zoom the plan should show." },
+        apertureDeg: { type: "number", description: "Opening angle of a sector, 1–360 — a lens's horizontal field of view at the zoom the plan should show. Refused on a detector whose model states its angle: that one has no zoom, only rangeM and the direction are the plan's." },
         rangeM: { type: "number", description: "Reach in metres on site (0.5–300). Removes optics. Not together with optics." },
         widthM: { type: "number", description: "Width of a rect in metres." },
         rotationDeg: { type: "number", description: "Where the area looks: clockwise degrees, 0 = right of the sheet, 90 = down, 180 = left, 270 = up. On an area anchored to a symbol this turns the symbol too, so the camera on the plan points where it looks (as aiming it in the editor does)." },

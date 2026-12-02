@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Vec2 } from "../floorplan";
 import { getLocale } from "../i18n";
 import type { PlanSplKey } from "../speakerPlacement";
-import { totalSplDb } from "../speakerSpl";
+import { splUnit, totalSplDb } from "../speakerSpl";
 import { useSchematicStore } from "../store";
 import type { FloorplanPage } from "../types";
 
@@ -56,7 +56,7 @@ export default function FloorplanSplProbeLayer({ page, mmToPx, sheetPx, zoom, in
   const pxPerMm = mmToPx(1) || 1;
   const scale = Math.max(zoom, 0.05);
   const r = 6 / scale;
-  const unit = splKey.cfg.quantity === "A" ? "dB(A)" : "dB";
+  const unit = splUnit(splKey.cfg.quantity);
   const mark = getLocale() === "de" ? "," : ".";
 
   return (

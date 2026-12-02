@@ -499,6 +499,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Reichweite am Bau, in Metern — die Zahl aus dem Datenblatt. Sie wird über den Zeichnungsmaßstab umgerechnet und bleibt darum richtig, wenn der Plan umskaliert wird.",
   "Angle": "Winkel",
   "Opening angle": "Öffnungswinkel",
+  "Fixed by the device": "Vom Gerät vorgegeben",
+  "Manufacturer's value": "Herstellerwert",
   "Opening angle — a wide-angle PIR's 90°, a lens's horizontal field of view. 360° covers the full circle.":
     "Öffnungswinkel — die 90° eines Weitwinkel-PIR, das horizontale Blickfeld eines Objektivs. 360° deckt den Vollkreis ab.",
   "Width": "Breite",
@@ -1014,6 +1016,9 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "{n} at an assumed 1 W": "{n} mit angenommenen 1 W",
   "Shows": "Zeigt",
   "Broadband, A-weighted": "Breitband, A-bewertet",
+  "Broadband, C-weighted": "Breitband, C-bewertet",
+  "Coverage cones": "Abstrahlkegel",
+  "Where each loudspeaker is 6 dB below its axis at 2 kHz, from its own data.": "Wo jeder Lautsprecher bei 2 kHz 6 dB unter seiner Achse liegt – aus seinen eigenen Daten.",
   "Listening height": "Hörebene",
   "Height of the listeners' ears above the floor: 1.2 m seated, 1.7 m standing.": "Höhe der Ohren über dem Boden: 1,2 m sitzend, 1,7 m stehend.",
   "Sample spacing on paper. Finer is smoother and slower.": "Abtastweite auf dem Papier. Feiner ist glatter und langsamer.",

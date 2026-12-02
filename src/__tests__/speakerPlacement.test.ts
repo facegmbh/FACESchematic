@@ -81,6 +81,18 @@ describe("collectSpeakers", () => {
     symbols, lines, groups: [{ id: "g1" }, { id: "hidden", hidden: true }],
   });
 
+  it("lets a box drawn on a wall sound from in front of it, and keeps where it is drawn", () => {
+    // 1:100. The wall runs along y = 20; the box sits on it and faces down the sheet.
+    const walls = [{ id: "w", pointsMm: [{ x: 0, y: 20 }, { x: 100, y: 20 }] }] as never;
+    const on = collectSpeakers({ ...page([sym({ deviceNodeId: "box", rotationDeg: 90 })]), walls, scaleDenominator: 100 }, resolve).speakers[0];
+    expect(on.positionMm.y).toBeCloseTo(20.5, 6);
+    expect(on.symbolMm).toEqual({ x: 10, y: 20 });
+    // Without walls nothing moves.
+    const free = collectSpeakers(page([sym({ deviceNodeId: "box", rotationDeg: 90 })]), resolve).speakers[0];
+    expect(free.positionMm).toEqual({ x: 10, y: 20 });
+    expect(free.symbolMm).toBeUndefined();
+  });
+
   it("turns a ceiling speaker on a 100 V line into a placement", () => {
     const { speakers } = collectSpeakers(
       page([sym({ deviceNodeId: "ceiling", lineNo: "1" })], [{ lineNo: "1", mode: "100v", tapW: 15 }]),

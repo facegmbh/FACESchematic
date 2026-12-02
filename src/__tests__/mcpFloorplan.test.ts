@@ -665,6 +665,26 @@ describe("set_floorplan_coverage / remove_floorplan_coverage", () => {
   const listed = (pageId: string) =>
     (handlers.list_floorplans({}) as { pages: { pageId: string; coverages: Cov[] }[] }).pages.find((p) => p.pageId === pageId)!.coverages;
 
+  it("keeps a detector's shape and angle as its model states them", () => {
+    // Ajax MotionProtect: 12 m / 88.5°, no zoom and no setting.
+    const pir: SchematicNode = { id: "pir-1", type: "device", position: { x: 0, y: 0 },
+      data: { label: "BM 1", deviceType: "motion-detector", templateId: "c0a80101-0ba2-4000-8000-000000000110", ports: [] } as DeviceData } as SchematicNode;
+    useSchematicStore.setState({ nodes: [pir, device("device-1")], edges: [], pages: [] });
+    const { pageId } = handlers.create_floorplan({ label: "Flur" }) as Summary;
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Melder" }) as { groupId: string };
+    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, xM: 5, yM: 5, deviceId: "pir-1" }, { groupId, xM: 8, yM: 5, deviceId: "device-1" }] }) as { results: { result: { symbolId: string } }[] };
+    const pirId = placed.results[0].result.symbolId;
+    const area = handlers.set_floorplan_coverage({ pageId, symbolId: pirId }) as Cov;
+    expect(area).toMatchObject({ shape: "sector", apertureDeg: 88.5, rangeM: 12 });
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: pirId, apertureDeg: 60 })).toThrow(/fixed by its device/);
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: pirId, shape: "circle" })).toThrow(/fixed by its device/);
+    // The reach is the planner's — a wall cuts it short — and saying the angle it has is no change.
+    expect(handlers.set_floorplan_coverage({ pageId, symbolId: pirId, rangeM: 8, apertureDeg: 88.5 })).toMatchObject({ rangeM: 8, apertureDeg: 88.5 });
+    // A device without such figures keeps every freedom.
+    handlers.set_floorplan_coverage({ pageId, symbolId: placed.results[1].result.symbolId });
+    expect(handlers.set_floorplan_coverage({ pageId, symbolId: placed.results[1].result.symbolId, apertureDeg: 60 })).toMatchObject({ apertureDeg: 60 });
+  });
+
   it("gives a camera symbol its area: a lens whose reach follows from angle and megapixels", () => {
     const { pageId, camId, groupId } = plan();
     const c = handlers.set_floorplan_coverage({ pageId, symbolId: camId, apertureDeg: 72.8, optics: { megapixels: 8 } }) as Cov;

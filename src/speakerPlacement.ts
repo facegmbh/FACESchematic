@@ -17,7 +17,7 @@ import { DEFAULT_SPL_MAP, type FloorplanListeningArea, type FloorplanSplMap, typ
 import { drawingAreaMm } from "./floorplan";
 import { defaultSectionHeightM } from "./splSection";
 import { defaultTapW, pickTapW } from "./speakerLoad";
-import { maxVoltageV, withCrossover, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
+import { isBroadband, maxVoltageV, offTheWallMm, withCrossover, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
 
 /** Finds the loudspeaker behind a symbol: by its device, and — for a symbol that stands
  *  for a model without a device on the schematic — by the symbol and its layer. */
@@ -229,9 +229,13 @@ export function collectSpeakers(
     groups: readonly { id: string; hidden?: boolean }[];
     lines?: readonly FloorplanLine[];
     splMap?: Pick<FloorplanSplMap, "atMax">;
+    /** With the walls and the scale, a loudspeaker drawn on a wall sounds from in front of it. */
+    walls?: readonly FloorplanWall[];
+    scaleDenominator?: number;
   },
   resolve: SpeakerResolver,
 ): CollectedSpeakers {
+  const metresPerMm = page.scaleDenominator ? page.scaleDenominator / 1000 : 0;
   const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [], overRated: [], fromDatasheet: [], muted: [] };
   for (const symbol of page.symbols) {
     if (page.groups.find((g) => g.id === symbol.groupId)?.hidden) continue;
@@ -261,12 +265,15 @@ export function collectSpeakers(
       ? lineInput.volts * Math.sqrt(drive.powerW / lineInput.powerW)
       : speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm });
     const voltageV = (page.splMap?.atMax ? maxVoltageV(device.acoustics) : undefined) ?? tapV;
+    const rotationDeg = symbol.rotationDeg ?? 0;
+    const soundsAt = offTheWallMm({ positionMm: symbol.positionMm, aim: mount.aim, rotationDeg }, page.walls, metresPerMm);
     out.speakers.push({
       id: symbol.id,
-      positionMm: { ...symbol.positionMm },
+      positionMm: { ...soundsAt },
+      ...(soundsAt !== symbol.positionMm ? { symbolMm: { ...symbol.positionMm } } : {}),
       mountHeightM: mount.mountHeightM,
       aim: mount.aim,
-      rotationDeg: symbol.rotationDeg ?? 0,
+      rotationDeg,
       tiltDeg: mount.tiltDeg,
       voltageV: voltageV * 10 ** (mount.gainDb / 20),
       ...(mount.delayMs > 0 ? { delayMs: mount.delayMs } : {}),
@@ -359,7 +366,7 @@ export function planSplKey(
   if (topDb === null) return null;
   const steps = splScaleRows(topDb).map((row) => ({
     color: row.color,
-    label: cfg.quantity === "A" ? `${row.label}(A)` : row.label,
+    label: isBroadband(cfg.quantity) ? `${row.label}(${cfg.quantity})` : row.label,
   }));
   return { cfg, collected, speakers: collected.speakers, model, topDb, steps };
 }

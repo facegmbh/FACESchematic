@@ -217,8 +217,39 @@ export const A_WEIGHTING_DB: Record<SpeakerBandHz, number> = {
   16000: -6.6,
 };
 
-/** What the map shows: the A-weighted level of pink noise, or one octave band. */
-export type SplQuantity = "A" | SpeakerBandHz;
+/** C-weighting at the octave band centres (IEC 61672-1), dB: nearly flat, so the bass a
+ *  listener hears at concert level counts — which A-weighting, made for quiet sound, drops. */
+export const C_WEIGHTING_DB: Record<SpeakerBandHz, number> = {
+  63: -0.8,
+  125: -0.2,
+  250: 0,
+  500: 0,
+  1000: 0,
+  2000: -0.2,
+  4000: -0.8,
+  8000: -3.0,
+  16000: -8.5,
+};
+
+/** A broadband level's weighting: A for speech and limits, C for music and subwoofers. */
+export type SplWeighting = "A" | "C";
+
+/** What the map shows: the weighted level of pink noise, or one octave band. */
+export type SplQuantity = SplWeighting | SpeakerBandHz;
+
+export function isBroadband(quantity: SplQuantity): quantity is SplWeighting {
+  return quantity === "A" || quantity === "C";
+}
+
+/** What the quantity's weighting does to a band, dB; a single band is shown as it is. */
+export function weightingDb(quantity: SplQuantity, hz: SpeakerBandHz): number {
+  return quantity === "A" ? A_WEIGHTING_DB[hz] : quantity === "C" ? C_WEIGHTING_DB[hz] : 0;
+}
+
+/** The unit a level in this quantity is written with. */
+export function splUnit(quantity: SplQuantity): string {
+  return isBroadband(quantity) ? `dB(${quantity})` : "dB";
+}
 
 /** One placed loudspeaker, as the level computation needs it. */
 export interface SpeakerPlacement {
@@ -244,6 +275,9 @@ export interface SpeakerPlacement {
   invert?: boolean;
   /** The symbol, for naming a loudspeaker in a warning. */
   id?: string;
+  /** Where the symbol is drawn, when `positionMm` was moved off the wall it hangs on
+   *  (`offTheWallMm`). */
+  symbolMm?: Vec2;
 }
 
 /**
@@ -428,6 +462,61 @@ export function isShadowed(from: Vec2, to: Vec2, walls: readonly FloorplanWall[]
   return false;
 }
 
+/** A loudspeaker this close to a wall hangs on it, metres — a wall drawn as two lines is
+ *  that thick. */
+const WALL_MOUNT_REACH_M = 0.4;
+/** …and sounds from this far in front of it. */
+const WALL_STAND_OFF_M = 0.05;
+
+/**
+ * Where a loudspeaker drawn on a wall sounds from: just in front of the wall, on the side
+ * it faces.
+ *
+ * A wall on the sheet is a line without thickness and a wall loudspeaker's symbol sits on
+ * it. Which side of the line that is, is an accident of a hundredth of a millimetre — and
+ * it decides whether the whole room hears the loudspeaker or none of it does, and whether
+ * the wall behind it is a mirror. Nudging the symbol along a wall that is not drawn dead
+ * straight flipped the map (reported 02.12.2026). So the side is taken from where the
+ * loudspeaker points, and from nothing else.
+ *
+ * A loudspeaker aimed at the floor has no such side and stays where it is.
+ */
+export function offTheWallMm(
+  speaker: Pick<SpeakerPlacement, "positionMm" | "aim" | "rotationDeg">,
+  walls: readonly FloorplanWall[] | undefined,
+  metresPerMm: number,
+): Vec2 {
+  const at = speaker.positionMm;
+  if (!walls || speaker.aim !== "horizontal" || !(metresPerMm > 0)) return at;
+  const heading = (speaker.rotationDeg * Math.PI) / 180;
+  const hx = Math.cos(heading);
+  const hy = Math.sin(heading);
+  const reach = WALL_MOUNT_REACH_M / metresPerMm;
+  // The farthest wall line the axis passes within reach, behind the symbol or ahead of it.
+  let far = -Infinity;
+  for (const wall of walls) {
+    if (wall.hidden) continue;
+    for (let i = 1; i < wall.pointsMm.length; i++) {
+      const a = wall.pointsMm[i - 1];
+      const b = wall.pointsMm[i];
+      const ex = b.x - a.x;
+      const ey = b.y - a.y;
+      const det = hx * ey - hy * ex;
+      // Along the wall there is no side to choose.
+      if (Math.abs(det) < 0.2 * Math.hypot(ex, ey)) continue;
+      const along = ((a.x - at.x) * ey - (a.y - at.y) * ex) / det;
+      const onWall = ((a.x - at.x) * hy - (a.y - at.y) * hx) / det;
+      if (onWall < 0 || onWall > 1 || Math.abs(along) > reach) continue;
+      if (along > far) far = along;
+    }
+  }
+  if (far === -Infinity) return at;
+  const step = far + WALL_STAND_OFF_M / metresPerMm;
+  // Already clear of every wall near it: leave it.
+  if (step <= 0) return at;
+  return { x: at.x + hx * step, y: at.y + hy * step };
+}
+
 /** The loudspeaker's own frame in room coordinates (x and y as on the sheet, y running
  *  down it, z up): its axis, the top of the cabinet, and its right-hand side seen from
  *  behind — clockwise from the heading on the sheet. */
@@ -532,13 +621,13 @@ export function totalSplDb(
   if (speakers.length === 0) return -Infinity;
   opts = levelled(opts, pointMm);
   if (opts.coherent) return coherentSplDb(speakers, pointMm, quantity, opts);
-  const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
+  const bands = isBroadband(quantity) ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
   let total = 0;
   for (const band of bands) {
     let energy = 0;
     for (const sp of speakers) energy += 10 ** (splAtDb(sp, pointMm, band, opts) / 10);
     if (energy > 0 && opts.reverb) energy += reverbEnergy(speakers, band, opts.reverb);
-    total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[SPEAKER_BANDS_HZ[band]] / 10) : energy;
+    total += energy * 10 ** (weightingDb(quantity, SPEAKER_BANDS_HZ[band]) / 10);
   }
   return total > 0 ? 10 * Math.log10(total) : -Infinity;
 }
@@ -561,7 +650,7 @@ function coherentSplDb(
   const m = new Float64Array(3);
   const images = speakers.map((sp) => imagesOf(sp, { ...opts, metresPerMm }));
   const rooms = modalRooms(speakers, { ...opts, metresPerMm });
-  const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
+  const bands = isBroadband(quantity) ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
   let total = 0;
   for (const band of bands) {
     const hz = SPEAKER_BANDS_HZ[band];
@@ -605,7 +694,7 @@ function coherentSplDb(
     if (energy > 0 && opts.reverb) {
       energy += reverbEnergy(modal.inRoom.size ? speakers.filter((_, i) => !modal.inRoom.has(i)) : speakers, band, opts.reverb);
     }
-    total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[hz] / 10) : energy;
+    total += energy * 10 ** (weightingDb(quantity, hz) / 10);
   }
   return total > 0 ? 10 * Math.log10(total) : -Infinity;
 }
@@ -713,13 +802,13 @@ function levelTable(speaker: SpeakerPlacement, quantity: SplQuantity): Float32Ar
   const drive = 20 * Math.log10(speaker.voltageV / SENSITIVITY_REF_V);
   const spec = speaker.acoustics;
   const bands =
-    quantity === "A"
+    isBroadband(quantity)
       ? carriedBands(spec)
       : carriedBands(spec).filter((b) => SPEAKER_BANDS_HZ[b] === quantity);
   if (bands.length === 0) return table;
-  // Each band holds a tenth of the power; "A" weights the bands on top.
+  // Each band holds a tenth of the power; a weighting comes on top.
   const offsets = bands.map(
-    (b) => spec.sensitivityDb[b] + drive - BAND_SHARE_DB + (quantity === "A" ? A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]] : 0),
+    (b) => spec.sensitivityDb[b] + drive - BAND_SHARE_DB + weightingDb(quantity, SPEAKER_BANDS_HZ[b]),
   );
   for (let t = 0; t < TABLE_THETA; t++) {
     for (let p = 0; p < TABLE_PHI; p++) {
@@ -748,12 +837,12 @@ const AIR_TABLE_M = 400;
  */
 function airLoss(speaker: SpeakerPlacement, quantity: SplQuantity, air: Air): (d: number) => number {
   const spec = speaker.acoustics;
-  if (quantity !== "A") {
+  if (!isBroadband(quantity)) {
     const perMetre = air.dbPerM[SPEAKER_BANDS_HZ.indexOf(quantity)] / 10;
     return (d) => 10 ** (-perMetre * d);
   }
   const bands = carriedBands(spec);
-  const weights = bands.map((b) => 10 ** ((spec.sensitivityDb[b] + A_WEIGHTING_DB[SPEAKER_BANDS_HZ[b]]) / 10));
+  const weights = bands.map((b) => 10 ** ((spec.sensitivityDb[b] + weightingDb(quantity, SPEAKER_BANDS_HZ[b])) / 10));
   const all = weights.reduce((sum, w) => sum + w, 0);
   const table = new Float32Array(AIR_TABLE_M + 2);
   for (let d = 0; d < table.length; d++) {
@@ -1235,7 +1324,7 @@ function sumEnergy(
   const energy = new Float64Array(count);
   const at = new Float64Array(3);
   const air = airOf(env.air);
-  const bandsHz: SpeakerBandHz[] = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
+  const bandsHz: SpeakerBandHz[] = isBroadband(quantity) ? [...SPEAKER_BANDS_HZ] : [quantity];
   const modalIn = new Map<SpeakerBandHz, Set<number>>();
   const addReverb = () => {
     if (!env.reverb) return;
@@ -1244,7 +1333,7 @@ function sumEnergy(
       // Loudspeakers summed over a room's modes in this band have their room in that sum.
       const inModes = modalIn.get(hz);
       const sounding = inModes?.size ? speakers.filter((_, i) => !inModes.has(i)) : speakers;
-      room += reverbEnergy(sounding, SPEAKER_BANDS_HZ.indexOf(hz), env.reverb) * (quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1);
+      room += reverbEnergy(sounding, SPEAKER_BANDS_HZ.indexOf(hz), env.reverb) * 10 ** (weightingDb(quantity, hz) / 10);
     }
     // Only where direct sound arrives at all: behind a wall is another room.
     if (room > 0) for (let i = 0; i < count; i++) if (energy[i] > 0) energy[i] += room;
@@ -1295,7 +1384,7 @@ function sumEnergy(
   const inBand = new Float64Array(count);
 
   for (const hz of bandsHz) {
-    const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
+    const weight = 10 ** (weightingDb(quantity, hz) / 10);
     const perMetre = (hz / air.c) * COHERENCE_STEPS;
     const sources: { amp: Float32Array; path: Float32Array; sign: number; of: number; image: boolean }[] = [];
     const modal = modalBand(speakers, rooms, hz, env);
