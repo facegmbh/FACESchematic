@@ -1084,6 +1084,7 @@ export const TOOLS: ToolDef[] = [
         ampPort: { type: ["string", "null"], description: "Speaker-level output port id or label, e.g. \"Speaker Out 3\"." },
         mode: { type: "string", enum: ["lo-z", "70v", "100v"] },
         tapW: { type: ["number", "null"], description: "Hi-Z tap per speaker in watts." },
+        bridged: { type: "boolean", description: "Lo-Z only: the channel is bridged with the other one of its pair (1+2, 3+4) into one output — twice the voltage and power, minimum load doubled. The other channel must feed nothing." },
         name: { type: ["string", "null"] },
       },
       required: ["pageId", "lineNo"],

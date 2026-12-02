@@ -310,3 +310,44 @@ describe("amplifiers that bridge two channels for 70 V / 100 V", () => {
     expect(r.channels[0].status).toBe("ok");
   });
 });
+
+describe("computeAmplifierLoad — a bridged pair", () => {
+  // One 8 Ω subwoofer of 1500 W continuous: 3000 W requested, 219 V and 27.4 A peak.
+  const SUB: SpeakerLoadSpec = { impedanceOhm: 8, rmsPowerW: 1500 };
+  // Four channels of 1250 W into 4 Ω: 100 V and 25 A peak.
+  const AMP: AmplifierLoadSpec = { channels: 4, ratedW: { ohm4: 1250, ohm8: 625 } };
+  const empty = { mode: "lo-z" as const, speakers: [] };
+  const sub = { mode: "lo-z" as const, speakers: [{ spec: SUB, count: 1 }] };
+
+  it("has twice the voltage and power of one channel, at the same current", () => {
+    const single = computeAmplifierLoad(AMP, [empty, empty, sub, empty]).channels[2];
+    const bridged = computeAmplifierLoad(AMP, [empty, empty, { ...sub, bridged: true }, empty]).channels[2];
+    expect(bridged.bridged).toBe(true);
+    expect(bridged.headroom.voltage! - single.headroom.voltage!).toBeCloseTo(6.02, 2);
+    expect(bridged.headroom["channel-power"]! - single.headroom["channel-power"]!).toBeCloseTo(3.01, 2);
+    expect(bridged.headroom.current).toBeCloseTo(single.headroom.current!, 6);
+    // One channel is short of voltage by 6.8 dB; bridged the voltage is nearly there and the
+    // current — which bridging does not raise — is what is left.
+    expect(single.limitedBy).toBe("voltage");
+    expect(single.headroomDb).toBeCloseTo(-6.8, 1);
+    expect(bridged.headroom.voltage).toBeCloseTo(-0.8, 1);
+    expect(bridged.limitedBy).toBe("current");
+    expect(bridged.headroomDb!).toBeGreaterThan(single.headroomDb! + 3);
+  });
+
+  it("wants at least twice the minimum load", () => {
+    const four: SpeakerLoadSpec = { impedanceOhm: 4, rmsPowerW: 600 };
+    const res = computeAmplifierLoad(AMP, [{ mode: "lo-z", speakers: [{ spec: four, count: 1 }], bridged: true }, empty, empty, empty]).channels[0];
+    expect(res.limitedBy).toBe("impedance");
+    expect(res.headroom.impedance).toBeCloseTo(10 * Math.log10(4 / 8), 6);
+    expect(res.status).toBe("exceeds");
+  });
+
+  it("is no wiring when the other half feeds loudspeakers, or on a 100 V line", () => {
+    const both = computeAmplifierLoad(AMP, [empty, empty, { ...sub, bridged: true }, sub]);
+    expect(both.channels[2].status).toBe("unsupported");
+    expect(both.channels[3].status).toBe("unsupported");
+    const hiZ = computeAmplifierLoad({ ...AMP, ratedW: { ...AMP.ratedW, v100: 1250 } }, [{ mode: "100v", speakers: [{ spec: { tapsW: [60] }, count: 2 }], bridged: true }, empty, empty, empty]);
+    expect(hiZ.channels[0].status).toBe("unsupported");
+  });
+});

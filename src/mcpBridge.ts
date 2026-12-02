@@ -2660,6 +2660,10 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       else if (typeof p.tapW !== "number" || !Number.isFinite(p.tapW) || p.tapW <= 0) throw new CommandError("tapW must be a positive number of watts, or null.");
       else patch.tapW = p.tapW;
     }
+    if (p.bridged !== undefined) {
+      if (typeof p.bridged !== "boolean") throw new CommandError("bridged must be true or false.");
+      patch.bridged = p.bridged ? true : undefined;
+    }
     if (p.name !== undefined) patch.name = p.name === null ? undefined : String(p.name).trim() || undefined;
     if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one line property.");
     st().updateFloorplanLine(page.id, lineNo, patch);
@@ -3139,6 +3143,7 @@ function lineRowSummary(row: LineLoadRow) {
     channel: row.channel ? channelShortLabel(row.channel) : undefined,
     channelIndex: row.channel?.channelIndex,
     mode: row.line.mode ?? row.load?.mode,
+    bridged: row.line.bridged ?? false,
     tapW: row.line.tapW,
     placedCount: row.placedCount,
     wiredCount: row.wiredCount,

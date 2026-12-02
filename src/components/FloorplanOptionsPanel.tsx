@@ -10,7 +10,7 @@ import { clampMicSideM, coverageBoxWidthM, COVERAGE_ASPECT_PRESETS, COVERAGE_MAX
   MAX_ROTATE_STEP_DEG,
   MIN_ROTATE_STEP_DEG,
 } from "../floorplan";
-import { channelShortLabel, computeLineLoads, legendShowsLines, type LineLoadRow } from "../speakerLines";
+import { bridgePartnerSuffix, channelShortLabel, computeLineLoads, legendShowsLines, type LineLoadRow } from "../speakerLines";
 import { LINE_MODE_LABELS, LOAD_LIMITER_LABELS, LOAD_STATUS_LABELS, defaultTapW, formatHeadroom, formatOhm, formatWatt, type LoadStatus } from "../speakerLoad";
 import { COVERAGE_SHAPES, DORI_LEVELS, DORI_PX_PER_M, FLOORPLAN_SYMBOL_SHAPES, SPEAKER_LINE_MODES,
   DEFAULT_HEATMAP, RSSI_STEPS, WALL_MATERIALS, WALL_MATERIAL_COLORS, WALL_MATERIAL_DEFAULTS,
@@ -2465,7 +2465,7 @@ interface LineCardProps {
   active: boolean;
   onActivate: () => void;
   onRenumber: () => void;
-  onChange: (patch: { ampNodeId?: string; ampPortId?: string; mode?: SpeakerLineMode; tapW?: number; name?: string; newLineNo?: string }) => void;
+  onChange: (patch: { ampNodeId?: string; ampPortId?: string; mode?: SpeakerLineMode; tapW?: number; bridged?: boolean; name?: string; newLineNo?: string }) => void;
   onForget: () => void;
   /** Default taps of the speakers on the line, for the tap picker. */
   speakerTaps: (number | undefined)[];
@@ -2507,7 +2507,7 @@ function LineCard({ row, channelOptions, active, onActivate, onRenumber, onChang
         </button>
       </div>
       <div className="px-1.5 pb-1 text-[var(--color-text)] truncate" style={{ fontSize: 10 }} title={detail ?? undefined}>
-        {channel ? `${channel.ampLabel} · ${channelShortLabel(channel)} · ${LINE_MODE_LABELS[mode]}` : t("not wired to an amplifier channel")}
+        {channel ? `${channel.ampLabel} · ${channelShortLabel(channel)}${line.bridged && mode === "lo-z" ? bridgePartnerSuffix(channel.channelIndex) : ""} · ${LINE_MODE_LABELS[mode]}` : t("not wired to an amplifier channel")}
         {detail ? ` — ${detail}` : ""}
       </div>
       {open && (
@@ -2551,6 +2551,13 @@ function LineCard({ row, channelOptions, active, onActivate, onRenumber, onChang
               ))}
             </select>
           </label>
+          {mode === "lo-z" && channel && (
+            <label className="flex items-center gap-2 text-[var(--color-text)]" title={t("The channel is bridged with the other one of its pair into one output: twice the voltage and power, and the minimum load doubles. The other channel feeds nothing.")}>
+              <span className="shrink-0 w-14" />
+              <input type="checkbox" data-testid={`line-bridged-${line.lineNo}`} checked={Boolean(line.bridged)} onChange={(e) => onChange({ bridged: e.target.checked ? true : undefined })} />
+              <span>{t("Bridged with CH {n}", { n: bridgePartnerSuffix(channel.channelIndex).slice(1) })}</span>
+            </label>
+          )}
           {mode !== "lo-z" && (
             <label className="flex items-center gap-2 text-[var(--color-text)]">
               <span className="shrink-0 w-14">{t("Tap")}</span>

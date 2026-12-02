@@ -1156,6 +1156,9 @@ export interface FloorplanLine {
   mode?: SpeakerLineMode;
   /** Hi-Z: tap per speaker in watts. Undefined = each speaker's highest tap. */
   tapW?: number;
+  /** Lo-Z: the channel is bridged with the other one of its pair (1+2, 3+4 …) into one
+   *  output — twice the voltage, and that other channel feeds nothing. */
+  bridged?: boolean;
   /** Free text, e.g. "Terrasse" — printed in the legend's line table. */
   name?: string;
 }

@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02e",
+    items: [
+      { area: "Grundriss", text: "Pegelkarte korrigiert: Audac CENA306, CENA506, CENA510D, CENA706, CENA710D, CENA812, CENA820D, NELO706 und ASP20 wurden rund 20 dB zu leise gerechnet, weil die Herstellerdaten sich auf den 100-V-Eingang beziehen. Pläne mit diesen Modellen zeigen jetzt deutlich höhere, richtige Pegel." },
+      { area: "Grundriss", text: "Lastprüfung mit Brückenbetrieb: Eine Lo-Z-Linie lässt sich als „gebrückt“ markieren (Linie aufklappen). Der Kanal zählt dann mit seinem Nachbarn als ein Ausgang — doppelte Spannung und Leistung, doppelte Mindestlast." },
+    ],
+  },
+  {
     id: "2026-12-02d",
     items: [
       { area: "Claude", text: "Claude kann einen Simulationsplan jetzt auslesen: Annahmen, jeden Lautsprecher mit Montage und Leistung, die Kennzahlen der Hörflächen und Messpunkte und den Pegel an beliebigen Punkten. So lässt sich eine Simulation gegenprüfen." },

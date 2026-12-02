@@ -463,3 +463,22 @@ Metern, Montage, Leistung und ihre Herkunft, Zustand, Empfindlichkeit je Band), 
 Messpunkte und auf Wunsch den Pegel an bis zu 50 weiteren Punkten. `list_floorplans` nennt
 bei einem Simulationsplan `simulationOf`. Anlass: Jean-Luc wollte die Werte im Projekt
 Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
+
+### Nachtrag 02.12.2026 (5): 100-V-bezogene Daten, Brückenbetrieb
+
+- **100-V-bezogene GLL-Daten:** Bei neun Audac-Modellen (CENA306/506/510D/706/710D/812/820D,
+  NELO706, ASP20) nennt die GLL die Empfindlichkeit am 100-V-Eingang; der Nenneingang liegt
+  bei 100 V statt bei der Spannung, die der Treiber verträgt. Erkannt wird das an eben
+  diesem Nenneingang (`lineInputOf` in `src/speakerPlacement.ts`: 60–120 V und mehr als das
+  2,2-Fache der Niederohm-Nennspannung). Solche Lautsprecher werden mit
+  `Linienspannung · √(Leistung / höchster Abgriff)` getrieben. Gegenprobe CENA506: 65,9 dB +
+  31 dB = 96,9 dB bei 6 W; Datenblatt 87 dB (1 W) + 7,8 dB = 94,8 dB. Die niederohmigen
+  Geschwister ohne Abgriff (…D) teilen die GLL; Bezugsleistung ist dort ihre Dauerleistung —
+  eine Näherung von etwa 2 dB. `src/__tests__/speakerLineInputData.test.ts` hält die Liste fest.
+- **Offen:** ATEO4M liegt 6 dB unter dem Datenblatt (80 statt 86 dB), BASSO118 5 dB unter dem
+  aus dem Maximalpegel gerechneten Wert — vermutlich Freifeld gegen Halbraum, nicht korrigiert.
+- **Brückenbetrieb** (`FloorplanLine.bridged`, nur Lo-Z): Der Kanal zählt mit dem anderen
+  seines Paars (1+2, 3+4) als ein Ausgang: Spannungsgrenze und Kanalleistung doppelt,
+  Stromgrenze gleich, Mindestlast doppelt. Hat der andere Kanal eigene Lautsprecher, gelten
+  beide als nicht unterstützt. Ob ein Verstärker brücken kann, steht nicht in den Daten — das
+  entscheidet, wer das Häkchen setzt. Die Pegelkarte ändert sich dadurch nicht.

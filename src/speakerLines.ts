@@ -256,7 +256,8 @@ export function computeAmplifierLoads(
         const n = nodeById.get(id);
         return { spec: n ? lookup.speakerSpecFor(n) : undefined, count: 1 };
       });
-      return { mode: line?.mode ?? fallbackMode, speakers, tapW: line?.tapW };
+      const mode = line?.mode ?? fallbackMode;
+      return { mode, speakers, tapW: line?.tapW, ...(line?.bridged && mode === "lo-z" ? { bridged: true } : {}) };
     });
     out.set(amp.nodeId, { amplifier: amp, result: computeAmplifierLoad(ampSpec, inputs, amp.channels.length) });
   }
@@ -459,13 +460,18 @@ export interface LegendLineRow {
   load: string;
 }
 
+/** "+4" behind "CH 3": the other channel of a bridged pair (channels count from 1). */
+export function bridgePartnerSuffix(channelIndex: number): string {
+  return `+${channelIndex % 2 === 1 ? channelIndex + 1 : channelIndex - 1}`;
+}
+
 export function buildLegendLineRows(report: LineLoadReport): LegendLineRow[] {
   return report.rows
     .filter((r) => r.placedCount > 0 || r.channel)
     .map((r) => ({
       lineNo: r.line.lineNo,
       name: r.line.name?.trim() || undefined,
-      feed: r.channel ? `${r.channel.ampLabel} · ${channelShortLabel(r.channel)}` : "–",
+      feed: r.channel ? `${r.channel.ampLabel} · ${channelShortLabel(r.channel)}${r.load?.bridged ? bridgePartnerSuffix(r.channel.channelIndex) : ""}` : "–",
       count: Math.max(r.placedCount, r.wiredCount),
       load: r.load ? formatChannelLoad(r.load) : "–",
     }));

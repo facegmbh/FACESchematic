@@ -899,6 +899,8 @@ export interface UpdateFloorplanLineParams extends FloorplanPageRef {
   mode?: (typeof SPEAKER_LINE_MODES_WIRE)[number];
   /** Hi-Z tap per speaker in watts; null = each speaker's highest tap. */
   tapW?: number | null;
+  /** Lo-Z: the channel is bridged with the other one of its pair (1+2, 3+4). */
+  bridged?: boolean;
   /** Free text printed in the legend's line table, e.g. "Terrasse". null clears. */
   name?: string | null;
 }

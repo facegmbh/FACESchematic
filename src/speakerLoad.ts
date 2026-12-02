@@ -168,6 +168,8 @@ export interface ChannelLoadInput {
   tapW?: number;
   /** User output offset in dB (Bose "User Output Offset"), default 0. */
   gainOffsetDb?: number;
+  /** Lo-Z: this channel and the other one of its pair are bridged into one output. */
+  bridged?: boolean;
 }
 
 export type LoadStatus = "ok" | "nearing" | "exceeds" | "empty" | "no-data" | "unsupported";
@@ -176,6 +178,8 @@ export type LoadLimiter = "voltage" | "current" | "channel-power" | "pool-burst"
 
 export interface ChannelLoadResult {
   mode: SpeakerLineMode;
+  /** Lo-Z, bridged with the other channel of its pair. */
+  bridged?: boolean;
   speakerCount: number;
   /** Speakers without the load data their mode needs — the result is a lower bound then. */
   speakersWithoutData: number;
@@ -339,14 +343,25 @@ export function computeAmplifierLoad(spec: AmplifierLoadSpec | undefined, inputs
     const partnerHiZ = partner && partner.mode !== "lo-z" && partner.requestedW > 0 ? partner : undefined;
     if (d.mode === "lo-z" && partnerHiZ) return { ...d, headroom: {}, limitedBy: "mode", status: "unsupported" };
 
+    // A bridged pair is one output whose other half carries nothing of its own: a load on
+    // that other channel, or a bridge in a Hi-Z mode, is a wiring that does not exist.
+    const pair = demands[i % 2 === 0 ? i + 1 : i - 1];
+    const bridged = inputs[i].bridged === true;
+    if (bridged && (d.mode !== "lo-z" || !pair || pair.speakerCount > 0)) return { ...d, bridged: true, headroom: {}, limitedBy: "mode", status: "unsupported" };
+    // …and this channel is such an other half, yet has loudspeakers of its own.
+    if (!bridged && inputs[i % 2 === 0 ? i + 1 : i - 1]?.bridged) return { ...d, headroom: {}, limitedBy: "mode", status: "unsupported" };
+
     const headroom: Partial<Record<LoadLimiter, number>> = {};
     if (d.mode === "lo-z") {
-      headroom.voltage = dB20(limits.peakVoltageV / d.peakVoltageV!);
+      // Bridged, the two channels swing against each other: twice the voltage at the same
+      // current, so twice the power, into a load of at least twice the minimum.
+      const twice = bridged ? 2 : 1;
+      headroom.voltage = dB20((twice * limits.peakVoltageV) / d.peakVoltageV!);
       headroom.current = dB20(limits.peakCurrentA / d.peakCurrentA!) + dB10(d.minImpedanceOhm! / d.impedanceOhm!);
-      headroom["channel-power"] = dB10(limits.maxBurstPerChannelW / d.requestedW);
-      if (d.impedanceOhm! < limits.minImpedanceOhm - 1e-9) {
+      headroom["channel-power"] = dB10((twice * limits.maxBurstPerChannelW) / d.requestedW);
+      if (d.impedanceOhm! < twice * limits.minImpedanceOhm - 1e-9) {
         // Below the amplifier's minimum load: report how far, as a power ratio.
-        headroom.impedance = dB10(d.impedanceOhm! / limits.minImpedanceOhm);
+        headroom.impedance = dB10(d.impedanceOhm! / (twice * limits.minImpedanceOhm));
       }
     } else {
       const rating = d.mode === "70v" ? limits.ratedW.v70! : limits.ratedW.v100!;
@@ -367,7 +382,7 @@ export function computeAmplifierLoad(spec: AmplifierLoadSpec | undefined, inputs
     // is the thing to fix first, so it names the verdict.
     if (headroom.impedance !== undefined) limitedBy = "impedance";
     const status: LoadStatus = limitedBy === "impedance" ? "exceeds" : statusForHeadroom(headroomDb);
-    return { ...d, headroom, headroomDb: Number.isFinite(headroomDb) ? headroomDb : undefined, limitedBy, status };
+    return { ...d, ...(bridged ? { bridged: true } : {}), headroom, headroomDb: Number.isFinite(headroomDb) ? headroomDb : undefined, limitedBy, status };
   });
 
   return {
