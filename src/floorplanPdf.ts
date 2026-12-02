@@ -11,7 +11,7 @@ import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, Floorp
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
-import { computeSplGrid, computeSplSection, splColor, totalSplDb } from "./speakerSpl";
+import { computeSplGrid, computeSplSection, floorRiseM, splColor, totalSplDb } from "./speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
 import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { getTemplateById } from "./templateApi";
@@ -1420,7 +1420,25 @@ function drawSectionSheet(doc: jsPDF, page: FloorplanPage, splKey: PlanSplKey): 
   doc.setDrawColor(...ink);
   doc.setLineWidth(0.25);
   doc.setLineDashPattern([2, 1.4], 0);
-  doc.line(left, Y(splKey.cfg.earHeightM), left + w, Y(splKey.cfg.earHeightM));
+  const slopes = splKey.model.slopes;
+  if (slopes?.length) {
+    // Across a listening area with a rising floor the plane rises with it.
+    const earAt = (i: number): [number, number] => {
+      const f = i / 200;
+      const rise = floorRiseM(slopes, lineMm[0].x + (lineMm[1].x - lineMm[0].x) * f, lineMm[0].y + (lineMm[1].y - lineMm[0].y) * f);
+      return [X(lengthM * f), Y(Math.min(heightM, splKey.cfg.earHeightM + rise))];
+    };
+    const deltas: [number, number][] = [];
+    for (let i = 1; i <= 200; i++) {
+      const a = earAt(i - 1);
+      const b = earAt(i);
+      deltas.push([b[0] - a[0], b[1] - a[1]]);
+    }
+    const start = earAt(0);
+    doc.lines(deltas, start[0], start[1], [1, 1], "S", false);
+  } else {
+    doc.line(left, Y(splKey.cfg.earHeightM), left + w, Y(splKey.cfg.earHeightM));
+  }
   doc.setLineDashPattern([], 0);
   doc.setFontSize(7);
   doc.text(`${t("Listening height")} ${splKey.cfg.earHeightM.toFixed(2)} m`, left + w - 1, Y(splKey.cfg.earHeightM) - 1.2, { align: "right" });

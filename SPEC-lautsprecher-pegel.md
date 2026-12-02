@@ -394,6 +394,9 @@ Der Rest der Focus-Liste, von Jean-Luc am 02.12. freigegeben („Ja mach das").
   eingestellte Luft, Schallgeschwindigkeit `331,3·√(1 + T/273,15)`. Ohne Angabe 20 °C und
   60 % wie bisher (und wie EASE Focus).
 
-Nicht gebaut: die Stufen einer Tribüne (der Boden ist eine Ebene), die ansteigende
-Hörebene im Seitenschnitt des PDF.
+Nicht gebaut: die Stufen einer Tribüne (der Boden ist eine Ebene).
+
+Nachgezogen am selben Tag: ansteigende Hörebene im Seitenschnitt des PDF; E2E-Spec
+`e2e/floorplan-spl.spec.ts`; die Summe mit Phase rechnet die Geometrie je Lautsprecher
+einmal statt je Band (20 Lautsprecher auf A1, breitbandig: 4,2 s → 1,9 s).
 

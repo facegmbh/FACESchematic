@@ -172,8 +172,11 @@ function coherenceTable(octaves: number): Float32Array {
  */
 let coherenceOctave: Float32Array | undefined;
 let coherenceThird: Float32Array | undefined;
+function coherenceTableOf(narrow: boolean | undefined): Float32Array {
+  return narrow ? (coherenceThird ??= coherenceTable(1 / 3)) : (coherenceOctave ??= coherenceTable(1));
+}
 function coherenceOf(narrow: boolean | undefined): (wavelengths: number) => number {
-  const table = narrow ? (coherenceThird ??= coherenceTable(1 / 3)) : (coherenceOctave ??= coherenceTable(1));
+  const table = coherenceTableOf(narrow);
   return (wavelengths) => {
     const x = Math.abs(wavelengths) * COHERENCE_STEPS;
     if (x >= COHERENCE_STEPS * COHERENCE_REACH) return 0;
@@ -759,17 +762,32 @@ function speakerSampler(
   metresPerMm: number,
   inAir: Air = STANDARD_AIR,
 ): (pxMm: number, pyMm: number, dz: number) => number {
-  const table = levelTable(speaker, quantity);
-  const air = airLoss(speaker, quantity, inAir);
+  const aim = speakerAim(speaker, walls, metresPerMm);
+  const level = speakerLevel(speaker, quantity, inAir);
+  const at = new Float64Array(3);
+  return (pxMm, pyMm, dz) => (aim(pxMm, pyMm, dz, at) ? level(at[0], at[1], at[2]) : 0);
+}
+
+/**
+ * The geometry half of `speakerSampler`: where a point lies in the loudspeaker's own frame
+ * — row and column of the level table (fractional) and the distance in metres, written
+ * into `out`. False when a wall is in the way. None of this depends on the band, so the
+ * sum with phase works it out once per loudspeaker and not once per band.
+ */
+function speakerAim(
+  speaker: SpeakerPlacement,
+  walls: readonly FloorplanWall[] | undefined,
+  metresPerMm: number,
+): (pxMm: number, pyMm: number, dz: number, out: Float64Array) => boolean {
   const reach = shadowTable(speaker.positionMm, walls);
   const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
   const binsPerRad = SHADOW_BINS / (2 * Math.PI);
   const toDeg = 180 / Math.PI;
-  return (pxMm, pyMm, dz) => {
+  return (pxMm, pyMm, dz, out) => {
     if (reach) {
       const bin = Math.round(Math.atan2(pyMm, pxMm) * binsPerRad);
       const slot = ((bin % SHADOW_BINS) + SHADOW_BINS) % SHADOW_BINS;
-      if (Math.hypot(pxMm, pyMm) > reach[slot]) return 0;
+      if (Math.hypot(pxMm, pyMm) > reach[slot]) return false;
     }
     const dx = pxMm * metresPerMm;
     const dy = pyMm * metresPerMm;
@@ -781,6 +799,23 @@ function speakerSampler(
       t = (Math.acos(along > 1 ? 1 : along < -1 ? -1 : along) * toDeg) / TABLE_STEP_DEG;
       p = (Math.atan2(dx * ux + dy * uy + dz * uz, dx * rx + dy * ry) * toDeg + 180) / TABLE_STEP_DEG;
     }
+    out[0] = t;
+    out[1] = p;
+    out[2] = dist;
+    return true;
+  };
+}
+
+/** The level half of `speakerSampler`: the energy a loudspeaker sends to a place in its
+ *  own frame, as `speakerAim` gives it, for the quantity being drawn. */
+function speakerLevel(
+  speaker: SpeakerPlacement,
+  quantity: SplQuantity,
+  inAir: Air,
+): (t: number, p: number, dist: number) => number {
+  const table = levelTable(speaker, quantity);
+  const air = airLoss(speaker, quantity, inAir);
+  return (t, p, dist) => {
     // Bilinear in the table; both ends of φ are stored, so there is no wrap to handle.
     const t0 = Math.min(TABLE_THETA - 2, Math.floor(t));
     const p0 = Math.min(TABLE_PHI - 2, Math.floor(p));
@@ -912,16 +947,32 @@ function sumEnergy(
     return energy;
   }
 
-  const coherence = coherenceOf(env.narrow);
+  // The coherence table is read in place below: this loop is the whole cost of the map.
+  const table = coherenceTableOf(env.narrow);
+  const tableEnd = COHERENCE_STEPS * COHERENCE_REACH;
   // The path of every loudspeaker to every sample, with its delay as extra metres.
-  const paths = speakers.map((speaker) => {
-    const d = new Float32Array(count);
+  // …and where every sample lies in its frame: the same in every band. A distance below
+  // zero marks a sample behind a wall.
+  const paths: Float32Array[] = [];
+  const frames = speakers.map((speaker) => {
+    const aim = speakerAim(speaker, env.walls, env.metresPerMm);
+    const t = new Float32Array(count);
+    const p = new Float32Array(count);
+    const dist = new Float32Array(count);
+    const path = new Float32Array(count);
     const extra = ((speaker.delayMs ?? 0) / 1000) * air.c;
+    const seen = new Float64Array(3);
     for (let i = 0; i < count; i++) {
       relative(speaker, i, at);
-      d[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]) + extra;
+      path[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]) + extra;
+      if (aim(at[0], at[1], at[2], seen)) {
+        t[i] = seen[0];
+        p[i] = seen[1];
+        dist[i] = seen[2];
+      } else dist[i] = -1;
     }
-    return d;
+    paths.push(path);
+    return { t, p, dist };
   });
   const mirrors = env.reflectWalls ? speakers.map((speaker) => mirrorWalls(speaker, env.walls, env.metresPerMm)) : [];
   const plain = new Float64Array(count);
@@ -929,16 +980,17 @@ function sumEnergy(
 
   for (const hz of bandsHz) {
     const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
-    const perMetre = hz / air.c;
+    const perMetre = (hz / air.c) * COHERENCE_STEPS;
     const sources: { amp: Float32Array; path: Float32Array; sign: number; of: number; image: boolean }[] = [];
     speakers.forEach((speaker, index) => {
       const sign = speaker.invert ? -1 : 1;
-      const sample = speakerSampler(speaker, hz, env.walls, env.metresPerMm, air);
+      const level = speakerLevel(speaker, hz, air);
+      const { t, p, dist } = frames[index];
       const amp = new Float32Array(count);
       let any = false;
       for (let i = 0; i < count; i++) {
-        relative(speaker, i, at);
-        const e = sample(at[0], at[1], at[2]);
+        if (dist[i] < 0) continue;
+        const e = level(t[i], p[i], dist[i]);
         if (e > 0) { amp[i] = Math.sqrt(e); any = true; }
       }
       if (any) sources.push({ amp, path: paths[index], sign, of: index, image: false });
@@ -979,9 +1031,15 @@ function sumEnergy(
         const b = sources[o];
         if (!allPairs && (a.image || b.image) && a.of !== b.of) continue;
         const sign = 2 * a.sign * b.sign;
+        const aAmp = a.amp, bAmp = b.amp, aPath = a.path, bPath = b.path;
         for (let i = 0; i < count; i++) {
-          const both = a.amp[i] * b.amp[i];
-          if (both > 0) inBand[i] += sign * both * coherence((a.path[i] - b.path[i]) * perMetre);
+          const both = aAmp[i] * bAmp[i];
+          if (!(both > 0)) continue;
+          let x = (aPath[i] - bPath[i]) * perMetre;
+          if (x < 0) x = -x;
+          if (x >= tableEnd) continue;
+          const j = x | 0;
+          inBand[i] += sign * both * (table[j] + (table[j + 1] - table[j]) * (x - j));
         }
       }
     }

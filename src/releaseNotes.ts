@@ -29,6 +29,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Simulationsplan mit Messpunkten: Ein Punkt auf dem Plan zeigt den Pegel an diesem Platz in jedem Oktavband — den Frequenzgang der Anlage dort. Der Punkt lässt sich ziehen und steht auch im PDF." },
       { area: "Grundriss", text: "Hörflächen können jetzt ansteigen (Tribüne, ansteigender Saal): Bodenhöhe vorn und hinten angeben, Karte, Kennzahlen und Seitenschnitt folgen der Steigung." },
       { area: "Grundriss", text: "Temperatur und Luftfeuchte der Pegelkarte sind einstellbar. Sie bestimmen, wie viel die Luft den Höhen nimmt, und die Schallgeschwindigkeit." },
+      { area: "Grundriss", text: "„Auslöschungen zeigen“ rechnet bei vielen Lautsprechern etwa doppelt so schnell, und der Seitenschnitt im PDF zeigt die ansteigende Hörebene einer Tribüne." },
     ],
   },
   {
