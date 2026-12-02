@@ -2,7 +2,9 @@ import { memo, useMemo, useCallback } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { DeviceNode as DeviceNodeType, Port } from "../types";
 import { portSide } from "../types";
-import { useSchematicStore } from "../store";
+import { useSchematicStore, loadSpecLookup } from "../store";
+import { ampLoadBadgeString, LOAD_BADGE_COLOR, type PortLoadBadge } from "../ampLoadBadges";
+import { drivesSpeakerLines } from "../speakerLines";
 import {
   resolveAuxiliaryLine,
   auxRowHeight,
@@ -68,6 +70,28 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
   const t = useT();
   useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const setEditingNodeId = useSchematicStore((s) => s.setEditingNodeId);
+  // An amplifier shows the load on each speaker output, as the plan's line table has it.
+  const drivesLines = drivesSpeakerLines(data);
+  const loadBadgesStr = useSchematicStore((s) => (drivesLines ? ampLoadBadgeString(s, id, loadSpecLookup) : ""));
+  const loadBadges = useMemo(
+    () => new Map<string, PortLoadBadge>(loadBadgesStr ? (JSON.parse(loadBadgesStr) as PortLoadBadge[]).map((b) => [b.portId, b]) : []),
+    [loadBadgesStr],
+  );
+  const loadBadge = (port: Port) => {
+    const badge = loadBadges.get(port.id);
+    if (!badge) return null;
+    return (
+      <span
+        className="shrink-0 rounded-sm px-0.5 text-[8px] leading-3 font-semibold tabular-nums text-white"
+        style={{ background: LOAD_BADGE_COLOR[badge.status] }}
+        title={badge.title}
+        data-testid={`amp-load-${port.id}`}
+        data-status={badge.status}
+      >
+        {badge.text}
+      </span>
+    );
+  };
   const displayLabel = useDisplayLabel();
   const useShortNames = useSchematicStore((s) => s.useShortNames);
   const wrapDeviceLabels = useSchematicStore((s) => s.wrapDeviceLabels);
@@ -319,6 +343,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
             style={{ background: signalCssColor(port.signalType), top: "50%" }}
           />
         )}
+        {!isLeft && loadBadge(port)}
         <span
           className={`text-[10px] leading-4 truncate${exclusiveLabelClass(port)}`}
           style={{ color: signalCssColor(port.signalType) }}
@@ -326,6 +351,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
         >
           {displayLabel(port.label)}
         </span>
+        {isLeft && loadBadge(port)}
         {!isLeft && (
           <Handle
             type={h.handleType}
@@ -618,12 +644,14 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                         >
                           {displayLabel(left.label)}
                         </span>
+                        {loadBadge(left)}
                       </>
                     )}
                   </div>
                   <div className="flex items-center gap-1 pr-3 min-w-0 flex-1 justify-end" onContextMenu={right ? (e) => openPortMenu(e, right) : undefined}>
                     {right && rh && (
                       <>
+                        {loadBadge(right)}
                         <span
                           className={`text-[10px] leading-4 truncate${exclusiveLabelClass(right)}`}
                           style={{ color: signalCssColor(right.signalType) }}

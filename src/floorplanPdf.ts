@@ -1065,7 +1065,11 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       // drawn at full strength rather than through the fill's alpha.
       if (outline) doc.lines(deltas, points[0].x, points[0].y, [1, 1], "S", true);
 
-      const coverageLabel = coverageLabelOf(coverage, page.symbols);
+      const onSpeaker = !coverage.ownLabel && coverage.symbolId
+        ? opts.speakerLookup?.(page.symbols.find((s) => s.id === coverage.symbolId)?.deviceNodeId ?? "", page.symbols.find((s) => s.id === coverage.symbolId))?.isSpeaker
+        : false;
+      // A loudspeaker's wedge starts at the symbol that carries the number; no second one.
+      const coverageLabel = onSpeaker ? "" : coverageLabelOf(coverage, page.symbols);
       if (coverageLabel) {
         const at = coverageLabelAnchorMm(coverage, page);
         doc.setFont("Inter", "bold");

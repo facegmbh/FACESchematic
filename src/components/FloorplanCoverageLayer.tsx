@@ -36,6 +36,10 @@ interface Props {
   focusSymbolIds?: readonly string[];
   /** The area being aimed right now, drawn with its handle lit. */
   aimingId: string | null;
+  /** Symbols whose areas carry no caption of their own accord: loudspeakers. The wedge
+   *  starts at the symbol that has the number; a second one at its far end reads as a
+   *  number without a device (reported 02.12.2026). */
+  uncaptionedSymbolIds?: ReadonlySet<string>;
   onSelect: (id: string) => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
   onMoveStart: (e: React.MouseEvent, coverage: FloorplanCoverage) => void;
@@ -54,7 +58,7 @@ interface Props {
  * small curtain lens inside it and make the smaller one unclickable.
  */
 export default function FloorplanCoverageLayer({
-  page, mmToPx, sheetPx, interactive, selectedIds, focusSymbolIds, aimingId,
+  page, mmToPx, sheetPx, interactive, selectedIds, focusSymbolIds, aimingId, uncaptionedSymbolIds,
   onSelect, onContextMenu, onMoveStart, onAimStart,
 }: Props) {
   const t = useT();
@@ -92,7 +96,7 @@ export default function FloorplanCoverageLayer({
         const handle = handlePosMm(anchor, rPaper, turn);
         const labelAt = coverageLabelAnchorMm(coverage, page);
         // Read from the device, not copied at creation — see coverageLabelOf.
-        const labelText = coverageLabelOf(coverage, page.symbols);
+        const labelText = !coverage.ownLabel && coverage.symbolId && uncaptionedSymbolIds?.has(coverage.symbolId) ? "" : coverageLabelOf(coverage, page.symbols);
         const grabbable = interactive && !coverage.locked;
         // A microphone's area against its reach: the part a talker is heard in is drawn
         // full, the rest pale, with the reach as a dashed ring around the device.

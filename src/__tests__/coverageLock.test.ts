@@ -24,6 +24,19 @@ describe("what a device fixes about its coverage", () => {
     expect(fixedDetectionOf({ symbolId: "gone" }, { symbols }, nodes, [pir])).toBeUndefined();
   });
 
+  it("holds a wedge on a box loudspeaker to the loudspeaker's own angle", () => {
+    // 6 dB down 40° to the right and 50° to the left at every frequency.
+    const cut = Array.from({ length: 72 }, (_, i) => (i * 5 <= 180 ? (-6 * i * 5) / 40 : (-6 * (360 - i * 5)) / 50));
+    const acoustics = { sensitivityDb: Array(9).fill(90), polarH: Array(9).fill(cut), polarV: Array(9).fill(cut), source: "gll" } as never;
+    const box = () => ({ isSpeaker: true, acoustics, planSymbol: { shape: "square" as const } });
+    expect(fixedDetectionOf({ symbolId: "s-free" }, { symbols }, nodes, [], box)).toMatchObject({ shape: "sector", apertureDeg: 90 });
+    // Aimed at the floor there is no wedge on the sheet to hold.
+    const ceiling = () => ({ isSpeaker: true, acoustics, planSymbol: { shape: "circle" as const, footprint: "height" as const } });
+    expect(fixedDetectionOf({ symbolId: "s-free" }, { symbols }, nodes, [], ceiling)).toBeUndefined();
+    // Without data nothing is known, so nothing is held.
+    expect(fixedDetectionOf({ symbolId: "s-free" }, { symbols }, nodes, [], () => ({ isSpeaker: true }))).toBeUndefined();
+  });
+
   it("tells a typed angle from the maker's and puts the maker's back", () => {
     const spec = pir.detection!;
     expect(matchesDetection({ shape: "sector", apertureDeg: 90 }, spec)).toBe(true);

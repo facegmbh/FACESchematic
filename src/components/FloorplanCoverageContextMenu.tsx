@@ -1,5 +1,6 @@
 import { useSchematicStore } from "../store";
 import { fixedDetectionOf } from "../coverageLock";
+import { useSpeakerLookup } from "../useSplKey";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
 import { formatCoverageSpec, coverageApertureDeg,
@@ -32,6 +33,7 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
   const { ref: menuRef, pos } = useContextMenuPosition(x, y);
   const nodes = useSchematicStore((s) => s.nodes);
   const customTemplates = useSchematicStore((s) => s.customTemplates);
+  const speakerLookup = useSpeakerLookup(page);
   const updateFloorplanCoverage = useSchematicStore((s) => s.updateFloorplanCoverage);
   const updateFloorplanSymbol = useSchematicStore((s) => s.updateFloorplanSymbol);
   const removeFloorplanCoverage = useSchematicStore((s) => s.removeFloorplanCoverage);
@@ -45,7 +47,7 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
   const anchoredDevice = anchoredTo?.deviceNodeId ? nodes.find((n) => n.id === anchoredTo.deviceNodeId) : undefined;
   const offersOptics = coverageOffersOptics(coverage, (anchoredDevice?.data as DeviceData | undefined)?.deviceType);
   // A detector's lens has no zoom: its shape and angle are not on offer.
-  const fixed = Boolean(fixedDetectionOf(coverage, page, nodes, customTemplates));
+  const fixed = Boolean(fixedDetectionOf(coverage, page, nodes, customTemplates, speakerLookup));
   const turnBy = coverage.rotationDeg ?? 0;
   const fade = Math.round((coverage.opacity ?? DEFAULT_COVERAGE_OPACITY) * 100);
 

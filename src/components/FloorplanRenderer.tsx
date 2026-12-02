@@ -594,6 +594,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     setSplHeld(draggingSymbols);
     return () => setSplHeld(false);
   }, [draggingSymbols, setSplHeld]);
+  const speakerSymbolIds = useMemo(
+    () => new Set(page.symbols.filter((s) => splLookup(s.deviceNodeId ?? "", s)?.isSpeaker).map((s) => s.id)),
+    [page.symbols, splLookup],
+  );
   // The arrows that show where each loudspeaker points still follow the mouse.
   const aimSpeakers = useMemo(
     () => (draggingSymbols && splKey ? collectSpeakers(page, splLookup).speakers : splSpeakers),
@@ -1537,6 +1541,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               is never hidden behind its own area. */}
           <FloorplanCoverageLayer
             page={page}
+            uncaptionedSymbolIds={speakerSymbolIds}
             mmToPx={mmToPx}
             sheetPx={{ w: pageWPx, h: pageHPx }}
             interactive={tool === "select"}

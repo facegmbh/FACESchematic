@@ -6,10 +6,15 @@
  * detection figures keeps the maker's shape, angle and corridor width. The reach stays the
  * planner's — a wall or a mounting height cuts it short — and so does everything about an
  * area that hangs on no such device.
+ *
+ * A loudspeaker is the same: a wedge drawn for a box shows where it radiates, and that is
+ * its data (−6 dB at 2 kHz to the left and to the right), not an angle to pick.
  */
 
 import type { DetectionSpec, DeviceData, DeviceTemplate, FloorplanCoverage, FloorplanPage, SchematicNode } from "./types";
 import { getTemplateById } from "./templateApi";
+import { effectiveSpeakerMount, type SpeakerResolver } from "./speakerPlacement";
+import { halfAngleDeg } from "./speakerCoverage";
 
 type FixedFields = Pick<FloorplanCoverage, "shape" | "apertureDeg" | "widthM">;
 
@@ -19,9 +24,19 @@ export function fixedDetectionOf(
   page: Pick<FloorplanPage, "symbols">,
   nodes: readonly SchematicNode[],
   customTemplates: DeviceTemplate[] = [],
+  /** With it, a box loudspeaker whose data is at hand fixes its wedge too. */
+  speakers?: SpeakerResolver,
 ): DetectionSpec | undefined {
   if (!coverage.symbolId || coverage.mic) return undefined;
   const symbol = page.symbols.find((s) => s.id === coverage.symbolId);
+  const speaker = symbol && speakers ? speakers(symbol.deviceNodeId ?? "", symbol) : undefined;
+  if (symbol && speaker?.isSpeaker && speaker.acoustics) {
+    const mount = effectiveSpeakerMount(symbol.speaker, speaker.planSymbol, speaker.acoustics.mountAim);
+    // What radiates at the floor has no wedge on the sheet; its area stays the planner's.
+    if (mount.aim !== "horizontal") return undefined;
+    const apertureDeg = Math.min(360, halfAngleDeg(speaker.acoustics, 0) + halfAngleDeg(speaker.acoustics, 180));
+    return { shape: "sector", rangeM: 0, apertureDeg };
+  }
   const node = symbol?.deviceNodeId ? nodes.find((n) => n.id === symbol.deviceNodeId) : undefined;
   const templateId = (node?.data as DeviceData | undefined)?.templateId;
   return templateId ? getTemplateById(templateId, customTemplates)?.detection : undefined;

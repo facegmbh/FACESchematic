@@ -2020,7 +2020,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (existing) {
       if (Object.keys(patch).length === 0 && turnSymbolTo === undefined) throw new CommandError("Nothing to update — pass at least one property of the area.");
       // A detector's lens has no zoom: what its model states is not for the plan to change.
-      const fixed = fixedDetectionOf(existing, page, st().nodes, st().customTemplates);
+      const fixed = fixedDetectionOf(existing, page, st().nodes, st().customTemplates, speakerDeviceLookup(st()));
       if (fixed && (patch.shape !== undefined || patch.apertureDeg !== undefined || patch.widthM !== undefined)) {
         const wanted = { shape: patch.shape ?? existing.shape, apertureDeg: patch.apertureDeg ?? existing.apertureDeg, widthM: patch.widthM ?? existing.widthM };
         if (!matchesDetection(wanted, fixed)) {

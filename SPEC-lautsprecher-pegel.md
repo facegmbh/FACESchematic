@@ -491,3 +491,10 @@ Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
 - **Lautsprecher auf der Wand.** Eine Wand ist eine Linie ohne Dicke; auf welcher Seite ein daraufgesetztes Symbol liegt, entschied ein Hundertstel Millimeter — und damit, ob der Raum den Lautsprecher hört. `offTheWallMm` setzt eine Box, deren Achse innerhalb von 0,4 m eine Wandlinie schneidet, 5 cm vor die letzte dieser Linien in Blickrichtung (auch durch eine doppelt gezeichnete Wand). `collectSpeakers` wendet das an und merkt sich den gezeichneten Ort (`symbolMm`) für den Pfeil.
 - Nicht nachgestellt am Projekt selbst: Der Connector liefert keine Wände; der Test `speakerOnWall.test.ts` stellt den Sprung an einer Wandfuge nach.
 
+### Nachtrag 02.12.2026 (7): Abstrahlfläche, Keile an Lautsprechern, Last am Verstärker
+
+- **Abstrahlfläche.** Für nach unten strahlende Lautsprecher zeichnet `speakerCoverage.ts` statt des Kreises die Fläche auf der Hörebene, in der der Pegel höchstens 6 dB unter dem lautesten Punkt liegt (Richtwirkung + Weg, je Richtung um die Achse). Symmetrische Deckenlautsprecher bleiben ein Kreis, EdgeMax liegt vor der Wand. Grenze: Die Daten sind zwei Schnitte; der EM90 strahlt diagonal und fällt dazwischen einige dB zu leise aus (tools/gll-export/STAND.md).
+- **Keile an Lautsprechern.** Ein Abdeckbereich an einer Box mit Akustikdaten ist an deren Winkel gebunden (`fixedDetectionOf` mit `SpeakerResolver`, links + rechts bei 2 kHz). `useSpeakerLookup` lädt dafür die Herstellerdaten. Die Beschriftung solcher Bereiche entfällt auf Bildschirm und PDF, solange sie keine eigene hat — die Nummer steht am Symbol.
+- **Last am Verstärker.** `ampLoadBadges.ts`: je belegtem Lautsprecherausgang eine Marke im Schaltplan (Impedanz bzw. Leistung, Farbe nach Status, Rest im Tooltip). Betriebsart, Abgriff und Brücke kommen weiter aus den Linien der Grundrisse (`linesOfAllPlans`); ohne Linie gilt Lo-Z.
+- **Offen:** Betriebsart, Abgriff und Brücke gehören an den Verstärkerkanal und nicht an eine Planseite — heute kann jede Planseite eigene Linien für denselben Kanal führen. Umzug ins Gerät steht aus (Datenmodell, Migration).
+

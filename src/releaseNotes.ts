@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02g",
+    items: [
+      { area: "Schaltplan", text: "Lastprüfung am Verstärker: Jeder belegte Lautsprecherausgang zeigt im Schaltplan seine Last — Impedanz bei Lo-Z, Leistung bei 70/100 V — grün, gelb oder rot. Die Einzelheiten stehen im Tooltip." },
+      { area: "Grundriss", text: "Abstrahlfläche von Deckenlautsprechern: statt eines Kreises die Fläche, die der Lautsprecher auf der Hörebene wirklich abdeckt — bei Bose EdgeMax also vor der Wand im Raum." },
+      { area: "Grundriss", text: "Ein Abdeckbereich an einer Lautsprecherbox nimmt seinen Winkel aus den Lautsprecherdaten und lässt sich darin nicht mehr verstellen („Herstellerwert“ setzt alte Werte zurück). Die Nummer steht nur noch am Symbol, nicht noch einmal am Rand des Bereichs." },
+    ],
+  },
+  {
     id: "2026-12-02f",
     items: [
       { area: "Grundriss", text: "Pegelkarte in dB(C): Unter „Zeigt“ gibt es neben der A-Bewertung jetzt „Breitband, C-bewertet“ — die passende Größe für Musik, weil der Bass darin so zählt, wie man ihn bei Saalpegel hört. dB(A) bleibt richtig für Sprache und Grenzwerte." },

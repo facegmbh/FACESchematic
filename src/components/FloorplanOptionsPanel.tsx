@@ -27,6 +27,7 @@ import FloorplanSplRows from "./FloorplanSplRows";
 import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCoverage, FloorplanDrawingBlock, FloorplanPage, FloorplanRevision, FloorplanSymbol, FloorplanSymbolGroup, SpeakerLineMode } from "../types";
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
+import { useSpeakerLookup } from "../useSplKey";
 import { fixedCoverageFields, fixedDetectionOf, matchesDetection } from "../coverageLock";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
@@ -128,6 +129,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
   const updateFloorplanSymbols = useSchematicStore((s) => s.updateFloorplanSymbols);
   const removeFloorplanSymbol = useSchematicStore((s) => s.removeFloorplanSymbol);
   const customTemplates = useSchematicStore((s) => s.customTemplates);
+  const speakerLookup = useSpeakerLookup(page);
   const addToast = useSchematicStore((s) => s.addToast);
   const lineReport = useMemo(() => computeLineLoads(page, nodes, edges, loadSpecLookup({ customTemplates })), [page, nodes, edges, customTemplates]);
   const lines = lineReport.rows;
@@ -271,7 +273,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     const isMic = coverage.shape === "box" && Boolean(coverage.mic);
     const sizeLocked = isMic && Boolean(coverage.mic?.fixed);
     // A detector's lens has no zoom: shape, angle and width are the maker's, not a field.
-    const fixed = fixedDetectionOf(coverage, page, nodes, customTemplates);
+    const fixed = fixedDetectionOf(coverage, page, nodes, customTemplates, speakerLookup);
     const fixedTitle = fixed ? t("Fixed by the device") : undefined;
     return (
       <details className="border-b-2 border-sky-400/60 bg-sky-500/5" open>

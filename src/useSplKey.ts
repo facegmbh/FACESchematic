@@ -16,6 +16,35 @@ export const useSplHold = create<{ held: boolean; setHeld: (held: boolean) => vo
   setHeld: (held) => set((s) => (s.held === held ? s : { held })),
 }));
 
+/**
+ * Who on this plan is a loudspeaker and what its data says — for the areas drawn on
+ * loudspeakers, whose angle is the loudspeaker's. Fetches the makers' data files of the
+ * loudspeakers that carry an area; until they are in, those areas count as free.
+ */
+export function useSpeakerLookup(page: FloorplanPage): SpeakerResolver {
+  const nodes = useSchematicStore((s) => s.nodes);
+  const customTemplates = useSchematicStore((s) => s.customTemplates);
+  const pages = useSchematicStore((s) => s.pages);
+  const [loaded, setLoaded] = useState(0);
+  const lookup = useMemo(() => {
+    void loaded;
+    return speakerDeviceLookup({ customTemplates, nodes, pages });
+  }, [customTemplates, nodes, pages, loaded]);
+  useEffect(() => {
+    const brands = new Set<AcousticsBrand>();
+    for (const coverage of page.coverages ?? []) {
+      const symbol = coverage.symbolId ? page.symbols.find((s) => s.id === coverage.symbolId) : undefined;
+      const brand = symbol ? (lookup(symbol.deviceNodeId ?? "", symbol)?.brand as AcousticsBrand | undefined) : undefined;
+      if (brand && !speakerAcousticsLoaded(brand)) brands.add(brand);
+    }
+    if (brands.size === 0) return;
+    let live = true;
+    void loadSpeakerAcoustics(brands).then(() => { if (live) setLoaded((n) => n + 1); }, () => undefined);
+    return () => { live = false; };
+  }, [page.coverages, page.symbols, lookup]);
+  return lookup;
+}
+
 /** The sheet and the panel beside it both ask for the same plan's map; its scale is worked
  *  out once for the two of them. */
 const lastKey = new WeakMap<FloorplanPage, { lookup: SpeakerResolver; key: PlanSplKey | null }>();
