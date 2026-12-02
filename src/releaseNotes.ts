@@ -24,6 +24,15 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02b",
+    items: [
+      { area: "Grundriss", text: "Simulationsplan: „Boden reflektiert“ zeigt den Unterschied zwischen Subwoofer auf dem Boden (fast 6 dB mehr) und geflogen (Auslöschung durch die Bodenreflexion). In rechtwinkligen Ecken zählt jetzt auch die Reflexion über beide Wände." },
+      { area: "Grundriss", text: "Je Lautsprecher lassen sich Tiefpass und Hochpass einstellen (unter „Montage“, Zeile „Trennung“). Ein Subwoofer zeigt damit nur noch in seinem Bereich Pegel." },
+      { area: "Grundriss", text: "Lautsprecher im Simulationsplan schieben geht flüssig: Die Karte wartet während des Ziehens und rechnet beim Loslassen neu." },
+      { area: "Bibliothek", text: "Audac ATEO2S und ATEO2SD haben jetzt Messdaten (die des baugleichen ATEO2)." },
+    ],
+  },
+  {
     id: "2026-12-02",
     items: [
       { area: "Grundriss", text: "Simulationsplan mit Messpunkten: Ein Punkt auf dem Plan zeigt den Pegel an diesem Platz in jedem Oktavband — den Frequenzgang der Anlage dort. Der Punkt lässt sich ziehen und steht auch im PDF." },

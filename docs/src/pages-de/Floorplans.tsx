@@ -383,6 +383,11 @@ export default function FloorplansPage() {
           <strong>Subwoofer aufstellen:</strong> Unter „Montage“ hat jeder Lautsprecher Gain, Delay und
           gedrehte Polarität. Zusammen mit „Auslöschungen zeigen“ lassen sich Cardioid- und
           Delay-Aufstellungen sowie der Abstand zur Wand beurteilen — am besten in den Bändern 63 und 125 Hz.
+          <strong> Boden reflektiert</strong> zeigt den Unterschied zwischen Boden und Fliegen: Ein Subwoofer
+          auf dem Boden (Montagehöhe 0) gewinnt fast 6 dB, ein geflogener bekommt eine Auslöschung durch die
+          Bodenreflexion. In einer rechtwinkligen Ecke zählt auch die Reflexion über beide Wände. Mit
+          <strong> Trennung</strong> (Tiefpass, Hochpass, 24 dB je Oktave) spielt ein Subwoofer nur in seinem
+          Bereich; ohne sie gilt die Box so, wie die Herstellerdaten sie beschreiben, also über alle Bänder.
         </li>
         <li>
           <strong>Nachhall des Raums</strong> addiert aus Nachhallzeit und Raumvolumen den Hallpegel zum

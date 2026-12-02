@@ -391,6 +391,13 @@ export default function FloorplansPage() {
           above the room; it is not echoes or room modes.
         </li>
         <li>
+          <strong>Floor reflects</strong> shows the difference between ground-stacking and flying: a
+          subwoofer on the floor (mounting height 0) gains almost 6 dB, a flown one gets a notch from the
+          floor&apos;s bounce. In a right-angled corner the bounce off both walls counts too. A
+          <strong> crossover</strong> (low-pass, high-pass, 24 dB per octave) keeps a subwoofer to its range;
+          without one the cabinet is taken as the manufacturer&apos;s data describes it, across all bands.
+        </li>
+        <li>
           <strong>At maximum level</strong> draws the map with what the loudspeakers can deliver at most
           according to their data, instead of at their tap.
         </li>

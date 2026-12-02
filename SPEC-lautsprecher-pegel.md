@@ -396,6 +396,22 @@ Der Rest der Focus-Liste, von Jean-Luc am 02.12. freigegeben („Ja mach das").
 
 Nicht gebaut: die Stufen einer Tribüne (der Boden ist eine Ebene).
 
+### Nachtrag 02.12.2026 (2): Boden, Ecke, Trennung, Schieben
+
+- **Boden als Spiegel** (`splMap.reflectFloor`, nur mit Phase, bis 250 Hz, Faktor 0,9):
+  Spiegelquelle unter dem Boden, auch für jede Wand-Spiegelquelle. Sub auf Höhe 0 gewinnt
+  5,6 dB; geflogen entsteht die Auslöschung bei halber Wellenlänge Wegunterschied. Die Decke
+  bleibt außen vor; auf einer Tribüne spiegelt weiter der Hallenboden.
+- **Ecke:** Zwei Spiegelwände, die sich rechtwinklig (±10°) treffen, bekommen die Spiegelquelle
+  zweiter Ordnung (Punktspiegelung an der Ecke, Faktor 0,81). Andere Winkel bleiben bei den
+  ersten Reflexionen. Raummoden entstehen daraus weiterhin nicht.
+- **Trennung** (`speaker.lowPassHz` / `highPassHz`): 24 dB je Oktave, nur Betrag
+  (`crossoverDb`), auf Empfindlichkeit und Maximalpegel je Band. Ohne Angabe gilt die Box wie
+  in den Herstellerdaten — ein Subwoofer zeigt dann auch in hohen Bändern Pegel.
+- **Schieben:** Während ein Lautsprecher gezogen wird, hält `useSplHold` Karte, Skala und
+  Kennzahlen an (Karte blasser); gerechnet wird einmal beim Loslassen. Das grobe Raster beim
+  Ziehen entfällt.
+
 Nachgezogen am selben Tag: ansteigende Hörebene im Seitenschnitt des PDF; E2E-Spec
 `e2e/floorplan-spl.spec.ts`; die Summe mit Phase rechnet die Geometrie je Lautsprecher
 einmal statt je Band (20 Lautsprecher auf A1, breitbandig: 4,2 s → 1,9 s).
