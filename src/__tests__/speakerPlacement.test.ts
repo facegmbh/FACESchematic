@@ -6,12 +6,13 @@ import {
   planSplKey,
   sharedMount,
   splModel,
+  lineInputOf,
   speakerDrive,
   speakerMountWith,
   type SpeakerDeviceInfo,
 } from "../speakerPlacement";
 import { datasheetAcoustics, maxVoltageV, speakerVoltageV, splAtDb } from "../speakerSpl";
-import type { FloorplanLine, FloorplanSymbol } from "../types";
+import { SPEAKER_BANDS_HZ, type FloorplanLine, type FloorplanSymbol, type SpeakerAcousticSpec } from "../types";
 
 const acoustics = datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 90 });
 
@@ -274,8 +275,9 @@ describe("trim, delay, polarity and the maximum level", () => {
   });
 
   it("draws at that voltage when the map is set to the maximum, and at the tap otherwise", () => {
-    const withMax = { ...device, acoustics: { ...acoustics, maxSplDb: acoustics.sensitivityDb.map((s) => s + 18) } };
-    expect(collect(undefined, { atMax: true }, withMax).voltageV).toBeCloseTo(2.83 * 10 ** (28 / 20), 3);
+    // 12 dB over the sensitivity: rated at 36 V — a low-impedance rating, not a line's.
+    const withMax = { ...device, acoustics: { ...acoustics, maxSplDb: acoustics.sensitivityDb.map((s) => s + 12) } };
+    expect(collect(undefined, { atMax: true }, withMax).voltageV).toBeCloseTo(2.83 * 10 ** (22 / 20), 3);
     expect(collect(undefined, undefined, withMax).voltageV).toBeCloseTo(speakerVoltageV({ powerW: 30 }), 6);
     // No maximum in the data: the tap stands.
     expect(collect(undefined, { atMax: true }).voltageV).toBeCloseTo(speakerVoltageV({ powerW: 30 }), 6);
@@ -349,5 +351,46 @@ describe("splModel: ceiling and modes", () => {
   it("lets the modes ring down with the room's reverb time, a second without one", () => {
     expect(splModel({ coherent: true, modes: true }, [], 3.2)).toEqual({ coherent: true, ceilingM: 3.2, modes: { rt60S: 1 } });
     expect(splModel({ coherent: true, modes: true, room: { enabled: false, rt60S: 0.6, volumeM3: 200 } }, [], 3.2).modes).toEqual({ rt60S: 0.6 });
+  });
+});
+
+describe("data stated at the 100 V terminals", () => {
+  const flatCut = Array.from({ length: 72 }, () => 0);
+  /** Sensitivity 66 dB at 2.83 V, rated input `ratedV` (the band's maximum lies that far
+   *  above it, less the 10 dB a band holds of the broadband signal). */
+  const spec = (ratedV: number): SpeakerAcousticSpec => ({
+    sensitivityDb: SPEAKER_BANDS_HZ.map(() => 66),
+    maxSplDb: SPEAKER_BANDS_HZ.map(() => 66 + 20 * Math.log10(ratedV / 2.83) - 10),
+    polarH: SPEAKER_BANDS_HZ.map(() => flatCut),
+    polarV: SPEAKER_BANDS_HZ.map(() => flatCut),
+    source: "gll",
+  });
+  const ceiling = { impedanceOhm: 8, rmsPowerW: 10, tapsW: [6, 3] };
+
+  it("recognises it by a rated input far above what the driver takes", () => {
+    expect(lineInputOf(spec(100), ceiling)).toEqual({ volts: 100, powerW: 6 });
+    expect(lineInputOf(spec(70), ceiling)).toEqual({ volts: 70, powerW: 6 });
+    // The low-impedance sibling that shares the data: its own rating is the reference.
+    expect(lineInputOf(spec(100), { impedanceOhm: 16, rmsPowerW: 10 })).toEqual({ volts: 100, powerW: 10 });
+    // Rated at what the driver takes: ordinary data, also for a box that takes 1500 W.
+    expect(lineInputOf(spec(9), ceiling)).toBeUndefined();
+    expect(lineInputOf(spec(110), { impedanceOhm: 8, rmsPowerW: 1500 })).toBeUndefined();
+    expect(lineInputOf(spec(100), undefined)).toBeUndefined();
+    expect(lineInputOf({ ...spec(100), maxSplDb: undefined }, ceiling)).toBeUndefined();
+  });
+
+  it("drives the loudspeaker with the line voltage for its tap", () => {
+    const page = (tapW?: number) => ({
+      symbols: [{ id: "s", groupId: "g", positionMm: { x: 0, y: 0 }, label: "1", lineNo: "1" }],
+      groups: [{ id: "g" }],
+      lines: [{ lineNo: "1", mode: "100v" as const, ...(tapW ? { tapW } : {}) }],
+    });
+    const resolve = () => ({ isSpeaker: true, acoustics: spec(100), load: ceiling });
+    // Highest tap: the full 100 V. Half the power: 3 dB less voltage.
+    expect(collectSpeakers(page(), resolve).speakers[0].voltageV).toBeCloseTo(100, 6);
+    expect(collectSpeakers(page(3), resolve).speakers[0].voltageV).toBeCloseTo(100 / Math.SQRT2, 6);
+    // Ordinary data: 6 W into 8 Ω.
+    const plain = () => ({ isSpeaker: true, acoustics: spec(9), load: ceiling });
+    expect(collectSpeakers(page(), plain).speakers[0].voltageV).toBeCloseTo(Math.sqrt(48), 6);
   });
 });

@@ -176,6 +176,34 @@ export function speakerDrive(
   return { powerW: 1, basis: "assumed" };
 }
 
+/** The data's rated input has to be this many times what the driver itself could take
+ *  before it counts as a line input: a CENA506 is rated at 100 V where 10 W into 8 Ω would
+ *  be 9 V; a touring box rated at 120 V is rated there because it takes 1800 W. */
+const LINE_INPUT_FACTOR = 2.2;
+
+/**
+ * Some makers' data describe a 100 V loudspeaker at its 100 V terminals: the sensitivity is
+ * for 2.83 V on the line, where the transformer leaves the driver a fraction of a watt, and
+ * the rated input is the line voltage. Such data is recognised by that rated input — about
+ * 70 or 100 V, far above anything the driver's own rating allows — and the loudspeaker is
+ * then driven with the line voltage it would see for its power, not with the voltage that
+ * power means at the driver. Without this a 6 W ceiling speaker reads some 20 dB too quiet.
+ *
+ * `powerW` is what the loudspeaker takes at `volts`: its highest tap, or, for a
+ * low-impedance sibling that shares the data, its continuous rating.
+ */
+export function lineInputOf(
+  acoustics: SpeakerAcousticSpec,
+  load: SpeakerLoadSpec | undefined,
+): { volts: 70 | 100; powerW: number } | undefined {
+  const ratedV = maxVoltageV(acoustics);
+  if (ratedV === undefined || ratedV < 60 || ratedV > 120) return undefined;
+  const ownW = load?.rmsPowerW;
+  if (!(ownW !== undefined && ownW > 0)) return undefined;
+  if (ratedV < LINE_INPUT_FACTOR * speakerVoltageV({ powerW: ownW, impedanceOhm: load?.impedanceOhm })) return undefined;
+  return { volts: ratedV >= 85 ? 100 : 70, powerW: defaultTapW(load) ?? ownW };
+}
+
 export interface CollectedSpeakers {
   speakers: SpeakerPlacement[];
   /** Symbols of loudspeakers that have no acoustic data and so are missing from the map. */
@@ -227,7 +255,11 @@ export function collectSpeakers(
     const mount = effectiveSpeakerMount(symbol.speaker, device.planSymbol, device.acoustics.mountAim);
     // "At maximum" replaces the tap by what the data says the loudspeaker can take; a
     // model whose data carries no maximum stays at its tap or rating.
-    const tapV = speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm });
+    // Data stated at the 100 V terminals wants the line voltage for this power.
+    const lineInput = lineInputOf(device.acoustics, device.load);
+    const tapV = lineInput
+      ? lineInput.volts * Math.sqrt(drive.powerW / lineInput.powerW)
+      : speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm });
     const voltageV = (page.splMap?.atMax ? maxVoltageV(device.acoustics) : undefined) ?? tapV;
     out.speakers.push({
       id: symbol.id,
