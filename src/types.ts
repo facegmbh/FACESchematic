@@ -1405,6 +1405,10 @@ export interface FloorplanSpeakerMount {
   /** Delay on this loudspeaker's signal, milliseconds. Undefined counts as 0. It shows
    *  where the map adds with phase ("Show cancellations"). */
   delayMs?: number;
+  /** Crossover on this loudspeaker, Hz, 24 dB per octave: nothing above `lowPassHz` (a
+   *  subwoofer), nothing below `highPassHz` (the tops above it). Undefined = full range. */
+  lowPassHz?: number;
+  highPassHz?: number;
   /** Polarity reversed — one half of a cardioid subwoofer set-up. */
   invert?: boolean;
 }
@@ -1813,6 +1817,8 @@ export interface FloorplanSplMap {
   narrow?: boolean;
   /** With `coherent`: the walls mirror the loudspeakers in the bands up to 250 Hz. */
   reflectWalls?: boolean;
+  /** With `coherent`: the floor mirrors the loudspeakers in the bands up to 250 Hz. */
+  reflectFloor?: boolean;
   /** The room's reverberant field on top of the direct sound. Kept while switched off, so
    *  the figures typed for a room survive a look at the direct sound alone. */
   room?: { enabled: boolean; rt60S: number; volumeM3: number };

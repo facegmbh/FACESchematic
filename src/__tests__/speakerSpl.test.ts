@@ -855,3 +855,62 @@ describe("splSpectrumDb", () => {
     expect(spectrum.bandsDb[SPEAKER_BANDS_HZ.indexOf(16000)]).toBeLessThan(spectrum.bandsDb[KHZ1]);
   });
 });
+
+describe("floor and corner", () => {
+  const K63 = 63 as const;
+  const phase = { ...opts, coherent: true };
+  const wall = (pts: [number, number][]): FloorplanWall => ({ id: "w", material: "concrete", thicknessMm: 240, pointsMm: pts.map(([x, y]) => at(x, y)) }) as FloorplanWall;
+
+  it("gives a subwoofer on the floor nearly 6 dB over the same one in free air", () => {
+    const sub = [box({ mountHeightM: 0.01 })];
+    const free = totalSplDb(sub, at(12), K63, phase);
+    const onFloor = totalSplDb(sub, at(12), K63, { ...phase, reflectFloor: true });
+    // 1 + 0.9 of the pressure: 5.6 dB.
+    expect(onFloor - free).toBeCloseTo(20 * Math.log10(1.9), 1);
+    // Without the phase there is nothing to mirror.
+    expect(totalSplDb(sub, at(12), K63, { ...opts, reflectFloor: true })).toBe(totalSplDb(sub, at(12), K63, opts));
+  });
+
+  it("gives a flown subwoofer a notch where the floor's bounce is half a wavelength late", () => {
+    // 6 m up, ears at 1.2 m: straight below the paths are 4.8 m and 7.2 m — 2.4 m apart,
+    // half a wavelength at 71 Hz. Far away the two paths are nearly the same again.
+    const flown = [box({ mountHeightM: 6, aim: "down" })];
+    const o = { ...phase, narrow: true };
+    const gain = (xM: number) => totalSplDb(flown, at(xM), K63, { ...o, reflectFloor: true }) - totalSplDb(flown, at(xM), K63, o);
+    expect(gain(0)).toBeLessThan(-3);
+    expect(gain(40)).toBeGreaterThan(4);
+  });
+
+  it("makes a corner louder than one wall, by the bounce off both", () => {
+    // Walls along x = 0 and y = 0, the subwoofer 0.3 m out of the corner, a listener 10 m
+    // out on the diagonal.
+    const corner = [wall([[0, 12], [0, 0], [12, 0]])];
+    const oneWall = [wall([[0, 12], [0, 0]])];
+    const sub = [box({ positionMm: at(0.3, 0.3) })];
+    const seat = at(7, 7);
+    const free = totalSplDb(sub, seat, K63, phase);
+    const atWall = totalSplDb(sub, seat, K63, { ...phase, reflectWalls: true, walls: oneWall }) - free;
+    const inCorner = totalSplDb(sub, seat, K63, { ...phase, reflectWalls: true, walls: corner }) - free;
+    expect(atWall).toBeGreaterThan(5);
+    expect(atWall).toBeLessThan(5.7);
+    // 1 + 0.9 + 0.9 + 0.81 of the pressure is 11.2 dB; two first bounces alone were 8.9.
+    // (a little less in an octave band: the four arrivals are not quite in step.)
+    expect(inCorner).toBeGreaterThan(9.8);
+    expect(inCorner - atWall).toBeGreaterThan(4.5);
+    expect(inCorner).toBeLessThan(11.2);
+    // On the floor as well: every one of those once more.
+    const all = totalSplDb([box({ positionMm: at(0.3, 0.3), mountHeightM: 0.01 })], seat, K63, { ...phase, reflectWalls: true, reflectFloor: true, walls: corner })
+      - totalSplDb([box({ positionMm: at(0.3, 0.3), mountHeightM: 0.01 })], seat, K63, phase);
+    expect(all).toBeGreaterThan(15);
+  });
+
+  it("is drawn on the map as the single point reads", () => {
+    const corner = [wall([[0, 12], [0, 0], [12, 0]])];
+    const sub = [box({ positionMm: at(0.5, 0.8), mountHeightM: 2.5 })];
+    const o = { ...phase, reflectWalls: true, reflectFloor: true, walls: corner };
+    for (const [x, y] of [[7, 7], [3, 9], [10, 2]]) {
+      const grid = computeSplGrid(sub, { x: at(x, y).x, y: at(x, y).y, w: 0, h: 0 }, K63, { ...o, pitchMm: 1 });
+      expect(grid.db[0]).toBeCloseTo(totalSplDb(sub, at(x, y), K63, o), 1);
+    }
+  });
+});

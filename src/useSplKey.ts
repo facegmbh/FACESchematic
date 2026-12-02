@@ -1,8 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
 import { useSchematicStore, speakerDeviceLookup } from "./store";
 import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
 import { loadSpeakerAcoustics, speakerAcousticsLoaded, type AcousticsBrand } from "./speakerAcousticsData";
 import type { FloorplanPage } from "./types";
+
+/**
+ * Held while a loudspeaker is being dragged: the map, its scale and every figure taken from
+ * it stay as they were and are worked out once, when the loudspeaker is let go. A drag
+ * writes the plan on every mouse move; recomputing the map each time — with phase and
+ * reflections several times a second — is what made moving a loudspeaker sluggish.
+ */
+export const useSplHold = create<{ held: boolean; setHeld: (held: boolean) => void }>((set) => ({
+  held: false,
+  setHeld: (held) => set((s) => (s.held === held ? s : { held })),
+}));
 
 /**
  * The level map of a (resolved) Simulationsplan for a component: its loudspeakers, the top
@@ -34,6 +46,11 @@ export function useSplKey(page: FloorplanPage): { key: PlanSplKey | null; lookup
     void loadSpeakerAcoustics(brands).then(() => { if (live) setLoaded((n) => n + 1); }, () => undefined);
     return () => { live = false; };
   }, [wanted, page.symbols, lookup]);
-  const key = useMemo(() => planSplKey(page, lookup), [page, lookup]);
+  // While held, the map is that of the plan as it was when the drag began.
+  const held = useSplHold((s) => s.held);
+  const shown = useRef(page);
+  if (!held || shown.current.id !== page.id) shown.current = page;
+  const of = shown.current;
+  const key = useMemo(() => planSplKey(of, lookup), [of, lookup]);
   return { key, lookup };
 }

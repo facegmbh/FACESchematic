@@ -106,7 +106,8 @@ import { FLOORPLAN_DEVICE_MIME, FLOORPLAN_TEMPLATE_MIME } from "./FloorplanSideb
 import type { DeviceData, FloorplanCoverage, FloorplanNote, FloorplanPage, FloorplanStructureKind, FloorplanSymbol, FloorplanSymbolGroup } from "../types";
 import { DEFAULT_HEATMAP, DEFAULT_TRUSS_TYPE, DEFAULT_WALL_MATERIAL, DEFAULT_WALL_THICKNESS_MM } from "../types";
 import { collectAccessPoints } from "../wifiCoverage";
-import { useSplKey } from "../useSplKey";
+import { useSplHold, useSplKey } from "../useSplKey";
+import { collectSpeakers } from "../speakerPlacement";
 import type { SpeakerPlacement } from "../speakerSpl";
 import type { WallCandidateSet } from "../pdfWalls";
 import { getTemplateById } from "../templateApi";
@@ -584,8 +585,20 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   // The loudspeakers of the level map. Only worked out while the map is on: the makers'
   // data files are fetched on demand, and a plan without a map never asks for them.
   const isSimulation = Boolean(page.simulationOf);
-  const { key: splKey } = useSplKey(page);
+  const { key: splKey, lookup: splLookup } = useSplKey(page);
   const splSpeakers = splKey?.speakers ?? NO_SPEAKERS;
+  // The map waits while a loudspeaker is dragged and is worked out when it is let go.
+  const draggingSymbols = dragging?.kind === "symbols";
+  const setSplHeld = useSplHold((s) => s.setHeld);
+  useEffect(() => {
+    setSplHeld(draggingSymbols);
+    return () => setSplHeld(false);
+  }, [draggingSymbols, setSplHeld]);
+  // The arrows that show where each loudspeaker points still follow the mouse.
+  const aimSpeakers = useMemo(
+    () => (draggingSymbols && splKey ? collectSpeakers(page, splLookup).speakers : splSpeakers),
+    [draggingSymbols, splKey, page, splLookup, splSpeakers],
+  );
 
   const snapVec = useCallback((p: Vec2, free: boolean): Vec2 => ({ x: snap(p.x, free), y: snap(p.y, free) }), []);
 
@@ -1393,7 +1406,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             mmToPx={mmToPx}
             speakers={splSpeakers}
             topDb={splKey?.topDb ?? null}
-            coarse={dragging?.kind === "symbols"}
+            coarse={draggingSymbols}
           />
 
           {/* Beams and trusses: what is built or hung, at its real width. */}
@@ -1456,7 +1469,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
 
           {/* On a Simulationsplan every loudspeaker shows where it points. */}
           {isSimulation && (
-            <FloorplanSpeakerAimLayer mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom} speakers={splSpeakers} />
+            <FloorplanSpeakerAimLayer mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom} speakers={aimSpeakers} />
           )}
           {/* …and the plan shows where its side section is cut. */}
           {isSimulation && splSpeakers.length > 0 && (

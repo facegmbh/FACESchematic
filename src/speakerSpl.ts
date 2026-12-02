@@ -279,6 +279,38 @@ export function maxVoltageV(spec: SpeakerAcousticSpec): number | undefined {
   return SENSITIVITY_REF_V * 10 ** ((mid + BAND_SHARE_DB) / 20);
 }
 
+/** What a crossover of 24 dB per octave leaves of a band, dB (Linkwitz-Riley, magnitude
+ *  only): 6 dB down at the crossover frequency, 24 dB an octave beyond it. */
+export function crossoverDb(hz: number, lowPassHz?: number, highPassHz?: number): number {
+  let db = 0;
+  if (lowPassHz && lowPassHz > 0) db -= 20 * Math.log10(1 + (hz / lowPassHz) ** 4);
+  if (highPassHz && highPassHz > 0) db -= 20 * Math.log10(1 + (highPassHz / hz) ** 4);
+  return db;
+}
+
+const crossoverCache = new WeakMap<SpeakerAcousticSpec, Map<string, SpeakerAcousticSpec>>();
+/**
+ * A loudspeaker's data behind a crossover: every band's sensitivity and maximum level less
+ * what the filter takes. The makers' data describes the cabinet at full range — a
+ * subwoofer is listed up to 16 kHz — and the map feeds every loudspeaker the whole pink
+ * noise; without this a subwoofer would show in bands it never plays in. The same object
+ * for the same filter, so what is worked out once per data set stays worked out.
+ */
+export function withCrossover(spec: SpeakerAcousticSpec, lowPassHz?: number, highPassHz?: number): SpeakerAcousticSpec {
+  if (!(lowPassHz && lowPassHz > 0) && !(highPassHz && highPassHz > 0)) return spec;
+  let made = crossoverCache.get(spec);
+  if (!made) crossoverCache.set(spec, (made = new Map()));
+  const key = `${lowPassHz ?? ""}/${highPassHz ?? ""}`;
+  let filtered = made.get(key);
+  if (!filtered) {
+    const shift = (levels: readonly number[]) =>
+      levels.map((v, b) => (typeof v === "number" && Number.isFinite(v) ? v + crossoverDb(SPEAKER_BANDS_HZ[b], lowPassHz, highPassHz) : v));
+    filtered = { ...spec, sensitivityDb: shift(spec.sensitivityDb), ...(spec.maxSplDb ? { maxSplDb: shift(spec.maxSplDb) } : {}) };
+    made.set(key, filtered);
+  }
+  return filtered;
+}
+
 /** Sum of levels as energy. Silence (-∞) adds nothing; no sources at all is silence. */
 export function sumDb(levels: readonly number[]): number {
   let energy = 0;
@@ -349,6 +381,9 @@ export interface SplOptions {
   /** With `coherent`: the walls act as mirrors in the bands up to 250 Hz — what a wall
    *  behind or beside a subwoofer does to it. */
   reflectWalls?: boolean;
+  /** With `coherent`: the floor acts as a mirror in the bands up to 250 Hz — the difference
+   *  between a subwoofer standing on the floor and one that is flown. */
+  reflectFloor?: boolean;
   /** The room's answer: a reverberant level, the same everywhere, from the loudspeakers'
    *  sound power, the room's volume and its reverberation time. */
   reverb?: { rt60S: number; volumeM3: number };
@@ -361,7 +396,7 @@ export interface SplOptions {
 }
 
 /** The parts of `SplOptions` that say how the loudspeakers add and what the room does. */
-export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reverb" | "air" | "slopes">;
+export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "reverb" | "air" | "slopes">;
 
 /** `opts` for one point: the listening height there, with the floor's rise taken in. */
 function levelled<T extends SplOptions>(opts: T, pointMm: Vec2): T {
@@ -512,7 +547,8 @@ function coherentSplDb(
   const speed = airOf(opts.air).c;
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
   const open = { ...opts, walls: undefined };
-  const m = new Float64Array(2);
+  const m = new Float64Array(3);
+  const images = speakers.map((sp) => imagesOf(sp, { ...opts, metresPerMm }));
   const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
   let total = 0;
   for (const band of bands) {
@@ -524,12 +560,14 @@ function coherentSplDb(
       const amp = 10 ** (splAtDb(sp, pointMm, band, opts) / 20);
       if (amp > 0) sources.push({ amp, path: directionFrom(sp, pointMm, opts).distanceM + extra, sign, of: index, image: false });
       // A bounce only reaches where the loudspeaker itself is heard.
-      if (!opts.reflectWalls || hz > REFLECTION_MAX_HZ || !(amp > 0)) return;
-      for (const wall of mirrorWalls(sp, opts.walls, metresPerMm)) {
-        if (!mirrorPoint(wall, sp.positionMm, pointMm.x - sp.positionMm.x, pointMm.y - sp.positionMm.y, m)) continue;
+      if (hz > REFLECTION_MAX_HZ || !(amp > 0)) return;
+      const dz = opts.earHeightM - sp.mountHeightM;
+      for (const image of images[index]) {
+        if (!image.map(pointMm.x - sp.positionMm.x, pointMm.y - sp.positionMm.y, dz, m)) continue;
         const mirrored = { x: sp.positionMm.x + m[0], y: sp.positionMm.y + m[1] };
-        const iAmp = 10 ** (splAtDb(sp, mirrored, band, open) / 20) * WALL_REFLECTION;
-        if (iAmp > 0) sources.push({ amp: iAmp, path: directionFrom(sp, mirrored, opts).distanceM + extra, sign, of: index, image: true });
+        const there = { ...open, earHeightM: sp.mountHeightM + m[2] };
+        const iAmp = 10 ** (splAtDb(sp, mirrored, band, there) / 20) * image.factor;
+        if (iAmp > 0) sources.push({ amp: iAmp, path: directionFrom(sp, mirrored, there).distanceM + extra, sign, of: index, image: true });
       }
     });
     const plain = sources.reduce((sum, src) => sum + src.amp * src.amp, 0);
@@ -902,6 +940,130 @@ function mirrorPoint(
   return true;
 }
 
+/** A corner two mirror walls form: where their lines meet, in paper mm. */
+interface MirrorCorner {
+  cx: number;
+  cy: number;
+  a: { ax: number; ay: number; bx: number; by: number };
+  b: { ax: number; ay: number; bx: number; by: number };
+}
+
+/** How close to a right angle two walls have to be to count as a corner (|cos|), and how
+ *  far from the corner a wall may end, metres. */
+const CORNER_COS_MAX = 0.17;
+const CORNER_GAP_M = 0.3;
+
+/**
+ * The right-angled corners among a loudspeaker's mirror walls. In such a corner the sound
+ * that bounces off both walls comes from one more image — the loudspeaker turned half round
+ * about the corner — whichever wall it meets first. That image is what makes a subwoofer in
+ * a corner louder than one at a wall. Other angles have no such single image and are left
+ * at their first reflections.
+ */
+function mirrorCorners(walls: readonly MirrorCorner["a"][], metresPerMm: number): MirrorCorner[] {
+  const out: MirrorCorner[] = [];
+  const gapMm = metresPerMm > 0 ? CORNER_GAP_M / metresPerMm : 0;
+  for (let i = 0; i < walls.length; i++) {
+    for (let j = i + 1; j < walls.length; j++) {
+      const a = walls[i];
+      const b = walls[j];
+      const ex = a.bx - a.ax, ey = a.by - a.ay, fx = b.bx - b.ax, fy = b.by - b.ay;
+      const cross = ex * fy - ey * fx;
+      const lengths = Math.hypot(ex, ey) * Math.hypot(fx, fy);
+      if (!(lengths > 0) || Math.abs(ex * fx + ey * fy) / lengths > CORNER_COS_MAX) continue;
+      const t = ((b.ax - a.ax) * fy - (b.ay - a.ay) * fx) / cross;
+      const cx = a.ax + ex * t;
+      const cy = a.ay + ey * t;
+      const near = (w: MirrorCorner["a"]) => Math.min(Math.hypot(w.ax - cx, w.ay - cy), Math.hypot(w.bx - cx, w.by - cy)) <= gapMm;
+      if (near(a) && near(b)) out.push({ cx, cy, a, b });
+    }
+  }
+  return out;
+}
+
+/** A point's image for the bounce off both walls of a corner, relative to the loudspeaker
+ *  in paper mm. False when the point is not in the corner with the loudspeaker, or the
+ *  bounce would miss a wall. */
+function cornerPoint(corner: MirrorCorner, speakerMm: Vec2, px0: number, py0: number, out: Float64Array): boolean {
+  const cx = corner.cx - speakerMm.x;
+  const cy = corner.cy - speakerMm.y;
+  const mx = 2 * cx - px0;
+  const my = 2 * cy - py0;
+  // Where the straight line to the image crosses each wall's line (`along`), and where on
+  // the wall that is — as it lies (`direct`) and turned half round about the corner (`turned`).
+  const along = [0, 0], direct = [0, 0], turned = [0, 0];
+  for (let k = 0; k < 2; k++) {
+    const wall = k === 0 ? corner.a : corner.b;
+    const ex = wall.bx - wall.ax, ey = wall.by - wall.ay;
+    const wx = wall.ax - speakerMm.x, wy = wall.ay - speakerMm.y;
+    const side = wx * ey - wy * ex;
+    // The listener has to stand on the loudspeaker's side of the wall.
+    if (((px0 - wx) * ey - (py0 - wy) * ex) * -side <= 0) return false;
+    const den = mx * ey - my * ex;
+    if (Math.abs(den) < 1e-12) return false;
+    along[k] = side / den;
+    if (along[k] <= 0 || along[k] >= 1) return false;
+    const len2 = ex * ex + ey * ey;
+    const qx = mx * along[k], qy = my * along[k];
+    direct[k] = ((qx - wx) * ex + (qy - wy) * ey) / len2;
+    turned[k] = ((2 * cx - qx - wx) * ex + (2 * cy - qy - wy) * ey) / len2;
+  }
+  // The wall met first is met where the line crosses it; behind it the room is folded
+  // over, so the second wall is met where that crossing lies turned about the corner.
+  const first = along[0] <= along[1] ? 0 : 1;
+  const second = 1 - first;
+  if (direct[first] < 0 || direct[first] > 1 || turned[second] < 0 || turned[second] > 1) return false;
+  out[0] = mx;
+  out[1] = my;
+  return true;
+}
+
+/** One mirror image of a loudspeaker: what it keeps of the sound pressure, and where a
+ *  point lies for it — across the sheet in paper mm and in height in metres, both relative
+ *  to the loudspeaker. The image is the loudspeaker heard at the point's own mirror image. */
+interface SourceImage {
+  factor: number;
+  map: (pxMm: number, pyMm: number, dz: number, out: Float64Array) => boolean;
+}
+
+/**
+ * The mirror images a loudspeaker has in a room: one per wall it stands in front of, one
+ * more per right-angled corner, the floor, and each of the wall images once more in the
+ * floor. A subwoofer on the floor and its floor image are the same place — that is the
+ * 6 dB a ground-stacked subwoofer has over a flown one; the flown one gets a second arrival
+ * instead, and a notch where that is half a wavelength late.
+ */
+function imagesOf(
+  speaker: SpeakerPlacement,
+  env: { reflectWalls?: boolean; reflectFloor?: boolean; walls?: readonly FloorplanWall[]; metresPerMm: number },
+): SourceImage[] {
+  const at = speaker.positionMm;
+  const walls = env.reflectWalls ? mirrorWalls(speaker, env.walls, env.metresPerMm) : [];
+  const inPlan: { factor: number; plan: (px: number, py: number, out: Float64Array) => boolean }[] = [
+    ...walls.map((wall) => ({ factor: WALL_REFLECTION, plan: (px: number, py: number, out: Float64Array) => mirrorPoint(wall, at, px, py, out) })),
+    ...mirrorCorners(walls, env.metresPerMm).map((corner) => ({
+      factor: WALL_REFLECTION * WALL_REFLECTION,
+      plan: (px: number, py: number, out: Float64Array) => cornerPoint(corner, at, px, py, out),
+    })),
+  ];
+  const images: SourceImage[] = inPlan.map(({ factor, plan }) => ({
+    factor,
+    map: (px, py, dz, out) => { if (!plan(px, py, out)) return false; out[2] = dz; return true; },
+  }));
+  if (env.reflectFloor) {
+    // Mirrored in the floor, a point `dz` above the loudspeaker lies that far below its image.
+    const down = (dz: number) => -dz - 2 * speaker.mountHeightM;
+    images.push({ factor: WALL_REFLECTION, map: (px, py, dz, out) => { out[0] = px; out[1] = py; out[2] = down(dz); return true; } });
+    for (const { factor, plan } of inPlan) {
+      images.push({
+        factor: factor * WALL_REFLECTION,
+        map: (px, py, dz, out) => { if (!plan(px, py, out)) return false; out[2] = down(dz); return true; },
+      });
+    }
+  }
+  return images;
+}
+
 /**
  * The energy of all loudspeakers at `count` samples — the sum behind the top view, the
  * section and a single point alike.
@@ -974,7 +1136,7 @@ function sumEnergy(
     paths.push(path);
     return { t, p, dist };
   });
-  const mirrors = env.reflectWalls ? speakers.map((speaker) => mirrorWalls(speaker, env.walls, env.metresPerMm)) : [];
+  const images = speakers.map((speaker) => imagesOf(speaker, env));
   const plain = new Float64Array(count);
   const inBand = new Float64Array(count);
 
@@ -994,13 +1156,13 @@ function sumEnergy(
         if (e > 0) { amp[i] = Math.sqrt(e); any = true; }
       }
       if (any) sources.push({ amp, path: paths[index], sign, of: index, image: false });
-      if (!env.reflectWalls || hz > REFLECTION_MAX_HZ) return;
+      if (hz > REFLECTION_MAX_HZ || images[index].length === 0) return;
 
       // Mirror images: no shadow table, the image's sound has not crossed the wall.
       const open = speakerSampler(speaker, hz, undefined, env.metresPerMm, air);
       const extra = ((speaker.delayMs ?? 0) / 1000) * air.c;
-      const m = new Float64Array(2);
-      for (const wall of mirrors[index]) {
+      const m = new Float64Array(3);
+      for (const image of images[index]) {
         const iAmp = new Float32Array(count);
         const iPath = new Float32Array(count);
         let hit = false;
@@ -1009,11 +1171,11 @@ function sumEnergy(
           // another wall is in another room, whatever the mirror says.
           if (!(amp[i] > 0)) continue;
           relative(speaker, i, at);
-          if (!mirrorPoint(wall, speaker.positionMm, at[0], at[1], m)) continue;
-          const e = open(m[0], m[1], at[2]);
+          if (!image.map(at[0], at[1], at[2], m)) continue;
+          const e = open(m[0], m[1], m[2]);
           if (e > 0) {
-            iAmp[i] = Math.sqrt(e) * WALL_REFLECTION;
-            iPath[i] = Math.hypot(m[0] * env.metresPerMm, m[1] * env.metresPerMm, at[2]) + extra;
+            iAmp[i] = Math.sqrt(e) * image.factor;
+            iPath[i] = Math.hypot(m[0] * env.metresPerMm, m[1] * env.metresPerMm, m[2]) + extra;
             hit = true;
           }
         }

@@ -234,6 +234,24 @@ describe("trim, delay, polarity and the maximum level", () => {
     expect(plain.invert).toBeUndefined();
   });
 
+  it("puts a crossover in front of the loudspeaker's data", () => {
+    const sub = collect({ lowPassHz: 100 });
+    const k = (hz: number) => [63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].indexOf(hz);
+    // Hardly touched below the crossover, 24 dB per octave above it.
+    expect(sub.acoustics.sensitivityDb[k(63)]).toBeGreaterThan(90 - 1.5);
+    expect(sub.acoustics.sensitivityDb[k(250)]).toBeLessThan(90 - 28);
+    expect(sub.acoustics.sensitivityDb[k(1000)]).toBeLessThan(90 - 75);
+    const top = collect({ highPassHz: 100 });
+    expect(top.acoustics.sensitivityDb[k(63)]).toBeLessThan(90 - 15);
+    expect(top.acoustics.sensitivityDb[k(1000)]).toBeCloseTo(90, 2);
+    // The same data object for the same filter, the untouched one without.
+    expect(collect({ lowPassHz: 100 }).acoustics).toBe(sub.acoustics);
+    expect(collect(undefined).acoustics).toBe(acoustics);
+    // Typed out of range it is held, and an emptied field is gone.
+    expect(speakerMountWith(undefined, { lowPassHz: 5 })).toEqual({ lowPassHz: 20 });
+    expect(speakerMountWith({ lowPassHz: 100 }, { lowPassHz: undefined })).toBeUndefined();
+  });
+
   it("reads the highest voltage out of the data's maximum level", () => {
     // 108 dB maximum over 90 dB sensitivity in every band: 18 dB of level, and the band is
     // a tenth of the signal — 28 dB above 2.83 V.
@@ -252,7 +270,8 @@ describe("trim, delay, polarity and the maximum level", () => {
 
   it("hands the map's switches to the level functions only as far as they apply", () => {
     expect(splModel({})).toEqual({});
-    expect(splModel({ narrow: true, reflectWalls: true })).toEqual({}); // both need the phase
+    expect(splModel({ narrow: true, reflectWalls: true, reflectFloor: true })).toEqual({}); // all need the phase
+    expect(splModel({ coherent: true, reflectFloor: true })).toEqual({ coherent: true, reflectFloor: true });
     expect(splModel({ coherent: true, narrow: true, reflectWalls: true })).toEqual({ coherent: true, narrow: true, reflectWalls: true });
     expect(splModel({ room: { enabled: false, rt60S: 1.2, volumeM3: 500 } })).toEqual({});
     expect(splModel({ room: { enabled: true, rt60S: 1.2, volumeM3: 500 } })).toEqual({ reverb: { rt60S: 1.2, volumeM3: 500 } });

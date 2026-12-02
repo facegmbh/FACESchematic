@@ -8,10 +8,6 @@ import { splModel } from "../speakerPlacement";
  *  plan sits on, not something laid over the equipment. */
 const SPL_Z = 6;
 
-/** While a loudspeaker is being dragged the map follows on a grid this much coarser — a
- *  sixteenth of the samples — and sharpens again when the drag ends. */
-const DRAG_COARSER = 4;
-
 interface Props {
   page: FloorplanPage;
   mmToPx: (mm: number) => number;
@@ -19,7 +15,7 @@ interface Props {
   /** Where the plan's colour scale starts (speakerPlacement.planSplKey) — the plan's, not
    *  this picture's: the colour key beside it and in the legend must show the same steps. */
   topDb: number | null;
-  /** A loudspeaker is being dragged: compute on the coarse grid. */
+  /** A loudspeaker is being dragged: the map waits (useSplHold) and is drawn paler. */
   coarse?: boolean;
 }
 
@@ -39,7 +35,9 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
   const cfg = { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}), ...(page.hidePlanning ? { visible: false } : {}) };
 
   // Inside the sheet margins — the map has no business over the border or the title block.
-  const area = useMemo(() => drawingAreaMm(page), [page]);
+  // By value as well: the page object is new with every mouse move of a drag.
+  const areaKey = JSON.stringify(drawingAreaMm(page));
+  const area = useMemo(() => JSON.parse(areaKey) as ReturnType<typeof drawingAreaMm>, [areaKey]);
 
   // By value: the settings object is new on every render, the model only changes when a
   // switch does.
@@ -51,10 +49,10 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
       scaleDenominator: page.scaleDenominator,
       earHeightM: cfg.earHeightM,
       walls: page.walls ?? [],
-      pitchMm: cfg.gridMm * (coarse ? DRAG_COARSER : 1),
+      pitchMm: cfg.gridMm,
       ...(JSON.parse(modelKey) as ReturnType<typeof splModel>),
     });
-  }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, modelKey, coarse, speakers, area, page.scaleDenominator, page.walls]);
+  }, [cfg.visible, cfg.quantity, cfg.earHeightM, cfg.gridMm, modelKey, speakers, area, page.scaleDenominator, page.walls]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -107,7 +105,8 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
         top: mmToPx(grid.originMm.y),
         width: mmToPx((grid.cols - 1) * grid.pitchMm),
         height: mmToPx((grid.rows - 1) * grid.pitchMm),
-        opacity: cfg.opacity,
+        // Paler while a loudspeaker is being dragged: the picture is the one from before.
+        opacity: coarse ? cfg.opacity * 0.5 : cfg.opacity,
         zIndex: SPL_Z,
         pointerEvents: "none",
         imageRendering: "auto",

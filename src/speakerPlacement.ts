@@ -16,7 +16,7 @@ import {
 import { DEFAULT_SPL_MAP, type FloorplanListeningArea, type FloorplanSplMap, type FloorplanWall } from "./types";
 import { drawingAreaMm } from "./floorplan";
 import { defaultTapW, pickTapW } from "./speakerLoad";
-import { maxVoltageV, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
+import { maxVoltageV, withCrossover, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
 
 /** Finds the loudspeaker behind a symbol: by its device, and — for a symbol that stands
  *  for a model without a device on the schematic — by the symbol and its layer. */
@@ -65,6 +65,9 @@ export interface EffectiveSpeakerMount {
   gainDb: number;
   delayMs: number;
   invert: boolean;
+  /** Crossover, Hz; undefined = none on that side. */
+  lowPassHz?: number;
+  highPassHz?: number;
 }
 
 /** A symbol's mounting with the model's defaults for whatever it does not say. The default
@@ -82,6 +85,8 @@ export function effectiveSpeakerMount(
     gainDb: mount?.gainDb ?? 0,
     delayMs: mount?.delayMs ?? 0,
     invert: mount?.invert ?? false,
+    ...(mount?.lowPassHz ? { lowPassHz: mount.lowPassHz } : {}),
+    ...(mount?.highPassHz ? { highPassHz: mount.highPassHz } : {}),
   };
 }
 
@@ -92,6 +97,7 @@ export const SPEAKER_MOUNT_LIMITS = {
   tiltDeg: { min: -90, max: 90 },
   gainDb: { min: -60, max: 20 },
   delayMs: { min: 0, max: 1000 },
+  crossoverHz: { min: 20, max: 20000 },
 } as const;
 
 const clamp = (v: number, range: { min: number; max: number }) => Math.min(range.max, Math.max(range.min, v));
@@ -110,6 +116,8 @@ export function speakerMountWith(
   if (next.tiltDeg !== undefined) next.tiltDeg = clamp(next.tiltDeg, SPEAKER_MOUNT_LIMITS.tiltDeg);
   if (next.gainDb !== undefined) next.gainDb = clamp(next.gainDb, SPEAKER_MOUNT_LIMITS.gainDb);
   if (next.delayMs !== undefined) next.delayMs = clamp(next.delayMs, SPEAKER_MOUNT_LIMITS.delayMs);
+  if (next.lowPassHz !== undefined) next.lowPassHz = clamp(next.lowPassHz, SPEAKER_MOUNT_LIMITS.crossoverHz);
+  if (next.highPassHz !== undefined) next.highPassHz = clamp(next.highPassHz, SPEAKER_MOUNT_LIMITS.crossoverHz);
   // No trim, no delay, normal polarity is what a loudspeaker has anyway: not worth storing.
   if (next.gainDb === 0) delete next.gainDb;
   if (next.delayMs === 0) delete next.delayMs;
@@ -132,6 +140,8 @@ export function sharedMount(mounts: readonly EffectiveSpeakerMount[]): Partial<E
     gainDb: same("gainDb"),
     delayMs: same("delayMs"),
     invert: same("invert"),
+    lowPassHz: same("lowPassHz"),
+    highPassHz: same("highPassHz"),
   };
 }
 
@@ -217,7 +227,7 @@ export function collectSpeakers(
       voltageV: voltageV * 10 ** (mount.gainDb / 20),
       ...(mount.delayMs > 0 ? { delayMs: mount.delayMs } : {}),
       ...(mount.invert ? { invert: true } : {}),
-      acoustics: device.acoustics,
+      acoustics: withCrossover(device.acoustics, mount.lowPassHz, mount.highPassHz),
     });
   }
   return out;
@@ -226,7 +236,7 @@ export function collectSpeakers(
 /** How a plan's map adds its loudspeakers and what its room does, as the level functions
  *  take it. */
 export function splModel(
-  cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "room" | "air">,
+  cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "room" | "air">,
   areas?: readonly FloorplanListeningArea[],
 ): SplModel {
   const slopes = (areas ?? [])
@@ -235,7 +245,7 @@ export function splModel(
   return {
     ...(cfg.air && (cfg.air.celsius !== 20 || cfg.air.humidityPercent !== 60) ? { air: { ...cfg.air } } : {}),
     ...(slopes.length ? { slopes } : {}),
-    ...(cfg.coherent ? { coherent: true, ...(cfg.narrow ? { narrow: true } : {}), ...(cfg.reflectWalls ? { reflectWalls: true } : {}) } : {}),
+    ...(cfg.coherent ? { coherent: true, ...(cfg.narrow ? { narrow: true } : {}), ...(cfg.reflectWalls ? { reflectWalls: true } : {}), ...(cfg.reflectFloor ? { reflectFloor: true } : {}) } : {}),
     ...(cfg.room?.enabled && cfg.room.rt60S > 0 && cfg.room.volumeM3 > 0
       ? { reverb: { rt60S: cfg.room.rt60S, volumeM3: cfg.room.volumeM3 } }
       : {}),

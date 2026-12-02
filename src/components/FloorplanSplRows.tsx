@@ -222,7 +222,12 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
               <input type="checkbox" data-testid="spl-reflect" checked={Boolean(cfg.reflectWalls)} onChange={(e) => patchMap({ reflectWalls: e.target.checked })} />
               <span>{t("Walls reflect (up to 250 Hz)")}</span>
-              <HelpTip>{t("The plan's walls act as mirrors in the bands up to 250 Hz: a wall right behind a subwoofer makes it louder, a wall a quarter wavelength behind it digs a hole in front of it. Each loudspeaker is mirrored in its six nearest walls; floor and ceiling are left out.")}</HelpTip>
+              <HelpTip>{t("The plan's walls act as mirrors in the bands up to 250 Hz: a wall right behind a subwoofer makes it louder, a wall a quarter wavelength behind it digs a hole in front of it, and a right-angled corner adds the bounce off both walls. Each loudspeaker is mirrored in its six nearest walls; the ceiling is left out.")}</HelpTip>
+            </label>
+            <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
+              <input type="checkbox" data-testid="spl-reflect-floor" checked={Boolean(cfg.reflectFloor)} onChange={(e) => patchMap({ reflectFloor: e.target.checked })} />
+              <span>{t("Floor reflects (up to 250 Hz)")}</span>
+              <HelpTip>{t("The floor acts as a mirror in the bands up to 250 Hz. A subwoofer standing on the floor gains almost 6 dB from it; a flown one gets a second arrival off the floor instead, and a notch where that is half a wavelength late. Set the mounting height to 0 for a subwoofer on the floor.")}</HelpTip>
             </label>
           </>
         )}
@@ -542,6 +547,16 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 onCommit={(v) => patchMount({ delayMs: v })} />
               <span style={{ fontSize: 10 }}>ms</span>
             </label>
+            <div className={`${ROW} flex-wrap`} title={t("Crossover on the loudspeaker, 24 dB per octave: a low-pass for a subwoofer (80 to 120 Hz), a high-pass for the tops above it. Empty: full range, as the manufacturer's data describes the cabinet.")}>
+              <span className={LABEL}>{t("Crossover")}</span>
+              <span style={{ fontSize: 10 }}>{t("low-pass")}</span>
+              <NumberField className={`w-12 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.lowPassHz} testId="spl-mount-lowpass"
+                onCommit={(v) => patchMount({ lowPassHz: v })} />
+              <span style={{ fontSize: 10 }}>Hz · {t("high-pass")}</span>
+              <NumberField className={`w-12 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.highPassHz} testId="spl-mount-highpass"
+                onCommit={(v) => patchMount({ highPassHz: v })} />
+              <span style={{ fontSize: 10 }}>Hz</span>
+            </div>
             <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Reverses the loudspeaker's polarity — one half of a cardioid subwoofer set-up. It shows with “Show cancellations”.")}>
               <input type="checkbox" data-testid="spl-mount-invert" checked={shared.invert === true}
                 ref={(el) => { if (el) el.indeterminate = shared.invert === undefined; }}

@@ -7,8 +7,8 @@ davon in die Daten gehen, sagen die Zuordnungen `models-*.json`.
 ## Audac
 
 - GLL-Dateien exportiert: 91
-- Modelle der Bibliothek mit Messdaten: **83 von 99**
-- Ohne Daten (16): AWP06, CSF506, SSP500, CELO8S, CS1000S, ATEO2S, ATEO2SD, VEXO206/OB, VEXO208I/OB, AXIR/OB, HS208TMK2, SP20, SP202, SP22, ARCHI8X, FX1.18
+- Modelle der Bibliothek mit Messdaten: **85 von 99** (ATEO2S und ATEO2SD nutzen die Daten des ATEO2: derselbe Lautsprecher mit Deckenhalter)
+- Ohne Daten (14): AWP06, CSF506, SSP500, CELO8S, CS1000S, VEXO206/OB, VEXO208I/OB, AXIR/OB, HS208TMK2, SP20, SP202, SP22, ARCHI8X, FX1.18
 
 Bewusst nicht übernommene GLLs:
 

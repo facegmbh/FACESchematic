@@ -137,3 +137,36 @@ test("simulation: a listening area, a rising floor, a measuring point and the ai
   expect(sim.splProbes).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test("simulation: the map waits while a loudspeaker is dragged, and floor and corner count", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await hall(page);
+  await page.getByTestId("spl-quantity").selectOption("63");
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    useSchematicStore.getState().addFloorplanSplProbe(window.__sim, { positionMm: { x: 210, y: 150 } });
+  });
+  const reading = async () => Number(/([\d.,]+) dB/.exec((await page.getByTestId("spl-probe-mp-1").textContent()) ?? "")?.[1].replace(",", "."));
+  await expect.poll(reading).toBeGreaterThan(0);
+
+  // The floor under the boxes and the walls around them make the bass louder.
+  await page.getByTestId("spl-coherent").check();
+  const direct = await reading();
+  await page.getByTestId("spl-reflect-floor").check();
+  await expect.poll(reading).not.toBe(direct);
+  await page.getByTestId("spl-reflect").check();
+  await expect(page.getByTestId("floorplan-spl-map")).toBeVisible();
+  const before = await reading();
+
+  // Dragging a loudspeaker: the reading stays put until the mouse is released.
+  // (The arrow that shows where a loudspeaker points starts at its symbol.)
+  const box = (await page.locator('[data-testid^="simulation-aim-"]').first().locator("line").first().boundingBox())!;
+  await page.mouse.move(box.x + 1, box.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 31, box.y + 22, { steps: 6 });
+  expect(await reading()).toBe(before);
+  await page.mouse.up();
+  await expect.poll(reading).not.toBe(before);
+  expect(errors).toEqual([]);
+});
