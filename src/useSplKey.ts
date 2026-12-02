@@ -16,6 +16,17 @@ export const useSplHold = create<{ held: boolean; setHeld: (held: boolean) => vo
   setHeld: (held) => set((s) => (s.held === held ? s : { held })),
 }));
 
+/** The sheet and the panel beside it both ask for the same plan's map; its scale is worked
+ *  out once for the two of them. */
+const lastKey = new WeakMap<FloorplanPage, { lookup: SpeakerResolver; key: PlanSplKey | null }>();
+function sharedSplKey(page: FloorplanPage, lookup: SpeakerResolver): PlanSplKey | null {
+  const hit = lastKey.get(page);
+  if (hit && hit.lookup === lookup) return hit.key;
+  const key = planSplKey(page, lookup);
+  lastKey.set(page, { lookup, key });
+  return key;
+}
+
 /**
  * The level map of a (resolved) Simulationsplan for a component: its loudspeakers, the top
  * of its colour scale and the colour key — and the makers' data files fetched on the way.
@@ -48,9 +59,11 @@ export function useSplKey(page: FloorplanPage): { key: PlanSplKey | null; lookup
   }, [wanted, page.symbols, lookup]);
   // While held, the map is that of the plan as it was when the drag began.
   const held = useSplHold((s) => s.held);
-  const shown = useRef(page);
-  if (!held || shown.current.id !== page.id) shown.current = page;
-  const of = shown.current;
-  const key = useMemo(() => planSplKey(of, lookup), [of, lookup]);
+  // The lookup is held with it: it is new with every change to the project, and a drag is
+  // nothing but such changes.
+  const shown = useRef({ page, lookup });
+  if (!held || shown.current.page.id !== page.id) shown.current = { page, lookup };
+  const { page: of, lookup: with_ } = shown.current;
+  const key = useMemo(() => sharedSplKey(of, with_), [of, with_]);
   return { key, lookup };
 }

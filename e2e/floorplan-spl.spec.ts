@@ -168,5 +168,14 @@ test("simulation: the map waits while a loudspeaker is dragged, and floor and co
   expect(await reading()).toBe(before);
   await page.mouse.up();
   await expect.poll(reading).not.toBe(before);
+
+  // Hiding the loudspeakers' layer takes them out of the map; showing it brings them back.
+  const toggle = page.locator('[data-testid^="spl-group-toggle-"]').first();
+  await toggle.click();
+  await expect(page.getByTestId("spl-muted")).toContainText("2");
+  await expect(page.getByTestId("floorplan-spl-map")).toHaveCount(0);
+  await expect(page.locator('[data-muted="true"]')).toHaveCount(2);
+  await toggle.click();
+  await expect(page.getByTestId("floorplan-spl-map")).toBeVisible();
   expect(errors).toEqual([]);
 });

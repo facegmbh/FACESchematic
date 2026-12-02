@@ -1587,7 +1587,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                     height: sizePx,
                     cursor: tool === "select" ? "move" : "inherit",
                     zIndex: isSelected ? 20 : 10,
+                    // A loudspeaker switched off in the simulation stays where it is, pale.
+                    ...(isSimulation && symbol.speaker?.muted ? { opacity: 0.25 } : {}),
                   }}
+                  data-muted={isSimulation && symbol.speaker?.muted ? "true" : undefined}
                   onMouseDown={(e) => handleSymbolMouseDown(e, symbol)}
                   onContextMenu={(e) => {
                     e.preventDefault();

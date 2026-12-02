@@ -65,6 +65,7 @@ export interface EffectiveSpeakerMount {
   gainDb: number;
   delayMs: number;
   invert: boolean;
+  muted: boolean;
   /** Crossover, Hz; undefined = none on that side. */
   lowPassHz?: number;
   highPassHz?: number;
@@ -85,6 +86,7 @@ export function effectiveSpeakerMount(
     gainDb: mount?.gainDb ?? 0,
     delayMs: mount?.delayMs ?? 0,
     invert: mount?.invert ?? false,
+    muted: mount?.muted ?? false,
     ...(mount?.lowPassHz ? { lowPassHz: mount.lowPassHz } : {}),
     ...(mount?.highPassHz ? { highPassHz: mount.highPassHz } : {}),
   };
@@ -122,6 +124,7 @@ export function speakerMountWith(
   if (next.gainDb === 0) delete next.gainDb;
   if (next.delayMs === 0) delete next.delayMs;
   if (next.invert === false) delete next.invert;
+  if (next.muted === false) delete next.muted;
   for (const key of Object.keys(next) as (keyof FloorplanSpeakerMount)[]) {
     if (next[key] === undefined) delete next[key];
   }
@@ -140,6 +143,7 @@ export function sharedMount(mounts: readonly EffectiveSpeakerMount[]): Partial<E
     gainDb: same("gainDb"),
     delayMs: same("delayMs"),
     invert: same("invert"),
+    muted: same("muted"),
     lowPassHz: same("lowPassHz"),
     highPassHz: same("highPassHz"),
   };
@@ -182,6 +186,8 @@ export interface CollectedSpeakers {
   overRated: string[];
   /** Symbols of loudspeakers whose pattern is built from datasheet figures, not measured. */
   fromDatasheet: string[];
+  /** Symbols of loudspeakers switched off in the simulation. */
+  muted: string[];
 }
 
 /**
@@ -197,11 +203,16 @@ export function collectSpeakers(
   },
   resolve: SpeakerResolver,
 ): CollectedSpeakers {
-  const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [], overRated: [], fromDatasheet: [] };
+  const out: CollectedSpeakers = { speakers: [], withoutData: [], assumedPower: [], overRated: [], fromDatasheet: [], muted: [] };
   for (const symbol of page.symbols) {
     if (page.groups.find((g) => g.id === symbol.groupId)?.hidden) continue;
     const device = resolve(symbol.deviceNodeId ?? "", symbol);
     if (!device?.isSpeaker) continue;
+    // Switched off: not in the map, and nothing to warn about either.
+    if (symbol.speaker?.muted) {
+      out.muted.push(symbol.id);
+      continue;
+    }
     if (!device.acoustics) {
       out.withoutData.push(symbol.id);
       continue;

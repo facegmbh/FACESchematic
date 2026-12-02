@@ -1082,7 +1082,34 @@ function sumEnergy(
   env: SplModel & { walls?: readonly FloorplanWall[]; metresPerMm: number },
   count: number,
   relative: RelativePoint,
+  compacted = false,
 ): Float64Array {
+  // With phase the cost is pairs of sources at every sample. A sheet is mostly outside the
+  // room: the samples no loudspeaker reaches at all are taken out first, so the pairs are
+  // only worked out where there is something to add.
+  if (env.coherent && !compacted && env.walls?.length) {
+    const reached = new Uint8Array(count);
+    const seen = new Float64Array(3);
+    const where = new Float64Array(3);
+    for (const speaker of speakers) {
+      const aim = speakerAim(speaker, env.walls, env.metresPerMm);
+      for (let i = 0; i < count; i++) {
+        if (reached[i]) continue;
+        relative(speaker, i, where);
+        if (aim(where[0], where[1], where[2], seen)) reached[i] = 1;
+      }
+    }
+    let n = 0;
+    for (let i = 0; i < count; i++) n += reached[i];
+    if (n < count * 0.8) {
+      const index = new Uint32Array(n);
+      for (let i = 0, j = 0; i < count; i++) if (reached[i]) index[j++] = i;
+      const part = sumEnergy(speakers, quantity, env, n, (speaker, j, out) => relative(speaker, index[j], out), true);
+      const all = new Float64Array(count);
+      for (let j = 0; j < n; j++) all[index[j]] = part[j];
+      return all;
+    }
+  }
   const energy = new Float64Array(count);
   const at = new Float64Array(3);
   const air = airOf(env.air);

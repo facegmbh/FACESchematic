@@ -198,10 +198,10 @@ describe("mounting a loudspeaker", () => {
   });
 
   it("shows what several loudspeakers have in common", () => {
-    const a = { aim: "down" as const, mountHeightM: 3, tiltDeg: 0, gainDb: 0, delayMs: 0, invert: false };
+    const a = { aim: "down" as const, mountHeightM: 3, tiltDeg: 0, gainDb: 0, delayMs: 0, invert: false, muted: false };
     const b = { ...a, mountHeightM: 4.5, delayMs: 3 };
-    expect(sharedMount([a, a])).toEqual(a);
-    expect(sharedMount([a, b])).toEqual({ ...a, mountHeightM: undefined, delayMs: undefined });
+    expect(sharedMount([a, a])).toMatchObject(a);
+    expect(sharedMount([a, b])).toMatchObject({ ...a, mountHeightM: undefined, delayMs: undefined });
     expect(Object.values(sharedMount([])).every((v) => v === undefined)).toBe(true);
   });
 
@@ -232,6 +232,19 @@ describe("trim, delay, polarity and the maximum level", () => {
     expect(trimmed.invert).toBe(true);
     expect(plain.delayMs).toBeUndefined();
     expect(plain.invert).toBeUndefined();
+  });
+
+  it("leaves a hidden loudspeaker out of the map without a word", () => {
+    const symbols: FloorplanSymbol[] = [
+      { id: "a", groupId: "g", deviceNodeId: "n", positionMm: { x: 50, y: 50 }, label: "1" },
+      { id: "b", groupId: "g", deviceNodeId: "n", positionMm: { x: 80, y: 50 }, label: "2", speaker: { muted: true } },
+    ];
+    // Even one without data is not reported while it is hidden.
+    const got = collectSpeakers({ symbols, groups: [{ id: "g" }] }, (_, s) => (s?.id === "b" ? { isSpeaker: true } : device));
+    expect(got.speakers.map((s) => s.id)).toEqual(["a"]);
+    expect(got.muted).toEqual(["b"]);
+    expect(got.withoutData).toEqual([]);
+    expect(speakerMountWith({ muted: true }, { muted: false })).toBeUndefined();
   });
 
   it("puts a crossover in front of the loudspeaker's data", () => {

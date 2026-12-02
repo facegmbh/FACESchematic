@@ -412,6 +412,14 @@ Nicht gebaut: die Stufen einer Tribüne (der Boden ist eine Ebene).
   Kennzahlen an (Karte blasser); gerechnet wird einmal beim Loslassen. Das grobe Raster beim
   Ziehen entfällt.
 
+- **Ausblenden** (`speaker.muted`): je Lautsprecher unter Montage, je Gruppe über das Auge in
+  der Liste „Lautsprecher". Ausgeblendete fehlen in Karte, Kennzahlen und PDF und werden im
+  Simulationsplan blass gezeichnet; der Grundriss bleibt unberührt. Snapshots merken es sich.
+- **Schieben, zweiter Anlauf:** Das Anhalten griff erst nicht, weil die Gerätezuordnung bei
+  jeder Mausbewegung neu entstand und die Karte mitzog (4,3 s je Schritt mit acht
+  Lautsprechern, Phase, Wänden und Boden; jetzt 0,1 s). Blatt und Leiste teilen sich die
+  Skalenberechnung, und die Summe mit Phase rechnet nur noch, wo überhaupt Schall ankommt.
+
 Nachgezogen am selben Tag: ansteigende Hörebene im Seitenschnitt des PDF; E2E-Spec
 `e2e/floorplan-spl.spec.ts`; die Summe mit Phase rechnet die Geometrie je Lautsprecher
 einmal statt je Band (20 Lautsprecher auf A1, breitbandig: 4,2 s → 1,9 s).

@@ -62,6 +62,17 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     () => page.symbols.filter((s) => lookup(s.deviceNodeId ?? "", s)?.isSpeaker),
     [page.symbols, lookup],
   );
+  // The loudspeakers by their layer, to hide a whole one at once.
+  const speakerGroups = useMemo(
+    () =>
+      page.groups
+        .map((group) => {
+          const symbols = speakerSymbols.filter((s) => s.groupId === group.id);
+          return { group, symbols, hidden: symbols.filter((s) => s.speaker?.muted).length };
+        })
+        .filter((g) => g.symbols.length > 0),
+    [page.groups, speakerSymbols],
+  );
   const selectedSpeakers = speakerSymbols.filter((s) => selectedSymbols.some((sel) => sel.id === s.id));
   const targets = selectedSpeakers.length > 0 ? selectedSpeakers : speakerSymbols;
   const shared = sharedMount(
@@ -187,6 +198,9 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             {t("{n} of {total} loudspeaker(s) in the map", { n: collected.speakers.length, total: speakerSymbols.length })}
             {collected.withoutData.length > 0 && (
               <> · <span className="text-amber-600" data-testid="spl-without-data">{t("{n} without acoustic data", { n: collected.withoutData.length })}</span></>
+            )}
+            {collected.muted.length > 0 && (
+              <> · <span data-testid="spl-muted">{t("{n} hidden", { n: collected.muted.length })}</span></>
             )}
             {collected.assumedPower.length > 0 && (
               <> · <span className="text-amber-600">{t("{n} at an assumed 1 W", { n: collected.assumedPower.length })}</span></>
@@ -499,6 +513,31 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           </div>
         )}
 
+        {speakerGroups.length > 0 && (
+          <div className="flex flex-col gap-1 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-speaker-groups">
+            <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+              <strong>{t("Loudspeakers")}</strong>
+              <HelpTip>{t("Hide a group to see what the others do alone — the subwoofers without the tops, one zone without the next. Hidden loudspeakers are left out of the level map and drawn pale; single loudspeakers are hidden under Mounting.")}</HelpTip>
+            </p>
+            {speakerGroups.map(({ group, symbols, hidden }) => (
+              <button key={group.id} type="button" data-testid={`spl-group-toggle-${group.id}`} aria-pressed={hidden === symbols.length}
+                className="flex items-center gap-1.5 text-left cursor-pointer text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                title={hidden === symbols.length ? t("Show these loudspeakers") : t("Hide these loudspeakers")}
+                onClick={() => {
+                  const mute = hidden < symbols.length;
+                  runAsSingleUndoStep(() => {
+                    for (const s of symbols) updateFloorplanSymbol(page.id, s.id, { speaker: speakerMountWith(s.speaker, { muted: mute }) });
+                  });
+                }}>
+                <span className="shrink-0 w-4 text-center" style={{ opacity: hidden === symbols.length ? 0.35 : 1 }}>{hidden === symbols.length ? "◌" : "👁"}</span>
+                <span className="shrink-0 rounded-full" style={{ width: 8, height: 8, background: group.color ?? "#64748b" }} />
+                <span className={`flex-1 min-w-0 truncate ${hidden === symbols.length ? "line-through opacity-60" : ""}`}>{group.label}</span>
+                <span className="shrink-0 tabular-nums" style={{ fontSize: 10 }}>{hidden > 0 && hidden < symbols.length ? `${symbols.length - hidden}/${symbols.length}` : symbols.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {speakerSymbols.length > 0 && (
           <div className="flex flex-col gap-1.5 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-mounting">
             <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
@@ -547,21 +586,29 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 onCommit={(v) => patchMount({ delayMs: v })} />
               <span style={{ fontSize: 10 }}>ms</span>
             </label>
-            <div className={`${ROW} flex-wrap`} title={t("Crossover on the loudspeaker, 24 dB per octave: a low-pass for a subwoofer (80 to 120 Hz), a high-pass for the tops above it. Empty: full range, as the manufacturer's data describes the cabinet.")}>
-              <span className={LABEL}>{t("Crossover")}</span>
-              <span style={{ fontSize: 10 }}>{t("low-pass")}</span>
-              <NumberField className={`w-12 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.lowPassHz} testId="spl-mount-lowpass"
+            <label className={ROW} title={t("Crossover on the loudspeaker, 24 dB per octave: a low-pass for a subwoofer (80 to 120 Hz), a high-pass for the tops above it. Empty: full range, as the manufacturer's data describes the cabinet.")}>
+              <span className={LABEL}>{t("Low-pass")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.lowPassHz} testId="spl-mount-lowpass"
                 onCommit={(v) => patchMount({ lowPassHz: v })} />
-              <span style={{ fontSize: 10 }}>Hz · {t("high-pass")}</span>
-              <NumberField className={`w-12 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.highPassHz} testId="spl-mount-highpass"
+              <span style={{ fontSize: 10 }}>Hz</span>
+            </label>
+            <label className={ROW} title={t("Crossover on the loudspeaker, 24 dB per octave: a low-pass for a subwoofer (80 to 120 Hz), a high-pass for the tops above it. Empty: full range, as the manufacturer's data describes the cabinet.")}>
+              <span className={LABEL}>{t("High-pass")}</span>
+              <NumberField className={`w-14 ${FIELD}`} digits={0} min={SPEAKER_MOUNT_LIMITS.crossoverHz.min} value={shared.highPassHz} testId="spl-mount-highpass"
                 onCommit={(v) => patchMount({ highPassHz: v })} />
               <span style={{ fontSize: 10 }}>Hz</span>
-            </div>
+            </label>
             <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Reverses the loudspeaker's polarity — one half of a cardioid subwoofer set-up. It shows with “Show cancellations”.")}>
               <input type="checkbox" data-testid="spl-mount-invert" checked={shared.invert === true}
                 ref={(el) => { if (el) el.indeterminate = shared.invert === undefined; }}
                 onChange={(e) => patchMount({ invert: e.target.checked })} />
               <span>{t("Polarity reversed")}</span>
+            </label>
+            <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" title={t("Switches the loudspeaker off in the simulation: it is left out of the level map and drawn pale. On the floorplan nothing changes.")}>
+              <input type="checkbox" data-testid="spl-mount-muted" checked={shared.muted === true}
+                ref={(el) => { if (el) el.indeterminate = shared.muted === undefined; }}
+                onChange={(e) => patchMount({ muted: e.target.checked })} />
+              <span>{t("Hidden — not in the map")}</span>
             </label>
           </div>
         )}

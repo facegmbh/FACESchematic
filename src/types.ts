@@ -1411,6 +1411,8 @@ export interface FloorplanSpeakerMount {
   highPassHz?: number;
   /** Polarity reversed — one half of a cardioid subwoofer set-up. */
   invert?: boolean;
+  /** Switched off in the simulation: left out of the level map and drawn pale there. */
+  muted?: boolean;
 }
 
 /** The "LEGENDE & MONTAGE" box: generated rows per symbol group plus free-text
