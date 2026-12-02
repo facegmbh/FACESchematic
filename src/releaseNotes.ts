@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02h",
+    items: [
+      { area: "Schaltplan", text: "Betriebsart, Abgriff und „Gebrückt“ gehören jetzt zum Verstärkerkanal: Rechtsklick auf einen Lautsprecherausgang des Verstärkers stellt sie ein. Alle Grundrisse, die den Kanal zeigen, übernehmen das — die Linienkarte im Grundriss stellt denselben Wert ein. Bestehende Pläne werden beim Öffnen umgezogen." },
+    ],
+  },
+  {
     id: "2026-12-02g",
     items: [
       { area: "Schaltplan", text: "Lastprüfung am Verstärker: Jeder belegte Lautsprecherausgang zeigt im Schaltplan seine Last — Impedanz bei Lo-Z, Leistung bei 70/100 V — grün, gelb oder rot. Die Einzelheiten stehen im Tooltip." },

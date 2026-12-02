@@ -216,7 +216,7 @@ import {
   realMmToPaperMm,
   sheetSizeMm,
 } from "./floorplan";
-import { amplifiersOnSchematic, channelShortLabel, computeAmplifierLoads, computeLineLoads, planLines, speakerLevelOutputs, type LineLoadRow } from "./speakerLines";
+import { amplifiersOnSchematic, channelShortLabel, computeAmplifierLoads, computeLineLoads, planLines, resolveLine, speakerLevelOutputs, type LineLoadRow } from "./speakerLines";
 import { LINE_MODE_LABELS, LOAD_LIMITER_LABELS, type AmplifierLoadResult, type ChannelLoadResult } from "./speakerLoad";
 import type { FloorplanLine, SpeakerLineMode } from "./types";
 
@@ -728,7 +728,7 @@ function floorplanSummary(page: FloorplanPage) {
     /** The planning company's block (Preferences → Company) prints at the foot of the legend when set. */
     companyProfile: { present: Boolean(st().companyProfile.name.trim() || st().companyProfile.logo), name: st().companyProfile.name },
     /** Amplifier lines: number ↔ channel binding (details and load via list_floorplan_lines). */
-    lines: planLines(page).map((l) => ({ lineNo: l.lineNo, name: l.name, ampDeviceId: l.ampNodeId, ampPortId: l.ampPortId, mode: l.mode, tapW: l.tapW })),
+    lines: planLines(page).map((stored) => resolveLine(stored, st().nodes)).map((l) => ({ lineNo: l.lineNo, name: l.name, ampDeviceId: l.ampNodeId, ampPortId: l.ampPortId, mode: l.mode, tapW: l.tapW })),
     /** White covers over the underlay, in paper mm. */
     masks: page.masks.map((m) => ({ maskId: m.id, xMm: m.positionMm.x, yMm: m.positionMm.y, wMm: m.sizeMm.w, hMm: m.sizeMm.h })),
     /** Detection and surveillance areas — what the cameras see, what the detectors reach.

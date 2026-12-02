@@ -496,5 +496,13 @@ Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
 - **Abstrahlfläche.** Für nach unten strahlende Lautsprecher zeichnet `speakerCoverage.ts` statt des Kreises die Fläche auf der Hörebene, in der der Pegel höchstens 6 dB unter dem lautesten Punkt liegt (Richtwirkung + Weg, je Richtung um die Achse). Symmetrische Deckenlautsprecher bleiben ein Kreis, EdgeMax liegt vor der Wand. Grenze: Die Daten sind zwei Schnitte; der EM90 strahlt diagonal und fällt dazwischen einige dB zu leise aus (tools/gll-export/STAND.md).
 - **Keile an Lautsprechern.** Ein Abdeckbereich an einer Box mit Akustikdaten ist an deren Winkel gebunden (`fixedDetectionOf` mit `SpeakerResolver`, links + rechts bei 2 kHz). `useSpeakerLookup` lädt dafür die Herstellerdaten. Die Beschriftung solcher Bereiche entfällt auf Bildschirm und PDF, solange sie keine eigene hat — die Nummer steht am Symbol.
 - **Last am Verstärker.** `ampLoadBadges.ts`: je belegtem Lautsprecherausgang eine Marke im Schaltplan (Impedanz bzw. Leistung, Farbe nach Status, Rest im Tooltip). Betriebsart, Abgriff und Brücke kommen weiter aus den Linien der Grundrisse (`linesOfAllPlans`); ohne Linie gilt Lo-Z.
-- **Offen:** Betriebsart, Abgriff und Brücke gehören an den Verstärkerkanal und nicht an eine Planseite — heute kann jede Planseite eigene Linien für denselben Kanal führen. Umzug ins Gerät steht aus (Datenmodell, Migration).
+- Der Umzug von Betriebsart, Abgriff und Brücke an den Verstärkerkanal: siehe Nachtrag (8).
+
+### Nachtrag 02.12.2026 (8): Kanal-Einstellungen am Verstärker (Schema v53)
+
+- **Warum.** Betriebsart, Abgriff und Brücke waren Felder der Planlinie (`FloorplanLine.mode/tapW/bridged`). Ein Kanal hat davon genau eine Einstellung; EG und OG zeigten denselben Kanal und konnten sich widersprechen, und im Schaltplan ließ sich nichts davon einstellen.
+- **Modell.** `DeviceData.ampChannels: Record<portId, AmpChannelSetting>`. Eine Linie, die an einem Kanal hängt, speichert nur noch Nummer, Kanal und Namen; gelesen wird sie über `resolveLine(line, nodes)` (Lastprüfung, Linientabelle, Pegelkarte über `SpeakerResolver.resolveLine`, Connector). Eine Linie ohne Kanal behält ihre eigenen Felder — ein Plan vor dem Schaltplan.
+- **Schreiben.** `setAmpChannel(nodeId, portId, patch)` im Schaltplan (Rechtsklick auf den Lautsprecherausgang: Betriebsart, Gebrückt, Abgriff). `updateFloorplanLine` leitet dieselben Felder einer verdrahteten Linie an den Kanal weiter; wird eine vorbereitete Linie verdrahtet, zieht ihre Einstellung mit.
+- **Migration 52 → 53.** `liftLineSettings`: Die erste Planseite, die etwas über einen Kanal sagt, gilt; was der Verstärker schon weiß, bleibt.
+- **Nicht umgezogen:** der Abgriff je Lautsprecher und der Linienname — der Name ist Sache des Plans.
 

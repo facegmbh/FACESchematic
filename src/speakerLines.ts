@@ -11,6 +11,7 @@
  * Pure functions, no React, no store. Load figures come from ./speakerLoad.
  */
 import type {
+  AmpChannelSetting,
   AmplifierLoadSpec,
   ConnectionEdge,
   DeviceData,
@@ -202,6 +203,75 @@ export function lineForChannel(lines: FloorplanLine[] | undefined, ampNodeId: st
   return (lines ?? []).find((l) => l.ampNodeId === ampNodeId && l.ampPortId === portId);
 }
 
+const CHANNEL_KEYS = ["mode", "tapW", "bridged"] as const;
+
+/** How an amplifier channel is run, as set on the amplifier. */
+export function channelSettingOf(nodes: readonly SchematicNode[], ampNodeId: string | undefined, portId: string | undefined): AmpChannelSetting | undefined {
+  if (!ampNodeId || !portId) return undefined;
+  const node = nodes.find((n) => n.id === ampNodeId);
+  return node?.type === "device" ? (node.data as DeviceData).ampChannels?.[portId] : undefined;
+}
+
+/** A line as it is run: wired to a channel, mode, tap and bridging are the channel's. */
+export function resolveLine(line: FloorplanLine, nodes: readonly SchematicNode[]): FloorplanLine {
+  const setting = channelSettingOf(nodes, line.ampNodeId, line.ampPortId);
+  if (!setting) return line;
+  const out: FloorplanLine = { ...line };
+  for (const k of CHANNEL_KEYS) delete out[k];
+  return { ...out, ...setting };
+}
+
+/**
+ * Move what wired lines still carry about their channel onto the amplifier.
+ *
+ * Mode, tap and bridging used to be kept per plan line. A channel has one of each, so they
+ * belong to the amplifier; the first plan that says something about a channel is taken, and
+ * every wired line loses its own copy. Returns the same arrays when nothing had to move.
+ */
+export function liftLineSettings<P extends { type?: string; lines?: FloorplanLine[] }, N extends { id: string; type?: string; data?: unknown }>(
+  pages: P[],
+  nodes: N[],
+): { pages: P[]; nodes: N[] } {
+  const settings = new Map<string, Map<string, AmpChannelSetting>>();
+  const known = new Set(nodes.filter((n) => n.type === "device").map((n) => n.id));
+  let moved = false;
+  const nextPages = pages.map((page) => {
+    if (page.type !== "floorplan" || !page.lines?.length) return page;
+    let touched = false;
+    const lines = page.lines.map((line) => {
+      if (!line.ampNodeId || !line.ampPortId || !known.has(line.ampNodeId)) return line;
+      if (!CHANNEL_KEYS.some((k) => line[k] !== undefined)) return line;
+      const ofAmp = settings.get(line.ampNodeId) ?? new Map<string, AmpChannelSetting>();
+      settings.set(line.ampNodeId, ofAmp);
+      if (!ofAmp.has(line.ampPortId)) {
+        const setting: AmpChannelSetting = {};
+        if (line.mode !== undefined) setting.mode = line.mode;
+        if (line.tapW !== undefined) setting.tapW = line.tapW;
+        if (line.bridged) setting.bridged = true;
+        ofAmp.set(line.ampPortId, setting);
+      }
+      touched = true;
+      const bare: FloorplanLine = { ...line };
+      for (const k of CHANNEL_KEYS) delete bare[k];
+      return bare;
+    });
+    if (!touched) return page;
+    moved = true;
+    return { ...page, lines };
+  });
+  if (!moved) return { pages, nodes };
+  const nextNodes = nodes.map((node) => {
+    const ofAmp = settings.get(node.id);
+    if (!ofAmp) return node;
+    const data = (node.data ?? {}) as DeviceData;
+    const ampChannels = { ...(data.ampChannels ?? {}) };
+    // What the amplifier already says about a channel stands.
+    for (const [portId, setting] of ofAmp) if (!ampChannels[portId] && Object.keys(setting).length > 0) ampChannels[portId] = setting;
+    return { ...node, data: { ...data, ampChannels } };
+  });
+  return { pages: nextPages, nodes: nextNodes };
+}
+
 /** Next free whole number as a line number. */
 export function nextLineNo(existing: Iterable<string>): string {
   const used = new Set<number>();
@@ -251,7 +321,10 @@ export function computeAmplifierLoads(
     const ampSpec = ampNode ? lookup.ampSpecFor(ampNode) : undefined;
     const fallbackMode = defaultLineMode(ampSpec);
     const inputs = amp.channels.map<ChannelLoadInput>((ch) => {
-      const line = lineForChannel(lines, ch.ampNodeId, ch.portId);
+      // The amplifier's own setting; a line that still carries one (a file not migrated
+      // yet, a test) is read as before.
+      const wired = lineForChannel(lines, ch.ampNodeId, ch.portId);
+      const line = (ampNode ? (ampNode.data as DeviceData).ampChannels?.[ch.portId] : undefined) ?? wired;
       const speakers = ch.speakerNodeIds.map((id) => {
         const n = nodeById.get(id);
         return { spec: n ? lookup.speakerSpecFor(n) : undefined, count: 1 };
@@ -283,7 +356,7 @@ export function computeLineLoads(
     const idx = entry ? entry.amplifier.channels.findIndex((c) => c.portId === line.ampPortId) : -1;
     const channel = idx >= 0 ? entry!.amplifier.channels[idx] : undefined;
     return {
-      line,
+      line: resolveLine(line, nodes),
       channel,
       placedCount: placed.get(line.lineNo) ?? 0,
       wiredCount: channel?.speakerNodeIds.length ?? 0,

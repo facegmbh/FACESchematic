@@ -1,7 +1,9 @@
 import { useCallback } from "react";
 import { useUpdateNodeInternals } from "@xyflow/react";
-import { useSchematicStore } from "../store";
-import type { DeviceData, Port } from "../types";
+import { useSchematicStore, loadSpecLookup } from "../store";
+import { SPEAKER_LINE_MODES, type AmpChannelSetting, type DeviceData, type Port, type SpeakerLineMode } from "../types";
+import { bridgePartnerSuffix, drivesSpeakerLines, isSpeakerLevelOutput, speakerLevelOutputs } from "../speakerLines";
+import { LINE_MODE_LABELS, defaultLineMode, hasAmpLoadData, resolveAmpLimits } from "../speakerLoad";
 import { portSide } from "../types";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
@@ -163,6 +165,19 @@ export default function PortContextMenu() {
   const port = data.ports.find((p) => p.id === menu.portId);
   if (!port) return null;
 
+  // A speaker output of an amplifier: how the channel is run is set here, where the
+  // amplifier is, and every plan that shows the channel follows.
+  const channelIndex = drivesSpeakerLines(data) && isSpeakerLevelOutput(port) ? speakerLevelOutputs(data).findIndex((p) => p.id === port.id) + 1 : 0;
+  const ampSpec = channelIndex > 0 ? loadSpecLookup(useSchematicStore.getState()).ampSpecFor(node) : undefined;
+  const limits = hasAmpLoadData(ampSpec) ? resolveAmpLimits(ampSpec, speakerLevelOutputs(data).length) : undefined;
+  const setting: AmpChannelSetting = data.ampChannels?.[port.id] ?? {};
+  const mode: SpeakerLineMode = setting.mode ?? defaultLineMode(ampSpec);
+  const modeSupported = (m: SpeakerLineMode) => !limits || (m === "lo-z" ? limits.supportsLoZ : m === "70v" ? limits.supports70V : limits.supports100V);
+  const setChannel = (patch: Partial<AmpChannelSetting>, close = true) => {
+    useSchematicStore.getState().setAmpChannel(menu.nodeId, port.id, patch);
+    if (close) closeMenu();
+  };
+
   const side = portSide(port);
   const flipLabel = side === "left" ? t("Flip to Right") : t("Flip to Left");
 
@@ -210,6 +225,40 @@ export default function PortContextMenu() {
       )}
       {canConvertAll && (
         <MenuItem label={t("Convert All Ports to Passthrough")} onClick={convertAllToPassthrough} />
+      )}
+      {channelIndex > 0 && (
+        <div data-testid="port-menu-channel">
+          <div className="border-t border-gray-200 my-1" />
+          {SPEAKER_LINE_MODES.filter(modeSupported).map((m) => (
+            <MenuItem
+              key={m}
+              label={`${mode === m ? "✓ " : "\u2003"}${LINE_MODE_LABELS[m]}`}
+              onClick={() => setChannel({ mode: m, ...(m === "lo-z" ? { tapW: undefined } : { bridged: undefined }) })}
+            />
+          ))}
+          {mode === "lo-z" ? (
+            <MenuItem
+              label={`${setting.bridged ? "✓ " : "\u2003"}${t("Bridged with CH {n}", { n: bridgePartnerSuffix(channelIndex).replace("+", "") })}`}
+              onClick={() => setChannel({ bridged: setting.bridged ? undefined : true })}
+            />
+          ) : (
+            <label className="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700">
+              <span>{t("Tap")}</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                data-testid="port-menu-tap"
+                className="w-16 border border-gray-300 rounded px-1 py-0.5"
+                defaultValue={setting.tapW ?? ""}
+                placeholder={t("highest")}
+                onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); }}
+                onBlur={(e) => { const v = Number(e.target.value); setChannel({ tapW: e.target.value !== "" && Number.isFinite(v) && v > 0 ? v : undefined }, false); }}
+              />
+              <span>W</span>
+            </label>
+          )}
+        </div>
       )}
       <div className="border-t border-gray-200 my-1" />
       <MenuItem label={t("Add Text Stub...")} onClick={addTextStub} />

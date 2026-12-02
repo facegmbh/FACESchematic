@@ -344,6 +344,9 @@ export interface DeviceData {
   speakerAcoustics?: SpeakerAcousticSpec;
   /** Output capability of an amplifier, inherited from the template (see DeviceTemplate.ampLoad). */
   ampLoad?: AmplifierLoadSpec;
+  /** How each speaker output of this amplifier is run, by port id. It is the amplifier's
+   *  setting — one switch on the device — so it lives here and every plan reads it. */
+  ampChannels?: Record<string, AmpChannelSetting>;
   /** FACE: DIN-rail terminal layout, from the template (Verteilerplan). */
   verteiler?: VerteilerGeraetSpec;
   /** Device category (e.g. "video", "audio") — meaningful for custom templates and community submissions */
@@ -1143,9 +1146,25 @@ export interface AmplifierLoadSpec {
   hiZBridgesPairs?: boolean;
 }
 
-/** An amplifier line on a loudspeaker plan: its printed number, the amplifier channel that
- *  feeds it on the schematic and how that channel is run. Symbols carry the lineNo;
- *  the line registry carries what the number means. */
+/** How one amplifier channel is run. */
+export interface AmpChannelSetting {
+  /** Default: lo-z, or 100v when the amplifier only has a 100 V rating. */
+  mode?: SpeakerLineMode;
+  /** Hi-Z: tap per speaker in watts. Undefined = each speaker's highest tap. */
+  tapW?: number;
+  /** Lo-Z: bridged with the other channel of its pair (1+2, 3+4 …) into one output —
+   *  twice the voltage, and that other channel feeds nothing. */
+  bridged?: boolean;
+}
+
+/** An amplifier line on a loudspeaker plan: its printed number and the amplifier channel
+ *  that feeds it on the schematic. Symbols carry the lineNo; the line registry carries what
+ *  the number means.
+ *
+ *  `mode`, `tapW` and `bridged` are stored here only while the line is wired to no channel
+ *  (a plan drawn before its schematic). Wired, they are the channel's
+ *  (`DeviceData.ampChannels`, read through `resolveLine`) — two plans that show the same
+ *  channel cannot disagree about it. */
 export interface FloorplanLine {
   lineNo: string;
   /** Schematic node id of the amplifier and the id of its speaker-level output port.

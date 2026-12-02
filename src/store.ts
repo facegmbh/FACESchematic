@@ -76,6 +76,7 @@ import type {
   CompanyProfile,
   FloorplanKind,
   FloorplanLine,
+  AmpChannelSetting,
 } from "./types";
 import type { ReactFlowInstance } from "@xyflow/react";
 import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus } from "./types";
@@ -156,7 +157,7 @@ import { DEVICE_TEMPLATES } from "./deviceLibrary";
 import { createDefaultLayout } from "./titleBlockLayout";
 import { sanitizeNoteHtml } from "./sanitizeHtml";
 import { getTemplateById } from "./templateApi";
-import { compareLineNo, isSpeakerDevice, lineForDevice, planLines, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
+import { compareLineNo, isSpeakerDevice, liftLineSettings, lineForDevice, planLines, resolveLine, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
 import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
@@ -1290,6 +1291,9 @@ interface SchematicState {
   syncFloorplanLines: (pageId: string) => { addedLineNos: string[]; relabeledCount: number };
   /** Change a line's binding, mode, tap, name — or its number (newLineNo relabels its symbols). */
   updateFloorplanLine: (pageId: string, lineNo: string, patch: Partial<Omit<FloorplanLine, "lineNo">> & { newLineNo?: string }) => void;
+  /** How one speaker output of an amplifier is run: mode, tap, bridged. A key set to
+   *  undefined is cleared. Every plan that shows the channel follows. */
+  setAmpChannel: (nodeId: string, portId: string, patch: Partial<AmpChannelSetting>) => void;
   /** Drop a line's registry entry. Its symbols keep their number. */
   removeFloorplanLine: (pageId: string, lineNo: string) => void;
   /** Patch several symbols in one undo step (label placement presets). */
@@ -1482,6 +1486,24 @@ function nextFloorplanGroupId(): string {
 
 let floorplanSymbolIdCounter = 0;
 /** Load specs for the line calculation: the device's own values, else its template's. */
+/** `nodes` with one amplifier channel's setting patched; the same array when nothing changes. */
+function withAmpChannel(nodes: SchematicNode[], nodeId: string, portId: string, patch: Partial<AmpChannelSetting>): SchematicNode[] {
+  let changed = false;
+  const next = nodes.map((n) => {
+    if (n.id !== nodeId || n.type !== "device") return n;
+    const data = n.data as DeviceData;
+    const setting: AmpChannelSetting = { ...(data.ampChannels?.[portId] ?? {}), ...patch };
+    for (const k of Object.keys(setting) as (keyof AmpChannelSetting)[]) if (setting[k] === undefined || setting[k] === false) delete setting[k];
+    if (JSON.stringify(setting) === JSON.stringify(data.ampChannels?.[portId] ?? {})) return n;
+    changed = true;
+    const ampChannels = { ...(data.ampChannels ?? {}) };
+    if (Object.keys(setting).length > 0) ampChannels[portId] = setting;
+    else delete ampChannels[portId];
+    return { ...n, data: { ...data, ampChannels: Object.keys(ampChannels).length > 0 ? ampChannels : undefined } } as SchematicNode;
+  });
+  return changed ? next : nodes;
+}
+
 export function loadSpecLookup(state: Pick<SchematicState, "customTemplates">): LoadSpecLookup {
   const tpl = (node: SchematicNode) => {
     const data = node.data as DeviceData;
@@ -1514,7 +1536,7 @@ export function speakerDeviceLookup(
   }
   const speakerTemplate = (t: DeviceTemplate | undefined) =>
     Boolean(t && (t.deviceType === "speaker" || t.deviceType === "subwoofer" || t.speakerLoad || t.speakerAcoustics));
-  return (deviceNodeId, symbol) => {
+  const resolver: SpeakerResolver = (deviceNodeId, symbol) => {
     const node = deviceNodeId ? byId.get(deviceNodeId) : undefined;
     const data = node && node.type === "device" ? (node.data as DeviceData) : undefined;
     const group = symbol ? groups.get(symbol.groupId) : undefined;
@@ -1537,6 +1559,9 @@ export function speakerDeviceLookup(
       planSymbol: data?.planSymbol ?? template?.planSymbol ?? (group ? { shape: group.shape, footprint: group.footprint } : undefined),
     };
   };
+  // A wired line is run as its amplifier channel is set.
+  resolver.resolveLine = (line) => resolveLine(line, state.nodes);
+  return resolver;
 }
 
 function nextFloorplanSymbolId(): string {
@@ -8063,6 +8088,29 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       }),
       undoSize: undoStack.length, redoSize: 0,
     });
+    // Wired to a channel, mode, tap and bridging are the amplifier's: what the patch said
+    // about them — and what the line carried before it was wired — moves there.
+    const after = get();
+    const line = after.pages.find((p): p is FloorplanPage => p.type === "floorplan" && p.id === pageId)?.lines?.find((l) => l.lineNo === (renamed ?? key));
+    if (line?.ampNodeId && line.ampPortId) {
+      const said: Partial<AmpChannelSetting> = {};
+      for (const k of ["mode", "tapW", "bridged"] as const) if (k in rest) (said as Record<string, unknown>)[k] = rest[k];
+      const lifted = liftLineSettings(after.pages, after.nodes);
+      let nodes = lifted.nodes;
+      if (Object.keys(said).length > 0) nodes = withAmpChannel(nodes, line.ampNodeId, line.ampPortId, said);
+      if (lifted.pages !== after.pages || nodes !== after.nodes) set({ pages: lifted.pages, nodes });
+    }
+    get().saveToLocalStorage();
+  },
+
+  setAmpChannel: (nodeId, portId, patch) => {
+    const state = get();
+    const nodes = withAmpChannel(state.nodes, nodeId, portId, patch);
+    if (nodes === state.nodes) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    // A line that still carries its own copy must not speak over the amplifier.
+    const lifted = liftLineSettings(state.pages, nodes);
+    set({ nodes: withAmpChannel(lifted.nodes, nodeId, portId, patch), pages: lifted.pages, undoSize: undoStack.length, redoSize: 0 });
     get().saveToLocalStorage();
   },
 

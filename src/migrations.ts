@@ -18,8 +18,9 @@ import { getPortAbsolutePositions } from "./snapUtils";
 import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
+import { liftLineSettings } from "./speakerLines";
 
-export const CURRENT_SCHEMA_VERSION = 52;
+export const CURRENT_SCHEMA_VERSION = 53;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -752,6 +753,19 @@ const migrations: Record<number, Migration> = {
     // that group; every other note is the planner's own and stays.
     if (Array.isArray(data.pages)) data.pages = data.pages.map(moveInstallNotesToGroups);
     data.version = 52;
+    return data;
+  },
+  52: (data) => {
+    // v52 → v53: mode, tap and bridging of an amplifier line are the amplifier channel's
+    // (DeviceData.ampChannels), not the plan line's — a channel has one switch, and two
+    // plans showing it could disagree (asked for 02.12.2026). Lines wired to a channel
+    // hand theirs over; a line wired to nothing keeps its own.
+    if (Array.isArray(data.pages) && Array.isArray(data.nodes)) {
+      const lifted = liftLineSettings(data.pages, data.nodes);
+      data.pages = lifted.pages;
+      data.nodes = lifted.nodes;
+    }
+    data.version = 53;
     return data;
   },
 };

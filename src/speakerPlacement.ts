@@ -21,7 +21,11 @@ import { isBroadband, maxVoltageV, offTheWallMm, withCrossover, splScaleRows, sp
 
 /** Finds the loudspeaker behind a symbol: by its device, and — for a symbol that stands
  *  for a model without a device on the schematic — by the symbol and its layer. */
-export type SpeakerResolver = (deviceNodeId: string, symbol?: FloorplanPage["symbols"][number]) => SpeakerDeviceInfo | undefined;
+export type SpeakerResolver = ((deviceNodeId: string, symbol?: FloorplanPage["symbols"][number]) => SpeakerDeviceInfo | undefined) & {
+  /** A plan line as it is run: wired to an amplifier channel, its mode and tap are the
+   *  channel's (speakerLines.resolveLine). Missing = the line as stored. */
+  resolveLine?: (line: FloorplanLine) => FloorplanLine;
+};
 
 /** Words that make a device or a layer a loudspeaker when nothing more formal says so. */
 const SPEAKER_WORDS = /lautsprecher|loudspeaker|speaker|subwoofer|beschallung/i;
@@ -251,7 +255,8 @@ export function collectSpeakers(
       continue;
     }
     const lineNo = (symbol.lineNo ?? "").trim();
-    const line = lineNo ? page.lines?.find((l) => l.lineNo === lineNo) : undefined;
+    const stored = lineNo ? page.lines?.find((l) => l.lineNo === lineNo) : undefined;
+    const line = stored && resolve.resolveLine ? resolve.resolveLine(stored) : stored;
     const drive = speakerDrive(device.load, line);
     if (drive.basis === "assumed") out.assumedPower.push(symbol.id);
     if (device.load?.rmsPowerW !== undefined && device.load.rmsPowerW > 0 && drive.powerW > device.load.rmsPowerW + 1e-9) out.overRated.push(symbol.id);

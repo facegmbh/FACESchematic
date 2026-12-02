@@ -324,6 +324,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Niederohmig oder 70-V-/100-V-Konstantspannungslinie",
   "(amp: n/a)": "(Endstufe: n. v.)",
   "Tap": "Abgriff",
+  "highest": "höchster",
   "max ({w} W)": "max. ({w} W)",
   "W per speaker": "W je Lautsprecher",
   "Transformer tap per speaker in watts; empty = each speaker's highest tap":
