@@ -656,7 +656,7 @@ export function directivityIndexDb(spec: SpeakerAcousticSpec, bandIndex: number)
  * 11 dB for the sphere, less the directivity index: a loudspeaker that beams puts less
  * power into the room for the same level in front of it.
  */
-function reverbEnergy(
+export function reverbEnergy(
   speakers: readonly SpeakerPlacement[],
   bandIndex: number,
   room: { rt60S: number; volumeM3: number },

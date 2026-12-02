@@ -14,6 +14,7 @@ import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
 import { A_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speedOfSoundMs, splColor, splSpectrumDb } from "../speakerSpl";
 import { axialModesHz } from "../roomModes";
+import { listeningAreaSti, stiAt } from "../speechIntelligibility";
 import { useSplKey } from "../useSplKey";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -126,6 +127,22 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
       ),
     [key, probes, page.scaleDenominator, page.walls],
   );
+  // Speech intelligibility only says something once the room or its noise is in the model.
+  const showSti = Boolean(key && (key.model.reverb || cfg.noiseDbA !== undefined));
+  const stiOpts = useMemo(
+    () => (key && showSti ? { scaleDenominator: page.scaleDenominator, earHeightM: key.cfg.earHeightM, walls: page.walls ?? [], ...key.model, noiseDbA: key.cfg.noiseDbA } : null),
+    [key, showSti, page.scaleDenominator, page.walls],
+  );
+  const areaSti = useMemo(
+    () => new Map((stiOpts ? areas : []).map((area) => [area.id, listeningAreaSti(key!.speakers, area.pointsMm, stiOpts!)])),
+    [key, areas, stiOpts],
+  );
+  const probeSti = useMemo(
+    () => new Map((stiOpts ? probes : []).map((probe) => [probe.id, stiAt(key!.speakers, probe.positionMm, stiOpts!)])),
+    [key, probes, stiOpts],
+  );
+  const sti = (v: number) => v.toFixed(2).replace(".", decimalMark);
+  const stiTone = (v: number) => (v >= 0.6 ? "text-emerald-600" : v >= 0.45 ? "" : "text-amber-600");
   const addProbe = () => {
     // In the middle of the first listening area, or of the loudspeakers, or of the sheet —
     // a little beside the last one, so two new points do not lie on top of each other.
@@ -313,6 +330,13 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           </>
         )}
 
+        <label className={ROW} title={t("Background noise in the room, A-weighted. With it or with the room's reverberation, listening areas and measuring points show the speech transmission index (STI) — an estimate.")}>
+          <span className={LABEL}>{t("Noise")}</span>
+          <NumberField className={`w-14 ${FIELD}`} digits={0} min={0} value={cfg.noiseDbA} testId="spl-noise"
+            onCommit={(v) => { if (v === undefined || v <= 120) patchMap({ noiseDbA: v }); }} />
+          <span style={{ fontSize: 10 }}>dB(A)</span>
+        </label>
+
         <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
           <input type="checkbox" data-testid="spl-at-max" checked={Boolean(cfg.atMax)} onChange={(e) => patchMap({ atMax: e.target.checked })} />
           <span>{t("At maximum level")}</span>
@@ -440,6 +464,12 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                       </strong>{" "}
                       {t("within ±3 dB")}
                       {f.silentFraction > 0 && <> · <span className="text-amber-600">{Math.round(f.silentFraction * 100)}% {t("not reached")}</span></>}
+                      {areaSti.get(area.id) && (
+                        <span data-testid={`spl-area-sti-${area.id}`}>
+                          <br />
+                          STI <strong className={stiTone(areaSti.get(area.id)!.mean)}>{sti(areaSti.get(area.id)!.mean)}</strong> · {sti(areaSti.get(area.id)!.min)} … {sti(areaSti.get(area.id)!.max)}
+                        </span>
+                      )}
                     </p>
                     {/* How the area is spread over the levels, loudest on top like the colour key. */}
                     <div className="flex flex-col gap-px pt-0.5" data-testid={`spl-area-distribution-${area.id}`} title={t("Share of the area at each level")}>
@@ -493,6 +523,11 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                       <strong className="shrink-0 tabular-nums text-[var(--color-text-muted)]" style={{ fontSize: 10 }} data-testid={`spl-probe-a-${probe.id}`}>
                         {db(spectrum.aDb)} dB(A)
                       </strong>
+                    )}
+                    {typeof probeSti.get(probe.id) === "number" && (
+                      <span className={`shrink-0 tabular-nums ${stiTone(probeSti.get(probe.id)!) || "text-[var(--color-text-muted)]"}`} style={{ fontSize: 10 }} data-testid={`spl-probe-sti-${probe.id}`}>
+                        STI {sti(probeSti.get(probe.id)!)}
+                      </span>
                     )}
                     <button type="button" className="shrink-0 px-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer" title={t("Remove this measuring point")}
                       data-testid={`spl-probe-remove-${probe.id}`} onClick={() => removeFloorplanSplProbe(page.id, probe.id)}>×</button>
