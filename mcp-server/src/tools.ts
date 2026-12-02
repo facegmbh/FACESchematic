@@ -1042,6 +1042,24 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "get_floorplan_simulation",
+    description:
+      "Read a Simulationsplan (loudspeaker level map) in figures — a page whose list_floorplans entry has simulationOf. Returns what the map assumes (quantity, signal, listening height, energy or phase sum, reflections, room modes, reverberation, noise, air), every loudspeaker with position (metres), mounting height, aim, tilt, the power the map drives it with and where that comes from (tap, continuous rating, assumed 1 W), gain / delay / polarity / crossover, its state (in-map, hidden, no-acoustic-data) and its sensitivity per octave band; every listening area with mean / min / max level, share within ±3 dB, target and STI; every measuring point with its level per band. Pass points (xM, yM in metres, up to 50) to read the level at any other place. Levels are for pink noise at the stated drive — on a Lo-Z line that is the loudspeaker's continuous rating, i.e. the maximum, not an operating level. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Page id of the Simulationsplan (list_floorplans: the entry with simulationOf)." },
+        points: {
+          type: "array",
+          description: "Extra places to read the level at.",
+          items: { type: "object", properties: { xM: { type: "number" }, yM: { type: "number" } }, required: ["xM", "yM"], additionalProperties: false },
+        },
+      },
+      required: ["pageId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "sync_floorplan_lines",
     description:
       "Bind the plan's lines to the schematic: every amplifier channel (speaker-level output) that has speakers wired to it gets a line — existing bindings are kept, new channels take the next free number in amplifier / channel order — and every placed symbol whose device hangs on a channel moves to that channel's line and is numbered within it (4.1, 4.2 …). Run this after wiring the schematic; then list_floorplan_lines shows the load per line.",

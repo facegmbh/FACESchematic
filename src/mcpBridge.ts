@@ -18,7 +18,12 @@
  */
 import { useEffect } from "react";
 import type { Connection } from "@xyflow/react";
-import { useSchematicStore, loadSpecLookup } from "./store";
+import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "./store";
+import { resolveSimulationPage, simulationPagesOf } from "./simulationPlan";
+import { planSplKey } from "./speakerPlacement";
+import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
+import { simulationSummary } from "./simulationSummary";
+import { DEFAULT_SPL_MAP } from "./types";
 import { checkLayout } from "./layoutCheck";
 import { arrangeRoom, arrangeRooms, fitRoomSize, roomMargin } from "./layoutArrange";
 import { choosePortSides } from "./portSides";
@@ -675,6 +680,9 @@ function floorplanSummary(page: FloorplanPage) {
   return {
     pageId: page.id,
     label: page.label,
+    /** Set on a Simulationsplan: the floorplan whose building and loudspeakers it shows.
+     *  Read it with get_floorplan_simulation; its symbols are that floorplan's. */
+    ...(page.simulationOf ? { simulationOf: page.simulationOf } : {}),
     paperId: page.paperId,
     orientation: page.orientation,
     scale: `1:${page.scaleDenominator}`,
@@ -2548,6 +2556,58 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       lines: report.rows.map(lineRowSummary),
       amplifiers: amplifierSummaries(report.amps),
     };
+  },
+
+  // ── Loudspeaker simulation (SPEC-lautsprecher-pegel.md) ─────────────
+
+  get_floorplan_simulation: async (params) => {
+    const { pageId, points } = (params ?? {}) as unknown as FloorplanPageRef & { points?: unknown };
+    const own = requireFloorplan(pageId);
+    if (!own.simulationOf) {
+      const sims = simulationPagesOf(own.id, st().pages).map((p) => `"${p.id}" (${p.label})`);
+      throw new CommandError(
+        sims.length
+          ? `"${own.id}" is a floorplan, not a Simulationsplan. Its simulations: ${sims.join(", ")}.`
+          : `"${own.id}" is a floorplan without a Simulationsplan. The user creates one in the editor (page tabs → + Add → Simulationsplan).`,
+      );
+    }
+    const state = st();
+    let lookup = speakerDeviceLookup(state);
+    const page = resolveSimulationPage(own, state.pages, (sym) => Boolean(lookup(sym.deviceNodeId ?? "", sym)?.isSpeaker));
+    // The makers' data files arrive on demand; a plan that was never on screen has not
+    // asked for them yet.
+    const brands = new Set<AcousticsBrand>();
+    for (const sym of page.symbols) {
+      const brand = lookup(sym.deviceNodeId ?? "", sym)?.brand as AcousticsBrand | undefined;
+      if (brand) brands.add(brand);
+    }
+    if (brands.size) {
+      await loadSpeakerAcoustics(brands).catch(() => undefined);
+      lookup = speakerDeviceLookup(st());
+    }
+    const key = planSplKey({ ...page, splMap: { ...DEFAULT_SPL_MAP, ...(page.splMap ?? {}), visible: true }, hidePlanning: false }, lookup);
+    const speakerSymbols = page.symbols.filter((sym) => lookup(sym.deviceNodeId ?? "", sym)?.isSpeaker);
+    const head = { pageId: own.id, label: own.label, simulationOf: own.simulationOf, mapShownInEditor: Boolean(own.splMap?.visible) };
+    if (!key) {
+      return { ...head, speakerCount: speakerSymbols.length, note: "No loudspeaker with acoustic data on this plan (or all hidden) — there is no level to report." };
+    }
+    const wanted = Array.isArray(points) ? points.slice(0, 50) : [];
+    const pointsMm = wanted.map((raw, i) => {
+      const p = (raw ?? {}) as { xM?: unknown; yM?: unknown };
+      if (typeof p.xM !== "number" || typeof p.yM !== "number") throw new CommandError(`points[${i}] needs xM and yM in metres.`);
+      return realMToPaper(page, p.xM, p.yM);
+    });
+    const nameOf = (sym: FloorplanSymbol): string => {
+      const node = sym.deviceNodeId ? state.nodes.find((n) => n.id === sym.deviceNodeId) : undefined;
+      const data = node && node.type === "device" ? (node.data as DeviceData) : undefined;
+      const group = page.groups.find((g) => g.id === sym.groupId);
+      const template =
+        (data?.templateId ? getTemplateById(data.templateId, state.customTemplates) : undefined) ??
+        (group?.templateId ? getTemplateById(group.templateId, state.customTemplates) : undefined);
+      return [data?.manufacturer ?? template?.manufacturer, data?.modelNumber ?? data?.model ?? template?.modelNumber].filter((v) => v && v.trim()).join(" ").trim()
+        || data?.label || template?.label || group?.label || "";
+    };
+    return { ...head, ...simulationSummary(page, key, lookup, nameOf, (pos) => paperToRealM(page, pos), pointsMm) };
   },
 
   sync_floorplan_lines: (params) => {

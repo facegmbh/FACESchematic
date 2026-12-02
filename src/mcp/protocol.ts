@@ -84,6 +84,8 @@ export type CommandType =
   | "sync_floorplan_lines"
   | "update_floorplan_line"
   | "speaker_load_report"
+  // FACE: the Simulationsplan in figures (SPEC-lautsprecher-pegel.md)
+  | "get_floorplan_simulation"
   // FACE: plan symbols (SPEC-plansymbole-elektro.md)
   | "search_plan_symbols"
   // FACE: drawings stored on Odoo projects (SPEC-cloud-bridge.md)

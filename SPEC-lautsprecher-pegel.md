@@ -454,3 +454,12 @@ nicht) und gesagt, es stünden zu viele Erklärungen in der Oberfläche.
   Simulationsplan; „Bericht (PDF)" exportiert nur diesen Plan.
 - **Weniger Text:** Die fest sichtbaren Erklärsätze (Grundriss-Leiste, Werkzeugleiste,
   Hallradius, leere Hörflächen, Snapshots) sind gekürzt oder in die Tooltips gewandert.
+
+### Nachtrag 02.12.2026 (4): Simulationsplan für Claude lesbar
+
+`get_floorplan_simulation` (Bridge `src/mcpBridge.ts`, Zahlen aus `src/simulationSummary.ts`,
+Katalog `mcp-server/src/tools.ts`): nur lesend. Liefert Annahmen, Lautsprecher (Ort in
+Metern, Montage, Leistung und ihre Herkunft, Zustand, Empfindlichkeit je Band), Hörflächen,
+Messpunkte und auf Wunsch den Pegel an bis zu 50 weiteren Punkten. `list_floorplans` nennt
+bei einem Simulationsplan `simulationOf`. Anlass: Jean-Luc wollte die Werte im Projekt
+Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.

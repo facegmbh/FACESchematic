@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02d",
+    items: [
+      { area: "Claude", text: "Claude kann einen Simulationsplan jetzt auslesen: Annahmen, jeden Lautsprecher mit Montage und Leistung, die Kennzahlen der Hörflächen und Messpunkte und den Pegel an beliebigen Punkten. So lässt sich eine Simulation gegenprüfen." },
+    ],
+  },
+  {
     id: "2026-12-02c",
     items: [
       { area: "Grundriss", text: "Simulationsplan mit Raummoden: In einem rechteckigen Raum rechnet die Karte die tiefen Bänder über die Resonanzen des Raums — du siehst, wo ein Subwoofer den Raum am stärksten anregt und wo Plätze im Loch sitzen. Dazu „Decke reflektiert“. Beides unter „Auslöschungen zeigen“." },

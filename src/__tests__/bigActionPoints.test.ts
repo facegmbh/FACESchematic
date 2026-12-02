@@ -131,6 +131,7 @@ describe("which of Claude's commands change the drawing", () => {
         "get_device",
         "get_device_template",
         "get_editor_status",
+        "get_floorplan_simulation",
         "get_schematic",
         "list_devices",
         "list_floorplan_lines",
