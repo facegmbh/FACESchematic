@@ -1073,7 +1073,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "update_floorplan_line",
     description:
-      "Change one amplifier line of a floorplan: wire it to an amplifier channel (ampDeviceId + ampPort — the port id or label of a speaker-level output; null for both unwires), set its operating mode (lo-z, 70v, 100v), the Hi-Z tap per speaker in watts (null = highest tap), a name for the legend's line table, or rename it (newLineNo — its symbols are relabelled). Only the properties you pass change. Returns the line with its load verdict.",
+      "Change one amplifier line of a floorplan: wire it to an amplifier channel (ampDeviceId + ampPort — the port id or label of a speaker-level output; null for both unwires), set its operating mode (lo-z, 70v, 100v), the Hi-Z tap per speaker in watts (null = highest tap), a name for the legend's line table, or rename it (newLineNo — its symbols are relabelled). Only the properties you pass change. Returns the line with its load verdict. Mode, tap and bridged belong to the amplifier channel: on a line wired to a channel they are stored on the amplifier, and every plan showing that channel follows.",
     inputSchema: {
       type: "object",
       properties: {
