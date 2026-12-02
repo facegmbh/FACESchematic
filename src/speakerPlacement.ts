@@ -271,7 +271,7 @@ export function collectSpeakers(
       : speakerVoltageV({ powerW: drive.powerW, impedanceOhm: device.load?.impedanceOhm });
     const voltageV = (page.splMap?.atMax ? maxVoltageV(device.acoustics) : undefined) ?? tapV;
     const rotationDeg = symbol.rotationDeg ?? 0;
-    const soundsAt = offTheWallMm({ positionMm: symbol.positionMm, aim: mount.aim, rotationDeg }, page.walls, metresPerMm);
+    const soundsAt = offTheWallMm({ positionMm: symbol.positionMm, aim: mount.aim, rotationDeg, acoustics: device.acoustics }, page.walls, metresPerMm);
     out.speakers.push({
       id: symbol.id,
       positionMm: { ...soundsAt },

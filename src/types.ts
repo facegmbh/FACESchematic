@@ -1091,6 +1091,15 @@ export type SpeakerBandHz = (typeof SPEAKER_BANDS_HZ)[number];
  * table export, or, where there is no GLL, from the datasheet's sensitivity and nominal
  * coverage angle. Every array runs over SPEAKER_BANDS_HZ.
  */
+/** Directivity in every direction, per band: rows θ = 0…180° off the axis in `thetaStepDeg`,
+ *  each row φ = 0…<360° in `phiStepDeg` (0 = the loudspeaker's right, 90 = up, as in
+ *  `directivityDb`), dB against the axis, row after row. */
+export interface SpeakerBalloon {
+  thetaStepDeg: number;
+  phiStepDeg: number;
+  db: number[][];
+}
+
 export interface SpeakerAcousticSpec {
   /** dB SPL at 2.83 V, 1 m, on axis. NaN / null = the data does not carry that band. */
   sensitivityDb: number[];
@@ -1098,6 +1107,9 @@ export interface SpeakerAcousticSpec {
   polarH: number[][];
   /** Vertical cut per band, same layout; 0°…180° is the upper half. */
   polarV: number[][];
+  /** The whole balloon, where two cuts do not describe the loudspeaker (Bose EdgeMax). When
+   *  present it is used instead of the cuts. */
+  balloon?: SpeakerBalloon;
   /** dB SPL at 1 m per band at rated input. Undefined = not stated. */
   maxSplDb?: number[];
   /** "gll" = exported from the manufacturer's GLL; "datasheet" = built from a sensitivity

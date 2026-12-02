@@ -51,7 +51,7 @@ Bewusst nicht übernommene GLLs:
 - Ohne Daten (12): FreeSpace FS2SE, FreeSpace FS4SE, FreeSpace FS4P, DesignMax DM8C-SUB, DesignMax DM10S-SUB, DesignMax DM10P-SUB, MB4, MB12, Panaray MA12EX, Panaray 802 Series IV, Panaray 402 Series IV, FreeSpace 360P II — für sie liegt keine GLL vor.
 - **DesignMax:** alle 13 Modelle kommen aus der Sammeldatei „Bose DesignMax v2". Sie ist neuer als die Einzeldateien: gleiche Richtwirkung, aber bei DM3C (+1,0 dB), DM3P (+2,4 dB), DM5P (+3,9 dB) und DM6PE (+0,7 dB) eine höhere Empfindlichkeit, die besser zu den Datenblättern passt. Die Einzeldateien bleiben deshalb draußen.
 - **DM8S → „DesignMax DM8SE":** Die GLL kennt nur DM8S; die Bibliothek führt das Modell als DM8SE.
-- **EdgeMax:** EM180 aus „Top Wall", EM90 aus „Top Right". In unserer Festlegung (Symbolrichtung = Oberseite des Gehäuses) strahlt der EM180 damit in Symbolrichtung von der Wand weg, der EM90 zwischen Symbolrichtung und rechts davon aus der Ecke. Die anderen Lagen sind dieselben Daten gedreht. Der EM90 strahlt diagonal; aus zwei Schnitten gemischt fällt seine Hauptrichtung einige dB zu leise aus.
+- **EdgeMax:** EM180 aus „Top Wall", EM90 aus „Top Right". In unserer Festlegung (Symbolrichtung = Oberseite des Gehäuses) strahlt der EM180 damit in Symbolrichtung von der Wand weg, der EM90 zwischen Symbolrichtung und rechts davon aus der Ecke. Die anderen Lagen sind dieselben Daten gedreht. Beide tragen seit 02.12.2026 den vollen Ballon (`balloon`, aus `balloon.ps1`), die Schnitte bleiben nur als Rückfall. Die Wand ist nicht in den Daten (zur Wandseite strahlt der EM180 in 90° bei 250 Hz fast voll).
 
 Bewusst nicht übernommene GLLs:
 

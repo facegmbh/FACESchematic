@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02i",
+    items: [
+      { area: "Simulationsplan", text: "Bose EdgeMax rechnet mit dem vollen Abstrahlverhalten statt mit zwei Schnitten. Die Abstrahlfläche ist jetzt der Kegel des Lautsprechers: bei EdgeMax ein Fächer von der Wand in den Raum, bei normalen Deckenlautsprechern ein Kreis. Wände schneiden die Fläche ab." },
+    ],
+  },
+  {
     id: "2026-12-02h",
     items: [
       { area: "Schaltplan", text: "Betriebsart, Abgriff und „Gebrückt“ gehören jetzt zum Verstärkerkanal: Rechtsklick auf einen Lautsprecherausgang des Verstärkers stellt sie ein. Alle Grundrisse, die den Kanal zeigen, übernehmen das — die Linienkarte im Grundriss stellt denselben Wert ein. Bestehende Pläne werden beim Öffnen umgezogen." },

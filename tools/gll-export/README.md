@@ -68,7 +68,7 @@ Das Skript nennt je Ordner, was gelesen wurde, was fehlt und was abgelehnt wurde
 
 ## Grenzen
 
-- Der Viewer gibt Horizontal- und Vertikalschnitt aus, nicht den vollen Ballon.
+- Die Polartabellen des Viewers sind Horizontal- und Vertikalschnitt, nicht der volle Ballon. Wo das nicht reicht (EdgeMax), holt `balloon.ps1` das „Frequency Spectrum“ je Richtung (Raster 10° × 15°, rund 10 min je Modell; Argumente in `tools\xargs.txt`: GLL unter `gll\in`, Zielordner unter `gll\balloon`, Meridian- und Parallelenschritt), und `build-balloon.ts <Ordner> <maker.json> <Modell>` schreibt es zum Modell.
 - Bei GLLs mit mehreren Konfigurationen (Arrays, Voreinstellungen) wird die
   Grundkonfiguration exportiert, mit der der Viewer die Datei öffnet.
 - Die Empfindlichkeit gilt für den Eingang, den die GLL als Vorgabe hat. Bei Lautsprechern

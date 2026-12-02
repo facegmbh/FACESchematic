@@ -37,6 +37,7 @@ import {
   SPEAKER_BANDS_HZ,
   type FloorplanWall,
   type SpeakerAcousticSpec,
+  type SpeakerBalloon,
   type SpeakerBandHz,
 } from "./types";
 import { paperMmToRealMm, type Vec2 } from "./floorplan";
@@ -367,6 +368,24 @@ function polarAt(cut: readonly number[] | undefined, angleDeg: number): number {
   return a + (b - a) * f;
 }
 
+/** The balloon towards a direction: bilinear between its grid points, φ going round. */
+function balloonAt(balloon: SpeakerBalloon, bandIndex: number, thetaDeg: number, phiDeg: number): number {
+  const grid = balloon.db[bandIndex];
+  if (!grid) return 0;
+  const cols = Math.round(360 / balloon.phiStepDeg);
+  const rows = Math.round(180 / balloon.thetaStepDeg) + 1;
+  const t = Math.min(180, Math.max(0, thetaDeg)) / balloon.thetaStepDeg;
+  const i = Math.min(rows - 2, Math.floor(t));
+  const ft = t - i;
+  const p = (((phiDeg % 360) + 360) % 360) / balloon.phiStepDeg;
+  const j = Math.floor(p) % cols;
+  const fp = p - Math.floor(p);
+  const j2 = (j + 1) % cols;
+  const a = grid[i * cols + j] + (grid[i * cols + j2] - grid[i * cols + j]) * fp;
+  const b = grid[(i + 1) * cols + j] + (grid[(i + 1) * cols + j2] - grid[(i + 1) * cols + j]) * fp;
+  return a + (b - a) * ft;
+}
+
 /**
  * Directivity towards a direction, in dB against the axis.
  *
@@ -388,6 +407,7 @@ export function directivityDb(
   thetaDeg: number,
   phiDeg: number,
 ): number {
+  if (spec.balloon) return balloonAt(spec.balloon, bandIndex, thetaDeg, phiDeg);
   const phi = (phiDeg * Math.PI) / 180;
   const c = Math.cos(phi);
   const s = Math.sin(phi);
@@ -462,6 +482,34 @@ export function isShadowed(from: Vec2, to: Vec2, walls: readonly FloorplanWall[]
   return false;
 }
 
+/** How much louder towards its loudest side than towards the opposite one, 60° off the
+ *  axis at 2 kHz, before a ceiling loudspeaker counts as throwing one way. */
+const THROW_DB = 3;
+
+/**
+ * Where a ceiling loudspeaker throws, if it throws one way rather than straight down all
+ * round (Bose EdgeMax): the centre of its energy around the axis, 60° off it at 2 kHz, as
+ * φ (0 = the cabinet's right, 90 = its top), whole degrees. Undefined unless that side is
+ * clearly louder than the opposite one.
+ */
+export function throwDirectionDeg(spec: SpeakerAcousticSpec): number | undefined {
+  const band = SPEAKER_BANDS_HZ.indexOf(2000);
+  let sx = 0;
+  let sy = 0;
+  for (let phi = 0; phi < 360; phi += 5) {
+    const e = 10 ** (directivityDb(spec, band, 60, phi) / 10);
+    sx += e * Math.cos((phi * Math.PI) / 180);
+    sy += e * Math.sin((phi * Math.PI) / 180);
+  }
+  if (Math.hypot(sx, sy) < 1e-9) return undefined;
+  const at = ((Math.round((Math.atan2(sy, sx) * 180) / Math.PI) % 360) + 360) % 360;
+  return directivityDb(spec, band, 60, at) - directivityDb(spec, band, 60, at + 180) > THROW_DB ? at : undefined;
+}
+
+export function throwsForward(spec: SpeakerAcousticSpec): boolean {
+  return throwDirectionDeg(spec) !== undefined;
+}
+
 /** A loudspeaker this close to a wall hangs on it, metres — a wall drawn as two lines is
  *  that thick. */
 const WALL_MOUNT_REACH_M = 0.4;
@@ -479,16 +527,21 @@ const WALL_STAND_OFF_M = 0.05;
  * straight flipped the map (reported 02.12.2026). So the side is taken from where the
  * loudspeaker points, and from nothing else.
  *
- * A loudspeaker aimed at the floor has no such side and stays where it is.
+ * A loudspeaker aimed at the floor has no such side and stays where it is — unless it
+ * throws one way (Bose EdgeMax, `throwDirectionDeg`): that one hangs at a wall or in a
+ * corner, and the room is where it throws.
  */
 export function offTheWallMm(
-  speaker: Pick<SpeakerPlacement, "positionMm" | "aim" | "rotationDeg">,
+  speaker: Pick<SpeakerPlacement, "positionMm" | "aim" | "rotationDeg"> & { acoustics?: SpeakerAcousticSpec },
   walls: readonly FloorplanWall[] | undefined,
   metresPerMm: number,
 ): Vec2 {
   const at = speaker.positionMm;
-  if (!walls || speaker.aim !== "horizontal" || !(metresPerMm > 0)) return at;
-  const heading = (speaker.rotationDeg * Math.PI) / 180;
+  const throwDeg = speaker.aim === "down" && speaker.acoustics ? throwDirectionDeg(speaker.acoustics) : undefined;
+  if (!walls || (speaker.aim !== "horizontal" && throwDeg === undefined) || !(metresPerMm > 0)) return at;
+  // A box faces along its heading. A ceiling loudspeaker throws at φ around its axis: the
+  // cabinet's top is the heading, its right a quarter turn clockwise on the sheet.
+  const heading = ((speaker.rotationDeg + (throwDeg === undefined ? 0 : 90 - throwDeg)) * Math.PI) / 180;
   const hx = Math.cos(heading);
   const hy = Math.sin(heading);
   const reach = WALL_MOUNT_REACH_M / metresPerMm;

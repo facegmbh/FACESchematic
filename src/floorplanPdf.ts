@@ -932,7 +932,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       doc.setLineWidth(0.18);
       doc.setLineDashPattern([1.2, 0.8], 0);
       for (const sp of splKey.speakers) {
-        const shape = speakerCoverage(sp, splKey.cfg.earHeightM, page.scaleDenominator / 1000);
+        const shape = speakerCoverage(sp, splKey.cfg.earHeightM, page.scaleDenominator / 1000, page.walls);
         if (!shape) continue;
         const pts = coverageOutlineMm(shape);
         const deltas: [number, number][] = [];

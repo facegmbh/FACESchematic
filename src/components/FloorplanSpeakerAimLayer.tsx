@@ -1,4 +1,5 @@
 import type { SpeakerPlacement } from "../speakerSpl";
+import type { FloorplanWall } from "../types";
 import { coverageOutlineMm, speakerCoverage } from "../speakerCoverage";
 
 /** Over the symbols: the arrow is how the loudspeaker is read on a simulation. */
@@ -11,7 +12,7 @@ interface Props {
   zoom: number;
   speakers: readonly SpeakerPlacement[];
   /** Set → every loudspeaker's cone is outlined too: listening height and the sheet's scale. */
-  coverage?: { earHeightM: number; metresPerMm: number };
+  coverage?: { earHeightM: number; metresPerMm: number; walls?: readonly FloorplanWall[] };
 }
 
 /**
@@ -32,7 +33,7 @@ export default function FloorplanSpeakerAimLayer({ mmToPx, sheetPx, zoom, speake
       style={{ left: 0, top: 0, width: sheetPx.w, height: sheetPx.h, zIndex: AIM_Z, pointerEvents: "none", overflow: "visible" }}>
       {coverage && speakers.map((sp, i) => {
         // The cone is the loudspeaker's own (−6 dB at 2 kHz): shown, never set.
-        const shape = speakerCoverage(sp, coverage.earHeightM, coverage.metresPerMm);
+        const shape = speakerCoverage(sp, coverage.earHeightM, coverage.metresPerMm, coverage.walls);
         if (!shape) return null;
         const points = coverageOutlineMm(shape).map((p) => `${mmToPx(p.x)},${mmToPx(p.y)}`).join(" ");
         return (

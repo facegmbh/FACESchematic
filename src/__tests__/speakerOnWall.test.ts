@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { datasheetAcoustics, offTheWallMm, totalSplDb, type SpeakerPlacement } from "../speakerSpl";
-import type { FloorplanWall } from "../types";
+import { datasheetAcoustics, offTheWallMm, throwDirectionDeg, throwsForward, totalSplDb, type SpeakerPlacement } from "../speakerSpl";
+import { SPEAKER_BANDS_HZ, type FloorplanWall } from "../types";
 
 /** 1:100 — a millimetre on the sheet is 0.1 m. */
 const M_PER_MM = 0.1;
@@ -61,4 +61,30 @@ describe("a loudspeaker drawn on a wall", () => {
     const clear = { ...speaker(150), positionMm: { x: 150, y: 102 } };
     expect(offTheWallMm(clear, walls, M_PER_MM)).toBe(clear.positionMm);
   });
+
+  it("takes a ceiling loudspeaker that throws one way (EdgeMax) off the wall it hangs at", () => {
+    // Loud towards the top of the cabinet, quiet towards its bottom.
+    const flat = Array.from({ length: 72 }, () => 0);
+    const lobe = Array.from({ length: 72 }, (_, i) => (i * 5 <= 180 ? 0 : -12));
+    const acoustics = { ...datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 120 }), polarH: SPEAKER_BANDS_HZ.map(() => flat), polarV: SPEAKER_BANDS_HZ.map(() => lobe) };
+    expect(throwsForward(acoustics)).toBe(true);
+    const edge = { ...speaker(150), aim: "down" as const, acoustics };
+    expect(offTheWallMm(edge, walls, M_PER_MM).y).toBeCloseTo(100.5, 6);
+    // An ordinary ceiling loudspeaker does not throw.
+    expect(throwsForward(datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 120 }))).toBe(false);
+  });
+
+  it("takes one that throws out of a corner (EM90) off both walls, the way it throws", () => {
+    // Loudest half-way between the top and the right of the cabinet.
+    const grid: number[] = [];
+    for (let t = 0; t <= 180; t += 10) for (let p = 0; p < 360; p += 15) grid.push(t === 0 ? 0 : -6 * (1 - Math.cos(((p - 45) * Math.PI) / 180)));
+    const acoustics = { ...datasheetAcoustics({ sensitivityDb: 90, coverageDeg: 120 }), balloon: { thetaStepDeg: 10, phiStepDeg: 15, db: SPEAKER_BANDS_HZ.map(() => grid) } };
+    expect(throwDirectionDeg(acoustics)).toBe(45);
+    // Top-left corner of a room below and right of it; heading along the top wall.
+    const corner = [wall("top", [100, 100], [220, 100]), wall("left", [100, 100], [100, 200])];
+    const at = offTheWallMm({ positionMm: { x: 100, y: 100 }, aim: "down", rotationDeg: 0, acoustics }, corner, M_PER_MM);
+    expect(at.x).toBeCloseTo(100 + 0.5 * Math.SQRT1_2, 6);
+    expect(at.y).toBeCloseTo(100 + 0.5 * Math.SQRT1_2, 6);
+  });
 });
+

@@ -6,14 +6,13 @@
  * axis — and nothing about it is a setting: a loudspeaker has no zoom.
  *
  * A box gets the wedge of its horizontal angle, as far as its axis reaches the listening
- * plane when it is tilted down. A loudspeaker aimed at the floor gets what it covers on the
- * listening plane: where the level there is within 6 dB of the loudest spot — directivity
- * and the longer way to a seat off the axis together. For an ordinary ceiling loudspeaker
- * that is a circle under it; for one that throws sideways from a wall (Bose EdgeMax) it is
- * the patch out in the room, which is the whole point of drawing it.
+ * plane when it is tilted down. A loudspeaker aimed at the floor gets where the same cone
+ * meets the listening plane. For an ordinary ceiling loudspeaker that is a circle under it;
+ * for one that throws sideways from a wall (Bose EdgeMax) it is the fan out into the room,
+ * which is the whole point of drawing it.
  */
 
-import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "./types";
+import { SPEAKER_BANDS_HZ, type FloorplanWall, type SpeakerAcousticSpec } from "./types";
 import type { Vec2 } from "./floorplan";
 import { directivityDb, frameOf, type SpeakerPlacement } from "./speakerSpl";
 
@@ -44,14 +43,22 @@ export type SpeakerCoverage =
 /** No footprint reaches further than this off the axis: beyond it the plane is all but
  *  parallel to the ray. */
 const FOOTPRINT_MAX_DEG = 80;
-const FOOTPRINT_PHI_STEP_DEG = 10;
+const FOOTPRINT_PHI_STEP_DEG = 5;
 
 /** The outline of one loudspeaker's cone, or null when there is nothing to draw: a ceiling
  *  loudspeaker at or below the listeners' ears. */
-export function speakerCoverage(sp: SpeakerPlacement, earHeightM: number, metresPerMm: number): SpeakerCoverage | null {
+export function speakerCoverage(
+  sp: SpeakerPlacement,
+  earHeightM: number,
+  metresPerMm: number,
+  walls?: readonly FloorplanWall[],
+): SpeakerCoverage | null {
   if (!(metresPerMm > 0)) return null;
   const aboveEarsM = sp.mountHeightM - earHeightM;
-  if (sp.aim === "down") return aboveEarsM > 0 ? footprint(sp, aboveEarsM, metresPerMm) : null;
+  if (sp.aim === "down") {
+    const shape = aboveEarsM > 0 ? footprint(sp, aboveEarsM, metresPerMm) : null;
+    return shape?.kind === "footprint" && walls?.length ? { kind: "footprint", pointsMm: clipToWalls(sp.positionMm, shape.pointsMm, walls, metresPerMm) } : shape;
+  }
   const tilt = (sp.tiltDeg * Math.PI) / 180;
   const right = Math.min(180, halfAngleDeg(sp.acoustics, 0));
   const left = Math.min(180, halfAngleDeg(sp.acoustics, 180));
@@ -62,43 +69,88 @@ export function speakerCoverage(sp: SpeakerPlacement, earHeightM: number, metres
 }
 
 /**
- * Where on the listening plane the level is within 6 dB of the loudest spot there, as an
- * outline around the point the loudspeaker's axis is seen from: per direction around the
- * axis, the furthest ray that still is.
+ * The cone where the loudspeaker is within 6 dB of its axis, where it meets the listening
+ * plane: per direction around the axis, the ray out to the first angle that falls below —
+ * the directivity alone, as the wedge of a box. For an ordinary ceiling loudspeaker that is
+ * the circle h·tan(α/2); for a Bose EdgeMax the fan from the wall out into the room. No ray
+ * goes further than 80° off the axis: beyond it the plane is all but parallel to it.
  */
 function footprint(sp: SpeakerPlacement, aboveEarsM: number, metresPerMm: number): SpeakerCoverage | null {
   const f = frameOf(sp);
-  const rays: { phi: number; hits: { level: number; x: number; y: number }[] }[] = [];
-  let top = -Infinity;
+  const under = { x: sp.positionMm.x + ((f.ax / -f.az) * aboveEarsM) / metresPerMm, y: sp.positionMm.y + ((f.ay / -f.az) * aboveEarsM) / metresPerMm };
+  if (!(f.az < -0.05)) return null;
+  const pointsMm: Vec2[] = [];
   for (let phi = 0; phi < 360; phi += FOOTPRINT_PHI_STEP_DEG) {
     const cp = Math.cos((phi * Math.PI) / 180);
     const spn = Math.sin((phi * Math.PI) / 180);
-    const hits: { level: number; x: number; y: number }[] = [];
+    let edge: Vec2 = under;
     for (let theta = 0; theta <= FOOTPRINT_MAX_DEG; theta++) {
+      const pattern = directivityDb(sp.acoustics, BAND, theta, phi);
+      if (!Number.isFinite(pattern) || pattern < EDGE_DB - 1e-9) break;
       const ct = Math.cos((theta * Math.PI) / 180);
       const st = Math.sin((theta * Math.PI) / 180);
       // The ray in the room: off the axis by θ, towards the cabinet's right (φ = 0) or top (90).
       const dx = ct * f.ax + st * (cp * f.rx + spn * f.ux);
       const dy = ct * f.ay + st * (cp * f.ry + spn * f.uy);
       const dz = ct * f.az + st * spn * f.uz;
-      if (!(dz < -0.05)) continue;
+      if (!(dz < -0.05)) break;
       const way = aboveEarsM / -dz;
-      const pattern = directivityDb(sp.acoustics, BAND, theta, phi);
-      if (!Number.isFinite(pattern)) continue;
-      const level = pattern - 20 * Math.log10(way);
-      if (level > top) top = level;
-      hits.push({ level, x: sp.positionMm.x + (dx * way) / metresPerMm, y: sp.positionMm.y + (dy * way) / metresPerMm });
+      edge = { x: sp.positionMm.x + (dx * way) / metresPerMm, y: sp.positionMm.y + (dy * way) / metresPerMm };
     }
-    rays.push({ phi, hits });
+    pointsMm.push(edge);
   }
-  if (top === -Infinity) return null;
-  // Straight under the loudspeaker, for a direction none of whose rays is loud enough.
-  const under = { x: sp.positionMm.x + ((f.ax / -f.az) * aboveEarsM) / metresPerMm, y: sp.positionMm.y + ((f.ay / -f.az) * aboveEarsM) / metresPerMm };
-  const pointsMm = rays.map(({ hits }) => {
-    for (let i = hits.length - 1; i >= 0; i--) if (hits[i].level >= top + EDGE_DB - 1e-9) return { x: hits[i].x, y: hits[i].y };
-    return under;
-  });
   return { kind: "footprint", pointsMm };
+}
+
+/** A wall this close to a ceiling loudspeaker is the one it is mounted at, metres. */
+const MOUNT_WALL_M = 0.3;
+
+/**
+ * A footprint as far as the room reaches: each point pulled back along its ray from the
+ * loudspeaker to the first wall in the way. A wall the loudspeaker is mounted at (EdgeMax
+ * on the wall line) gives no crossing to find — there, the side the cone mostly lies on is
+ * the room, and what lies on the other side ends at the wall.
+ */
+export function clipToWalls(origin: Vec2, points: readonly Vec2[], walls: readonly FloorplanWall[], metresPerMm: number): Vec2[] {
+  const nearMm = MOUNT_WALL_M / metresPerMm;
+  let far = origin;
+  for (const p of points) if (Math.hypot(p.x - origin.x, p.y - origin.y) > Math.hypot(far.x - origin.x, far.y - origin.y)) far = p;
+  const segs: { a: Vec2; b: Vec2; room: number }[] = [];
+  for (const wall of walls) {
+    if (wall.hidden) continue;
+    for (let i = 1; i < wall.pointsMm.length; i++) {
+      const a = wall.pointsMm[i - 1];
+      const b = wall.pointsMm[i];
+      const ex = b.x - a.x, ey = b.y - a.y;
+      const len = Math.hypot(ex, ey);
+      if (!(len > 0)) continue;
+      const t = Math.min(1, Math.max(0, ((origin.x - a.x) * ex + (origin.y - a.y) * ey) / (len * len)));
+      const near = Math.hypot(a.x + ex * t - origin.x, a.y + ey * t - origin.y) <= nearMm;
+      // For the wall it is mounted at: which side of it the room is (+1 / −1).
+      const room = near ? Math.sign(ex * (far.y - a.y) - ey * (far.x - a.x)) : 0;
+      segs.push({ a, b, room: near && room === 0 ? 2 : room });
+    }
+  }
+  return points.map((p) => {
+    const dx = p.x - origin.x, dy = p.y - origin.y;
+    let keep = 1;
+    for (const { a, b, room } of segs) {
+      if (room === 2) continue;
+      const ex = b.x - a.x, ey = b.y - a.y;
+      const den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-12) continue;
+      // origin + t·(p − origin) = a + u·(b − a)
+      const t = ((a.x - origin.x) * ey - (a.y - origin.y) * ex) / den;
+      const u = ((a.x - origin.x) * dy - (a.y - origin.y) * dx) / den;
+      if (room !== 0) {
+        const side = Math.sign(ex * (p.y - a.y) - ey * (p.x - a.x));
+        if (side !== room && u >= -0.05 && u <= 1.05) keep = Math.min(keep, Math.max(0, t));
+      } else if (t > 1e-6 && t <= 1 && u >= 0 && u <= 1) {
+        keep = Math.min(keep, t);
+      }
+    }
+    return keep < 1 ? { x: origin.x + dx * keep, y: origin.y + dy * keep } : p;
+  });
 }
 
 /** The outline as points on the sheet, closed by the caller: the apex and the arc of a

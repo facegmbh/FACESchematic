@@ -16,7 +16,7 @@
  * ceiling speakers would carry twenty copies of the same pattern in the project file.
  */
 
-import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "./types";
+import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec, type SpeakerBalloon } from "./types";
 
 /** Makers with a data file, built by tools/gll-export from their GLL files. */
 export type AcousticsBrand = "audac" | "bose" | "voice-acoustic";
@@ -82,6 +82,8 @@ export function sanitizeSpeakerAcoustics(raw: unknown): SpeakerAcousticSpec | un
   if (!sensitivityDb || !polarH || !polarV) return undefined;
 
   const spec: SpeakerAcousticSpec = { sensitivityDb, polarH, polarV, source: o.source };
+  const balloon = balloonOf(o.balloon, bands);
+  if (balloon) spec.balloon = balloon;
   const maxSplDb = levels(o.maxSplDb);
   if (maxSplDb) spec.maxSplDb = maxSplDb;
   if (o.mountAim === "down" || o.mountAim === "horizontal") spec.mountAim = o.mountAim;
@@ -92,6 +94,24 @@ export function sanitizeSpeakerAcoustics(raw: unknown): SpeakerAcousticSpec | un
     if (text("variant")) spec.origin.variant = text("variant");
   }
   return spec;
+}
+
+/** A balloon as JSON carries it, or undefined when its grid does not add up — the cuts
+ *  then stand in for it. */
+function balloonOf(raw: unknown, bands: number): SpeakerBalloon | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const b = raw as Record<string, unknown>;
+  const t = b.thetaStepDeg;
+  const p = b.phiStepDeg;
+  if (typeof t !== "number" || typeof p !== "number" || !(t > 0) || !(p > 0)) return undefined;
+  const rows = 180 / t + 1;
+  const cols = 360 / p;
+  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2) return undefined;
+  if (!Array.isArray(b.db) || b.db.length !== bands) return undefined;
+  const ok = b.db.every(
+    (grid) => Array.isArray(grid) && grid.length === rows * cols && grid.every((x) => typeof x === "number" && Number.isFinite(x)),
+  );
+  return ok ? { thetaStepDeg: t, phiStepDeg: p, db: b.db as number[][] } : undefined;
 }
 
 const loaded = new Map<AcousticsBrand, Map<string, SpeakerAcousticSpec>>();

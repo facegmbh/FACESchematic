@@ -1474,7 +1474,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           {/* On a Simulationsplan every loudspeaker shows where it points. */}
           {isSimulation && (
             <FloorplanSpeakerAimLayer mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom} speakers={aimSpeakers}
-              coverage={splKey && splKey.cfg.coverage !== false ? { earHeightM: splKey.cfg.earHeightM, metresPerMm: page.scaleDenominator / 1000 } : undefined} />
+              coverage={splKey && splKey.cfg.coverage !== false ? { earHeightM: splKey.cfg.earHeightM, metresPerMm: page.scaleDenominator / 1000, walls: page.walls } : undefined} />
           )}
           {/* …and the plan shows where its side section is cut. */}
           {isSimulation && splSpeakers.length > 0 && (

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { coverageOutlineMm, halfAngleDeg, speakerCoverage } from "../speakerCoverage";
-import { SPEAKER_BANDS_HZ, type SpeakerAcousticSpec } from "../types";
+import { SPEAKER_BANDS_HZ, type FloorplanWall, type SpeakerAcousticSpec } from "../types";
 import type { SpeakerPlacement } from "../speakerSpl";
 
 /** 6 dB down `rightDeg` to the right and `leftDeg` to the left of the axis, falling evenly. */
@@ -39,17 +39,17 @@ describe("loudspeaker coverage cone", () => {
   });
 
   it("gives a ceiling loudspeaker the circle it covers at ear height", () => {
-    // 6 dB down 45° off the axis, and the longer way on top: 33° is the last degree inside.
+    // 6 dB down 45° off the axis: the cone alone, h·tan 45° — not the longer way on top.
     const shape = speakerCoverage(box({ aim: "down" }), 1.2, M_PER_MM);
     expect(shape?.kind).toBe("footprint");
     const pts = coverageOutlineMm(shape!);
-    expect(pts).toHaveLength(36);
-    for (const p of pts) expect(Math.hypot(p.x - 100, p.y - 100)).toBeCloseTo((1.8 * Math.tan((33 * Math.PI) / 180)) / M_PER_MM, 6);
+    expect(pts).toHaveLength(72);
+    for (const p of pts) expect(Math.hypot(p.x - 100, p.y - 100)).toBeCloseTo(1.8 / M_PER_MM, 6);
     // At the listeners' ears or below there is nothing to draw.
     expect(speakerCoverage(box({ aim: "down", mountHeightM: 1.2 }), 1.2, M_PER_MM)).toBeNull();
   });
 
-  it("puts the patch out in the room for a loudspeaker that throws sideways from the ceiling", () => {
+  it("puts the fan out in the room for a loudspeaker that throws sideways from the ceiling", () => {
     // Like an EdgeMax: loudest 55° off the axis towards the top of the cabinet, little
     // straight down and nothing behind. The symbol points down the sheet (heading 90°).
     const lobe = Array.from({ length: 72 }, (_, i) => { const a = i * 5; return a <= 180 ? 21 - ((a - 55) / 12) ** 2 : -30; });
@@ -59,8 +59,18 @@ describe("loudspeaker coverage cone", () => {
     const ys = pts.map((p) => p.y);
     // Well out in front of the loudspeaker — metres, not the circle under it…
     expect(Math.max(...ys)).toBeGreaterThan(100 + 20);
-    // …and nothing behind it.
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(100 - 1e-6);
+    // …and next to nothing behind it.
+    expect(Math.min(...ys)).toBeGreaterThan(100 - 2);
+    // At the wall it hangs on, the fan ends: nothing behind the wall line at all, and a
+    // side wall 1 m away cuts it off there.
+    const walls = [
+      { id: "w", pointsMm: [{ x: 0, y: 100 }, { x: 200, y: 100 }] },
+      { id: "s", pointsMm: [{ x: 110, y: 90 }, { x: 110, y: 300 }] },
+    ] as FloorplanWall[];
+    const cut = coverageOutlineMm(speakerCoverage(box({ aim: "down", rotationDeg: 90, acoustics }), 1.2, M_PER_MM, walls)!);
+    expect(Math.min(...cut.map((p) => p.y))).toBeGreaterThanOrEqual(100 - 1e-6);
+    expect(Math.max(...cut.map((p) => p.x))).toBeLessThanOrEqual(110 + 1e-6);
+    expect(Math.max(...cut.map((p) => p.y))).toBeGreaterThan(100 + 20);
   });
 
   it("outlines a wedge from its apex and hands a footprint on as it is", () => {
