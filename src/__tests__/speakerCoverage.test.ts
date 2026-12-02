@@ -39,22 +39,37 @@ describe("loudspeaker coverage cone", () => {
   });
 
   it("gives a ceiling loudspeaker the circle it covers at ear height", () => {
-    // 6 dB down 45° off the axis covers 68° on the plane (speakerLayout): 1.8 m · tan 34°.
+    // 6 dB down 45° off the axis, and the longer way on top: 33° is the last degree inside.
     const shape = speakerCoverage(box({ aim: "down" }), 1.2, M_PER_MM);
-    expect(shape).toMatchObject({ kind: "circle", centreMm: { x: 100, y: 100 } });
-    expect(shape && shape.radiusMm).toBeCloseTo((1.8 * Math.tan((34 * Math.PI) / 180)) / M_PER_MM, 6);
-    // At the listeners' ears or below there is no circle to draw.
+    expect(shape?.kind).toBe("footprint");
+    const pts = coverageOutlineMm(shape!);
+    expect(pts).toHaveLength(36);
+    for (const p of pts) expect(Math.hypot(p.x - 100, p.y - 100)).toBeCloseTo((1.8 * Math.tan((33 * Math.PI) / 180)) / M_PER_MM, 6);
+    // At the listeners' ears or below there is nothing to draw.
     expect(speakerCoverage(box({ aim: "down", mountHeightM: 1.2 }), 1.2, M_PER_MM)).toBeNull();
   });
 
-  it("outlines a wedge from its apex and a circle all round", () => {
+  it("puts the patch out in the room for a loudspeaker that throws sideways from the ceiling", () => {
+    // Like an EdgeMax: loudest 55° off the axis towards the top of the cabinet, little
+    // straight down and nothing behind. The symbol points down the sheet (heading 90°).
+    const lobe = Array.from({ length: 72 }, (_, i) => { const a = i * 5; return a <= 180 ? 21 - ((a - 55) / 12) ** 2 : -30; });
+    const side = Array.from({ length: 72 }, (_, i) => -Math.min(i * 5, 360 - i * 5) / 3);
+    const acoustics: SpeakerAcousticSpec = { sensitivityDb: SPEAKER_BANDS_HZ.map(() => 90), polarH: SPEAKER_BANDS_HZ.map(() => side), polarV: SPEAKER_BANDS_HZ.map(() => lobe.map((v) => v - lobe[0])), source: "gll" };
+    const pts = coverageOutlineMm(speakerCoverage(box({ aim: "down", rotationDeg: 90, acoustics }), 1.2, M_PER_MM)!);
+    const ys = pts.map((p) => p.y);
+    // Well out in front of the loudspeaker — metres, not the circle under it…
+    expect(Math.max(...ys)).toBeGreaterThan(100 + 20);
+    // …and nothing behind it.
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(100 - 1e-6);
+  });
+
+  it("outlines a wedge from its apex and hands a footprint on as it is", () => {
     const wedge = coverageOutlineMm({ kind: "wedge", apexMm: { x: 0, y: 0 }, fromDeg: -45, toDeg: 45, radiusMm: 10 });
     expect(wedge[0]).toEqual({ x: 0, y: 0 });
     expect(wedge[1].x).toBeCloseTo(10 * Math.SQRT1_2, 6);
     expect(wedge[1].y).toBeCloseTo(-10 * Math.SQRT1_2, 6);
     expect(wedge[wedge.length - 1].y).toBeCloseTo(10 * Math.SQRT1_2, 6);
-    const circle = coverageOutlineMm({ kind: "circle", centreMm: { x: 5, y: 5 }, radiusMm: 2 });
-    expect(circle).toHaveLength(72);
-    for (const p of circle) expect(Math.hypot(p.x - 5, p.y - 5)).toBeCloseTo(2, 6);
+    const patch = [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }];
+    expect(coverageOutlineMm({ kind: "footprint", pointsMm: patch })).toBe(patch);
   });
 });

@@ -520,13 +520,13 @@ export function offTheWallMm(
 /** The loudspeaker's own frame in room coordinates (x and y as on the sheet, y running
  *  down it, z up): its axis, the top of the cabinet, and its right-hand side seen from
  *  behind — clockwise from the heading on the sheet. */
-interface SpeakerFrame {
+export interface SpeakerFrame {
   ax: number; ay: number; az: number;
   ux: number; uy: number; uz: number;
   rx: number; ry: number;
 }
 
-function frameOf(speaker: SpeakerPlacement): SpeakerFrame {
+export function frameOf(speaker: Pick<SpeakerPlacement, "aim" | "rotationDeg" | "tiltDeg">): SpeakerFrame {
   const heading = (speaker.rotationDeg * Math.PI) / 180;
   const hx = Math.cos(heading);
   const hy = Math.sin(heading);
