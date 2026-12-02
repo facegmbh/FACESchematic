@@ -377,6 +377,23 @@ nicht"). Der genauere Export mit Diagonalschnitten entfällt („Der Gewinn ist 
   Hörhöhe** im Seitenschnitt, auf dem Bereich des Farbschlüssels (oben = Skalenspitze,
   Boden = 24 dB darunter).
 
-Noch offen aus der Focus-Liste: Messpunkte mit Frequenzgang, geneigte Hörflächen,
-Temperatur und Feuchte einstellbar.
+### Nachtrag 02.12.2026: Messpunkte, ansteigende Hörflächen, Luft
+
+Der Rest der Focus-Liste, von Jean-Luc am 02.12. freigegeben („Ja mach das").
+
+- **Messpunkte** (`page.splProbes`, Ids `mp-n`): ein Punkt auf dem Simulationsplan, ziehbar.
+  `splSpectrumDb` liefert dort den Pegel in jedem der neun Oktavbänder und die A-Summe, mit
+  demselben Modell wie die Karte. Leiste: Balken je Band; Blatt und PDF: Name und Pegel der
+  gewählten Größe. Die Auflösung ist die Oktave — feiner sind die Daten nicht.
+- **Ansteigende Hörflächen** (`listeningArea.slope {fromM, toM, directionDeg}`): Der Boden
+  steigt innerhalb der Fläche gleichmäßig in eine Blattrichtung; die Ohren liegen um die
+  Hörebene darüber. `SplOptions.slopes` hebt die Hörebene in Karte, Kennzahlen und
+  Einzelpunkt; im Seitenschnitt folgen Hörebenen-Linie und Pegelkurve der Steigung. Bei
+  Wandreflexionen bleibt die Höhe die des echten Hörplatzes.
+- **Luft** (`splMap.air {celsius, humidityPercent}`): Luftdämpfung nach ISO 9613-1 für die
+  eingestellte Luft, Schallgeschwindigkeit `331,3·√(1 + T/273,15)`. Ohne Angabe 20 °C und
+  60 % wie bisher (und wie EASE Focus).
+
+Nicht gebaut: die Stufen einer Tribüne (der Boden ist eine Ebene), die ansteigende
+Hörebene im Seitenschnitt des PDF.
 

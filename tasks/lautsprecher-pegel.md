@@ -233,6 +233,10 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
     Eintrag in `src/releaseNotes.ts`. (E2E noch offen.)
   - Dateien: `e2e/floorplan-spl.spec.ts`, `docs/src/pages-de/Floorplans.tsx`, `docs/src/pages/Floorplans.tsx`, `src/releaseNotes.ts`.
 
+- [x] **Task 14: Rest der Focus-Liste** (02.12.2026) — Messpunkte mit Bandpegeln, ansteigende
+  Hörflächen, Temperatur und Feuchte. Spec-Nachtrag „Messpunkte, ansteigende Hörflächen, Luft".
+  - Verify: `npx vitest run src/__tests__/speakerSpl.test.ts src/__tests__/speakerSplStore.test.ts src/__tests__/speakerPlacement.test.ts`, Browser-Probe.
+
 ### Checkpoint C (Freigabe durch Jean-Luc, dann Push auf master)
 - [ ] `npm test`, `npx tsc -b`, `npm run build`, `npm run i18n:check` grün
 - [ ] Abnahme an einem echten Projekt mit Deckenlautsprechern

@@ -146,6 +146,7 @@ export function resolveSimulationPage(
     simulation: page.simulation,
     splMap: page.splMap,
     listeningAreas: page.listeningAreas,
+    splProbes: page.splProbes,
     legend: page.legend,
     drawingBlock: page.drawingBlock,
     notes: page.notes,

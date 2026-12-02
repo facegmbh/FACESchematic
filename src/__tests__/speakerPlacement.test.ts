@@ -257,6 +257,16 @@ describe("trim, delay, polarity and the maximum level", () => {
     expect(splModel({ room: { enabled: false, rt60S: 1.2, volumeM3: 500 } })).toEqual({});
     expect(splModel({ room: { enabled: true, rt60S: 1.2, volumeM3: 500 } })).toEqual({ reverb: { rt60S: 1.2, volumeM3: 500 } });
   });
+
+  it("hands on the air only when it is not the standard one, and the areas that rise", () => {
+    expect(splModel({ air: { celsius: 20, humidityPercent: 60 } })).toEqual({});
+    expect(splModel({ air: { celsius: 5, humidityPercent: 30 } })).toEqual({ air: { celsius: 5, humidityPercent: 30 } });
+    const pointsMm = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+    const flat = { id: "la-1", pointsMm };
+    const stand = { id: "la-2", pointsMm, slope: { fromM: 0, toM: 3, directionDeg: 90 } };
+    const level = { id: "la-3", pointsMm, slope: { fromM: 0, toM: 0, directionDeg: 0 } };
+    expect(splModel({}, [flat, stand, level])).toEqual({ slopes: [{ pointsMm, fromM: 0, toM: 3, directionDeg: 90 }] });
+  });
 });
 
 describe("planSplKey", () => {

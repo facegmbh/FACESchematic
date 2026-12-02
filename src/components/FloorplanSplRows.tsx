@@ -12,7 +12,7 @@ import {
 } from "../speakerPlacement";
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
-import { criticalDistanceM, splColor } from "../speakerSpl";
+import { A_WEIGHTING_DB, criticalDistanceM, splColor, splSpectrumDb } from "../speakerSpl";
 import { useSplKey } from "../useSplKey";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -40,6 +40,9 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
   const addFloorplanListeningArea = useSchematicStore((s) => s.addFloorplanListeningArea);
   const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
   const removeFloorplanListeningArea = useSchematicStore((s) => s.removeFloorplanListeningArea);
+  const addFloorplanSplProbe = useSchematicStore((s) => s.addFloorplanSplProbe);
+  const updateFloorplanSplProbe = useSchematicStore((s) => s.updateFloorplanSplProbe);
+  const removeFloorplanSplProbe = useSchematicStore((s) => s.removeFloorplanSplProbe);
   const pages = useSchematicStore((s) => s.pages);
   const updateFloorplanSimulation = useSchematicStore((s) => s.updateFloorplanSimulation);
   const addSimulationPage = useSchematicStore((s) => s.addSimulationPage);
@@ -94,6 +97,34 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     const pointsMm = defaultListeningArea(speakerSymbols.map((s) => s.positionMm), drawingAreaMm(page), page.scaleDenominator);
     addFloorplanListeningArea(page.id, { pointsMm });
   };
+  // Measuring points: every band at the seat, from the same loudspeakers and the same model.
+  const probes = page.splProbes ?? [];
+  const probeSpectra = useMemo(
+    () =>
+      new Map(
+        (key ? probes : []).map((probe) => [
+          probe.id,
+          splSpectrumDb(key!.speakers, probe.positionMm, {
+            scaleDenominator: page.scaleDenominator,
+            earHeightM: key!.cfg.earHeightM,
+            walls: page.walls ?? [],
+            ...key!.model,
+          }),
+        ]),
+      ),
+    [key, probes, page.scaleDenominator, page.walls],
+  );
+  const addProbe = () => {
+    // In the middle of the first listening area, or of the loudspeakers, or of the sheet —
+    // a little beside the last one, so two new points do not lie on top of each other.
+    const sheet = drawingAreaMm(page);
+    const around = areas[0]?.pointsMm ?? speakerSymbols.map((s) => s.positionMm);
+    const centre = around.length
+      ? { x: around.reduce((sum, p) => sum + p.x, 0) / around.length, y: around.reduce((sum, p) => sum + p.y, 0) / around.length }
+      : { x: sheet.x + sheet.w / 2, y: sheet.y + sheet.h / 2 };
+    addFloorplanSplProbe(page.id, { positionMm: { x: centre.x + probes.length * 8, y: centre.y + probes.length * 8 } });
+  };
+  const air = cfg.air ?? { celsius: 20, humidityPercent: 60 };
   const db = (v: number) => v.toFixed(1).replace(".", decimalMark);
   // The figures typed for the room are kept while the switch is off.
   const room = cfg.room ?? { enabled: false, rt60S: 1.2, volumeM3: 500 };
@@ -239,6 +270,16 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           <button type="button" className="underline cursor-pointer" style={{ fontSize: 10 }} onClick={() => patchMap({ earHeightM: 1.7 })}>{t("standing")}</button>
         </label>
 
+        <div className={ROW} title={t("Temperature and relative humidity of the air. Cold or dry air takes more of the highs over a distance; the temperature also sets the speed of sound. 20 °C and 60 % is what EASE Focus assumes.")}>
+          <span className={LABEL}>{t("Air")}</span>
+          <NumberField className={`w-11 ${FIELD}`} digits={0} min={-30} value={air.celsius} testId="spl-air-temp"
+            onCommit={(v) => { if (v !== undefined && v <= 50) patchMap({ air: { ...air, celsius: v } }); }} />
+          <span style={{ fontSize: 10 }}>°C</span>
+          <NumberField className={`w-11 ${FIELD}`} digits={0} min={5} value={air.humidityPercent} testId="spl-air-humidity"
+            onCommit={(v) => { if (v !== undefined && v <= 100) patchMap({ air: { ...air, humidityPercent: v } }); }} />
+          <span style={{ fontSize: 10 }}>% {t("r.h.")}</span>
+        </div>
+
         <label className={ROW}>
           <span className={LABEL}>{t("Opacity")}</span>
           <input type="range" min={0.15} max={0.9} step={0.05} value={cfg.opacity}
@@ -302,6 +343,34 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                     <button type="button" className="shrink-0 px-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer" title={t("Remove this listening area")}
                       data-testid={`spl-area-remove-${area.id}`} onClick={() => removeFloorplanListeningArea(page.id, area.id)}>×</button>
                   </div>
+                  <label className="flex items-center gap-1.5 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                    <input type="checkbox" data-testid={`spl-area-slope-${area.id}`} checked={Boolean(area.slope)}
+                      onChange={(e) => updateFloorplanListeningArea(page.id, area.id, { slope: e.target.checked ? { fromM: 0, toM: 2, directionDeg: 0 } : undefined })} />
+                    <span>{t("Rising floor (grandstand)")}</span>
+                    <HelpTip>{t("The floor of this area rises evenly in one direction, like a grandstand or a raked auditorium. Give the height of the floor at the front and at the back; the listeners' ears are the listening height above it. The map and the figures inside the area follow the slope.")}</HelpTip>
+                  </label>
+                  {area.slope && (
+                    <div className="flex flex-wrap items-center gap-1 pl-4 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>
+                      <span>{t("at the front")}</span>
+                      <NumberField className={`w-11 ${FIELD}`} digits={2} min={0} value={area.slope.fromM} testId={`spl-area-slope-from-${area.id}`}
+                        onCommit={(v) => { if (v !== undefined && v <= 50) updateFloorplanListeningArea(page.id, area.id, { slope: { ...area.slope!, fromM: v } }); }} />
+                      <span>m · {t("at the back")}</span>
+                      <NumberField className={`w-11 ${FIELD}`} digits={2} min={0} value={area.slope.toM} testId={`spl-area-slope-to-${area.id}`}
+                        onCommit={(v) => { if (v !== undefined && v <= 50) updateFloorplanListeningArea(page.id, area.id, { slope: { ...area.slope!, toM: v } }); }} />
+                      <span>m · {t("rises towards")}</span>
+                      {([[0, "→"], [90, "↓"], [180, "←"], [270, "↑"]] as const).map(([deg, arrow]) => (
+                        <button key={deg} type="button" data-testid={`spl-area-slope-dir-${area.id}-${deg}`}
+                          className={`px-1 rounded border cursor-pointer ${area.slope!.directionDeg === deg ? "border-emerald-500 text-emerald-600 font-semibold" : "border-[var(--color-border)]"}`}
+                          onClick={() => updateFloorplanListeningArea(page.id, area.id, { slope: { ...area.slope!, directionDeg: deg } })}>
+                          {arrow}
+                        </button>
+                      ))}
+                      <NumberField className={`w-11 ${FIELD}`} digits={0} min={0} value={area.slope.directionDeg} testId={`spl-area-slope-angle-${area.id}`}
+                        title={t("Direction on the sheet in degrees, clockwise, 0 = to the right.")}
+                        onCommit={(v) => { if (v !== undefined && v < 360) updateFloorplanListeningArea(page.id, area.id, { slope: { ...area.slope!, directionDeg: v } }); }} />
+                      <span>°</span>
+                    </div>
+                  )}
                   {f && f.silentFraction < 1 ? (
                     <>
                     <p className="text-[var(--color-text-muted)] leading-snug tabular-nums" style={{ fontSize: 10 }} data-testid={`spl-area-figures-${area.id}`}>
@@ -328,6 +397,64 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                     </>
                   ) : (
                     <p className="text-amber-600 leading-snug" style={{ fontSize: 10 }}>{t("No loudspeaker reaches this area.")}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {cfg.visible && (
+          <div className="flex flex-col gap-1.5 pt-1.5 mt-0.5 border-t border-[var(--color-border)]" data-testid="spl-probes">
+            <p className="text-[var(--color-text-muted)] leading-snug flex items-center gap-1">
+              <strong>{t("Measuring points")}</strong>
+              <HelpTip>{t("A seat whose level is reported in every octave band — the frequency response of the whole system there, with everything switched on above (cancellations, walls, room, air). Drag the point on the sheet to another seat. The bars are unweighted band levels; the figure beside the name is the A-weighted sum.")}</HelpTip>
+              <button type="button" data-testid="spl-probe-add" className="ml-auto text-emerald-600 font-semibold cursor-pointer" style={{ fontSize: 10 }} onClick={addProbe}>
+                + {t("Add")}
+              </button>
+            </p>
+            {probes.map((probe, i) => {
+              const spectrum = probeSpectra.get(probe.id);
+              const heard = spectrum ? spectrum.bandsDb.filter((v) => Number.isFinite(v)) : [];
+              const top = heard.length ? Math.ceil(Math.max(...heard) / 6) * 6 : 0;
+              const RANGE = 36;
+              return (
+                <div key={probe.id} className="flex flex-col gap-0.5" data-testid={`spl-probe-row-${probe.id}`}>
+                  <div className="flex items-center gap-1">
+                    <input
+                      className={`flex-1 min-w-0 ${FIELD}`}
+                      defaultValue={probe.name ?? ""}
+                      key={`${probe.id}:${probe.name ?? ""}`}
+                      placeholder={`M${i + 1}`}
+                      aria-label={t("Name of the measuring point")}
+                      onBlur={(e) => { if (e.target.value !== (probe.name ?? "")) updateFloorplanSplProbe(page.id, probe.id, { name: e.target.value }); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                    />
+                    {spectrum && Number.isFinite(spectrum.aDb) && (
+                      <strong className="shrink-0 tabular-nums text-[var(--color-text-muted)]" style={{ fontSize: 10 }} data-testid={`spl-probe-a-${probe.id}`}>
+                        {db(spectrum.aDb)} dB(A)
+                      </strong>
+                    )}
+                    <button type="button" className="shrink-0 px-1 text-[var(--color-text-muted)] hover:text-red-600 cursor-pointer" title={t("Remove this measuring point")}
+                      data-testid={`spl-probe-remove-${probe.id}`} onClick={() => removeFloorplanSplProbe(page.id, probe.id)}>×</button>
+                  </div>
+                  {heard.length > 0 ? (
+                    <div className="flex items-end gap-px" style={{ height: 62 }} data-testid={`spl-probe-spectrum-${probe.id}`}>
+                      {spectrum!.bandsDb.map((level, b) => {
+                        const hz = SPEAKER_BANDS_HZ[b];
+                        const share = Number.isFinite(level) ? Math.max(0.03, Math.min(1, 1 - (top - level) / RANGE)) : 0;
+                        return (
+                          <div key={hz} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full text-[var(--color-text-muted)] tabular-nums" style={{ fontSize: 8 }}
+                            title={Number.isFinite(level) ? `${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`}: ${db(level)} dB · ${db(level + A_WEIGHTING_DB[hz])} dB(A)` : undefined}>
+                            <span>{Number.isFinite(level) ? Math.round(level) : "–"}</span>
+                            <span className="w-full rounded-t-sm" style={{ height: `${share * 38}px`, background: cfg.quantity === hz ? "#059669" : "#64748b" }} />
+                            <span>{hz >= 1000 ? `${hz / 1000}k` : hz}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-amber-600 leading-snug" style={{ fontSize: 10 }}>{t("No loudspeaker reaches this point.")}</p>
                   )}
                 </div>
               );

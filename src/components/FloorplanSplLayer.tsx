@@ -43,7 +43,7 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
 
   // By value: the settings object is new on every render, the model only changes when a
   // switch does.
-  const modelKey = JSON.stringify(splModel(cfg));
+  const modelKey = JSON.stringify(splModel(cfg, page.listeningAreas));
 
   const grid = useMemo(() => {
     if (!cfg.visible || speakers.length === 0) return null;

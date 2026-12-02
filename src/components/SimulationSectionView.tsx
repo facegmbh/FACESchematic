@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { useSchematicStore } from "../store";
 import { effectiveSpeakerMount, speakerMountWith, SPEAKER_MOUNT_LIMITS } from "../speakerPlacement";
-import { computeSplSection, splColor } from "../speakerSpl";
+import { computeSplSection, floorRiseM, splColor } from "../speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, tiltFromSectionDrag, SECTION_IN_PLANE_M } from "../splSection";
 import { useSplKey } from "../useSplKey";
 import type { FloorplanPage } from "../types";
@@ -104,12 +104,29 @@ export default function SimulationSectionView({ page }: Props) {
   const X = (alongM: number) => x0 + alongM * pxPerM;
   const Y = (upM: number) => y0 + (heightM - upM) * pxPerM;
 
+  // Where the line crosses a listening area with a rising floor, the listeners sit higher.
+  const slopes = key?.model.slopes;
+  const riseAt = (alongM: number) => {
+    if (!slopes?.length || !(lengthM > 0)) return 0;
+    const f = Math.min(1, alongM / lengthM);
+    return floorRiseM(slopes, lineMm[0].x + (lineMm[1].x - lineMm[0].x) * f, lineMm[0].y + (lineMm[1].y - lineMm[0].y) * f);
+  };
+  let raisedFloor: string | null = null;
+  if (slopes?.length && h > 0) {
+    const pts: string[] = [];
+    for (let i = 0; i <= 200; i++) {
+      const d = (lengthM * i) / 200;
+      pts.push(`${X(d).toFixed(1)},${Y(Math.min(heightM, riseAt(d) + earM)).toFixed(1)}`);
+    }
+    raisedFloor = pts.join(" ");
+  }
+
   // The level along the line at listening height, as a curve over the section.
   let curve: string | null = null;
   if (section && key && h > 0) {
-    const row = Math.min(section.rows - 1, Math.max(0, Math.round((heightM - earM) / section.pitchM)));
     const points: string[] = [];
     for (let c = 0; c < section.cols; c++) {
+      const row = Math.min(section.rows - 1, Math.max(0, Math.round((heightM - earM - riseAt(c * section.pitchM)) / section.pitchM)));
       const level = section.db[row * section.cols + c];
       if (!Number.isFinite(level)) continue;
       const below = Math.min(CURVE_RANGE_DB, Math.max(0, key.topDb - level));
@@ -173,7 +190,9 @@ export default function SimulationSectionView({ page }: Props) {
         <line x1={x0} y1={Y(0)} x2={x0 + w} y2={Y(0)} stroke={INK} strokeWidth={3} />
         {walls.map((d, i) => <line key={i} x1={X(d)} y1={Y(0)} x2={X(d)} y2={Y(heightM)} stroke="#64748b" strokeWidth={4} data-testid="section-wall" />)}
         {/* The listening plane. */}
-        <line x1={x0} y1={Y(earM)} x2={x0 + w} y2={Y(earM)} stroke={INK} strokeWidth={1.2} strokeDasharray="7 5" data-testid="section-ear" />
+        {raisedFloor
+          ? <polyline points={raisedFloor} fill="none" stroke={INK} strokeWidth={1.2} strokeDasharray="7 5" data-testid="section-ear" />
+          : <line x1={x0} y1={Y(earM)} x2={x0 + w} y2={Y(earM)} stroke={INK} strokeWidth={1.2} strokeDasharray="7 5" data-testid="section-ear" />}
         <text x={x0 + w - 4} y={Y(earM) - 5} fontSize={11} textAnchor="end" fill={INK} stroke="#fff" strokeWidth={3} paintOrder="stroke">
           {t("Listening height")} {earM.toFixed(2)} m
         </text>

@@ -123,6 +123,9 @@ describe("a Simulationsplan", () => {
     const r = resolved(sim);
     expect(r.splMap).toMatchObject({ visible: true, quantity: 2000, earHeightM: 1.7 });
     expect(r.listeningAreas).toHaveLength(1);
+    st().addFloorplanSplProbe(sim, { positionMm: { x: 20, y: 20 } });
+    expect(resolved(sim).splProbes).toHaveLength(1);
+    expect(page(plan.id).splProbes).toBeUndefined();
     expect(r.simulation).toEqual({ view: "section", roomHeightM: 3.2 });
     // None of it lands on the floorplan.
     expect(page(plan.id).splMap).toBeUndefined();

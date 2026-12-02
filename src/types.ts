@@ -1817,6 +1817,8 @@ export interface FloorplanSplMap {
   room?: { enabled: boolean; rt60S: number; volumeM3: number };
   /** Draw every loudspeaker at the highest level its data allows instead of at its tap. */
   atMax?: boolean;
+  /** The air in the room. Undefined = 20 °C and 60 % humidity, the air EASE Focus assumes. */
+  air?: { celsius: number; humidityPercent: number };
 }
 
 export const DEFAULT_SPL_MAP: FloorplanSplMap = {
@@ -1862,6 +1864,19 @@ export interface FloorplanListeningArea {
   /** Outline in paper mm; a rectangle is four points. */
   pointsMm: { x: number; y: number }[];
   /** Free text, e.g. "Gastraum". */
+  name?: string;
+  /** A rising floor — a grandstand, a raked auditorium: `fromM` above the room's floor
+   *  where the outline begins along `directionDeg` (degrees clockwise on the sheet, 0 = to
+   *  the right), `toM` where it ends. Undefined = flat on the room's floor. */
+  slope?: { fromM: number; toM: number; directionDeg: number };
+}
+
+/** A measuring point on a Simulationsplan: a seat whose level in every octave band is
+ *  reported — the frequency response of the system at that seat. */
+export interface FloorplanSplProbe {
+  id: string;
+  positionMm: { x: number; y: number };
+  /** Free text, e.g. "FOH". */
   name?: string;
 }
 
@@ -2295,6 +2310,8 @@ export interface FloorplanPage {
   splMap?: FloorplanSplMap;
   /** Listening areas the level map is evaluated in. Undefined counts as none. */
   listeningAreas?: FloorplanListeningArea[];
+  /** Measuring points of the level map. Undefined counts as none. */
+  splProbes?: FloorplanSplProbe[];
   /** Set → this page is a Simulationsplan of the floorplan with that id
    *  (SPEC-lautsprecher-pegel.md). It keeps nothing of the building itself: sheet, scale,
    *  underlay, walls and the loudspeakers are read from that floorplan every time it is

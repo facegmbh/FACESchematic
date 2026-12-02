@@ -13,7 +13,7 @@ import {
   type SpeakerAcousticSpec,
   type SpeakerLoadSpec,
 } from "./types";
-import { DEFAULT_SPL_MAP, type FloorplanSplMap, type FloorplanWall } from "./types";
+import { DEFAULT_SPL_MAP, type FloorplanListeningArea, type FloorplanSplMap, type FloorplanWall } from "./types";
 import { drawingAreaMm } from "./floorplan";
 import { defaultTapW, pickTapW } from "./speakerLoad";
 import { maxVoltageV, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
@@ -225,8 +225,16 @@ export function collectSpeakers(
 
 /** How a plan's map adds its loudspeakers and what its room does, as the level functions
  *  take it. */
-export function splModel(cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "room">): SplModel {
+export function splModel(
+  cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "room" | "air">,
+  areas?: readonly FloorplanListeningArea[],
+): SplModel {
+  const slopes = (areas ?? [])
+    .filter((a) => a.slope && a.pointsMm.length >= 3 && (a.slope.fromM !== 0 || a.slope.toM !== 0))
+    .map((a) => ({ pointsMm: a.pointsMm, ...a.slope! }));
   return {
+    ...(cfg.air && (cfg.air.celsius !== 20 || cfg.air.humidityPercent !== 60) ? { air: { ...cfg.air } } : {}),
+    ...(slopes.length ? { slopes } : {}),
     ...(cfg.coherent ? { coherent: true, ...(cfg.narrow ? { narrow: true } : {}), ...(cfg.reflectWalls ? { reflectWalls: true } : {}) } : {}),
     ...(cfg.room?.enabled && cfg.room.rt60S > 0 && cfg.room.volumeM3 > 0
       ? { reverb: { rt60S: cfg.room.rt60S, volumeM3: cfg.room.volumeM3 } }
@@ -264,6 +272,7 @@ export function planSplKey(
     splMap?: FloorplanSplMap;
     hidePlanning?: boolean;
     simulationOf?: string;
+    listeningAreas?: readonly FloorplanListeningArea[];
   },
   resolve: SpeakerResolver,
 ): PlanSplKey | null {
@@ -272,7 +281,7 @@ export function planSplKey(
   if (!page.simulationOf || !page.splMap?.visible || page.hidePlanning) return null;
   const cfg = { ...DEFAULT_SPL_MAP, ...page.splMap };
   const collected = collectSpeakers(page, resolve);
-  const model = splModel(cfg);
+  const model = splModel(cfg, page.listeningAreas);
   const topDb = splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
     scaleDenominator: page.scaleDenominator,
     earHeightM: cfg.earHeightM,

@@ -69,6 +69,7 @@ import type {
   FloorplanHeatmap,
   FloorplanSplMap,
   FloorplanListeningArea,
+  FloorplanSplProbe,
   FloorplanSimulation,
   WallMaterial,
   WallMaterialSpec,
@@ -1372,6 +1373,10 @@ interface SchematicState {
   addFloorplanListeningArea: (pageId: string, area: Omit<FloorplanListeningArea, "id">) => string;
   updateFloorplanListeningArea: (pageId: string, areaId: string, patch: Partial<Omit<FloorplanListeningArea, "id">>) => void;
   removeFloorplanListeningArea: (pageId: string, areaId: string) => void;
+  /** Measuring points of a Simulationsplan's level map. */
+  addFloorplanSplProbe: (pageId: string, probe: Omit<FloorplanSplProbe, "id">) => string;
+  updateFloorplanSplProbe: (pageId: string, probeId: string, patch: Partial<Omit<FloorplanSplProbe, "id">>) => void;
+  removeFloorplanSplProbe: (pageId: string, probeId: string) => void;
   /** Move a rack (and all its placements + accessories) from one rack-elevation page to another. */
   moveRackToPage: (srcPageId: string, rackId: string, dstPageId: string) => void;
 
@@ -8944,9 +8949,61 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
           if (a.id !== areaId) return a;
           const next = { ...a, ...patch };
           if (patch.name !== undefined && !patch.name.trim()) delete next.name;
+          if ("slope" in patch && !patch.slope) delete next.slope;
           return next;
         }),
       })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  addFloorplanSplProbe: (pageId, probe) => {
+    const state = get();
+    const page = state.pages.find((p) => p.id === pageId);
+    const used = page && page.type === "floorplan" ? (page.splProbes ?? []) : [];
+    const n = used.reduce((max, a) => Math.max(max, Number(/^mp-(\d+)$/.exec(a.id)?.[1] ?? 0)), 0) + 1;
+    const id = `mp-${n}`;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        splProbes: [...(p.splProbes ?? []), { ...probe, id, positionMm: { ...probe.positionMm } }],
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanSplProbe: (pageId, probeId, patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({
+        ...p,
+        splProbes: (p.splProbes ?? []).map((a) => {
+          if (a.id !== probeId) return a;
+          const next = { ...a, ...patch };
+          if (patch.name !== undefined && !patch.name.trim()) delete next.name;
+          return next;
+        }),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanSplProbe: (pageId, probeId) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => {
+        const rest = (p.splProbes ?? []).filter((a) => a.id !== probeId);
+        const { splProbes: _gone, ...without } = p;
+        void _gone;
+        return rest.length ? { ...p, splProbes: rest } : (without as typeof p);
+      }),
       undoSize: undoStack.length, redoSize: 0,
     });
     get().saveToLocalStorage();

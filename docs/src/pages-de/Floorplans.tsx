@@ -393,6 +393,19 @@ export default function FloorplansPage() {
           <strong>Bei Maximalpegel</strong> zeichnet die Karte mit dem, was die Lautsprecher laut ihren Daten
           höchstens können, statt mit dem Abgriff.
         </li>
+        <li>
+          <strong>Messpunkte</strong> zeigen für einen Platz den Pegel in jedem Oktavband — den Frequenzgang
+          der ganzen Anlage an dieser Stelle, mit allem, was eingeschaltet ist. Den Punkt ziehst du auf dem
+          Blatt an einen anderen Platz; er steht mit seinem Pegel auch im PDF.
+        </li>
+        <li>
+          <strong>Ansteigender Boden (Tribüne):</strong> Eine Hörfläche kann in eine Richtung ansteigen. Du
+          gibst die Bodenhöhe vorn und hinten an; Karte, Kennzahlen und Seitenschnitt folgen der Steigung.
+        </li>
+        <li>
+          <strong>Luft:</strong> Temperatur und Feuchte sind einstellbar. Kalte oder trockene Luft nimmt den
+          Höhen über die Entfernung mehr weg; die Temperatur bestimmt die Schallgeschwindigkeit.
+        </li>
       </ul>
       <p>
         Die Akustikdaten stammen aus den GLL-Dateien der Hersteller (Audac, Bose, Voice-Acoustic) oder aus

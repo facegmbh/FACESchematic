@@ -19,6 +19,10 @@ import {
   splAtDb,
   sumDb,
   totalSplDb,
+  floorRiseM,
+  speedOfSoundMs,
+  splSpectrumDb,
+  type ListeningSlope,
   type SpeakerPlacement,
 } from "../speakerSpl";
 import { SPEAKER_BANDS_HZ, type FloorplanWall, type SpeakerAcousticSpec } from "../types";
@@ -762,5 +766,92 @@ describe("splScaleTopDb", () => {
 
   it("has no scale without loudspeakers", () => {
     expect(splScaleTopDb([], area, "A", opts)).toBeNull();
+  });
+});
+
+describe("the air in the room", () => {
+  const K8 = SPEAKER_BANDS_HZ.indexOf(8000);
+
+  it("changes nothing at 20 °C and 60 %", () => {
+    const sp = [box()];
+    expect(totalSplDb(sp, at(20), "A", { ...opts, air: { celsius: 20, humidityPercent: 60 } })).toBe(totalSplDb(sp, at(20), "A", opts));
+  });
+
+  it("takes more of the highs when the air is dry", () => {
+    const dry = { celsius: 20, humidityPercent: 20 };
+    const standard = splAtDb(box(), at(20), K8, opts);
+    const inDry = splAtDb(box(), at(20), K8, { ...opts, air: dry });
+    expect(standard - inDry).toBeCloseTo((airAbsorptionDbPerM(8000, 20, 20) - airAbsorptionDbPerM(8000)) * 20, 6);
+    expect(standard - inDry).toBeGreaterThan(1);
+    // The map goes the same way as the single point.
+    const grid = (air?: { celsius: number; humidityPercent: number }) =>
+      computeSplGrid([box()], { x: 20 * MM_PER_M, y: 0, w: 0, h: 0 }, 8000, { ...opts, pitchMm: 1, air }).db[0];
+    expect(grid() - grid(dry)).toBeCloseTo(standard - inDry, 1);
+  });
+
+  it("sets the speed of sound, and with it where the notches lie", () => {
+    expect(speedOfSoundMs(20)).toBeCloseTo(343.2, 1);
+    expect(speedOfSoundMs(0)).toBeCloseTo(331.3, 1);
+    // Two boxes 12 m apart; half a wavelength of path difference at 125 Hz is a notch.
+    // That point moves with the wavelength when the hall is cold.
+    const pair = [box(), box({ positionMm: at(12), rotationDeg: 180 })];
+    const notchAt = (c: number) => 6 - c / 125 / 4;
+    const level = (xM: number, celsius: number) =>
+      totalSplDb(pair, at(xM), 125, { ...opts, coherent: true, narrow: true, air: { celsius, humidityPercent: 60 } });
+    const warm = notchAt(speedOfSoundMs(20));
+    const cold = notchAt(speedOfSoundMs(-10));
+    expect(Math.abs(warm - cold)).toBeGreaterThan(0.02);
+    expect(level(cold, -10)).toBeLessThan(level(warm, -10));
+    expect(level(warm, 20)).toBeLessThan(level(cold, 20));
+  });
+});
+
+describe("a listening area with a rising floor", () => {
+  // A grandstand from x = 4 m to x = 14 m, rising 3 m towards +x.
+  const stand: ListeningSlope = {
+    pointsMm: [at(4, -3), at(14, -3), at(14, 3), at(4, 3)],
+    fromM: 0,
+    toM: 3,
+    directionDeg: 0,
+  };
+
+  it("rises evenly along its direction and is flat outside", () => {
+    expect(floorRiseM([stand], at(4.001).x, 0)).toBeCloseTo(0, 2);
+    expect(floorRiseM([stand], at(9).x, 0)).toBeCloseTo(1.5, 6);
+    expect(floorRiseM([stand], at(13.999).x, 0)).toBeCloseTo(3, 2);
+    expect(floorRiseM([stand], at(2).x, 0)).toBe(0);
+    expect(floorRiseM(undefined, 0, 0)).toBe(0);
+    // Turned round, the same outline rises towards −x.
+    expect(floorRiseM([{ ...stand, directionDeg: 180 }], at(6.5).x, 0)).toBeCloseTo(2.25, 6);
+  });
+
+  it("puts the listener at the height of the seat", () => {
+    // The box hangs 2.7 m up; the seat at x = 9 m is 1.5 m up, ears at 2.7 m: level with it.
+    const sp = box({ mountHeightM: 2.7 });
+    const onStand = splAtDb(sp, at(9), KHZ1, { ...opts, slopes: [stand] });
+    expect(onStand).toBeCloseTo(band(90, 9), 6);
+    // On a flat floor the same seat is 1.5 m lower and a little further away.
+    expect(splAtDb(sp, at(9), KHZ1, opts)).toBeCloseTo(band(90, Math.hypot(9, 1.5)), 6);
+  });
+
+  it("is drawn on the map as the single point reads", () => {
+    const sp = [box({ mountHeightM: 2.7, acoustics: viro5() })];
+    for (const model of [{}, { coherent: true }]) {
+      const o = { ...opts, slopes: [stand], ...model };
+      const grid = computeSplGrid(sp, { x: at(9).x, y: 0, w: 0, h: 0 }, 1000, { ...o, pitchMm: 1 });
+      expect(grid.db[0]).toBeCloseTo(totalSplDb(sp, at(9), 1000, o), 1);
+    }
+  });
+});
+
+describe("splSpectrumDb", () => {
+  it("is every band and the A-weighted sum at a point", () => {
+    const sp = [box(), box({ positionMm: at(0, 4) })];
+    const spectrum = splSpectrumDb(sp, at(5), opts);
+    expect(spectrum.bandsDb).toHaveLength(BANDS);
+    SPEAKER_BANDS_HZ.forEach((hz, b) => expect(spectrum.bandsDb[b]).toBe(totalSplDb(sp, at(5), hz, opts)));
+    expect(spectrum.aDb).toBe(totalSplDb(sp, at(5), "A", opts));
+    // The highs have lost more to the air than the mids.
+    expect(spectrum.bandsDb[SPEAKER_BANDS_HZ.indexOf(16000)]).toBeLessThan(spectrum.bandsDb[KHZ1]);
   });
 });

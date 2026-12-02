@@ -11,7 +11,7 @@ import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, Floorp
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
 import { collectAccessPoints, computeHeatmap, rssiColor } from "./wifiCoverage";
 import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlacement";
-import { computeSplGrid, computeSplSection, splColor } from "./speakerSpl";
+import { computeSplGrid, computeSplSection, splColor, totalSplDb } from "./speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
 import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
 import { getTemplateById } from "./templateApi";
@@ -942,6 +942,27 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         }
       }
       doc.setLineDashPattern([], 0);
+
+      // Measuring points: a small target with its name and the level the map shows there.
+      (page.splProbes ?? []).forEach((probe, i) => {
+        const { x, y } = probe.positionMm;
+        const level = totalSplDb(splKey.speakers, probe.positionMm, splKey.cfg.quantity, {
+          scaleDenominator: page.scaleDenominator,
+          earHeightM: splKey.cfg.earHeightM,
+          walls: page.walls ?? [],
+          ...splKey.model,
+        });
+        doc.setLineWidth(0.25);
+        doc.setFillColor(255, 255, 255);
+        doc.circle(x, y, 1.1, "FD");
+        doc.line(x - 1.8, y, x + 1.8, y);
+        doc.line(x, y - 1.8, x, y + 1.8);
+        doc.setFont(doc.getFont().fontName, "normal");
+        doc.setFontSize(6);
+        doc.setTextColor(15, 23, 42);
+        const reading = Number.isFinite(level) ? ` · ${level.toFixed(1)} ${splKey.cfg.quantity === "A" ? "dB(A)" : "dB"}` : "";
+        doc.text(`${probe.name || `M${i + 1}`}${reading}`, x + 2.2, y - 1.2);
+      });
     }
 
     // The section line of a Simulationsplan, A to B, so the print of the top view says

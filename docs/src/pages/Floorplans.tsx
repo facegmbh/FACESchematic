@@ -394,6 +394,19 @@ export default function FloorplansPage() {
           <strong>At maximum level</strong> draws the map with what the loudspeakers can deliver at most
           according to their data, instead of at their tap.
         </li>
+        <li>
+          <strong>Measuring points</strong> report the level in every octave band at one seat — the frequency
+          response of the whole system there, with everything that is switched on. Drag the point on the
+          sheet to another seat; it is printed in the PDF with its level.
+        </li>
+        <li>
+          <strong>Rising floor (grandstand):</strong> a listening area can rise in one direction. Give the
+          height of the floor at the front and at the back; map, figures and side section follow the slope.
+        </li>
+        <li>
+          <strong>Air:</strong> temperature and humidity can be set. Cold or dry air takes more of the highs
+          over a distance; the temperature sets the speed of sound.
+        </li>
       </ul>
       <p>
         The acoustic data comes from the makers&apos; GLL files (Audac, Bose, Voice-Acoustic) or from datasheet

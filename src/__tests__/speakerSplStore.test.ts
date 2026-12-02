@@ -138,6 +138,49 @@ describe("listening areas", () => {
     st().undo();
     expect(page(id).listeningAreas).toBeUndefined();
   });
+
+  it("carry a rising floor, and lose it again", () => {
+    const id = st().addFloorplanPage("Tribüne", "loudspeaker");
+    const a = st().addFloorplanListeningArea(id, { pointsMm: rect });
+    st().updateFloorplanListeningArea(id, a, { slope: { fromM: 0, toM: 3, directionDeg: 90 } });
+    expect(page(id).listeningAreas![0].slope).toEqual({ fromM: 0, toM: 3, directionDeg: 90 });
+    st().updateFloorplanListeningArea(id, a, { name: "Rang" });
+    expect(page(id).listeningAreas![0].slope).toBeDefined();
+    st().updateFloorplanListeningArea(id, a, { slope: undefined });
+    expect("slope" in page(id).listeningAreas![0]).toBe(false);
+  });
+});
+
+describe("measuring points", () => {
+  const st = () => store.useSchematicStore.getState();
+  const page = (id: string) => st().pages.find((p) => p.id === id) as FloorplanPage;
+
+  it("are added, numbered within their plan, moved, named and removed", () => {
+    const id = st().addFloorplanPage("Saal 3", "loudspeaker");
+    const at = { x: 40, y: 30 };
+    const a = st().addFloorplanSplProbe(id, { positionMm: at });
+    const b = st().addFloorplanSplProbe(id, { positionMm: at, name: "FOH" });
+    expect([a, b]).toEqual(["mp-1", "mp-2"]);
+    expect(page(id).splProbes![0].positionMm).not.toBe(at);
+
+    st().updateFloorplanSplProbe(id, a, { positionMm: { x: 50, y: 35 }, name: "Reihe 1" });
+    expect(page(id).splProbes![0]).toEqual({ id: "mp-1", positionMm: { x: 50, y: 35 }, name: "Reihe 1" });
+    st().updateFloorplanSplProbe(id, a, { name: " " });
+    expect(page(id).splProbes![0].name).toBeUndefined();
+
+    st().removeFloorplanSplProbe(id, a);
+    expect(page(id).splProbes!.map((x) => x.id)).toEqual(["mp-2"]);
+    expect(st().addFloorplanSplProbe(id, { positionMm: at })).toBe("mp-3");
+  });
+
+  it("leave no empty list behind, and every change is one step for undo", () => {
+    const id = st().addFloorplanPage("Saal 4", "loudspeaker");
+    const a = st().addFloorplanSplProbe(id, { positionMm: { x: 1, y: 2 } });
+    st().removeFloorplanSplProbe(id, a);
+    expect("splProbes" in page(id)).toBe(false);
+    st().undo();
+    expect(page(id).splProbes).toHaveLength(1);
+  });
 });
 
 describe("templates with acoustic data", () => {

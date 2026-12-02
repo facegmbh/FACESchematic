@@ -83,6 +83,69 @@ export function airAbsorptionDbPerM(hz: number, celsius = 20, humidityPercent = 
 /** Air absorption per band at 20 °C and 60 % humidity — the air EASE Focus assumes. */
 const AIR_DB_PER_M: number[] = SPEAKER_BANDS_HZ.map((hz) => airAbsorptionDbPerM(hz));
 
+/** Speed of sound in air at a temperature, m/s. */
+export function speedOfSoundMs(celsius: number): number {
+  return 331.3 * Math.sqrt(1 + celsius / 273.15);
+}
+
+/** The air between loudspeaker and listener: what it takes per metre in each band, and how
+ *  fast sound travels in it. */
+interface Air {
+  dbPerM: readonly number[];
+  c: number;
+}
+const STANDARD_AIR: Air = { dbPerM: AIR_DB_PER_M, c: SPEED_OF_SOUND };
+let lastAir: { key: string; air: Air } | undefined;
+function airOf(air: { celsius: number; humidityPercent: number } | undefined): Air {
+  if (!air || (air.celsius === 20 && air.humidityPercent === 60)) return STANDARD_AIR;
+  const key = `${air.celsius}/${air.humidityPercent}`;
+  if (lastAir?.key !== key) {
+    lastAir = {
+      key,
+      air: {
+        dbPerM: SPEAKER_BANDS_HZ.map((hz) => airAbsorptionDbPerM(hz, air.celsius, air.humidityPercent)),
+        c: speedOfSoundMs(air.celsius),
+      },
+    };
+  }
+  return lastAir.air;
+}
+
+/**
+ * A listening area whose floor rises: a grandstand, a raked auditorium, a gallery. The
+ * floor is `fromM` above the room's floor where the outline begins, seen along
+ * `directionDeg` (degrees clockwise on the sheet, 0 = to the right), and `toM` where it
+ * ends; in between it rises evenly. Ears are the listening height above that.
+ */
+export interface ListeningSlope {
+  pointsMm: readonly Vec2[];
+  fromM: number;
+  toM: number;
+  directionDeg: number;
+}
+
+/** How far the floor lies above the room's floor at a point of the sheet, metres: inside a
+ *  sloped listening area its rise there, anywhere else 0. */
+export function floorRiseM(slopes: readonly ListeningSlope[] | undefined, xMm: number, yMm: number): number {
+  if (!slopes) return 0;
+  for (const slope of slopes) {
+    if (slope.pointsMm.length < 3 || !insidePolygon(xMm, yMm, slope.pointsMm)) continue;
+    const a = (slope.directionDeg * Math.PI) / 180;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of slope.pointsMm) {
+      const along = p.x * ux + p.y * uy;
+      if (along < lo) lo = along;
+      if (along > hi) hi = along;
+    }
+    const f = hi > lo ? (xMm * ux + yMm * uy - lo) / (hi - lo) : 0;
+    return slope.fromM + (slope.toM - slope.fromM) * f;
+  }
+  return 0;
+}
+
 /** Steps per wavelength and reach, in wavelengths, of the coherence tables. */
 const COHERENCE_STEPS = 64;
 const COHERENCE_REACH = 48;
@@ -286,10 +349,22 @@ export interface SplOptions {
   /** The room's answer: a reverberant level, the same everywhere, from the loudspeakers'
    *  sound power, the room's volume and its reverberation time. */
   reverb?: { rt60S: number; volumeM3: number };
+  /** The air in the room. Undefined = 20 °C and 60 % humidity. Cold or dry air takes more
+   *  of the highs over a distance; the temperature also sets the speed of sound, and with
+   *  it where the sum with phase puts its notches. */
+  air?: { celsius: number; humidityPercent: number };
+  /** Listening areas with a rising floor: inside them the listening plane follows it. */
+  slopes?: readonly ListeningSlope[];
 }
 
 /** The parts of `SplOptions` that say how the loudspeakers add and what the room does. */
-export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reverb">;
+export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reverb" | "air" | "slopes">;
+
+/** `opts` for one point: the listening height there, with the floor's rise taken in. */
+function levelled<T extends SplOptions>(opts: T, pointMm: Vec2): T {
+  if (!opts.slopes?.length) return opts;
+  return { ...opts, earHeightM: opts.earHeightM + floorRiseM(opts.slopes, pointMm.x, pointMm.y), slopes: undefined };
+}
 
 /** Is there a wall between two points of the sheet? */
 export function isShadowed(from: Vec2, to: Vec2, walls: readonly FloorplanWall[] | undefined): boolean {
@@ -365,13 +440,14 @@ export function splAtDb(
   if (typeof sensitivity !== "number" || !Number.isFinite(sensitivity)) return -Infinity;
   if (!(speaker.voltageV > 0)) return -Infinity;
   if (isShadowed(speaker.positionMm, pointMm, opts.walls)) return -Infinity;
+  opts = levelled(opts, pointMm);
   const { distanceM, thetaDeg, phiDeg } = directionFrom(speaker, pointMm, opts);
   return (
     sensitivity +
     20 * Math.log10(speaker.voltageV / SENSITIVITY_REF_V) -
     BAND_SHARE_DB -
     20 * Math.log10(distanceM) -
-    AIR_DB_PER_M[bandIndex] * distanceM +
+    airOf(opts.air).dbPerM[bandIndex] * distanceM +
     directivityDb(speaker.acoustics, bandIndex, thetaDeg, phiDeg)
   );
 }
@@ -405,6 +481,7 @@ export function totalSplDb(
   opts: SplOptions,
 ): number {
   if (speakers.length === 0) return -Infinity;
+  opts = levelled(opts, pointMm);
   if (opts.coherent) return coherentSplDb(speakers, pointMm, quantity, opts);
   const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
   let total = 0;
@@ -429,6 +506,7 @@ function coherentSplDb(
   opts: SplOptions,
 ): number {
   const coherence = coherenceOf(opts.narrow);
+  const speed = airOf(opts.air).c;
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
   const open = { ...opts, walls: undefined };
   const m = new Float64Array(2);
@@ -438,7 +516,7 @@ function coherentSplDb(
     const hz = SPEAKER_BANDS_HZ[band];
     const sources: { amp: number; path: number; sign: number; of: number; image: boolean }[] = [];
     speakers.forEach((sp, index) => {
-      const extra = ((sp.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
+      const extra = ((sp.delayMs ?? 0) / 1000) * speed;
       const sign = sp.invert ? -1 : 1;
       const amp = 10 ** (splAtDb(sp, pointMm, band, opts) / 20);
       if (amp > 0) sources.push({ amp, path: directionFrom(sp, pointMm, opts).distanceM + extra, sign, of: index, image: false });
@@ -459,7 +537,7 @@ function coherentSplDb(
         const a = sources[i];
         const b = sources[j];
         if (!allPairs && (a.image || b.image) && a.of !== b.of) continue;
-        energy += 2 * a.sign * b.sign * a.amp * b.amp * coherence(((a.path - b.path) * hz) / SPEED_OF_SOUND);
+        energy += 2 * a.sign * b.sign * a.amp * b.amp * coherence(((a.path - b.path) * hz) / speed);
       }
     }
     energy = Math.max(energy, plain * NOTCH_FLOOR);
@@ -467,6 +545,22 @@ function coherentSplDb(
     total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[hz] / 10) : energy;
   }
   return total > 0 ? 10 * Math.log10(total) : -Infinity;
+}
+
+/**
+ * What a measuring microphone would read at a point: the level in every octave band and
+ * the A-weighted sum — the frequency response of the whole system at that seat, as far as
+ * octave bands can show one.
+ */
+export function splSpectrumDb(
+  speakers: readonly SpeakerPlacement[],
+  pointMm: Vec2,
+  opts: SplOptions,
+): { bandsDb: number[]; aDb: number } {
+  return {
+    bandsDb: SPEAKER_BANDS_HZ.map((hz) => totalSplDb(speakers, pointMm, hz, opts)),
+    aDb: totalSplDb(speakers, pointMm, "A", opts),
+  };
 }
 
 /** A loudspeaker's directivity index per band, dB: how much louder it is on its axis than
@@ -589,10 +683,10 @@ const AIR_TABLE_M = 400;
  * carries on. Off the axis the spectrum is duller and loses a little less than this says;
  * that stays within a few tenths of a dB.
  */
-function airLoss(speaker: SpeakerPlacement, quantity: SplQuantity): (d: number) => number {
+function airLoss(speaker: SpeakerPlacement, quantity: SplQuantity, air: Air): (d: number) => number {
   const spec = speaker.acoustics;
   if (quantity !== "A") {
-    const perMetre = AIR_DB_PER_M[SPEAKER_BANDS_HZ.indexOf(quantity)] / 10;
+    const perMetre = air.dbPerM[SPEAKER_BANDS_HZ.indexOf(quantity)] / 10;
     return (d) => 10 ** (-perMetre * d);
   }
   const bands = carriedBands(spec);
@@ -600,7 +694,7 @@ function airLoss(speaker: SpeakerPlacement, quantity: SplQuantity): (d: number) 
   const all = weights.reduce((sum, w) => sum + w, 0);
   const table = new Float32Array(AIR_TABLE_M + 2);
   for (let d = 0; d < table.length; d++) {
-    table[d] = all > 0 ? bands.reduce((sum, b, i) => sum + weights[i] * 10 ** ((-AIR_DB_PER_M[b] * d) / 10), 0) / all : 1;
+    table[d] = all > 0 ? bands.reduce((sum, b, i) => sum + weights[i] * 10 ** ((-air.dbPerM[b] * d) / 10), 0) / all : 1;
   }
   return (d) => {
     if (d >= AIR_TABLE_M) return table[AIR_TABLE_M];
@@ -663,9 +757,10 @@ function speakerSampler(
   quantity: SplQuantity,
   walls: readonly FloorplanWall[] | undefined,
   metresPerMm: number,
+  inAir: Air = STANDARD_AIR,
 ): (pxMm: number, pyMm: number, dz: number) => number {
   const table = levelTable(speaker, quantity);
-  const air = airLoss(speaker, quantity);
+  const air = airLoss(speaker, quantity, inAir);
   const reach = shadowTable(speaker.positionMm, walls);
   const { ax, ay, az, ux, uy, uz, rx, ry } = frameOf(speaker);
   const binsPerRad = SHADOW_BINS / (2 * Math.PI);
@@ -793,6 +888,7 @@ function sumEnergy(
 ): Float64Array {
   const energy = new Float64Array(count);
   const at = new Float64Array(3);
+  const air = airOf(env.air);
   const bandsHz: SpeakerBandHz[] = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
   const addReverb = () => {
     if (!env.reverb) return;
@@ -806,7 +902,7 @@ function sumEnergy(
 
   if (!env.coherent) {
     for (const speaker of speakers) {
-      const sample = speakerSampler(speaker, quantity, env.walls, env.metresPerMm);
+      const sample = speakerSampler(speaker, quantity, env.walls, env.metresPerMm, air);
       for (let i = 0; i < count; i++) {
         relative(speaker, i, at);
         energy[i] += sample(at[0], at[1], at[2]);
@@ -820,7 +916,7 @@ function sumEnergy(
   // The path of every loudspeaker to every sample, with its delay as extra metres.
   const paths = speakers.map((speaker) => {
     const d = new Float32Array(count);
-    const extra = ((speaker.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
+    const extra = ((speaker.delayMs ?? 0) / 1000) * air.c;
     for (let i = 0; i < count; i++) {
       relative(speaker, i, at);
       d[i] = Math.hypot(at[0] * env.metresPerMm, at[1] * env.metresPerMm, at[2]) + extra;
@@ -833,11 +929,11 @@ function sumEnergy(
 
   for (const hz of bandsHz) {
     const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
-    const perMetre = hz / SPEED_OF_SOUND;
+    const perMetre = hz / air.c;
     const sources: { amp: Float32Array; path: Float32Array; sign: number; of: number; image: boolean }[] = [];
     speakers.forEach((speaker, index) => {
       const sign = speaker.invert ? -1 : 1;
-      const sample = speakerSampler(speaker, hz, env.walls, env.metresPerMm);
+      const sample = speakerSampler(speaker, hz, env.walls, env.metresPerMm, air);
       const amp = new Float32Array(count);
       let any = false;
       for (let i = 0; i < count; i++) {
@@ -849,8 +945,8 @@ function sumEnergy(
       if (!env.reflectWalls || hz > REFLECTION_MAX_HZ) return;
 
       // Mirror images: no shadow table, the image's sound has not crossed the wall.
-      const open = speakerSampler(speaker, hz, undefined, env.metresPerMm);
-      const extra = ((speaker.delayMs ?? 0) / 1000) * SPEED_OF_SOUND;
+      const open = speakerSampler(speaker, hz, undefined, env.metresPerMm, air);
+      const extra = ((speaker.delayMs ?? 0) / 1000) * air.c;
       const m = new Float64Array(2);
       for (const wall of mirrors[index]) {
         const iAmp = new Float32Array(count);
@@ -915,10 +1011,16 @@ export function computeSplGrid(
   const rows = Math.max(1, Math.ceil(area.h / pitch) + 1);
   const origin = { x: area.x, y: area.y };
   const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
+  // Where a listening area's floor rises, the listening plane goes up with it.
+  let rise: Float32Array | null = null;
+  if (opts.slopes?.length) {
+    rise = new Float32Array(cols * rows);
+    for (let i = 0; i < rise.length; i++) rise[i] = floorRiseM(opts.slopes, origin.x + (i % cols) * pitch, origin.y + Math.floor(i / cols) * pitch);
+  }
   const energy = sumEnergy(speakers, quantity, { ...opts, metresPerMm }, cols * rows, (speaker, i, out) => {
     out[0] = origin.x + (i % cols) * pitch - speaker.positionMm.x;
     out[1] = origin.y + Math.floor(i / cols) * pitch - speaker.positionMm.y;
-    out[2] = opts.earHeightM - speaker.mountHeightM;
+    out[2] = opts.earHeightM + (rise ? rise[i] : 0) - speaker.mountHeightM;
   });
 
   const db = new Float32Array(cols * rows);

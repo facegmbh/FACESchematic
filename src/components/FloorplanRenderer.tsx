@@ -97,6 +97,7 @@ import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch,
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanSplLayer from "./FloorplanSplLayer";
 import FloorplanListeningAreaLayer from "./FloorplanListeningAreaLayer";
+import FloorplanSplProbeLayer from "./FloorplanSplProbeLayer";
 import FloorplanSpeakerAimLayer from "./FloorplanSpeakerAimLayer";
 import FloorplanSectionLineLayer from "./FloorplanSectionLineLayer";
 import { planSection } from "../splSection";
@@ -1447,6 +1448,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             zoom={zoom}
             interactive={tool === "select"}
           />
+          {/* Measuring points: the level at a seat, band by band in the panel. */}
+          {isSimulation && (
+            <FloorplanSplProbeLayer page={page} mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom}
+              interactive={tool === "select"} splKey={splKey} />
+          )}
 
           {/* On a Simulationsplan every loudspeaker shows where it points. */}
           {isSimulation && (
