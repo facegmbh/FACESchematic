@@ -1821,6 +1821,13 @@ export interface FloorplanSplMap {
   reflectWalls?: boolean;
   /** With `coherent`: the floor mirrors the loudspeakers in the bands up to 250 Hz. */
   reflectFloor?: boolean;
+  /** With `coherent`: the ceiling mirrors the loudspeakers in the bands up to 250 Hz. */
+  reflectCeiling?: boolean;
+  /** With `coherent`: sum the loudspeakers of a rectangular room over its modes in the low
+   *  bands (src/roomModes.ts). */
+  modes?: boolean;
+  /** Background noise in the room, dB(A) — what speech has to stand above (STI). */
+  noiseDbA?: number;
   /** The room's reverberant field on top of the direct sound. Kept while switched off, so
    *  the figures typed for a room survive a look at the direct sound alone. */
   room?: { enabled: boolean; rt60S: number; volumeM3: number };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { computeSplGrid, splColor, type SpeakerPlacement } from "../speakerSpl";
 import { drawingAreaMm } from "../floorplan";
 import { DEFAULT_SPL_MAP, type FloorplanPage } from "../types";
-import { splModel } from "../speakerPlacement";
+import { planCeilingM, splModel } from "../speakerPlacement";
 
 /** With the Wi-Fi heatmap, under the walls and the symbols: the map is the ground the
  *  plan sits on, not something laid over the equipment. */
@@ -41,7 +41,7 @@ export default function FloorplanSplLayer({ page, mmToPx, speakers, topDb: top, 
 
   // By value: the settings object is new on every render, the model only changes when a
   // switch does.
-  const modelKey = JSON.stringify(splModel(cfg, page.listeningAreas));
+  const modelKey = JSON.stringify(splModel(cfg, page.listeningAreas, planCeilingM(page, speakers)));
 
   const grid = useMemo(() => {
     if (!cfg.visible || speakers.length === 0) return null;

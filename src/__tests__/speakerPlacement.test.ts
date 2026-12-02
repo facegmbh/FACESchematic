@@ -337,3 +337,17 @@ describe("planSplKey", () => {
     expect(planSplKey(page({ simulationOf: undefined }), () => device)).toBeNull();
   });
 });
+
+describe("splModel: ceiling and modes", () => {
+  it("hands on the ceiling height only where something needs it", () => {
+    expect(splModel({ coherent: true, reflectWalls: true }, [], 3)).toEqual({ coherent: true, reflectWalls: true });
+    expect(splModel({ coherent: true, reflectCeiling: true }, [], 3)).toEqual({ coherent: true, ceilingM: 3, reflectCeiling: true });
+    // Without phase neither means anything.
+    expect(splModel({ reflectCeiling: true, modes: true }, [], 3)).toEqual({});
+  });
+
+  it("lets the modes ring down with the room's reverb time, a second without one", () => {
+    expect(splModel({ coherent: true, modes: true }, [], 3.2)).toEqual({ coherent: true, ceilingM: 3.2, modes: { rt60S: 1 } });
+    expect(splModel({ coherent: true, modes: true, room: { enabled: false, rt60S: 0.6, volumeM3: 200 } }, [], 3.2).modes).toEqual({ rt60S: 0.6 });
+  });
+});

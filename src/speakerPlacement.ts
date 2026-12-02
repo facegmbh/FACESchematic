@@ -15,6 +15,7 @@ import {
 } from "./types";
 import { DEFAULT_SPL_MAP, type FloorplanListeningArea, type FloorplanSplMap, type FloorplanWall } from "./types";
 import { drawingAreaMm } from "./floorplan";
+import { defaultSectionHeightM } from "./splSection";
 import { defaultTapW, pickTapW } from "./speakerLoad";
 import { maxVoltageV, withCrossover, splScaleRows, splScaleTopDb, speakerVoltageV, type SpeakerPlacement, type SplModel } from "./speakerSpl";
 
@@ -247,20 +248,33 @@ export function collectSpeakers(
 /** How a plan's map adds its loudspeakers and what its room does, as the level functions
  *  take it. */
 export function splModel(
-  cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "room" | "air">,
+  cfg: Pick<FloorplanSplMap, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "reflectCeiling" | "modes" | "room" | "air">,
   areas?: readonly FloorplanListeningArea[],
+  ceilingM?: number,
 ): SplModel {
   const slopes = (areas ?? [])
     .filter((a) => a.slope && a.pointsMm.length >= 3 && (a.slope.fromM !== 0 || a.slope.toM !== 0))
     .map((a) => ({ pointsMm: a.pointsMm, ...a.slope! }));
+  const up = cfg.coherent && (cfg.reflectCeiling || cfg.modes) && ceilingM !== undefined && ceilingM > 0;
   return {
     ...(cfg.air && (cfg.air.celsius !== 20 || cfg.air.humidityPercent !== 60) ? { air: { ...cfg.air } } : {}),
     ...(slopes.length ? { slopes } : {}),
     ...(cfg.coherent ? { coherent: true, ...(cfg.narrow ? { narrow: true } : {}), ...(cfg.reflectWalls ? { reflectWalls: true } : {}), ...(cfg.reflectFloor ? { reflectFloor: true } : {}) } : {}),
+    ...(up ? { ceilingM, ...(cfg.reflectCeiling ? { reflectCeiling: true } : {}) } : {}),
+    // The modes ring down with the reverberation time typed for the room, switched on or
+    // not; a second where nobody has typed one.
+    ...(up && cfg.modes ? { modes: { rt60S: cfg.room && cfg.room.rt60S > 0 ? cfg.room.rt60S : 1 } } : {}),
     ...(cfg.room?.enabled && cfg.room.rt60S > 0 && cfg.room.volumeM3 > 0
       ? { reverb: { rt60S: cfg.room.rt60S, volumeM3: cfg.room.volumeM3 } }
       : {}),
   };
+}
+
+/** Floor to ceiling on a Simulationsplan: what has been typed for its section, or a little
+ *  above the highest loudspeaker. */
+export function planCeilingM(page: { simulation?: { roomHeightM?: number } }, speakers: readonly SpeakerPlacement[]): number {
+  const given = page.simulation?.roomHeightM;
+  return given !== undefined && given > 0 ? given : defaultSectionHeightM(speakers);
 }
 
 /** A plan's level map, as far as everything that shows it has to agree: which loudspeakers
@@ -293,6 +307,7 @@ export function planSplKey(
     splMap?: FloorplanSplMap;
     hidePlanning?: boolean;
     simulationOf?: string;
+    simulation?: { roomHeightM?: number };
     listeningAreas?: readonly FloorplanListeningArea[];
   },
   resolve: SpeakerResolver,
@@ -302,7 +317,7 @@ export function planSplKey(
   if (!page.simulationOf || !page.splMap?.visible || page.hidePlanning) return null;
   const cfg = { ...DEFAULT_SPL_MAP, ...page.splMap };
   const collected = collectSpeakers(page, resolve);
-  const model = splModel(cfg, page.listeningAreas);
+  const model = splModel(cfg, page.listeningAreas, planCeilingM(page, collected.speakers));
   const topDb = splScaleTopDb(collected.speakers, drawingAreaMm(page), cfg.quantity, {
     scaleDenominator: page.scaleDenominator,
     earHeightM: cfg.earHeightM,

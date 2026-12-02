@@ -22,6 +22,7 @@ import {
   floorRiseM,
   speedOfSoundMs,
   splSpectrumDb,
+  roomModesInfo,
   type ListeningSlope,
   type SpeakerPlacement,
 } from "../speakerSpl";
@@ -912,5 +913,59 @@ describe("floor and corner", () => {
       const grid = computeSplGrid(sub, { x: at(x, y).x, y: at(x, y).y, w: 0, h: 0 }, K63, { ...o, pitchMm: 1 });
       expect(grid.db[0]).toBeCloseTo(totalSplDb(sub, at(x, y), K63, o), 1);
     }
+  });
+});
+
+describe("ceiling and room modes", () => {
+  const K63 = 63 as const;
+  const phase = { ...opts, coherent: true };
+  const wall = (pts: [number, number][]): FloorplanWall => ({ id: "w", material: "concrete", thicknessMm: 240, pointsMm: pts.map(([x, y]) => at(x, y)) }) as FloorplanWall;
+  // A room of 7 m × 5 m, 3 m high.
+  const shoebox = [wall([[0, 0], [7, 0], [7, 5], [0, 5], [0, 0]])];
+  const inRoom = { ...phase, walls: shoebox, ceilingM: 3, modes: { rt60S: 0.8 } };
+
+  it("gives a loudspeaker under the ceiling nearly 6 dB from it", () => {
+    const sub = [box({ mountHeightM: 2.99 })];
+    const o = { ...phase, earHeightM: 2.9 };
+    const free = totalSplDb(sub, at(12), K63, o);
+    expect(totalSplDb(sub, at(12), K63, { ...o, reflectCeiling: true, ceilingM: 3 }) - free).toBeCloseTo(20 * Math.log10(1.9), 1);
+    // No ceiling height, no ceiling.
+    expect(totalSplDb(sub, at(12), K63, { ...o, reflectCeiling: true })).toBe(free);
+  });
+
+  it("finds the room and the bands its modes take over", () => {
+    const sub = [box({ positionMm: at(0.4, 0.4), mountHeightM: 0.2 })];
+    const [info] = roomModesInfo(sub, inRoom);
+    expect(info.room.lxM).toBeCloseTo(7, 6);
+    expect(info.room.lyM).toBeCloseTo(5, 6);
+    // Schroeder for 105 m³ and 0.8 s is 175 Hz: 63 and 125 Hz are modal, 250 Hz is not.
+    expect(info.bandsHz).toEqual([63, 125]);
+    expect(roomModesInfo(sub, { ...phase, walls: shoebox, ceilingM: 3 })).toEqual([]);
+    expect(roomModesInfo(sub, { ...inRoom, walls: [] })).toEqual([]);
+  });
+
+  it("makes a subwoofer in the corner louder at a seat than one in the middle of the room", () => {
+    const seat = at(5.5, 3.6);
+    const corner = totalSplDb([box({ positionMm: at(0.3, 0.3), mountHeightM: 0.2 })], seat, K63, inRoom);
+    const middle = totalSplDb([box({ positionMm: at(3.5, 2.5), mountHeightM: 1.5 })], seat, K63, inRoom);
+    expect(corner - middle).toBeGreaterThan(5);
+    // The bands above the room's Schroeder frequency do not change.
+    const sub = [box({ positionMm: at(0.3, 0.3), mountHeightM: 0.2 })];
+    expect(totalSplDb(sub, seat, 1000, inRoom)).toBe(totalSplDb(sub, seat, 1000, { ...phase, walls: shoebox }));
+  });
+
+  it("draws the map from the same sum as a single point", () => {
+    const sub = [box({ positionMm: at(0.4, 0.6), mountHeightM: 0.2 }), box({ positionMm: at(6.5, 0.6), mountHeightM: 0.2, delayMs: 4 })];
+    const grid = computeSplGrid(sub, { x: at(1).x, y: at(0, 1).y, w: at(5).x - at(0).x, h: at(0, 3).y - at(0, 0).y }, K63, { ...inRoom, pitchMm: 10 });
+    for (const [c, r] of [[0, 0], [3, 2], [grid.cols - 1, grid.rows - 1]]) {
+      const point = { x: grid.originMm.x + c * grid.pitchMm, y: grid.originMm.y + r * grid.pitchMm };
+      expect(grid.db[r * grid.cols + c]).toBeCloseTo(totalSplDb(sub, point, K63, inRoom), 1);
+    }
+  });
+
+  it("never lets the modes fall below the direct sound next to the loudspeaker", () => {
+    const sub = [box({ positionMm: at(3.5, 2.5), mountHeightM: 1.2 })];
+    const near = at(3.8, 2.5);
+    expect(totalSplDb(sub, near, K63, inRoom)).toBeGreaterThanOrEqual(totalSplDb(sub, near, K63, phase) - 1e-9);
   });
 });

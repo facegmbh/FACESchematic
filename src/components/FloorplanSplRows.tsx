@@ -12,7 +12,8 @@ import {
 } from "../speakerPlacement";
 import { simulationPagesOf } from "../simulationPlan";
 import { defaultSectionLine } from "../splSection";
-import { A_WEIGHTING_DB, criticalDistanceM, splColor, splSpectrumDb } from "../speakerSpl";
+import { A_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speedOfSoundMs, splColor, splSpectrumDb } from "../speakerSpl";
+import { axialModesHz } from "../roomModes";
 import { useSplKey } from "../useSplKey";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
@@ -136,6 +137,14 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     addFloorplanSplProbe(page.id, { positionMm: { x: centre.x + probes.length * 8, y: centre.y + probes.length * 8 } });
   };
   const air = cfg.air ?? { celsius: 20, humidityPercent: 60 };
+  // The rooms the modes are summed in — shown, because they are found, not drawn.
+  const modeRooms = useMemo(
+    () =>
+      key?.model.modes
+        ? roomModesInfo(key.speakers, { scaleDenominator: page.scaleDenominator, earHeightM: key.cfg.earHeightM, walls: page.walls ?? [], ...key.model })
+        : [],
+    [key, page.scaleDenominator, page.walls],
+  );
   const db = (v: number) => v.toFixed(1).replace(".", decimalMark);
   // The figures typed for the room are kept while the switch is off.
   const room = cfg.room ?? { enabled: false, rt60S: 1.2, volumeM3: 500 };
@@ -236,13 +245,44 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
               <input type="checkbox" data-testid="spl-reflect" checked={Boolean(cfg.reflectWalls)} onChange={(e) => patchMap({ reflectWalls: e.target.checked })} />
               <span>{t("Walls reflect (up to 250 Hz)")}</span>
-              <HelpTip>{t("The plan's walls act as mirrors in the bands up to 250 Hz: a wall right behind a subwoofer makes it louder, a wall a quarter wavelength behind it digs a hole in front of it, and a right-angled corner adds the bounce off both walls. Each loudspeaker is mirrored in its six nearest walls; the ceiling is left out.")}</HelpTip>
+              <HelpTip>{t("The plan's walls act as mirrors in the bands up to 250 Hz: a wall right behind a subwoofer makes it louder, a wall a quarter wavelength behind it digs a hole in front of it, and a right-angled corner adds the bounce off both walls. Each loudspeaker is mirrored in its six nearest walls.")}</HelpTip>
             </label>
             <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
               <input type="checkbox" data-testid="spl-reflect-floor" checked={Boolean(cfg.reflectFloor)} onChange={(e) => patchMap({ reflectFloor: e.target.checked })} />
               <span>{t("Floor reflects (up to 250 Hz)")}</span>
               <HelpTip>{t("The floor acts as a mirror in the bands up to 250 Hz. A subwoofer standing on the floor gains almost 6 dB from it; a flown one gets a second arrival off the floor instead, and a notch where that is half a wavelength late. Set the mounting height to 0 for a subwoofer on the floor.")}</HelpTip>
             </label>
+            <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
+              <input type="checkbox" data-testid="spl-reflect-ceiling" checked={Boolean(cfg.reflectCeiling)} onChange={(e) => patchMap({ reflectCeiling: e.target.checked })} />
+              <span>{t("Ceiling reflects (up to 250 Hz)")}</span>
+            </label>
+            <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
+              <input type="checkbox" data-testid="spl-modes" checked={Boolean(cfg.modes)} onChange={(e) => patchMap({ modes: e.target.checked })} />
+              <span>{t("Room modes")}</span>
+              <HelpTip>{t("Rectangular rooms only: the walls left, right, above and below a loudspeaker on the sheet are taken as its room. In the low bands the room's resonances replace the mirrors and the reverberation; they ring down with the reverb time typed below.")}</HelpTip>
+            </label>
+            {(cfg.reflectCeiling || cfg.modes) && (
+              <label className={`${ROW} pl-4`}>
+                <span className={LABEL}>{t("Room height")}</span>
+                <NumberField className={`w-14 ${FIELD}`} digits={2} min={0.5} value={page.simulation?.roomHeightM} testId="spl-ceiling-height"
+                  onCommit={(v) => { if (v === undefined || v <= 30) updateFloorplanSimulation(page.id, { roomHeightM: v }); }} />
+                <span style={{ fontSize: 10 }}>m</span>
+              </label>
+            )}
+            {cfg.modes && key && (modeRooms.length === 0 ? (
+              <p className="pl-4 text-amber-600 leading-snug" style={{ fontSize: 10 }} data-testid="spl-modes-none">
+                {t("No closed rectangular room around a loudspeaker.")}
+              </p>
+            ) : modeRooms.map((info, i) => (
+              <p key={i} className="pl-4 text-[var(--color-text-muted)] leading-snug tabular-nums" style={{ fontSize: 10 }} data-testid={`spl-modes-room-${i}`}>
+                {db(info.room.lxM)} × {db(info.room.lyM)} × {db(info.room.lzM)} m
+                {info.bandsHz.length > 0
+                  ? <> · {t("modes up to {hz} Hz", { hz: info.bandsHz[info.bandsHz.length - 1] })}</>
+                  : <> · <span className="text-amber-600">{t("too large for modes")}</span></>}
+                <br />
+                {axialModesHz(info.room, speedOfSoundMs(air.celsius), 250).slice(0, 6).map((m) => Math.round(m.hz)).join(" · ")} Hz
+              </p>
+            )))}
           </>
         )}
 

@@ -41,6 +41,7 @@ import {
 } from "./types";
 import { paperMmToRealMm, type Vec2 } from "./floorplan";
 import { segmentsCross } from "./wifiCoverage";
+import { modalField, roomAround, schroederHz, type ModalSource, type ShoeboxRoom } from "./roomModes";
 
 /** The voltage sensitivities are stated at: 1 W into 8 Ω. */
 export const SENSITIVITY_REF_V = 2.83;
@@ -384,6 +385,16 @@ export interface SplOptions {
   /** With `coherent`: the floor acts as a mirror in the bands up to 250 Hz — the difference
    *  between a subwoofer standing on the floor and one that is flown. */
   reflectFloor?: boolean;
+  /** With `coherent`: the ceiling acts as a mirror in the bands up to 250 Hz. Needs
+   *  `ceilingM`. */
+  reflectCeiling?: boolean;
+  /** Floor to ceiling, metres — for the ceiling's mirror and the room's modes. */
+  ceilingM?: number;
+  /** With `coherent`: below the frequency where a room's resonances stand apart, the
+   *  loudspeakers in a rectangular room are summed over that room's modes instead of over
+   *  mirror images (src/roomModes.ts). Needs walls around them and `ceilingM`; `rt60S` is
+   *  how long the room rings down there. */
+  modes?: { rt60S: number };
   /** The room's answer: a reverberant level, the same everywhere, from the loudspeakers'
    *  sound power, the room's volume and its reverberation time. */
   reverb?: { rt60S: number; volumeM3: number };
@@ -396,7 +407,7 @@ export interface SplOptions {
 }
 
 /** The parts of `SplOptions` that say how the loudspeakers add and what the room does. */
-export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "reverb" | "air" | "slopes">;
+export type SplModel = Pick<SplOptions, "coherent" | "narrow" | "reflectWalls" | "reflectFloor" | "reflectCeiling" | "ceilingM" | "modes" | "reverb" | "air" | "slopes">;
 
 /** `opts` for one point: the listening height there, with the floor's rise taken in. */
 function levelled<T extends SplOptions>(opts: T, pointMm: Vec2): T {
@@ -549,10 +560,12 @@ function coherentSplDb(
   const open = { ...opts, walls: undefined };
   const m = new Float64Array(3);
   const images = speakers.map((sp) => imagesOf(sp, { ...opts, metresPerMm }));
+  const rooms = modalRooms(speakers, { ...opts, metresPerMm });
   const bands = quantity === "A" ? SPEAKER_BANDS_HZ.map((_, b) => b) : [SPEAKER_BANDS_HZ.indexOf(quantity)];
   let total = 0;
   for (const band of bands) {
     const hz = SPEAKER_BANDS_HZ[band];
+    const modal = modalBand(speakers, rooms, hz, { ...opts, metresPerMm });
     const sources: { amp: number; path: number; sign: number; of: number; image: boolean }[] = [];
     speakers.forEach((sp, index) => {
       const extra = ((sp.delayMs ?? 0) / 1000) * speed;
@@ -560,7 +573,7 @@ function coherentSplDb(
       const amp = 10 ** (splAtDb(sp, pointMm, band, opts) / 20);
       if (amp > 0) sources.push({ amp, path: directionFrom(sp, pointMm, opts).distanceM + extra, sign, of: index, image: false });
       // A bounce only reaches where the loudspeaker itself is heard.
-      if (hz > REFLECTION_MAX_HZ || !(amp > 0)) return;
+      if (hz > REFLECTION_MAX_HZ || !(amp > 0) || modal.inRoom.has(index)) return;
       const dz = opts.earHeightM - sp.mountHeightM;
       for (const image of images[index]) {
         if (!image.map(pointMm.x - sp.positionMm.x, pointMm.y - sp.positionMm.y, dz, m)) continue;
@@ -582,7 +595,16 @@ function coherentSplDb(
       }
     }
     energy = Math.max(energy, plain * NOTCH_FLOOR);
-    if (energy > 0 && opts.reverb) energy += reverbEnergy(speakers, band, opts.reverb);
+    // The modes are the room's whole answer; close to a loudspeaker its direct sound is more
+    // than the modes summed here hold, so whichever is higher stands.
+    let inModes = 0;
+    for (const part of modal.parts) {
+      inModes += part.energyAt((pointMm.x - part.room.xMm) * metresPerMm, (pointMm.y - part.room.yMm) * metresPerMm, opts.earHeightM);
+    }
+    energy = Math.max(energy, inModes);
+    if (energy > 0 && opts.reverb) {
+      energy += reverbEnergy(modal.inRoom.size ? speakers.filter((_, i) => !modal.inRoom.has(i)) : speakers, band, opts.reverb);
+    }
     total += quantity === "A" ? energy * 10 ** (A_WEIGHTING_DB[hz] / 10) : energy;
   }
   return total > 0 ? 10 * Math.log10(total) : -Infinity;
@@ -1028,14 +1050,14 @@ interface SourceImage {
 
 /**
  * The mirror images a loudspeaker has in a room: one per wall it stands in front of, one
- * more per right-angled corner, the floor, and each of the wall images once more in the
- * floor. A subwoofer on the floor and its floor image are the same place — that is the
+ * more per right-angled corner, the floor, the ceiling, and each of the wall images once
+ * more in floor and ceiling. A subwoofer on the floor and its floor image are the same place — that is the
  * 6 dB a ground-stacked subwoofer has over a flown one; the flown one gets a second arrival
  * instead, and a notch where that is half a wavelength late.
  */
 function imagesOf(
   speaker: SpeakerPlacement,
-  env: { reflectWalls?: boolean; reflectFloor?: boolean; walls?: readonly FloorplanWall[]; metresPerMm: number },
+  env: { reflectWalls?: boolean; reflectFloor?: boolean; reflectCeiling?: boolean; ceilingM?: number; walls?: readonly FloorplanWall[]; metresPerMm: number },
 ): SourceImage[] {
   const at = speaker.positionMm;
   const walls = env.reflectWalls ? mirrorWalls(speaker, env.walls, env.metresPerMm) : [];
@@ -1050,18 +1072,118 @@ function imagesOf(
     factor,
     map: (px, py, dz, out) => { if (!plan(px, py, out)) return false; out[2] = dz; return true; },
   }));
-  if (env.reflectFloor) {
-    // Mirrored in the floor, a point `dz` above the loudspeaker lies that far below its image.
-    const down = (dz: number) => -dz - 2 * speaker.mountHeightM;
-    images.push({ factor: WALL_REFLECTION, map: (px, py, dz, out) => { out[0] = px; out[1] = py; out[2] = down(dz); return true; } });
+  // Floor and ceiling: where a point `dz` above the loudspeaker lies for the image.
+  const h = speaker.mountHeightM;
+  const up = env.reflectCeiling && env.ceilingM !== undefined && env.ceilingM > h ? env.ceilingM : undefined;
+  const vertical: { factor: number; z: (dz: number) => number; single: boolean }[] = [];
+  if (env.reflectFloor) vertical.push({ factor: WALL_REFLECTION, z: (dz) => -dz - 2 * h, single: true });
+  if (up !== undefined) vertical.push({ factor: WALL_REFLECTION, z: (dz) => 2 * (up - h) - dz, single: true });
+  if (env.reflectFloor && up !== undefined) {
+    // Off the floor and then the ceiling, and the other way round: the room once more
+    // above and once more below.
+    vertical.push({ factor: WALL_REFLECTION * WALL_REFLECTION, z: (dz) => dz + 2 * up, single: false });
+    vertical.push({ factor: WALL_REFLECTION * WALL_REFLECTION, z: (dz) => dz - 2 * up, single: false });
+  }
+  for (const v of vertical) {
+    images.push({ factor: v.factor, map: (px, py, dz, out) => { out[0] = px; out[1] = py; out[2] = v.z(dz); return true; } });
+    if (!v.single) continue;
     for (const { factor, plan } of inPlan) {
       images.push({
-        factor: factor * WALL_REFLECTION,
-        map: (px, py, dz, out) => { if (!plan(px, py, out)) return false; out[2] = down(dz); return true; },
+        factor: factor * v.factor,
+        map: (px, py, dz, out) => { if (!plan(px, py, out)) return false; out[2] = v.z(dz); return true; },
       });
     }
   }
   return images;
+}
+
+/** The loudspeakers that share a rectangular room, for the sum over its modes. */
+interface ModalRoom {
+  room: ShoeboxRoom;
+  of: number[];
+}
+
+type ModalEnv = Pick<SplOptions, "coherent" | "modes" | "ceilingM" | "narrow" | "walls" | "air"> & { metresPerMm: number };
+
+function modalRooms(speakers: readonly SpeakerPlacement[], env: ModalEnv): ModalRoom[] {
+  if (!env.coherent || !env.modes || !(env.modes.rt60S > 0)) return [];
+  const rooms = new Map<string, ModalRoom>();
+  speakers.forEach((speaker, index) => {
+    const room = roomAround(speaker.positionMm, env.walls, env.metresPerMm, env.ceilingM);
+    if (!room || speaker.mountHeightM > room.lzM) return;
+    const key = [room.xMm, room.yMm, room.lxM, room.lyM].map((v) => v.toFixed(1)).join("/");
+    const known = rooms.get(key);
+    if (known) known.of.push(index);
+    else rooms.set(key, { room, of: [index] });
+  });
+  return [...rooms.values()];
+}
+
+/** How far a band reaches either side of its centre, as a factor. */
+const bandHalf = (narrow: boolean | undefined) => (narrow ? 2 ** (1 / 6) : Math.SQRT2);
+
+/** Is this band of this room one for the modes? Up to 250 Hz, and only where the band
+ *  begins below the room's Schroeder frequency. */
+function modalBandOf(room: ShoeboxRoom, hz: number, env: ModalEnv): boolean {
+  if (hz > REFLECTION_MAX_HZ || !env.modes) return false;
+  return hz / bandHalf(env.narrow) < schroederHz(env.modes.rt60S, room.lxM * room.lyM * room.lzM);
+}
+
+/**
+ * One band's sum over the modes: per room the energy at a place in it, and which
+ * loudspeakers are in such a room — those take no mirror images and no reverberant level
+ * in this band, the modes are both.
+ */
+function modalBand(
+  speakers: readonly SpeakerPlacement[],
+  rooms: readonly ModalRoom[],
+  hz: SpeakerBandHz,
+  env: ModalEnv,
+): { parts: { ref: SpeakerPlacement; room: ShoeboxRoom; energyAt: (xM: number, yM: number, zM: number) => number }[]; inRoom: Set<number> } {
+  const parts: { ref: SpeakerPlacement; room: ShoeboxRoom; energyAt: (xM: number, yM: number, zM: number) => number }[] = [];
+  const inRoom = new Set<number>();
+  if (!env.modes) return { parts, inRoom };
+  const band = SPEAKER_BANDS_HZ.indexOf(hz);
+  const half = bandHalf(env.narrow);
+  for (const { room, of } of rooms) {
+    if (!modalBandOf(room, hz, env)) continue;
+    const sources: ModalSource[] = [];
+    for (const index of of) {
+      const sp = speakers[index];
+      const sensitivity = sp.acoustics.sensitivityDb[band];
+      if (typeof sensitivity !== "number" || !Number.isFinite(sensitivity) || !(sp.voltageV > 0)) continue;
+      sources.push({
+        xM: (sp.positionMm.x - room.xMm) * env.metresPerMm,
+        yM: (sp.positionMm.y - room.yMm) * env.metresPerMm,
+        zM: sp.mountHeightM,
+        amp: 10 ** ((sensitivity + 20 * Math.log10(sp.voltageV / SENSITIVITY_REF_V) - BAND_SHARE_DB) / 20),
+        sign: sp.invert ? -1 : 1,
+        delayS: (sp.delayMs ?? 0) / 1000,
+      });
+    }
+    const energyAt = modalField(room, sources, hz / half, hz * half, airOf(env.air).c, env.modes.rt60S);
+    if (!energyAt) continue;
+    parts.push({ ref: speakers[of[0]], room, energyAt });
+    for (const index of of) inRoom.add(index);
+  }
+  return { parts, inRoom };
+}
+
+/**
+ * The rooms the modes are summed in, as the plan can show them: size, the loudspeakers in
+ * each, and the bands the modes take over there. Empty without `modes`.
+ */
+export function roomModesInfo(
+  speakers: readonly SpeakerPlacement[],
+  opts: SplOptions,
+): { room: ShoeboxRoom; speakerIds: string[]; schroederHz: number; bandsHz: SpeakerBandHz[] }[] {
+  const env = { ...opts, metresPerMm: paperMmToRealMm(1, opts.scaleDenominator) / 1000 };
+  return modalRooms(speakers, env).map(({ room, of }) => ({
+    room,
+    speakerIds: of.map((i) => speakers[i].id ?? ""),
+    schroederHz: schroederHz(opts.modes?.rt60S ?? 0, room.lxM * room.lyM * room.lzM),
+    bandsHz: SPEAKER_BANDS_HZ.filter((hz) => modalBandOf(room, hz, env) && modalBand(speakers, [{ room, of }], hz, env).parts.length > 0),
+  }));
 }
 
 /**
@@ -1114,11 +1236,15 @@ function sumEnergy(
   const at = new Float64Array(3);
   const air = airOf(env.air);
   const bandsHz: SpeakerBandHz[] = quantity === "A" ? [...SPEAKER_BANDS_HZ] : [quantity];
+  const modalIn = new Map<SpeakerBandHz, Set<number>>();
   const addReverb = () => {
     if (!env.reverb) return;
     let room = 0;
     for (const hz of bandsHz) {
-      room += reverbEnergy(speakers, SPEAKER_BANDS_HZ.indexOf(hz), env.reverb) * (quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1);
+      // Loudspeakers summed over a room's modes in this band have their room in that sum.
+      const inModes = modalIn.get(hz);
+      const sounding = inModes?.size ? speakers.filter((_, i) => !inModes.has(i)) : speakers;
+      room += reverbEnergy(sounding, SPEAKER_BANDS_HZ.indexOf(hz), env.reverb) * (quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1);
     }
     // Only where direct sound arrives at all: behind a wall is another room.
     if (room > 0) for (let i = 0; i < count; i++) if (energy[i] > 0) energy[i] += room;
@@ -1164,6 +1290,7 @@ function sumEnergy(
     return { t, p, dist };
   });
   const images = speakers.map((speaker) => imagesOf(speaker, env));
+  const rooms = modalRooms(speakers, env);
   const plain = new Float64Array(count);
   const inBand = new Float64Array(count);
 
@@ -1171,6 +1298,8 @@ function sumEnergy(
     const weight = quantity === "A" ? 10 ** (A_WEIGHTING_DB[hz] / 10) : 1;
     const perMetre = (hz / air.c) * COHERENCE_STEPS;
     const sources: { amp: Float32Array; path: Float32Array; sign: number; of: number; image: boolean }[] = [];
+    const modal = modalBand(speakers, rooms, hz, env);
+    if (modal.inRoom.size) modalIn.set(hz, modal.inRoom);
     speakers.forEach((speaker, index) => {
       const sign = speaker.invert ? -1 : 1;
       const level = speakerLevel(speaker, hz, air);
@@ -1183,7 +1312,7 @@ function sumEnergy(
         if (e > 0) { amp[i] = Math.sqrt(e); any = true; }
       }
       if (any) sources.push({ amp, path: paths[index], sign, of: index, image: false });
-      if (hz > REFLECTION_MAX_HZ || images[index].length === 0) return;
+      if (hz > REFLECTION_MAX_HZ || images[index].length === 0 || modal.inRoom.has(index)) return;
 
       // Mirror images: no shadow table, the image's sound has not crossed the wall.
       const open = speakerSampler(speaker, hz, undefined, env.metresPerMm, air);
@@ -1232,7 +1361,20 @@ function sumEnergy(
         }
       }
     }
-    for (let i = 0; i < count; i++) energy[i] += weight * Math.max(inBand[i], plain[i] * NOTCH_FLOOR);
+    for (let i = 0; i < count; i++) inBand[i] = Math.max(inBand[i], plain[i] * NOTCH_FLOOR);
+    // The modes are the room's whole answer; close to a loudspeaker its direct sound is
+    // more than the modes summed here hold, so whichever is higher stands.
+    for (const part of modal.parts) {
+      const { ref, room, energyAt } = part;
+      const x0 = (ref.positionMm.x - room.xMm) * env.metresPerMm;
+      const y0 = (ref.positionMm.y - room.yMm) * env.metresPerMm;
+      for (let i = 0; i < count; i++) {
+        relative(ref, i, at);
+        const e = energyAt(x0 + at[0] * env.metresPerMm, y0 + at[1] * env.metresPerMm, ref.mountHeightM + at[2]);
+        if (e > inBand[i]) inBand[i] = e;
+      }
+    }
+    for (let i = 0; i < count; i++) energy[i] += weight * inBand[i];
   }
   addReverb();
   return energy;
