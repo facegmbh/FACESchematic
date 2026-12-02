@@ -14,6 +14,7 @@ import { planSplKey, type PlanSplKey, type SpeakerResolver } from "./speakerPlac
 import { computeSplGrid, computeSplSection, floorRiseM, splColor, totalSplDb } from "./speakerSpl";
 import { planSection, sectionSpeakers, sectionWallCrossings, SECTION_IN_PLANE_M } from "./splSection";
 import { loadSpeakerAcoustics, type AcousticsBrand } from "./speakerAcousticsData";
+import { buildSimulationReport, type SimulationReport } from "./simulationReport";
 import { getTemplateById } from "./templateApi";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines, type LegendLineRow, type LoadSpecLookup } from "./speakerLines";
 import { t } from "./i18n";
@@ -133,6 +134,9 @@ export interface FloorplanPdfOptions {
   schematicName: string;
   titleBlock?: TitleBlock;
   companyProfile?: CompanyProfile;
+  /** Print this plan only — a Simulationsplan with its section and its report, to hand to
+   *  a customer without the rest of the project's plans. */
+  onlyPageId?: string;
 }
 
 const EMPTY_TITLE_BLOCK: TitleBlock = {
@@ -777,7 +781,7 @@ function drawNotes(doc: jsPDF, notes: FloorplanNote[]) {
 }
 
 export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<void> {
-  const planPages = opts.pages.filter((p): p is FloorplanPage => p.type === "floorplan");
+  const planPages = opts.pages.filter((p): p is FloorplanPage => p.type === "floorplan" && (!opts.onlyPageId || p.id === opts.onlyPageId));
   if (planPages.length === 0) return;
 
   const sizeOf = (page: FloorplanPage) => {
@@ -1348,11 +1352,125 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       if (page.drawingBlock.visible) {
         drawDrawingBlock(doc, page, opts.titleBlock ?? EMPTY_TITLE_BLOCK, opts.schematicName, opts.companyProfile);
       }
+      // …and what the pictures are made of: assumptions, figures, loudspeakers.
+      const lookup = opts.speakerLookup!;
+      const nameOf = (symbol: FloorplanPage["symbols"][number]): string => {
+        const node = symbol.deviceNodeId ? opts.nodes.find((n) => n.id === symbol.deviceNodeId) : undefined;
+        const data = node && node.type === "device" ? (node.data as DeviceData) : undefined;
+        const group = page.groups.find((g) => g.id === symbol.groupId);
+        const template =
+          (data?.templateId ? getTemplateById(data.templateId, opts.customTemplates ?? []) : undefined) ??
+          (group?.templateId ? getTemplateById(group.templateId, opts.customTemplates ?? []) : undefined);
+        const maker = data?.manufacturer ?? template?.manufacturer;
+        const model = data?.modelNumber ?? data?.model ?? template?.modelNumber;
+        return [maker, model].filter((v) => v && v.trim()).join(" ").trim() || data?.label || template?.label || group?.label || "";
+      };
+      doc.addPage([pageW, pageH], page.orientation);
+      drawReportSheet(doc, page, buildSimulationReport(page, splKey, lookup, nameOf), [pageW, pageH]);
     }
   }
 
-  const safeName = opts.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "Untitled";
-  doc.save(`${safeName} - Floorplans.pdf`);
+  const safe = (name: string) => name.replace(/[^a-zA-Z0-9-_ äöüÄÖÜß]/g, "").trim();
+  const safeName = safe(opts.schematicName) || "Untitled";
+  const only = opts.onlyPageId ? safe(planPages[0].label) : "";
+  doc.save(only ? `${safeName} - ${only}.pdf` : `${safeName} - Floorplans.pdf`);
+}
+
+/**
+ * The report sheet of a Simulationsplan: the assumptions as two columns of "what: value",
+ * then one table after the other. A table that does not fit goes on with its heading on a
+ * further sheet of the same size.
+ */
+function drawReportSheet(doc: jsPDF, page: FloorplanPage, report: SimulationReport, size: [number, number]): void {
+  const area = drawingAreaMm(page);
+  const ink: [number, number, number] = [15, 23, 42];
+  const muted: [number, number, number] = [100, 116, 139];
+  const left = area.x + 6;
+  const width = Math.min(area.w - 12, 270);
+  const bottom = area.y + area.h - 8;
+  const ROW = 4.4;
+  let y = area.y + 12;
+
+  const heading = (again = false) => {
+    doc.setFont("Inter", "bold");
+    doc.setFontSize(13);
+    doc.setTextColor(...ink);
+    doc.text(`${page.label} — ${t("Report")}${again ? ` (${t("continued")})` : ""}`, left, y);
+    y += 9;
+  };
+  const nextSheet = () => {
+    doc.addPage(size, page.orientation);
+    y = area.y + 12;
+    heading(true);
+  };
+  heading();
+
+  // Assumptions.
+  doc.setFontSize(8);
+  const labelW = Math.max(...report.settings.map(([what]) => { doc.setFont("Inter", "bold"); return doc.getTextWidth(what); })) + 4;
+  for (const [what, value] of report.settings) {
+    if (y > bottom) nextSheet();
+    doc.setFont("Inter", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(...muted);
+    doc.text(what, left, y);
+    doc.setFont("Inter", "normal");
+    doc.setTextColor(...ink);
+    doc.text(doc.splitTextToSize(value, width - labelW)[0] ?? "", left + labelW, y);
+    y += ROW;
+  }
+
+  for (const table of report.tables) {
+    // Column widths from what stands in them, squeezed evenly if that is too wide.
+    doc.setFont("Inter", "bold");
+    doc.setFontSize(8);
+    const natural = table.head.map((h, c) => {
+      let w = doc.getTextWidth(h);
+      doc.setFont("Inter", "normal");
+      for (const row of table.rows) w = Math.max(w, doc.getTextWidth(row[c] ?? ""));
+      doc.setFont("Inter", "bold");
+      return w + 5;
+    });
+    const total = natural.reduce((a, b) => a + b, 0);
+    const widths = total > width ? natural.map((w) => (w * width) / total) : natural;
+    const x = widths.map((_, c) => left + widths.slice(0, c).reduce((a, b) => a + b, 0));
+    const cell = (text: string, c: number, bold: boolean) => {
+      doc.setFont("Inter", bold ? "bold" : "normal");
+      const fitted = doc.splitTextToSize(text, widths[c] - 2)[0] ?? "";
+      if (table.numeric.includes(c)) doc.text(fitted, x[c] + widths[c] - 2.5, y, { align: "right" });
+      else doc.text(fitted, x[c], y);
+    };
+    const head = () => {
+      doc.setFont("Inter", "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...ink);
+      doc.text(table.title, left, y);
+      y += ROW + 0.8;
+      doc.setFontSize(8);
+      doc.setTextColor(...muted);
+      table.head.forEach((h, c) => cell(h, c, true));
+      doc.setDrawColor(...muted);
+      doc.setLineWidth(0.2);
+      doc.line(left, y + 1.3, left + Math.min(width, total), y + 1.3);
+      y += ROW + 0.6;
+      doc.setTextColor(...ink);
+    };
+    y += 5;
+    if (y + 3 * ROW > bottom) nextSheet();
+    head();
+    for (const row of table.rows) {
+      if (y > bottom) { nextSheet(); head(); }
+      doc.setFontSize(8);
+      row.forEach((text, c) => cell(text, c, false));
+      y += ROW;
+    }
+  }
+
+  doc.setFont("Inter", "normal");
+  doc.setFontSize(6.5);
+  doc.setTextColor(...muted);
+  if (y + 6 > bottom) nextSheet();
+  doc.text(t("Computed from the manufacturers' loudspeaker data; a planning aid, not a measurement."), left, y + 6);
 }
 
 /**

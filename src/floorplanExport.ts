@@ -6,7 +6,7 @@ import { resolveSimulationPage } from "./simulationPlan";
  * Shared by the floorplan toolbar's Export PDF button and File → Export so both
  * behave identically.
  */
-export async function runFloorplanExport(): Promise<void> {
+export async function runFloorplanExport(onlyPageId?: string): Promise<void> {
   const { exportFloorplanPdf } = await import("./floorplanPdf");
   const state = useSchematicStore.getState();
   const planPages = state.pages.filter((p) => p.type === "floorplan");
@@ -36,5 +36,6 @@ export async function runFloorplanExport(): Promise<void> {
     schematicName: state.schematicName,
     titleBlock: state.titleBlock,
     companyProfile: state.companyProfile,
+    onlyPageId,
   });
 }

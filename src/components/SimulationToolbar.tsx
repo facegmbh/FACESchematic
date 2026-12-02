@@ -53,6 +53,12 @@ export default function SimulationToolbar({ page, source }: Props) {
           {t("Open the floorplan")}
         </button>
       )}
+      <button type="button" data-testid="simulation-report"
+        className="px-3 py-1 text-xs font-semibold rounded border border-emerald-600 text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+        title={t("This plan alone: top view, side section and the report with figures and loudspeakers.")}
+        onClick={() => { void runFloorplanExport(page.id); }}>
+        {t("Report (PDF)")}
+      </button>
       <button type="button" className="px-3 py-1 text-xs font-semibold rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
         onClick={() => { void runFloorplanExport(); }}>
         {t("Export PDF")}
