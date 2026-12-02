@@ -413,7 +413,9 @@ export default function FloorplansPage() {
         values in the device dialog: sensitivity, coverage angle, maximum SPL. The voltage follows from the
         100 V tap or the power of the line. The computation follows EASE Focus: pink noise over ten octaves,
         air absorption at 20 °C and 60 % humidity, energy sum. Compared with EASE Focus 3 the levels agree
-        within a few tenths of a dB up to 1 kHz; from 4 kHz the map reads 1 to 2 dB higher off the axis.
+        within a few tenths of a dB up to 1 kHz; from 4 kHz the map reads 1 to 2 dB higher off the axis. Bose EdgeMax throws away from the wall into
+        the room: the EM180's symbol points away from the wall, the EM90's out of the corner along the wall
+        with the room on its right.
       </p>
       <p>
         <strong>Limits:</strong> the map shows direct sound only — no reverberation, no reflections. In a real

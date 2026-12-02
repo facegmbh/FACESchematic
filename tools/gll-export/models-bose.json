@@ -1,5 +1,8 @@
 {
  "AMM_v1_05": null,
+ "AMM_v1_05 - AMM108": "AMM108",
+ "AMM_v1_05 - AMM112": "AMM112",
+ "AMM_v1_05 - AMS115": "AMS115",
  "AMU105_v1.1": "AMU105",
  "AMU108-120_v1.1": null,
  "AMU108-120rot_v1.1": null,
@@ -12,6 +15,43 @@
  "AMU208_v1.1": "AMU208",
  "AMU208rot_v1.1": null,
  "Bose DesignMax v2": null,
+ "Bose DesignMax v2 - DM2C-LP": {
+  "to": "DesignMax DM2C-LP",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM2S": "DesignMax DM2S",
+ "Bose DesignMax v2 - DM3C": {
+  "to": "DesignMax DM3C",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM3P": {
+  "to": "DesignMax DM3P",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM3SE": "DesignMax DM3SE",
+ "Bose DesignMax v2 - DM5C": {
+  "to": "DesignMax DM5C",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM5P": {
+  "to": "DesignMax DM5P",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM5SE": "DesignMax DM5SE",
+ "Bose DesignMax v2 - DM6C": {
+  "to": "DesignMax DM6C",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM6PE": {
+  "to": "DesignMax DM6PE",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM6SE": "DesignMax DM6SE",
+ "Bose DesignMax v2 - DM8C": {
+  "to": "DesignMax DM8C",
+  "aim": "down"
+ },
+ "Bose DesignMax v2 - DM8S": "DesignMax DM8SE",
  "BosePro_MSA12X_(v1,0)": null,
  "Bose_AM_array_1.1": null,
  "Bose_AM_point_1.1": null,
@@ -20,38 +60,14 @@
  "Bose_ShowMatch_(v1,5)": null,
  "Bose_ShowMatch_Front_Fill_(v1,5)": null,
  "DM12SE_v1.1": null,
- "DM2C-LP": {
-  "to": "DesignMax DM2C-LP",
-  "aim": "down"
- },
- "DM3C": {
-  "to": "DesignMax DM3C",
-  "aim": "down"
- },
- "DM3P": {
-  "to": "DesignMax DM3P",
-  "aim": "down"
- },
- "DM5C": {
-  "to": "DesignMax DM5C",
-  "aim": "down"
- },
- "DM5P": {
-  "to": "DesignMax DM5P",
-  "aim": "down"
- },
- "DM6C": {
-  "to": "DesignMax DM6C",
-  "aim": "down"
- },
- "DM6PE": {
-  "to": "DesignMax DM6PE",
-  "aim": "down"
- },
- "DM8C": {
-  "to": "DesignMax DM8C",
-  "aim": "down"
- },
+ "DM2C-LP": null,
+ "DM3C": null,
+ "DM3P": null,
+ "DM5C": null,
+ "DM5P": null,
+ "DM6C": null,
+ "DM6PE": null,
+ "DM8C": null,
  "DML88P_v1.1": null,
  "EM180-LP_Bottom_Wall": null,
  "EM180-LP_Left_Wall": null,
@@ -65,11 +81,17 @@
  "Edgemax_EM180_Bottom_Wall": null,
  "Edgemax_EM180_Left_Wall": null,
  "Edgemax_EM180_Right_Wall": null,
- "Edgemax_EM180_Top_Wall": null,
+ "Edgemax_EM180_Top_Wall": {
+  "to": "EdgeMax EM180",
+  "aim": "down"
+ },
  "Edgemax_EM90_Bottom_Left": null,
  "Edgemax_EM90_Bottom_Right": null,
  "Edgemax_EM90_Top_Left": null,
- "Edgemax_EM90_Top_Right": null,
+ "Edgemax_EM90_Top_Right": {
+  "to": "EdgeMax EM90",
+  "aim": "down"
+ },
  "FS2C": {
   "to": "FreeSpace FS2C",
   "aim": "down"

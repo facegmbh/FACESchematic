@@ -106,7 +106,26 @@ describe("the Bose and Voice-Acoustic data files", () => {
     await loadSpeakerAcoustics(["bose", "voice-acoustic"]);
     const dm3c = libraryAcousticsFor("Bose Professional", "DesignMax DM3C")!;
     expect(dm3c.source).toBe("gll");
-    expect(dm3c.origin?.file).toBe("DM3C.gll");
+    // From the maker's collective file, with the model picked inside it.
+    expect(dm3c.origin).toMatchObject({ file: "Bose DesignMax v2.gll", variant: "DM3C" });
+    expect(dm3c.mountAim).toBe("down");
+    // The surface-mount sibling out of the same file is another loudspeaker.
+    const dm3se = libraryAcousticsFor("Bose Professional", "DesignMax DM3SE")!;
+    expect(dm3se.origin?.variant).toBe("DM3SE");
+    expect(dm3se.sensitivityDb).not.toEqual(dm3c.sensitivityDb);
+    expect(dm3se.mountAim).toBeUndefined();
+    // EdgeMax sits in the ceiling at a wall and throws into the room: towards where its
+    // symbol points (the top of the cabinet), hardly anything back at the wall.
+    const em180 = libraryAcousticsFor("Bose Professional", "EdgeMax EM180")!;
+    expect(em180.mountAim).toBe("down");
+    const k2 = 5; // 2 kHz
+    expect(em180.polarV[k2][9]).toBeGreaterThan(em180.polarV[k2][72 - 9] + 5); // 45° up against 45° down
+    expect(em180.polarH[k2][9]).toBeCloseTo(em180.polarH[k2][72 - 9], 0); // the same to both sides
+    // The corner model throws between where its symbol points and its right.
+    const em90 = libraryAcousticsFor("Bose Professional", "EdgeMax EM90")!;
+    expect(em90.polarV[k2][9]).toBeGreaterThan(em90.polarV[k2][72 - 9] + 5);
+    expect(em90.polarH[k2][9]).toBeGreaterThan(em90.polarH[k2][72 - 9] + 5);
+    expect(libraryAcousticsFor("Bose Professional", "AMS115")!.sensitivityDb[0]).toBeGreaterThan(95);
     expect(dm3c.polarH).toHaveLength(9);
     const cxn = libraryAcousticsFor("Voice-Acoustic", "CXN-16")!;
     expect(cxn.sensitivityDb[4]).toBeGreaterThan(95);

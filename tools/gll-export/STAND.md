@@ -46,49 +46,58 @@ Bewusst nicht übernommene GLLs:
 
 ## Bose Professional
 
-- GLL-Dateien exportiert: 53
-- Modelle der Bibliothek mit Messdaten: **16 von 38**
-- Ohne Daten (22): FreeSpace FS2SE, FreeSpace FS4SE, FreeSpace FS4P, DesignMax DM2S, DesignMax DM3SE, DesignMax DM5SE, DesignMax DM6SE, DesignMax DM8SE, DesignMax DM8C-SUB, DesignMax DM10S-SUB, DesignMax DM10P-SUB, EdgeMax EM90, EdgeMax EM180, MB4, MB12, Panaray MA12EX, Panaray 802 Series IV, Panaray 402 Series IV, AMM108, AMM112, AMS115, FreeSpace 360P II
+- GLL-Dateien exportiert: 53, dazu 16 Modelle aus den Sammeldateien „Bose DesignMax v2" und „AMM" (02.12.2026)
+- Modelle der Bibliothek mit Messdaten: **26 von 38**
+- Ohne Daten (12): FreeSpace FS2SE, FreeSpace FS4SE, FreeSpace FS4P, DesignMax DM8C-SUB, DesignMax DM10S-SUB, DesignMax DM10P-SUB, MB4, MB12, Panaray MA12EX, Panaray 802 Series IV, Panaray 402 Series IV, FreeSpace 360P II — für sie liegt keine GLL vor.
+- **DesignMax:** alle 13 Modelle kommen aus der Sammeldatei „Bose DesignMax v2". Sie ist neuer als die Einzeldateien: gleiche Richtwirkung, aber bei DM3C (+1,0 dB), DM3P (+2,4 dB), DM5P (+3,9 dB) und DM6PE (+0,7 dB) eine höhere Empfindlichkeit, die besser zu den Datenblättern passt. Die Einzeldateien bleiben deshalb draußen.
+- **DM8S → „DesignMax DM8SE":** Die GLL kennt nur DM8S; die Bibliothek führt das Modell als DM8SE.
+- **EdgeMax:** EM180 aus „Top Wall", EM90 aus „Top Right". In unserer Festlegung (Symbolrichtung = Oberseite des Gehäuses) strahlt der EM180 damit in Symbolrichtung von der Wand weg, der EM90 zwischen Symbolrichtung und rechts davon aus der Ecke. Die anderen Lagen sind dieselben Daten gedreht. Der EM90 strahlt diagonal; aus zwei Schnitten gemischt fällt seine Hauptrichtung einige dB zu leise aus.
 
 Bewusst nicht übernommene GLLs:
 
-- `AMM_v1_05` (AMM Multipurpose Loudspeakers)
-- `AMU108-120_v1.1` (AMU108-120)
-- `AMU108-120rot_v1.1` (AMU108-120 rot)
-- `AMU108rot_v1.1` (AMU108 rot)
-- `AMU206rot_v1.1` (AMU206 rot)
-- `AMU208-120_v1.1` (AMU208-120)
-- `AMU208-120rot_v1.1` (AMU208-120rot)
-- `AMU208rot_v1.1` (AMU208 rot)
-- `Bose DesignMax v2` (DesignMax Loudspeakers)
-- `BosePro_MSA12X_(v1,0)` (MSA12X Powered Beam-steering Array Loudspeaker)
-- `Bose_AM_array_1.1` (ArenaMatch DeltaQ Array Loudspeakers)
-- `Bose_AM_point_1.1` (ArenaMatch Loudspeakers)
-- `Bose_SMS118_(v1,5)` (SMS118 Subwoofer)
-- `Bose_ShowMatch_(v1,5)` (ShowMatch™ DeltaQ™ Array Loudspeakers)
-- `Bose_ShowMatch_Front_Fill_(v1,5)` (ShowMatch™ Front Fill Loudspeaker)
-- `DM12SE_v1.1` (DM12SE Loudspeaker)
-- `DML88P_v1.1` (DML88P Loudspeaker)
-- `EM180-LP_Bottom_Wall` (EM180-LP Bottom Wall)
-- `EM180-LP_Left_Wall` (EM180-LP Left Wall)
-- `EM180-LP_Right_Wall` (EM180-LP Right Wall)
-- `EM180-LP_Top_Wall` (EM180-LP Top Wall)
-- `EM90-LP_Bottom_Left` (EM90-LP Bottom Left)
-- `EM90-LP_Bottom_Right` (EM90-LP Bottom Right)
-- `EM90-LP_Top_Left` (EM90-LP Top Left)
-- `EM90-LP_Top_Right` (EM90-LP Top Right)
-- `EdgeMax_v2.1` (EdgeMax Loudspeakers)
-- `Edgemax_EM180_Bottom_Wall` (EM180 Bottom Wall)
-- `Edgemax_EM180_Left_Wall` (EM180 Left Wall)
-- `Edgemax_EM180_Right_Wall` (EM180 Right Wall)
-- `Edgemax_EM180_Top_Wall` (EM180 Top Wall)
-- `Edgemax_EM90_Bottom_Left` (EM90 Bottom Left)
-- `Edgemax_EM90_Bottom_Right` (EM90 Bottom Right)
-- `Edgemax_EM90_Top_Left` (EM90 Top Left)
-- `Edgemax_EM90_Top_Right` (EM90 Top Right)
-- `Forum_v1` (Forum full-range coaxial point-source loudspeakers)
-- `MA3_v1` (MA3 Micro Array (v1.0))
-- `STS118SE_v1` (STS118E Outdoor Subwoofer)
+- `AMM_v1_05`
+- `AMU108-120_v1.1`
+- `AMU108-120rot_v1.1`
+- `AMU108rot_v1.1`
+- `AMU206rot_v1.1`
+- `AMU208-120_v1.1`
+- `AMU208-120rot_v1.1`
+- `AMU208rot_v1.1`
+- `Bose DesignMax v2`
+- `BosePro_MSA12X_(v1,0)`
+- `Bose_AM_array_1.1`
+- `Bose_AM_point_1.1`
+- `Bose_SMS118_(v1,5)`
+- `Bose_ShowMatch_(v1,5)`
+- `Bose_ShowMatch_Front_Fill_(v1,5)`
+- `DM12SE_v1.1`
+- `DM2C-LP` — ersetzt durch die Sammeldatei
+- `DM3C` — ersetzt durch die Sammeldatei
+- `DM3P` — ersetzt durch die Sammeldatei
+- `DM5C` — ersetzt durch die Sammeldatei
+- `DM5P` — ersetzt durch die Sammeldatei
+- `DM6C` — ersetzt durch die Sammeldatei
+- `DM6PE` — ersetzt durch die Sammeldatei
+- `DM8C` — ersetzt durch die Sammeldatei
+- `DML88P_v1.1`
+- `EM180-LP_Bottom_Wall`
+- `EM180-LP_Left_Wall`
+- `EM180-LP_Right_Wall`
+- `EM180-LP_Top_Wall`
+- `EM90-LP_Bottom_Left`
+- `EM90-LP_Bottom_Right`
+- `EM90-LP_Top_Left`
+- `EM90-LP_Top_Right`
+- `EdgeMax_v2.1`
+- `Edgemax_EM180_Bottom_Wall`
+- `Edgemax_EM180_Left_Wall`
+- `Edgemax_EM180_Right_Wall`
+- `Edgemax_EM90_Bottom_Left`
+- `Edgemax_EM90_Bottom_Right`
+- `Edgemax_EM90_Top_Left`
+- `Forum_v1`
+- `MA3_v1`
+- `STS118SE_v1`
 
 ## Voice-Acoustic
 
@@ -106,10 +115,9 @@ Bewusst nicht übernommene GLLs:
 ## Warum manche GLLs draußen bleiben
 
 - **Zweitdateien:** Audac liefert zu vielen Modellen eine EASE- und eine Focus-GLL; es zählt eine je Modell.
-- **Sammeldateien und Arrays:** „Bose DesignMax v2“, „EdgeMax“, ArenaMatch, ShowMatch, AMM, Forum, MA3, MSA12X,
-  Ikarray, LA-Stick enthalten mehrere Modelle oder Array-Konfigurationen. Der Export nimmt die Grundkonfiguration;
-  welches Modell das ist, ist nicht gesichert. Dafür müsste der Export die Konfigurationen einzeln durchgehen.
-- **EdgeMax EM90 / EM180:** je vier Dateien für die Lage zur Wand. Welche davon zur Drehung unseres Symbols passt,
-  ist noch nicht geprüft.
+- **Arrays und Konfigurationen:** ArenaMatch, ShowMatch, Forum, MA3, MSA12X, Ikarray, LA-Stick enthalten
+  Array-Konfigurationen oder Modelle, die nicht in der Bibliothek stehen. Sammeldateien mit einzelnen Modellen
+  („Bose DesignMax v2“, „AMM“) exportiert `export.ps1` seit dem 02.12.2026 Modell für Modell (`<Pfad>|<Modell>`).
+- **EdgeMax-LP und die übrigen Wandlagen:** nicht in der Bibliothek bzw. dieselben Daten gedreht.
 - **Nicht in der Bibliothek:** DM12SE, DML88P, AMU…-120 und die gedrehten AMU-Varianten, SMS118, STS118.
 

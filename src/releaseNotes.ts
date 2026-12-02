@@ -29,6 +29,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Simulationsplan mit Messpunkten: Ein Punkt auf dem Plan zeigt den Pegel an diesem Platz in jedem Oktavband — den Frequenzgang der Anlage dort. Der Punkt lässt sich ziehen und steht auch im PDF." },
       { area: "Grundriss", text: "Hörflächen können jetzt ansteigen (Tribüne, ansteigender Saal): Bodenhöhe vorn und hinten angeben, Karte, Kennzahlen und Seitenschnitt folgen der Steigung." },
       { area: "Grundriss", text: "Temperatur und Luftfeuchte der Pegelkarte sind einstellbar. Sie bestimmen, wie viel die Luft den Höhen nimmt, und die Schallgeschwindigkeit." },
+      { area: "Bibliothek", text: "Bose mit mehr Messdaten für die Pegelkarte: 26 statt 16 Modelle — neu DesignMax DM2S, DM3SE, DM5SE, DM6SE, DM8SE, EdgeMax EM90 und EM180, AMM108, AMM112 und AMS115. Die übrigen DesignMax-Modelle nutzen jetzt die neuere Herstellerdatei; DM3C, DM3P, DM5P und DM6PE sind dadurch 1 bis 4 dB lauter als bisher." },
       { area: "Grundriss", text: "„Auslöschungen zeigen“ rechnet bei vielen Lautsprechern etwa doppelt so schnell, und der Seitenschnitt im PDF zeigt die ansteigende Hörebene einer Tribüne." },
     ],
   },

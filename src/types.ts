@@ -1101,7 +1101,8 @@ export interface SpeakerAcousticSpec {
    *  figure and a nominal coverage angle, and labelled as such wherever it is shown. */
   source: "gll" | "datasheet";
   /** Where the figures come from, shown in the device dialog. */
-  origin?: { file?: string; viewer?: string; date?: string; note?: string };
+  /** `variant`: the model picked inside a GLL that holds several. */
+  origin?: { file?: string; viewer?: string; date?: string; note?: string; variant?: string };
   /** How the model is meant to be mounted, where the template itself does not say: "down"
    *  for what lies in or hangs from the ceiling. A default only — every loudspeaker on a
    *  plan can be told otherwise. */

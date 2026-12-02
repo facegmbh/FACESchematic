@@ -413,7 +413,8 @@ export default function FloorplansPage() {
         sich aus dem 100-V-Abgriff oder der Leistung der Linie. Gerechnet wird wie in EASE Focus: Rosa Rauschen
         über zehn Oktaven, Luftdämpfung bei 20 °C und 60 % Feuchte, Summe als Energie. Im Vergleich mit EASE
         Focus 3 stimmen die Pegel bis 1 kHz auf wenige Zehntel dB; ab 4 kHz liegt die Karte abseits der Achse
-        1 bis 2 dB höher.
+        1 bis 2 dB höher. Bose EdgeMax strahlt von der Wand weg in den Raum: Das Symbol des EM180 zeigt von
+        der Wand weg, das des EM90 aus der Ecke heraus an der Wand entlang, der Raum liegt rechts davon.
       </p>
       <p>
         <strong>Grenzen:</strong> Die Karte zeigt nur Direktschall — kein Nachhall, keine Reflexionen. In einem

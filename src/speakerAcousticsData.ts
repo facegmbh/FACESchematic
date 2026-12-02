@@ -89,6 +89,7 @@ export function sanitizeSpeakerAcoustics(raw: unknown): SpeakerAcousticSpec | un
     const g = o.origin as Record<string, unknown>;
     const text = (k: string) => (typeof g[k] === "string" ? (g[k] as string) : undefined);
     spec.origin = { file: text("file"), viewer: text("viewer"), date: text("date"), note: text("note") };
+    if (text("variant")) spec.origin.variant = text("variant");
   }
   return spec;
 }

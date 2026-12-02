@@ -12,6 +12,12 @@
 # in the logged-in session (start.ps1 does that through a scheduled task) and in 32-bit
 # PowerShell, because the viewer is a 32-bit process.
 #
+# A GLL that holds several models (Bose "DesignMax v2": thirteen of them in one file) offers
+# them in a box of its main window. A line of the list written as <path>|<model> exports
+# that one: it is selected before the balloon is calculated, the box is read back to make
+# sure it took, and the tables go to <Out>\<gll name> - <model>. The tables themselves only
+# name the file's title, not the model.
+#
 # A GLL whose output folder is already complete is skipped, so a run can be started again
 # after a crash and carries on where it stopped.
 param(
@@ -137,7 +143,7 @@ function Export-Table([string]$workTxt, [string]$target, [scriptblock]$headerOk,
   throw "$what could not be exported"
 }
 
-function Export-Gll([string]$gll, [string]$dest) {
+function Export-Gll([string]$gll, [string]$dest, [string]$variant) {
   $work = Join-Path $Out "_work"
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $work, $dest | Out-Null
@@ -149,6 +155,15 @@ function Export-Gll([string]$gll, [string]$dest) {
     $main = Wait-For { Main-Window } 90 "the viewer window"
     Start-Sleep -Milliseconds 800
     $model = ([G]::Text($main) -replace '^View GLL:\s*', '' -replace '\s*\[.*$', '').Trim()
+    if ($variant) {
+      $box = Combo-With $main $variant
+      if (-not $box) { throw "the GLL offers no model '$variant'" }
+      Select-Item $box $variant
+      Start-Sleep -Milliseconds 600
+      $now = [G]::Text((Combo-With (Main-Window) $variant))
+      if ($now -ne $variant) { throw "model '$variant' was not taken, the box says '$now'" }
+      $model = $variant
+    }
 
     # Balloon: 5 degrees, 10 m, no air attenuation, AES2 broadband.
     Menu "Calculate>Balloon"
@@ -186,7 +201,7 @@ function Export-Gll([string]$gll, [string]$dest) {
       Export-Table $workTxt (Join-Path $dest $graph[2]) { param($h) $h.Contains($column) -and $h.Contains("(1/1 Octave)") }.GetNewClosure() $graph[0]
     }
 
-    $origin = @{ file = [IO.Path]::GetFileName($gll); viewer = "EASE GLL Viewer " + (Get-Item $Viewer).VersionInfo.FileVersion; date = (Get-Date -Format "yyyy-MM-dd"); note = "Ballon 5 Grad, 10 m, ohne Luftdaempfung, AES2 Breitband" }
+    $origin = @{ file = [IO.Path]::GetFileName($gll); viewer = "EASE GLL Viewer " + (Get-Item $Viewer).VersionInfo.FileVersion; date = (Get-Date -Format "yyyy-MM-dd"); variant = $variant; note = "Ballon 5 Grad, 10 m, ohne Luftdaempfung, AES2 Breitband" }
     $origin | ConvertTo-Json | Set-Content (Join-Path $dest "origin.json") -Encoding UTF8
     return $model
   } finally {
@@ -196,21 +211,23 @@ function Export-Gll([string]$gll, [string]$dest) {
   }
 }
 
-$glls = @(Get-Content $List -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and (Test-Path $_) })
+$glls = @(Get-Content $List -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -and (Test-Path ($_ -split '\|')[0]) })
 if ($Limit -gt 0) { $glls = $glls | Select-Object -First $Limit }
 Log "run: $($glls.Count) GLL(s) -> $Out"
 if (-not (Test-Path $Results)) { "gll;model;status;tables;seconds;note" | Set-Content $Results -Encoding UTF8 }
 $n = 0
-foreach ($gll in $glls) {
+foreach ($entry in $glls) {
   $n++
-  $name = [IO.Path]::GetFileNameWithoutExtension($gll)
+  $gll, $variant = $entry -split '\|', 2
+  $variant = if ($variant) { $variant.Trim() } else { "" }
+  $name = [IO.Path]::GetFileNameWithoutExtension($gll) + $(if ($variant) { " - $variant" } else { "" })
   $dest = Join-Path $Out $name
   $have = @(Get-ChildItem $dest -Filter *.txt -ErrorAction SilentlyContinue).Count
   if ((Test-Path (Join-Path $dest "origin.json")) -and $have -ge 3) { Log "[$n/$($glls.Count)] ${name}: already there ($have tables), skipped"; continue }
   Log "[$n/$($glls.Count)] $name"
   $started = Get-Date
   $status = "ok"; $note = ""; $model = ""
-  try { $model = Export-Gll $gll $dest } catch { $status = "failed"; $note = ($_.Exception.Message -replace '[;\r\n]', ' ') }
+  try { $model = Export-Gll $gll $dest $variant } catch { $status = "failed"; $note = ($_.Exception.Message -replace '[;\r\n]', ' ') }
   $tables = @(Get-ChildItem $dest -Filter *.txt -ErrorAction SilentlyContinue).Count
   $secs = [int]((Get-Date) - $started).TotalSeconds
   "{0};{1};{2};{3};{4};{5}" -f $name, $model, $status, $tables, $secs, $note | Add-Content $Results -Encoding UTF8

@@ -30,6 +30,12 @@ Get-Content C:\...\out-bose\export.log -Tail 5
 ausführt (32-Bit-PowerShell, weil der Viewer 32 Bit ist), und kehrt sofort zurück. Der Lauf
 endet im Protokoll mit `done`.
 
+Eine GLL, die mehrere Modelle enthält (Bose „DesignMax v2", „AMM"), bietet sie in einem
+Auswahlfeld des Hauptfensters an. Eine Listenzeile `<Pfad>|<Modell>` exportiert genau dieses:
+es wird vor der Ballonrechnung gewählt, das Feld zur Kontrolle zurückgelesen, und die Tabellen
+landen unter `<Out>\<GLL-Name> - <Modell>`. Die Tabellen selbst nennen nur den Titel der Datei,
+nicht das Modell — die Zuordnung hängt also am Ordnernamen.
+
 ## Was `export.ps1` je GLL tut
 
 - Viewer mit der GLL starten (eine Kopie in einem Arbeitsordner).

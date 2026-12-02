@@ -98,7 +98,7 @@ export default function DeviceAcousticsFields({ deviceType, manufacturer, modelN
               : t("From the manufacturer's data file kept with the app (GLL). Nothing needs to be imported for this model.")}{" "}
             {Number.isFinite(at1k) && <>{t("Sensitivity at 1 kHz:")} <strong>{(at1k as number).toFixed(1)} dB</strong>. </>}
             {bands.length > 0 && <>{t("Bands:")} {hz(bands[0])} – {hz(bands[bands.length - 1])}. </>}
-            {shown.origin?.file && <>{shown.origin.file}. </>}
+            {shown.origin?.file && <>{shown.origin.file}{shown.origin.variant ? ` (${shown.origin.variant})` : ""}. </>}
             {shown.origin?.date && <>{shown.origin.date}.</>}
           </p>
         ) : (
