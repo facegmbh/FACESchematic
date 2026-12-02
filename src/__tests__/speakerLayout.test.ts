@@ -10,12 +10,13 @@ function cone(halfDeg: number): SpeakerAcousticSpec {
 const rect = (w: number, h: number) => [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
 
 describe("ceiling loudspeaker layout", () => {
-  it("reads the coverage angle off the directivity", () => {
-    expect(coverageAngleDeg(cone(45))).toBe(90);
-    expect(coverageAngleDeg(cone(60))).toBe(120);
+  it("reads the angle covered on the listening plane off the directivity", () => {
+    // 6 dB down 45° off the axis, and the longer way on top: 34° is where the two make 6 dB.
+    expect(coverageAngleDeg(cone(45))).toBe(68);
+    expect(coverageAngleDeg(cone(20))).toBe(38);
     expect(coverageAngleDeg(undefined)).toBe(90);
-    // Never wider than a ceiling can use.
-    expect(coverageAngleDeg(cone(170))).toBe(150);
+    // All round the same: 60° off the axis the way is twice as long.
+    expect(coverageAngleDeg(cone(1e6))).toBe(120);
   });
 
   it("spaces by the circle a loudspeaker covers at ear height", () => {
@@ -43,12 +44,12 @@ describe("ceiling loudspeaker layout", () => {
   });
 
   it("lays out a room from height, ear height and model", () => {
-    // 1:50, a room of 9 m × 6 m, speakers at 3 m, ears at 1.2 m, 90°: 2.55 m apart.
+    // 1:50, a room of 9 m × 6 m, speakers at 3 m, ears at 1.2 m, 68° on the plane: 1.72 m apart.
     const layout = ceilingLayout({ polygonMm: rect(180, 120), scaleDenominator: 50, mountHeightM: 3, earHeightM: 1.2, acoustics: cone(45), density: "overlap" });
-    expect(layout.coverageDeg).toBe(90);
-    expect(layout.spacingM).toBeCloseTo(2.546, 2);
-    expect(layout.pointsMm).toHaveLength(8);
+    expect(layout.coverageDeg).toBe(68);
+    expect(layout.spacingM).toBeCloseTo(1.8 * Math.tan((34 * Math.PI) / 180) * Math.SQRT2, 6);
+    expect(layout.pointsMm).toHaveLength(15);
     // Higher up, fewer.
-    expect(ceilingLayout({ polygonMm: rect(180, 120), scaleDenominator: 50, mountHeightM: 5, earHeightM: 1.2, acoustics: cone(45), density: "overlap" }).pointsMm.length).toBeLessThan(8);
+    expect(ceilingLayout({ polygonMm: rect(180, 120), scaleDenominator: 50, mountHeightM: 5, earHeightM: 1.2, acoustics: cone(45), density: "overlap" }).pointsMm.length).toBeLessThan(15);
   });
 });

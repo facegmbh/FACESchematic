@@ -237,6 +237,9 @@ Spec: `SPEC-lautsprecher-pegel.md` · freigegeben von Jean-Luc am 01.12.2026 · 
   Hörflächen, Temperatur und Feuchte. Spec-Nachtrag „Messpunkte, ansteigende Hörflächen, Luft".
   - Verify: `npx vitest run src/__tests__/speakerSpl.test.ts src/__tests__/speakerSplStore.test.ts src/__tests__/speakerPlacement.test.ts`, Browser-Probe.
 
+- [x] **Task 15: Decke und Raummoden, STI, Verteilen, Bericht** (02.12.2026) — Spec-Nachtrag (3).
+  - Verify: `npx vitest run src/__tests__/roomModes.test.ts src/__tests__/speechIntelligibility.test.ts src/__tests__/speakerLayout.test.ts src/__tests__/simulationReport.test.ts src/__tests__/speakerSpl.test.ts`, Browser-Probe `scratchpad/sim-new.mjs`.
+
 ### Checkpoint C (Freigabe durch Jean-Luc, dann Push auf master)
 - [ ] `npm test`, `npx tsc -b`, `npm run build`, `npm run i18n:check` grün
 - [ ] Abnahme an einem echten Projekt mit Deckenlautsprechern

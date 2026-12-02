@@ -41,10 +41,9 @@ export default function SimulationToolbar({ page, source }: Props) {
         {tab("plan", t("Top view"))}
         {tab("section", t("Side section"))}
       </div>
-      <p className="flex-1 min-w-0 truncate text-xs text-[var(--color-text-muted)]">
-        {source
-          ? t("Simulation of “{name}” — the building comes from that floorplan. Moving, turning and mounting a loudspeaker here changes it on the floorplan too.", { name: source.label })
-          : t("The floorplan this simulation belonged to no longer exists.")}
+      <p className="flex-1 min-w-0 truncate text-xs text-[var(--color-text-muted)]"
+        title={source ? t("Simulation of “{name}” — the building comes from that floorplan. Moving, turning and mounting a loudspeaker here changes it on the floorplan too.", { name: source.label }) : undefined}>
+        {source ? t("Simulation of “{name}”", { name: source.label }) : t("The floorplan this simulation belonged to no longer exists.")}
       </p>
       {source && (
         <button type="button" data-testid="simulation-open-source"

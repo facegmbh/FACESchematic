@@ -4,7 +4,7 @@
  *
  * The rule every manufacturer's spacing table is built on: a ceiling loudspeaker covers a
  * circle on the listening plane, its radius the height above the ears times the tangent of
- * half its coverage angle. Edge to edge the circles just touch; with "minimum overlap" they
+ * half the angle it covers there (`coverageAngleDeg`). Edge to edge the circles just touch; with "minimum overlap" they
  * close the gaps between four of them; "dense" puts the next loudspeaker where the last
  * one's circle ends.
  */
@@ -17,20 +17,26 @@ export type LayoutDensity = "edge" | "overlap" | "dense";
 export const LAYOUT_DENSITIES: LayoutDensity[] = ["edge", "overlap", "dense"];
 const SPACING_FACTOR: Record<LayoutDensity, number> = { edge: 2, overlap: Math.SQRT2, dense: 1 };
 
-/** Coverage is stated at 2 kHz, where speech is understood. */
+/** Coverage is judged at 2 kHz, where speech is understood. */
 const COVERAGE_BAND = SPEAKER_BANDS_HZ.indexOf(2000);
-/** Wider than this a "coverage angle" no longer says where the level ends. */
-const COVERAGE_MAX_DEG = 150;
+/** Even a loudspeaker that radiates the same all round is 6 dB down on the listening plane
+ *  60° off its axis: the way there is twice as long. */
+const COVERAGE_MAX_DEG = 120;
 const COVERAGE_FALLBACK_DEG = 90;
 
-/** A loudspeaker's coverage angle: the full angle within which it is no more than 6 dB
- *  below its axis, at 2 kHz, averaged over the horizontal and the vertical cut. */
+/**
+ * The angle a ceiling loudspeaker covers on the listening plane: the full angle within
+ * which the level there is no more than 6 dB below the level straight underneath, at 2 kHz.
+ * That is the loudspeaker's directivity and the longer way to a seat off its axis together
+ * (20·log₁₀ cos θ) — the datasheet's coverage angle alone would put wide loudspeakers much
+ * too far apart.
+ */
 export function coverageAngleDeg(spec: SpeakerAcousticSpec | undefined): number {
   if (!spec) return COVERAGE_FALLBACK_DEG;
   for (let theta = 1; theta <= COVERAGE_MAX_DEG / 2; theta++) {
-    const mean = (directivityDb(spec, COVERAGE_BAND, theta, 0) + directivityDb(spec, COVERAGE_BAND, theta, 90)) / 2;
-    if (!Number.isFinite(mean)) return COVERAGE_FALLBACK_DEG;
-    if (mean <= -6) return 2 * theta;
+    const pattern = (directivityDb(spec, COVERAGE_BAND, theta, 0) + directivityDb(spec, COVERAGE_BAND, theta, 90)) / 2;
+    if (!Number.isFinite(pattern)) return COVERAGE_FALLBACK_DEG;
+    if (pattern + 20 * Math.log10(Math.cos((theta * Math.PI) / 180)) <= -6 + 1e-9) return 2 * theta;
   }
   return COVERAGE_MAX_DEG;
 }

@@ -408,6 +408,34 @@ export default function FloorplansPage() {
           gibst die Bodenhöhe vorn und hinten an; Karte, Kennzahlen und Seitenschnitt folgen der Steigung.
         </li>
         <li>
+          <strong>Raummoden und Decke:</strong> Unter „Auslöschungen zeigen“ rechnet <strong>Raummoden</strong>{" "}
+          die tiefen Bänder über die Resonanzen des Raums statt über Spiegel und Nachhall — bis zu der
+          Frequenz, ab der die Moden ineinander übergehen (Schroeder-Frequenz). Als Raum gelten die Wände
+          links, rechts, über und unter dem Lautsprecher auf dem Blatt und die Raumhöhe; die gefundene Größe
+          und die ersten Moden stehen darunter. Das gilt für rechteckige Räume; Nischen, Schrägen und
+          Bassfallen kennt die Rechnung nicht. <strong>Decke reflektiert</strong> spiegelt die Lautsprecher
+          bis 250 Hz auch in der Decke.
+        </li>
+        <li>
+          <strong>Sprachverständlichkeit (STI):</strong> Sobald der Nachhall des Raums eingeschaltet oder ein
+          Störgeräusch in dB(A) eingetragen ist, zeigen Hörflächen (Mittel, schlechtester und bester Platz)
+          und Messpunkte den STI. Es ist eine Schätzung aus Direktschall, Laufzeiten, Nachhallzeit und
+          Störgeräusch — ohne Verdeckung und mit einer Nachhallzeit für alle Bänder. Ab 0,6 gilt Sprache als
+          gut verständlich, unter 0,45 als schlecht.
+        </li>
+        <li>
+          <strong>Lautsprecher verteilen:</strong> Einen Deckenlautsprecher auswählen, dann in einer Hörfläche
+          „Lautsprecher verteilen“. Der Abstand folgt aus Montagehöhe, Hörhöhe und der Abstrahlung bei 2 kHz;
+          „weit“ lässt die Kreise sich berühren, „mittel“ schließt die Lücken, „dicht“ überlappt sie ganz. Der
+          gewählte Lautsprecher wandert an den ersten Platz, die übrigen entstehen als Kopien im Grundriss.
+          Mit <strong>Ziel</strong> zeigt die Hörfläche, wie weit das Mittel vom gewünschten Pegel liegt.
+        </li>
+        <li>
+          <strong>Bericht (PDF):</strong> Der Knopf oben druckt nur diesen Simulationsplan: Draufsicht,
+          Seitenschnitt und ein Blatt mit den Annahmen, den Kennzahlen je Hörfläche, den Messpunkten, der
+          Stückliste und der Lautsprecherliste.
+        </li>
+        <li>
           <strong>Luft:</strong> Temperatur und Feuchte sind einstellbar. Kalte oder trockene Luft nimmt den
           Höhen über die Entfernung mehr weg; die Temperatur bestimmt die Schallgeschwindigkeit.
         </li>

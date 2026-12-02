@@ -950,6 +950,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Floor reflects (up to 250 Hz)": "Boden reflektiert (bis 250 Hz)",
   "Ceiling reflects (up to 250 Hz)": "Decke reflektiert (bis 250 Hz)",
   "Noise": "Störgeräusch",
+  "Critical distance {m} m (1 kHz)": "Hallradius {m} m (1 kHz)",
+  "Simulation of “{name}”": "Simulation von „{name}“",
   "Area": "Fläche",
   "Point": "Punkt",
   "Parts": "Stückliste",
@@ -1084,7 +1086,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "No loudspeaker reaches this point.": "Kein Lautsprecher erreicht diesen Punkt.",
   "Where people sit or stand. Each area reports the quietest and loudest spot, the mean, and how much of it lies within ±3 dB of the mean. On the sheet: drag the outline to move it, a corner to reshape it; double-click the outline for a new corner, a corner to remove it.":
     "Wo Menschen sitzen oder stehen. Jede Fläche nennt die leiseste und lauteste Stelle, das Mittel und den Anteil innerhalb ±3 dB um das Mittel. Auf dem Blatt: am Umriss ziehen verschiebt, an einer Ecke ziehen formt um; Doppelklick auf den Umriss setzt eine neue Ecke, Doppelklick auf eine Ecke entfernt sie.",
-  "No listening area yet — the map is drawn, but there are no figures.": "Noch keine Hörfläche — die Karte wird gezeichnet, Kennzahlen gibt es aber keine.",
   "Area {n}": "Fläche {n}",
   "Name of the listening area": "Name der Hörfläche",
   "Remove this listening area": "Diese Hörfläche entfernen",

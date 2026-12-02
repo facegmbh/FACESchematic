@@ -61,18 +61,13 @@ export default function SimulationOptionsPanel({ page, selectedSymbols }: Props)
       <div className="px-2 pt-2 pb-2 border-b border-[var(--color-border)] flex flex-col gap-1" data-testid="simulation-snapshots">
         <p className="flex items-center gap-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>
           {t("Snapshots")}
-          <HelpTip>{t("A snapshot keeps where every loudspeaker stands, which way it points and how it is mounted. Click one to put the loudspeakers back like that — on the floorplan too. Double-click to rename.")}</HelpTip>
+          <HelpTip>{t("A snapshot keeps where every loudspeaker stands, which way it points and how it is mounted. Click one to put the loudspeakers back like that — on the floorplan too. Double-click to rename.")} {t("Save the arrangement as it is now, move and turn the loudspeakers, save again — and jump between the two.")}</HelpTip>
           <button type="button" data-testid="snapshot-save" className="ml-auto text-emerald-600 font-semibold cursor-pointer normal-case tracking-normal disabled:opacity-40 disabled:cursor-default" style={{ fontSize: 10 }}
             disabled={page.symbols.length === 0}
             onClick={() => saveSimulationSnapshot(page.id, page.symbols.map((s) => s.id))}>
             + {t("Save")}
           </button>
         </p>
-        {snapshots.length === 0 && (
-          <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
-            {t("Save the arrangement as it is now, move and turn the loudspeakers, save again — and jump between the two.")}
-          </p>
-        )}
         {snapshots.map((snap) => {
           const active = arrangementMatches(snap.speakers, page.symbols);
           return (

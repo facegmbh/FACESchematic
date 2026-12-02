@@ -179,3 +179,69 @@ test("simulation: the map waits while a loudspeaker is dragged, and floor and co
   await expect(page.getByTestId("floorplan-spl-map")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("simulation: ceiling loudspeakers spread over an area, STI, room modes and the report", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  await page.goto("/");
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: 60_000 });
+  // A hall of 16 m × 10 m with one ceiling loudspeaker and a listening area over the floor.
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const { templates } = await import("/src/devices/audac-speakers.ts" as string);
+    const st = () => useSchematicStore.getState();
+    const plan = st().addFloorplanPage("Saal", "generic");
+    st().setFloorplanScale(plan, 100);
+    const cena = templates.find((t: { modelNumber?: string }) => t.modelNumber === "CENA506");
+    const groupId = st().addFloorplanGroup(plan, { label: "Decke", templateId: cena.id });
+    st().addFloorplanSymbol(plan, { groupId, positionMm: { x: 200, y: 150 } });
+    st().addFloorplanWall(plan, {
+      material: "concrete",
+      thicknessMm: 240,
+      pointsMm: [{ x: 130, y: 100 }, { x: 290, y: 100 }, { x: 290, y: 200 }, { x: 130, y: 200 }, { x: 130, y: 100 }],
+    });
+    window.__sim = st().addSimulationPage(plan);
+    st().addFloorplanListeningArea(window.__sim, { name: "Saal", pointsMm: [{ x: 135, y: 105 }, { x: 285, y: 105 }, { x: 285, y: 195 }, { x: 135, y: 195 }] });
+  });
+  await expect(page.getByTestId("floorplan-spl-map")).toBeVisible({ timeout: 30_000 });
+
+  // Without a pattern there is nothing to spread; with the loudspeaker selected there is.
+  const distribute = page.locator('[data-testid^="spl-area-distribute-"]');
+  await expect(distribute).toBeDisabled();
+  const box = (await page.locator('[data-testid^="simulation-aim-"]').first().boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(distribute).toBeEnabled();
+  await distribute.click();
+  await expect(page.getByTestId("spl-status")).toContainText("15");
+  // The copies are the floorplan's: a Simulationsplan has no symbols of its own.
+  const onFloorplan = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const pages = useSchematicStore.getState().pages as { id: string; simulationOf?: string; symbols?: unknown[] }[];
+    const sim = pages.find((p) => p.id === window.__sim)!;
+    return pages.find((p) => p.id === sim.simulationOf)!.symbols!.length;
+  });
+  expect(onFloorplan).toBe(15);
+
+  // A target level, and the STI once the room's noise is known.
+  await page.locator('[data-testid^="spl-area-target-"]').first().fill("80");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-testid^="spl-area-target-gap-"]')).toContainText("dB");
+  await expect(page.locator('[data-testid^="spl-area-sti-"]')).toHaveCount(0);
+  await page.getByTestId("spl-noise").fill("45");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-testid^="spl-area-sti-"]')).toContainText(/STI\s+[01][.,]\d\d/);
+
+  // The modes find the hall the walls draw.
+  await page.getByTestId("spl-quantity").selectOption("63");
+  await page.getByTestId("spl-coherent").check();
+  await page.getByTestId("spl-modes").check();
+  await page.getByTestId("spl-reflect-ceiling").check();
+  await expect(page.getByTestId("spl-modes-room-0")).toContainText(/16[.,]0 × 10[.,]0/);
+  await expect(page.getByTestId("floorplan-spl-map")).toBeVisible();
+
+  // The report: this plan alone, as a PDF.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("simulation-report").click()]);
+  expect(download.suggestedFilename()).toMatch(/Saal.*\.pdf$/);
+  expect(errors).toEqual([]);
+});

@@ -407,6 +407,30 @@ export default function FloorplansPage() {
           sheet to another seat; it is printed in the PDF with its level.
         </li>
         <li>
+          <strong>Room modes and ceiling:</strong> under “Show cancellations”, <strong>Room modes</strong>{" "}
+          sums the low bands over the room&apos;s resonances instead of mirrors and reverberation — up to the
+          frequency where the modes merge (Schroeder frequency). The room is the walls left, right, above and
+          below the loudspeaker on the sheet plus the room height; the size found and the first modes are
+          shown underneath. Rectangular rooms only. <strong>Ceiling reflects</strong> mirrors the loudspeakers
+          in the ceiling up to 250 Hz.
+        </li>
+        <li>
+          <strong>Speech intelligibility (STI):</strong> once the room&apos;s reverberation is switched on or a
+          background noise in dB(A) is given, listening areas (mean, worst and best seat) and measuring points
+          show the STI — an estimate from direct sound, arrival times, reverberation time and noise.
+        </li>
+        <li>
+          <strong>Distribute loudspeakers:</strong> select one ceiling loudspeaker, then “Distribute
+          loudspeakers” in a listening area. The spacing follows from mounting height, listening height and
+          the pattern at 2 kHz, in three densities. <strong>Target</strong> shows how far the area&apos;s mean
+          is from the level wanted.
+        </li>
+        <li>
+          <strong>Report (PDF):</strong> prints this Simulationsplan alone: top view, side section and a sheet
+          with the assumptions, the figures of every listening area, the measuring points, the parts list
+          and the loudspeaker list.
+        </li>
+        <li>
           <strong>Rising floor (grandstand):</strong> a listening area can rise in one direction. Give the
           height of the floor at the front and at the back; map, figures and side section follow the slope.
         </li>

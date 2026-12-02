@@ -203,9 +203,6 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           {t("Loudspeaker simulation")}
         </summary>
         <div className="px-2 pb-3 flex flex-col gap-1.5">
-          <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
-            {t("The level map is drawn on a plan of its own, the Simulationsplan. It takes this floorplan's building and loudspeakers and follows every change made here.")}
-          </p>
           {sims.map((sim) => (
             <button key={sim.id} type="button" data-testid={`simulation-open-${sim.id}`}
               className="text-left px-2 py-1 rounded border border-[var(--color-border)] hover:border-emerald-500 cursor-pointer"
@@ -216,7 +213,9 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
           <button type="button" data-testid="simulation-add"
             className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer disabled:opacity-40 disabled:cursor-default"
             disabled={speakerSymbols.length === 0}
-            title={speakerSymbols.length === 0 ? t("Place a loudspeaker on this floorplan first.") : undefined}
+            title={speakerSymbols.length === 0
+              ? t("Place a loudspeaker on this floorplan first.")
+              : t("The level map is drawn on a plan of its own, the Simulationsplan. It takes this floorplan's building and loudspeakers and follows every change made here.")}
             onClick={() => addSimulationPage(page.id)}>
             {sims.length === 0 ? t("Create Simulationsplan") : t("Create another Simulationsplan")}
           </button>
@@ -346,8 +345,9 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
               <span style={{ fontSize: 10 }}>m³</span>
             </label>
             {criticalM !== null && (
-              <p className="pl-4 text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }} data-testid="spl-room-critical">
-                {t("Direct sound and room are equal {m} m in front of a loudspeaker (critical distance at 1 kHz).", { m: db(criticalM) })}
+              <p className="pl-4 text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }} data-testid="spl-room-critical"
+                title={t("Direct sound and room are equal {m} m in front of a loudspeaker (critical distance at 1 kHz).", { m: db(criticalM) })}>
+                {t("Critical distance {m} m (1 kHz)", { m: db(criticalM) })}
               </p>
             )}
           </>
@@ -427,11 +427,6 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
                 + {t("Add")}
               </button>
             </p>
-            {areas.length === 0 && (
-              <p className="text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }}>
-                {t("No listening area yet — the map is drawn, but there are no figures.")}
-              </p>
-            )}
             {areas.map((area, i) => {
               const f = areaFigures.get(area.id);
               return (

@@ -424,3 +424,33 @@ Nachgezogen am selben Tag: ansteigende Hörebene im Seitenschnitt des PDF; E2E-S
 `e2e/floorplan-spl.spec.ts`; die Summe mit Phase rechnet die Geometrie je Lautsprecher
 einmal statt je Band (20 Lautsprecher auf A1, breitbandig: 4,2 s → 1,9 s).
 
+### Nachtrag 02.12.2026 (3): Decke und Raummoden, STI, Verteilen, Bericht
+
+Jean-Luc hat aus der Liste „was noch geht" vier Punkte gewählt (Auto-Delay und Line-Arrays
+nicht) und gesagt, es stünden zu viele Erklärungen in der Oberfläche.
+
+- **Decke** (`splMap.reflectCeiling`): Spiegel wie der Boden, bis 250 Hz, Faktor 0,9; mit
+  Boden zusammen zusätzlich die beiden Doppelbilder. Raumhöhe ist die des Schnitts.
+- **Raummoden** (`splMap.modes`, `src/roomModes.ts`): Der Raum eines Lautsprechers sind die
+  nächsten Wände links, rechts, über und unter ihm auf dem Blatt plus Raumhöhe. Bänder bis
+  250 Hz, deren untere Grenze unter der Schroeder-Frequenz des gefundenen Raums liegt,
+  werden über die Moden des Quaders summiert (Dämpfung aus der Nachhallzeit, 1 s ohne
+  Angabe, 24 Frequenzen je Oktave, Moden bis zum 1,5-Fachen der Bandgrenze, höchstens 1500).
+  In diesen Bändern entfallen Spiegelquellen und Hallpegel für diese Lautsprecher; der
+  Direktschall bleibt Untergrenze. Geprüft gegen Sabine (Mittel über den Raum auf 1 dB).
+  Grenzen: nur Quader parallel zum Blatt, eine Dämpfung für alle Moden, Lautsprecher als
+  Kugelquelle.
+- **STI** (`src/speechIntelligibility.ts`, `splMap.noiseDbA`): Modulationsübertragung aus
+  Direktschall je Lautsprecher mit Laufzeit, Hallenergie und Störgeräusch; Gewichtung nach
+  IEC 60268-16 (männliche Sprache). Ohne Verdeckung, ohne Hörschwelle, Signal ist das Rosa
+  Rauschen der Karte, Störgeräusch mit −5 dB je Oktave angenommen. Als Schätzung
+  ausgewiesen.
+- **Verteilen** (`src/speakerLayout.ts`): Raster über eine Hörfläche aus Höhe über den
+  Ohren und dem Winkel, bei dem der Pegel auf der Hörebene 6 dB unter dem Lot liegt
+  (Richtwirkung bei 2 kHz plus Wegverlängerung, höchstens 120°). Vorlage ist ein
+  ausgewählter Deckenlautsprecher; Kopien entstehen im Grundriss. `listeningArea.targetDb`
+  zeigt den Abstand des Mittels zum Ziel — der Abgriff wird nicht automatisch gesetzt.
+- **Bericht** (`src/simulationReport.ts`, Blatt in `floorplanPdf.ts`): drittes Blatt je
+  Simulationsplan; „Bericht (PDF)" exportiert nur diesen Plan.
+- **Weniger Text:** Die fest sichtbaren Erklärsätze (Grundriss-Leiste, Werkzeugleiste,
+  Hallradius, leere Hörflächen, Snapshots) sind gekürzt oder in die Tooltips gewandert.

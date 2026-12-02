@@ -24,6 +24,16 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-02c",
+    items: [
+      { area: "Grundriss", text: "Simulationsplan mit Raummoden: In einem rechteckigen Raum rechnet die Karte die tiefen Bänder über die Resonanzen des Raums — du siehst, wo ein Subwoofer den Raum am stärksten anregt und wo Plätze im Loch sitzen. Dazu „Decke reflektiert“. Beides unter „Auslöschungen zeigen“." },
+      { area: "Grundriss", text: "Sprachverständlichkeit: Mit Nachhall des Raums oder einem Störgeräusch zeigen Hörflächen und Messpunkte den STI (Schätzung)." },
+      { area: "Grundriss", text: "Deckenlautsprecher verteilen: Einen Deckenlautsprecher auswählen und in der Hörfläche „Lautsprecher verteilen“ klicken — das Raster ergibt sich aus Montagehöhe, Hörhöhe und Abstrahlung, in drei Dichten. Je Hörfläche gibt es einen Zielpegel mit Abstand zum Mittel." },
+      { area: "Grundriss", text: "„Bericht (PDF)“ im Simulationsplan: Draufsicht, Seitenschnitt und ein Blatt mit Annahmen, Kennzahlen je Hörfläche, Messpunkten, Stückliste und Lautsprecherliste." },
+      { area: "Grundriss", text: "Weniger Text in der Leiste des Simulationsplans: Erklärungen stehen jetzt in den Fragezeichen." },
+    ],
+  },
+  {
     id: "2026-12-02b",
     items: [
       { area: "Grundriss", text: "Simulationsplan: „Boden reflektiert“ zeigt den Unterschied zwischen Subwoofer auf dem Boden (fast 6 dB mehr) und geflogen (Auslöschung durch die Bodenreflexion). In rechtwinkligen Ecken zählt jetzt auch die Reflexion über beide Wände." },
