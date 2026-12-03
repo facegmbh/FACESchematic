@@ -72,11 +72,17 @@
  "EM180-LP_Bottom_Wall": null,
  "EM180-LP_Left_Wall": null,
  "EM180-LP_Right_Wall": null,
- "EM180-LP_Top_Wall": null,
+ "EM180-LP_Top_Wall": {
+  "to": "EdgeMax EM180-LP",
+  "aim": "down"
+ },
  "EM90-LP_Bottom_Left": null,
  "EM90-LP_Bottom_Right": null,
  "EM90-LP_Top_Left": null,
- "EM90-LP_Top_Right": null,
+ "EM90-LP_Top_Right": {
+  "to": "EdgeMax EM90-LP",
+  "aim": "down"
+ },
  "EdgeMax_v2.1": null,
  "Edgemax_EM180_Bottom_Wall": null,
  "Edgemax_EM180_Left_Wall": null,

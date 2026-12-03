@@ -7055,7 +7055,7 @@
       "loudspeaker",
       "em90"
     ],
-    "weightKg": 5.2,
+    "weightKg": 10.0,
     "color": "#2563eb",
     "headerColor": "#dae8fb",
     "auxiliaryData": [
@@ -7122,7 +7122,7 @@
       "loudspeaker",
       "em180"
     ],
-    "weightKg": 5.4,
+    "weightKg": 10.1,
     "color": "#2563eb",
     "headerColor": "#dae8fb",
     "auxiliaryData": [
@@ -7171,6 +7171,150 @@
         10,
         5,
         2.5
+      ],
+      "profile": "FR"
+    }
+  },
+  {
+    "id": "face-bose-spkr-0038-0000-0000-000000000000",
+    "deviceType": "speaker",
+    "label": "Bose EdgeMax EM90-LP (90°, flach)",
+    "shortName": "EM90-LP",
+    "manufacturer": "Bose Professional",
+    "modelNumber": "EdgeMax EM90-LP",
+    "referenceUrl": "https://boseprofessional.com/products/loudspeakers/edgemax-em90-lp-loudspeaker",
+    "searchTerms": [
+      "bose",
+      "lautsprecher",
+      "loudspeaker",
+      "em90",
+      "em90-lp",
+      "edgemax",
+      "low profile"
+    ],
+    "weightKg": 7.5,
+    "color": "#2563eb",
+    "headerColor": "#dae8fb",
+    "auxiliaryData": [
+      {
+        "label": "Treiber",
+        "value": "5.25\" Woofer + Kompressionstreiber, PhaseGuide 90°"
+      },
+      {
+        "label": "Leistung (RMS)",
+        "value": "32 W"
+      },
+      {
+        "label": "Impedanz",
+        "value": "8Ω / 70V / 100V"
+      },
+      {
+        "label": "Frequenzbereich",
+        "value": "45 Hz – 19 kHz"
+      },
+      {
+        "label": "Einbautiefe",
+        "value": "100 mm"
+      }
+    ],
+    "ports": [
+      {
+        "id": "port-7313",
+        "label": "Speaker In",
+        "signalType": "speaker-level",
+        "direction": "input",
+        "connectorType": "terminal-block",
+        "section": "Speaker Input"
+      },
+      {
+        "id": "port-7314",
+        "label": "Speaker Loop Out",
+        "signalType": "speaker-level",
+        "direction": "output",
+        "connectorType": "terminal-block",
+        "section": "Speaker Loop"
+      }
+    ],
+    "speakerLoad": {
+      "impedanceOhm": 8,
+      "rmsPowerW": 32,
+      "tapsW": [
+        32,
+        16,
+        8,
+        4
+      ],
+      "profile": "FR"
+    }
+  },
+  {
+    "id": "face-bose-spkr-0039-0000-0000-000000000000",
+    "deviceType": "speaker",
+    "label": "Bose EdgeMax EM180-LP (180°, flach)",
+    "shortName": "EM180-LP",
+    "manufacturer": "Bose Professional",
+    "modelNumber": "EdgeMax EM180-LP",
+    "referenceUrl": "https://boseprofessional.com/products/loudspeakers/edgemax-em180-lp-loudspeaker",
+    "searchTerms": [
+      "bose",
+      "lautsprecher",
+      "loudspeaker",
+      "em180",
+      "em180-lp",
+      "edgemax",
+      "low profile"
+    ],
+    "weightKg": 7.6,
+    "color": "#2563eb",
+    "headerColor": "#dae8fb",
+    "auxiliaryData": [
+      {
+        "label": "Treiber",
+        "value": "5.25\" Woofer + Kompressionstreiber, PhaseGuide 180°"
+      },
+      {
+        "label": "Leistung (RMS)",
+        "value": "32 W"
+      },
+      {
+        "label": "Impedanz",
+        "value": "8Ω / 70V / 100V"
+      },
+      {
+        "label": "Frequenzbereich",
+        "value": "45 Hz – 19 kHz"
+      },
+      {
+        "label": "Einbautiefe",
+        "value": "100 mm"
+      }
+    ],
+    "ports": [
+      {
+        "id": "port-7315",
+        "label": "Speaker In",
+        "signalType": "speaker-level",
+        "direction": "input",
+        "connectorType": "terminal-block",
+        "section": "Speaker Input"
+      },
+      {
+        "id": "port-7316",
+        "label": "Speaker Loop Out",
+        "signalType": "speaker-level",
+        "direction": "output",
+        "connectorType": "terminal-block",
+        "section": "Speaker Loop"
+      }
+    ],
+    "speakerLoad": {
+      "impedanceOhm": 8,
+      "rmsPowerW": 32,
+      "tapsW": [
+        32,
+        16,
+        8,
+        4
       ],
       "profile": "FR"
     }

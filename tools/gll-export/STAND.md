@@ -47,11 +47,12 @@ Bewusst nicht übernommene GLLs:
 ## Bose Professional
 
 - GLL-Dateien exportiert: 53, dazu 16 Modelle aus den Sammeldateien „Bose DesignMax v2" und „AMM" (02.12.2026)
-- Modelle der Bibliothek mit Messdaten: **26 von 38**
+- Modelle der Bibliothek mit Messdaten: **28 von 40**
 - Ohne Daten (12): FreeSpace FS2SE, FreeSpace FS4SE, FreeSpace FS4P, DesignMax DM8C-SUB, DesignMax DM10S-SUB, DesignMax DM10P-SUB, MB4, MB12, Panaray MA12EX, Panaray 802 Series IV, Panaray 402 Series IV, FreeSpace 360P II — für sie liegt keine GLL vor.
 - **DesignMax:** alle 13 Modelle kommen aus der Sammeldatei „Bose DesignMax v2". Sie ist neuer als die Einzeldateien: gleiche Richtwirkung, aber bei DM3C (+1,0 dB), DM3P (+2,4 dB), DM5P (+3,9 dB) und DM6PE (+0,7 dB) eine höhere Empfindlichkeit, die besser zu den Datenblättern passt. Die Einzeldateien bleiben deshalb draußen.
 - **DM8S → „DesignMax DM8SE":** Die GLL kennt nur DM8S; die Bibliothek führt das Modell als DM8SE.
 - **EdgeMax:** EM180 aus „Top Wall", EM90 aus „Top Right". In unserer Festlegung (Symbolrichtung = Oberseite des Gehäuses) strahlt der EM180 damit in Symbolrichtung von der Wand weg, der EM90 zwischen Symbolrichtung und rechts davon aus der Ecke. Die anderen Lagen sind dieselben Daten gedreht. Beide tragen seit 02.12.2026 den vollen Ballon (`balloon`, aus `balloon.ps1`), die Schnitte bleiben nur als Rückfall. Die Wand ist nicht in den Daten (zur Wandseite strahlt der EM180 in 90° bei 250 Hz fast voll).
+- **EdgeMax-LP:** EM180-LP aus „Top Wall“, EM90-LP aus „Top Right“, beide mit vollem Ballon (03.12.2026). Empfindlichkeit 1–3 dB unter EM180/EM90, wie im Bose Design Guide (91 bzw. 95 dB gegen 93 bzw. 96 dB).
 
 Bewusst nicht übernommene GLLs:
 
@@ -83,11 +84,9 @@ Bewusst nicht übernommene GLLs:
 - `EM180-LP_Bottom_Wall`
 - `EM180-LP_Left_Wall`
 - `EM180-LP_Right_Wall`
-- `EM180-LP_Top_Wall`
 - `EM90-LP_Bottom_Left`
 - `EM90-LP_Bottom_Right`
 - `EM90-LP_Top_Left`
-- `EM90-LP_Top_Right`
 - `EdgeMax_v2.1`
 - `Edgemax_EM180_Bottom_Wall`
 - `Edgemax_EM180_Left_Wall`
@@ -118,6 +117,6 @@ Bewusst nicht übernommene GLLs:
 - **Arrays und Konfigurationen:** ArenaMatch, ShowMatch, Forum, MA3, MSA12X, Ikarray, LA-Stick enthalten
   Array-Konfigurationen oder Modelle, die nicht in der Bibliothek stehen. Sammeldateien mit einzelnen Modellen
   („Bose DesignMax v2“, „AMM“) exportiert `export.ps1` seit dem 02.12.2026 Modell für Modell (`<Pfad>|<Modell>`).
-- **EdgeMax-LP und die übrigen Wandlagen:** nicht in der Bibliothek bzw. dieselben Daten gedreht.
+- **Übrige EdgeMax-Wandlagen:** dieselben Daten gedreht.
 - **Nicht in der Bibliothek:** DM12SE, DML88P, AMU…-120 und die gedrehten AMU-Varianten, SMS118, STS118.
 

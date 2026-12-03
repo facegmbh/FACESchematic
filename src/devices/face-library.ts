@@ -4,7 +4,7 @@ import data from "./face-library.json";
 /**
  * FACE GmbH house device library.
  *
- * These 153 templates were curated in the browser as *user templates* (localStorage,
+ * These templates were curated in the browser as *user templates* (localStorage,
  * exported via "Save Device Archive") while planning the SKUZ Schüttorf install, which
  * meant every colleague had to import the archive by hand to see them. Bundling them
  * here puts them in `DEVICE_TEMPLATES`, so they ship in `deviceLibrary.fallback.json`

@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-03",
+    items: [
+      { area: "Gerätebibliothek", text: "Neu: Bose EdgeMax EM90-LP und EM180-LP, die flachen EdgeMax-Ausführungen, mit Messdaten und vollem Abstrahlverhalten für den Simulationsplan." },
+      { area: "Gerätebibliothek", text: "Bose EdgeMax EM180 und EM90 haben jetzt das Gewicht laut Hersteller (10,1 bzw. 10,0 kg statt 5,4 bzw. 5,2 kg)." },
+    ],
+  },
+  {
     id: "2026-12-02i",
     items: [
       { area: "Simulationsplan", text: "Bose EdgeMax rechnet mit dem vollen Abstrahlverhalten statt mit zwei Schnitten. Die Abstrahlfläche ist jetzt der Kegel des Lautsprechers: bei EdgeMax ein Fächer von der Wand in den Raum, bei normalen Deckenlautsprechern ein Kreis. Wände schneiden die Fläche ab." },
