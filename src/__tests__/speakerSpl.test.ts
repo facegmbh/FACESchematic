@@ -880,14 +880,36 @@ describe("floor and corner", () => {
   const phase = { ...opts, coherent: true };
   const wall = (pts: [number, number][]): FloorplanWall => ({ id: "w", material: "concrete", thicknessMm: 240, pointsMm: pts.map(([x, y]) => at(x, y)) }) as FloorplanWall;
 
-  it("gives a subwoofer on the floor nearly 6 dB over the same one in free air", () => {
+  const B63 = SPEAKER_BANDS_HZ.indexOf(K63);
+
+  it("gives a subwoofer on the floor nearly 6 dB over the same one in free air, always", () => {
     const sub = [box({ mountHeightM: 0.01 })];
-    const free = totalSplDb(sub, at(12), K63, phase);
-    const onFloor = totalSplDb(sub, at(12), K63, { ...phase, reflectFloor: true });
-    // 1 + 0.9 of the pressure: 5.6 dB.
-    expect(onFloor - free).toBeCloseTo(20 * Math.log10(1.9), 1);
-    // Without the phase there is nothing to mirror.
-    expect(totalSplDb(sub, at(12), K63, { ...opts, reflectFloor: true })).toBe(totalSplDb(sub, at(12), K63, opts));
+    // The GLL data is free field: what the loudspeaker alone sends.
+    const free = splAtDb(sub[0], at(12), B63, opts);
+    // 1 + 0.9 of the pressure: 5.6 dB — with phase, and as energy too.
+    const half = 20 * Math.log10(1.9);
+    expect(totalSplDb(sub, at(12), K63, phase) - free).toBeCloseTo(half, 1);
+    expect(totalSplDb(sub, at(12), K63, opts) - free).toBeCloseTo(half, 1);
+    // Standing on the floor it is mirrored whether the floor is switched on or not.
+    expect(totalSplDb(sub, at(12), K63, { ...phase, reflectFloor: true })).toBe(totalSplDb(sub, at(12), K63, phase));
+    // Only up to 250 Hz.
+    expect(totalSplDb(sub, at(12), 1000, opts)).toBe(splAtDb(sub[0], at(12), KHZ1, opts));
+  });
+
+  it("leaves a loudspeaker above 0.5 m alone as long as the sum is energy", () => {
+    const up = [box({ mountHeightM: 0.6 })];
+    expect(totalSplDb(up, at(12), K63, opts)).toBe(splAtDb(up[0], at(12), B63, opts));
+    expect(totalSplDb(up, at(12), K63, { ...opts, reflectFloor: true })).toBe(totalSplDb(up, at(12), K63, opts));
+  });
+
+  it("draws a subwoofer on the floor on the map as the single point reads", () => {
+    const sub = [box({ mountHeightM: 0.3 })];
+    for (const q of [K63, "A"] as const) {
+      for (const x of [2, 6, 15]) {
+        const grid = computeSplGrid(sub, { x: at(x).x, y: 0, w: 0, h: 0 }, q, { ...opts, pitchMm: 1 });
+        expect(grid.db[0]).toBeCloseTo(totalSplDb(sub, at(x), q, opts), 1);
+      }
+    }
   });
 
   it("gives a flown subwoofer a notch where the floor's bounce is half a wavelength late", () => {
@@ -918,8 +940,8 @@ describe("floor and corner", () => {
     expect(inCorner - atWall).toBeGreaterThan(4.5);
     expect(inCorner).toBeLessThan(11.2);
     // On the floor as well: every one of those once more.
-    const all = totalSplDb([box({ positionMm: at(0.3, 0.3), mountHeightM: 0.01 })], seat, K63, { ...phase, reflectWalls: true, reflectFloor: true, walls: corner })
-      - totalSplDb([box({ positionMm: at(0.3, 0.3), mountHeightM: 0.01 })], seat, K63, phase);
+    const low = box({ positionMm: at(0.3, 0.3), mountHeightM: 0.01 });
+    const all = totalSplDb([low], seat, K63, { ...phase, reflectWalls: true, reflectFloor: true, walls: corner }) - splAtDb(low, seat, B63, opts);
     expect(all).toBeGreaterThan(15);
   });
 

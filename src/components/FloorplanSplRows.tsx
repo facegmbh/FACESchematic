@@ -294,7 +294,7 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
             <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
               <input type="checkbox" data-testid="spl-reflect-floor" checked={Boolean(cfg.reflectFloor)} onChange={(e) => patchMap({ reflectFloor: e.target.checked })} />
               <span>{t("Floor reflects (up to 250 Hz)")}</span>
-              <HelpTip>{t("The floor acts as a mirror in the bands up to 250 Hz. A subwoofer standing on the floor gains almost 6 dB from it; a flown one gets a second arrival off the floor instead, and a notch where that is half a wavelength late. Set the mounting height to 0 for a subwoofer on the floor.")}</HelpTip>
+              <HelpTip>{t("The floor acts as a mirror for every loudspeaker in the bands up to 250 Hz: a flown one gets a second arrival off the floor, and a notch where that is half a wavelength late. A loudspeaker up to 0.5 m above the floor is always mirrored in it, also without phase — that is the almost 6 dB a subwoofer gains on the floor.")}</HelpTip>
             </label>
             <label className="flex items-center gap-1.5 pl-4 text-[var(--color-text-muted)]">
               <input type="checkbox" data-testid="spl-reflect-ceiling" checked={Boolean(cfg.reflectCeiling)} onChange={(e) => patchMap({ reflectCeiling: e.target.checked })} />

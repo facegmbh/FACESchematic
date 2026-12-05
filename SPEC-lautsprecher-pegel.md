@@ -475,8 +475,8 @@ Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
   31 dB = 96,9 dB bei 6 W; Datenblatt 87 dB (1 W) + 7,8 dB = 94,8 dB. Die niederohmigen
   Geschwister ohne Abgriff (…D) teilen die GLL; Bezugsleistung ist dort ihre Dauerleistung —
   eine Näherung von etwa 2 dB. `src/__tests__/speakerLineInputData.test.ts` hält die Liste fest.
-- **Offen:** ATEO4M liegt 6 dB unter dem Datenblatt (80 statt 86 dB), BASSO118 5 dB unter dem
-  aus dem Maximalpegel gerechneten Wert — vermutlich Freifeld gegen Halbraum, nicht korrigiert.
+- **Geklärt in Nachtrag (10):** ATEO4M liegt 6 dB unter dem Datenblatt (80 statt 86 dB), BASSO118
+  5 dB — beim Subwoofer ist es Freifeld gegen Halbraum, bei der Box die Mittelung des Datenblatts.
 - **Brückenbetrieb** (`FloorplanLine.bridged`, nur Lo-Z): Der Kanal zählt mit dem anderen
   seines Paars (1+2, 3+4) als ein Ausgang: Spannungsgrenze und Kanalleistung doppelt,
   Stromgrenze gleich, Mindestlast doppelt. Hat der andere Kanal eigene Lautsprecher, gelten
@@ -513,3 +513,9 @@ Arnolds Hof geprüft haben, und die Bridge gab nichts davon heraus.
 - **Abstrahlfläche = Kegel.** Die Fläche eines nach unten strahlenden Lautsprechers ist jetzt die Richtwirkung allein (−6 dB gegen die Achse bei 2 kHz, je φ bis zum ersten Abfall, höchstens 80°), wie der Keil einer Box — nicht mehr „6 dB unter dem lautesten Punkt der Hörebene“, denn dabei schluckte der Weg in die Tiefe den Fächer. Gewöhnliche Deckenlautsprecher: Kreis h·tan(α/2). Die Fläche endet an Wänden (`clipToWalls`): an der Wand, an der der Lautsprecher hängt (näher als 0,3 m), gilt die Seite als Raum, auf der der Kegel überwiegend liegt.
 - **Von der Wand absetzen.** `offTheWallMm` gilt jetzt auch für Deckenlautsprecher, die in eine Richtung werfen (`throwDirectionDeg`: Schwerpunkt der Energie um die Achse, 60° daneben bei 2 kHz; zählt, wenn diese Seite mehr als 3 dB lauter ist als die gegenüber). Sie stehen 5 cm vor der Wand in Wurfrichtung — der EM180 senkrecht zur Wand (φ 90°), der EM90 diagonal aus der Ecke (φ 45°), also von beiden Wänden weg. Symmetrische Deckenlautsprecher bleiben, wo sie gezeichnet sind. Ohne das stand ein EM90 im Eck auf der Wandlinie, und die Karte rechnete ihn auch hinter der Wand.
 - **Andere Lautsprecher.** Kein Ballon nötig: Boxen hängen horizontal, ihre Hauptwirkung liegt in den Schnitten; symmetrische Deckenlautsprecher sind rund. Einseitig werfen in den Daten noch AMU108, ATEO6M/6DM, VEXO106/206, VENIA-6/8 und NOBA8 — alles Boxen; ein Ballon lohnt erst, wenn eine davon nach unten gerichtet montiert wird.
+
+### Nachtrag 05.12.2026 (10): Empfindlichkeit gegen Datenblatt, Subwoofer auf dem Boden
+
+- **Vergleich.** Alle 85 Audac-Modelle mit Messdaten gegen „Sensitivity (1W/1m)" auf audac.eu, gemittelt über die Bänder im ±3-dB-Bereich des Datenblatts. Vollbereich: im Mittel 2,8 dB unter dem Datenblatt, Spanne −6 bis +3 dB (ATEO4M/6M, VEXO108/112, WX802 bei −6). Kein Importfehler: die GLL ist die Messung des Herstellers, EASE Focus rechnet mit denselben Zahlen (Nachtrag Focus-Vergleich); das Datenblatt mittelt anders. Nicht korrigiert.
+- **Subwoofer.** BASSO112/115/118 und ARCHI10X einheitlich 5,5–6 dB darunter: das Datenblatt ist im Halbraum gemessen, die GLL im Freifeld.
+- **Folge im Modell.** Den Bodenspiegel gab es nur mit Phase (`reflectFloor`), ein Subwoofer auf dem Boden war im Standardmodus deshalb um den Halbraum zu leise. Jetzt (`standsOnFloor`, `ON_FLOOR_M` = 0,5 m): ein Lautsprecher bis 0,5 m über dem Boden wird in den Bändern bis 250 Hz immer am Boden gespiegelt — mit Phase als Quelle wie bei `reflectFloor`, als Energie über seine eigene Interferenz mit dem Spiegel (`addFloorImage`, `floorImageAt`). Dicht am Boden ergibt das die +5,6 dB (1 + 0,9 des Drucks). Lautsprecher darüber bleiben im Standardmodus Direktschall wie in Focus. Die Messdaten bleiben unverändert.

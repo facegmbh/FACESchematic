@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-05",
+    items: [
+      { area: "Simulationsplan", text: "Ein Lautsprecher bis 0,5 m über dem Boden wird jetzt immer am Boden gespiegelt, auch ohne „Auslöschungen zeigen“. Subwoofer auf dem Boden sind dadurch im Bass fast 6 dB lauter, wie im Datenblatt des Herstellers." },
+    ],
+  },
+  {
     id: "2026-12-03",
     items: [
       { area: "Gerätebibliothek", text: "Neu: Bose EdgeMax EM90-LP und EM180-LP, die flachen EdgeMax-Ausführungen, mit Messdaten und vollem Abstrahlverhalten für den Simulationsplan." },

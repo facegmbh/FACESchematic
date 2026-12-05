@@ -197,6 +197,19 @@ const REFLECTION_MAX_HZ = 250;
 const REFLECTION_WALLS = 6;
 const REFLECTION_MIN_LENGTH_M = 0.5;
 const REFLECTION_REACH_M = 15;
+/**
+ * A loudspeaker this close to the floor stands on it, metres. Its floor image is always
+ * summed with it, with phase, also when the map adds as energy: that is the half-space a
+ * subwoofer on the floor has. The GLL data is measured in free field and does not carry it —
+ * a datasheet's sensitivity for a subwoofer does, and lies 6 dB above the GLL's.
+ */
+const ON_FLOOR_M = 0.5;
+
+/** Does this loudspeaker stand on the floor — its floor image always counts? */
+export function standsOnFloor(speaker: Pick<SpeakerPlacement, "mountHeightM">): boolean {
+  return speaker.mountHeightM <= ON_FLOOR_M;
+}
+
 /** More sources than this and mirror images only interfere with their own loudspeaker:
  *  every pair of them is loudspeakers² × walls² and stops being drawable. */
 const FULL_PAIRS_MAX = 48;
@@ -678,7 +691,11 @@ export function totalSplDb(
   let total = 0;
   for (const band of bands) {
     let energy = 0;
-    for (const sp of speakers) energy += 10 ** (splAtDb(sp, pointMm, band, opts) / 10);
+    for (const sp of speakers) {
+      const direct = 10 ** (splAtDb(sp, pointMm, band, opts) / 10);
+      energy += direct;
+      if (standsOnFloor(sp)) energy += floorImageAt(sp, pointMm, band, opts, direct);
+    }
     if (energy > 0 && opts.reverb) energy += reverbEnergy(speakers, band, opts.reverb);
     total += energy * 10 ** (weightingDb(quantity, SPEAKER_BANDS_HZ[band]) / 10);
   }
@@ -1217,10 +1234,11 @@ function imagesOf(
   // Floor and ceiling: where a point `dz` above the loudspeaker lies for the image.
   const h = speaker.mountHeightM;
   const up = env.reflectCeiling && env.ceilingM !== undefined && env.ceilingM > h ? env.ceilingM : undefined;
+  const floor = env.reflectFloor || standsOnFloor(speaker);
   const vertical: { factor: number; z: (dz: number) => number; single: boolean }[] = [];
-  if (env.reflectFloor) vertical.push({ factor: WALL_REFLECTION, z: (dz) => -dz - 2 * h, single: true });
+  if (floor) vertical.push({ factor: WALL_REFLECTION, z: (dz) => -dz - 2 * h, single: true });
   if (up !== undefined) vertical.push({ factor: WALL_REFLECTION, z: (dz) => 2 * (up - h) - dz, single: true });
-  if (env.reflectFloor && up !== undefined) {
+  if (floor && up !== undefined) {
     // Off the floor and then the ceiling, and the other way round: the room once more
     // above and once more below.
     vertical.push({ factor: WALL_REFLECTION * WALL_REFLECTION, z: (dz) => dz + 2 * up, single: false });
@@ -1237,6 +1255,84 @@ function imagesOf(
     }
   }
   return images;
+}
+
+/** The bands up to 250 Hz in a quantity: where a floor mirrors. */
+function floorBands(quantity: SplQuantity): SpeakerBandHz[] {
+  return (isBroadband(quantity) ? [...SPEAKER_BANDS_HZ] : [quantity]).filter((hz) => hz <= REFLECTION_MAX_HZ);
+}
+
+/**
+ * A loudspeaker on the floor in a map that adds as energy: its own energy at every sample,
+ * and what its floor image adds — the image's energy and its interference with the
+ * loudspeaker, in the bands up to 250 Hz. Close to the floor the two arrive together and add
+ * to almost 6 dB.
+ */
+function addOnFloor(
+  speaker: SpeakerPlacement,
+  quantity: SplQuantity,
+  env: { walls?: readonly FloorplanWall[]; metresPerMm: number },
+  count: number,
+  relative: RelativePoint,
+  air: Air,
+  energy: Float64Array,
+): void {
+  const bands = floorBands(quantity);
+  const direct = speakerLevel(speaker, quantity, air);
+  const [image] = imagesOf(speaker, { reflectFloor: true, metresPerMm: env.metresPerMm });
+  // The coherence table is read in place: this loop runs at every sample of the map.
+  const table = coherenceTableOf(false);
+  const tableEnd = COHERENCE_STEPS * COHERENCE_REACH;
+  const aim = speakerAim(speaker, env.walls, env.metresPerMm);
+  // The image's sound has not crossed a wall: where the loudspeaker is heard, so is it.
+  const open = speakerAim(speaker, undefined, env.metresPerMm);
+  const levels = bands.map((hz) => speakerLevel(speaker, hz, air));
+  const weights = bands.map((hz) => 10 ** (weightingDb(quantity, hz) / 10));
+  const perMetre = bands.map((hz) => (hz / air.c) * COHERENCE_STEPS);
+  const factor2 = image.factor * image.factor;
+  const at = new Float64Array(3);
+  const seen = new Float64Array(3);
+  const m = new Float64Array(3);
+  const mSeen = new Float64Array(3);
+  for (let i = 0; i < count; i++) {
+    relative(speaker, i, at);
+    if (!aim(at[0], at[1], at[2], seen)) continue;
+    energy[i] += direct(seen[0], seen[1], seen[2]);
+    if (bands.length === 0 || !image.map(at[0], at[1], at[2], m)) continue;
+    open(m[0], m[1], m[2], mSeen);
+    const late = mSeen[2] - seen[2];
+    let add = 0;
+    for (let k = 0; k < levels.length; k++) {
+      const a2 = levels[k](seen[0], seen[1], seen[2]);
+      if (!(a2 > 0)) continue;
+      const b2 = levels[k](mSeen[0], mSeen[1], mSeen[2]) * factor2;
+      let x = late * perMetre[k];
+      if (x < 0) x = -x;
+      let c = 0;
+      if (x < tableEnd) {
+        const j = x | 0;
+        c = table[j] + (table[j + 1] - table[j]) * (x - j);
+      }
+      add += weights[k] * (b2 + 2 * Math.sqrt(a2 * b2) * c);
+    }
+    energy[i] += add;
+  }
+}
+
+/** `addOnFloor`'s floor image at one point, for one band: what the floor image of a loudspeaker on the
+ *  floor adds to its energy `direct` there. */
+function floorImageAt(sp: SpeakerPlacement, pointMm: Vec2, band: number, opts: SplOptions, direct: number): number {
+  const hz = SPEAKER_BANDS_HZ[band];
+  if (hz > REFLECTION_MAX_HZ || !(direct > 0)) return 0;
+  const metresPerMm = paperMmToRealMm(1, opts.scaleDenominator) / 1000;
+  const [image] = imagesOf(sp, { reflectFloor: true, metresPerMm });
+  const m = new Float64Array(3);
+  if (!image.map(pointMm.x - sp.positionMm.x, pointMm.y - sp.positionMm.y, opts.earHeightM - sp.mountHeightM, m)) return 0;
+  const mirrored = { x: sp.positionMm.x + m[0], y: sp.positionMm.y + m[1] };
+  const there = { ...opts, walls: undefined, earHeightM: sp.mountHeightM + m[2] };
+  const b = 10 ** (splAtDb(sp, mirrored, band, there) / 20) * image.factor;
+  const late = directionFrom(sp, mirrored, there).distanceM - directionFrom(sp, pointMm, opts).distanceM;
+  return b * b + 2 * Math.sqrt(direct) * b * coherenceOf(false)((late * hz) / airOf(opts.air).c);
 }
 
 /** The loudspeakers that share a rectangular room, for the sum over its modes. */
@@ -1394,6 +1490,10 @@ function sumEnergy(
 
   if (!env.coherent) {
     for (const speaker of speakers) {
+      if (standsOnFloor(speaker)) {
+        addOnFloor(speaker, quantity, env, count, relative, air, energy);
+        continue;
+      }
       const sample = speakerSampler(speaker, quantity, env.walls, env.metresPerMm, air);
       for (let i = 0; i < count; i++) {
         relative(speaker, i, at);
