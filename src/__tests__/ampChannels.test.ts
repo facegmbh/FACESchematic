@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useSchematicStore, speakerDeviceLookup } from "../store";
-import { channelSettingOf, liftLineSettings, resolveLine } from "../speakerLines";
+import { channelSettingOf, isChannelBridged, liftLineSettings, resolveLine } from "../speakerLines";
 import { migrateSchematic, CURRENT_SCHEMA_VERSION } from "../migrations";
 import type { DeviceData, FloorplanLine, FloorplanPage, Port, SchematicNode } from "../types";
 
@@ -84,6 +84,26 @@ describe("setting a channel in the editor", () => {
     useSchematicStore.getState().updateFloorplanLine("eg", "1", { bridged: undefined, name: "Saal" });
     expect(channel("A-1")).toBeUndefined();
     expect(lineOf("eg").name).toBe("Saal");
+  });
+
+  it("a bridge is the pair's: set on either port, both carry it, and leaving Lo-Z undoes it", () => {
+    useSchematicStore.getState().setAmpChannel("A", "A-1", { mode: "100v", tapW: 20 });
+    useSchematicStore.getState().setAmpChannel("A", "A-2", { bridged: true });
+    expect(channel("A-2")).toEqual({ bridged: true });
+    // The other half is taken to Lo-Z with it — only Lo-Z bridges.
+    expect(channel("A-1")).toEqual({ bridged: true, mode: "lo-z" });
+    expect(resolveLine(lineOf("eg"), useSchematicStore.getState().nodes).bridged).toBe(true);
+    useSchematicStore.getState().setAmpChannel("A", "A-1", { mode: "70v", bridged: undefined });
+    expect(channel("A-1")).toEqual({ mode: "70v" });
+    expect(channel("A-2")).toBeUndefined();
+  });
+
+  it("reads a bridge set on the other half only, as files from before have it", () => {
+    const nodes = [amp("A", { "A-2": { bridged: true } })];
+    expect(isChannelBridged(nodes[0].data as DeviceData, "A-1")).toBe(true);
+    expect(resolveLine({ lineNo: "1", ampNodeId: "A", ampPortId: "A-1" }, nodes).bridged).toBe(true);
+    // A Hi-Z channel does not bridge, whatever its flag says.
+    expect(isChannelBridged(amp("B", { "B-2": { bridged: true, mode: "100v" } }).data as DeviceData, "B-1")).toBe(false);
   });
 
   it("wiring a line that was set up before takes its mode along", () => {

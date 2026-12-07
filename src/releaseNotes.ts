@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-08",
+    items: [
+      { area: "Schaltplan", text: "Gebrückt wird immer das Kanalpaar, egal an welchem der beiden Ausgänge du es einschaltest. Eine violette Klammer verbindet die beiden Ausgänge, der freie zeigt „3+4“; die Lastprüfung rechnet mit dem Kanal, an dem die Lautsprecher hängen." },
+    ],
+  },
+  {
     id: "2026-12-07b",
     items: [
       { area: "Grundriss", text: "Mit der linken Maustaste ziehst du jetzt ein Auswahlrechteck über die Symbole, wie im Schaltplan. Die Ansicht verschiebst du mit Leertaste oder Mausrad-Taste; mit Umschalt kommt die neue Auswahl zur alten dazu." },

@@ -954,6 +954,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Ceiling reflects (up to 250 Hz)": "Decke reflektiert (bis 250 Hz)",
   "Noise": "Störgeräusch",
   "Bridged with CH {n}": "Gebrückt mit CH {n}",
+  "CH {pair} bridged into one output": "CH {pair} zu einem Ausgang gebrückt",
   "The channel is bridged with the other one of its pair into one output: twice the voltage and power, and the minimum load doubles. The other channel feeds nothing.": "Der Kanal ist mit dem anderen seines Paars zu einem Ausgang gebrückt: doppelte Spannung und Leistung, die Mindestlast verdoppelt sich. Der andere Kanal speist nichts.",
   "Critical distance {m} m (1 kHz)": "Hallradius {m} m (1 kHz)",
   "Simulation of “{name}”": "Simulation von „{name}“",

@@ -20,6 +20,7 @@ import type {
   FloorplanSymbol,
   Port,
   SchematicNode,
+  SpeakerLineMode,
   SpeakerLoadSpec,
 } from "./types";
 import { effectiveLabelTemplate, formatSymbolLabel } from "./floorplan";
@@ -212,13 +213,40 @@ export function channelSettingOf(nodes: readonly SchematicNode[], ampNodeId: str
   return node?.type === "device" ? (node.data as DeviceData).ampChannels?.[portId] : undefined;
 }
 
+/** The other speaker output of a channel's pair (1+2, 3+4 …) — the one a bridge joins it with. */
+export function bridgePartnerPortId(data: DeviceData | undefined, portId: string): string | undefined {
+  if (!data) return undefined;
+  const outputs = speakerLevelOutputs(data);
+  const i = outputs.findIndex((p) => p.id === portId);
+  if (i < 0) return undefined;
+  return outputs[i % 2 === 0 ? i + 1 : i - 1]?.id;
+}
+
+/** A setting that bridges: only Lo-Z can be bridged. */
+const bridges = (s: Pick<AmpChannelSetting, "mode" | "bridged"> | undefined, fallbackMode: SpeakerLineMode = "lo-z") =>
+  s?.bridged === true && (s.mode ?? fallbackMode) === "lo-z";
+
+/**
+ * Whether a channel is half of a bridged pair. A bridge belongs to the pair, not to the port
+ * it was set on (found 07.12.2026 on Arnolds Hof: set on the empty CH 4, the speaker on CH 3
+ * turned red) — either channel saying so bridges both.
+ */
+export function isChannelBridged(data: DeviceData | undefined, portId: string, fallbackMode?: SpeakerLineMode): boolean {
+  if (!data) return false;
+  const partner = bridgePartnerPortId(data, portId);
+  return bridges(data.ampChannels?.[portId], fallbackMode) || (partner !== undefined && bridges(data.ampChannels?.[partner], fallbackMode));
+}
+
 /** A line as it is run: wired to a channel, mode, tap and bridging are the channel's. */
 export function resolveLine(line: FloorplanLine, nodes: readonly SchematicNode[]): FloorplanLine {
   const setting = channelSettingOf(nodes, line.ampNodeId, line.ampPortId);
-  if (!setting) return line;
+  const node = line.ampNodeId ? nodes.find((n) => n.id === line.ampNodeId) : undefined;
+  const data = node?.type === "device" ? (node.data as DeviceData) : undefined;
+  const pairBridged = Boolean(line.ampPortId) && isChannelBridged(data, line.ampPortId!);
+  if (!setting && !pairBridged) return line;
   const out: FloorplanLine = { ...line };
-  for (const k of CHANNEL_KEYS) delete out[k];
-  return { ...out, ...setting };
+  if (setting) for (const k of CHANNEL_KEYS) delete out[k];
+  return { ...out, ...setting, ...(pairBridged ? { bridged: true } : {}) };
 }
 
 /**
@@ -320,17 +348,20 @@ export function computeAmplifierLoads(
     const ampNode = nodeById.get(amp.nodeId);
     const ampSpec = ampNode ? lookup.ampSpecFor(ampNode) : undefined;
     const fallbackMode = defaultLineMode(ampSpec);
-    const inputs = amp.channels.map<ChannelLoadInput>((ch) => {
-      // The amplifier's own setting; a line that still carries one (a file not migrated
-      // yet, a test) is read as before.
-      const wired = lineForChannel(lines, ch.ampNodeId, ch.portId);
-      const line = (ampNode ? (ampNode.data as DeviceData).ampChannels?.[ch.portId] : undefined) ?? wired;
+    // The amplifier's own setting; a line that still carries one (a file not migrated yet,
+    // a test) is read as before.
+    const settings = amp.channels.map((ch) =>
+      (ampNode ? (ampNode.data as DeviceData).ampChannels?.[ch.portId] : undefined) ?? lineForChannel(lines, ch.ampNodeId, ch.portId));
+    const inputs = amp.channels.map<ChannelLoadInput>((ch, i) => {
+      const line = settings[i];
       const speakers = ch.speakerNodeIds.map((id) => {
         const n = nodeById.get(id);
         return { spec: n ? lookup.speakerSpecFor(n) : undefined, count: 1 };
       });
       const mode = line?.mode ?? fallbackMode;
-      return { mode, speakers, tapW: line?.tapW, ...(line?.bridged && mode === "lo-z" ? { bridged: true } : {}) };
+      // A bridge is the pair's: set on either channel, both are its halves.
+      const bridged = bridges(line, fallbackMode) || bridges(settings[i % 2 === 0 ? i + 1 : i - 1], fallbackMode);
+      return { mode, speakers, tapW: line?.tapW, ...(bridged ? { bridged: true } : {}) };
     });
     out.set(amp.nodeId, { amplifier: amp, result: computeAmplifierLoad(ampSpec, inputs, amp.channels.length) });
   }

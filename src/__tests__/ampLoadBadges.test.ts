@@ -50,6 +50,31 @@ describe("load badges on an amplifier's outputs", () => {
     expect(linesOfAllPlans(pages).map((l) => l.lineNo)).toEqual(["1"]);
   });
 
+  it("shows a bridge on both ports of the pair, wherever it was set (Arnolds Hof, 07.12.2026)", () => {
+    // The speaker on CH 3, the bridge ticked on the empty CH 4.
+    const bridgedAmp = { ...amp("A", 4) };
+    bridgedAmp.data = { ...(bridgedAmp.data as DeviceData), ampChannels: { "A-out4": { bridged: true } } };
+    const badges = ampLoadBadges([bridgedAmp, speaker("s5")], [wire("e5", "A", "A-out3", "s5", "s5-in")], [], lookup).get("A")!;
+    const ch3 = badges.find((b) => b.portId === "A-out3")!;
+    const ch4 = badges.find((b) => b.portId === "A-out4")!;
+    expect(ch3.status).toBe("ok");
+    expect(ch3.text).toBe("8 Ω");
+    expect(ch3.bridge).toBe("3+4");
+    expect(ch3.title).toContain("CH 3+4");
+    expect(ch4).toMatchObject({ text: "", bridge: "3+4", status: "empty" });
+  });
+
+  it("calls a speaker on the other half of a bridge a wiring that does not exist", () => {
+    const bridgedAmp = { ...amp("A", 4) };
+    bridgedAmp.data = { ...(bridgedAmp.data as DeviceData), ampChannels: { "A-out3": { bridged: true } } };
+    const badges = ampLoadBadges(
+      [bridgedAmp, speaker("s5"), speaker("s6")],
+      [wire("e5", "A", "A-out3", "s5", "s5-in"), wire("e6", "A", "A-out4", "s6", "s6-in")], [], lookup,
+    ).get("A")!;
+    expect(badges.map((b) => b.status)).toEqual(["unsupported", "unsupported"]);
+    expect(badges.every((b) => b.bridge === "3+4")).toBe(true);
+  });
+
   it("hands a component the same string while nothing changed", () => {
     const state = { nodes, edges, pages: [] as SchematicPage[], customTemplates: [] };
     const first = ampLoadBadgeString(state, "A", () => lookup);

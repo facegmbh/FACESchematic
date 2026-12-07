@@ -317,8 +317,9 @@ export function computeAmplifierLoad(spec: AmplifierLoadSpec | undefined, inputs
   const hiZRequestedW = demands.filter((d) => d.mode !== "lo-z").reduce((a, d) => a + d.requestedW, 0);
 
   if (!hasAmpLoadData(spec)) {
-    const channels = demands.map<ChannelLoadResult>((d) => ({
+    const channels = demands.map<ChannelLoadResult>((d, i) => ({
       ...d,
+      ...(inputs[i].bridged ? { bridged: true } : {}),
       headroom: {},
       status: d.speakerCount === 0 ? "empty" : "no-data",
     }));
@@ -331,7 +332,8 @@ export function computeAmplifierLoad(spec: AmplifierLoadSpec | undefined, inputs
   const poolHiZHeadroomDb = hiZRequestedW > 0 ? dB10(limits.totalRatedW / hiZRequestedW) : undefined;
 
   const channels = demands.map<ChannelLoadResult>((d, i) => {
-    if (d.speakerCount === 0) return { ...d, headroom: {}, status: "empty" };
+    // The empty half of a bridged pair still says it is one — the schematic shows the bridge on both ports.
+    if (d.speakerCount === 0) return { ...d, ...(inputs[i].bridged ? { bridged: true } : {}), headroom: {}, status: "empty" };
     if (d.requestedW <= 0) return { ...d, headroom: {}, status: "no-data" };
 
     const modeOk = d.mode === "lo-z" ? limits.supportsLoZ : d.mode === "70v" ? limits.supports70V : limits.supports100V;

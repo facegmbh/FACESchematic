@@ -3140,6 +3140,7 @@ function channelSummary(c: ChannelLoadResult) {
   return {
     mode: c.mode,
     modeLabel: LINE_MODE_LABELS[c.mode],
+    ...(c.bridged ? { bridged: true } : {}),
     speakerCount: c.speakerCount,
     speakersWithoutData: c.speakersWithoutData,
     requestedW: Math.round(c.requestedW),

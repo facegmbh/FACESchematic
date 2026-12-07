@@ -24,6 +24,9 @@ import { signalCssColor, signalLabel } from "../typeRegistry";
 import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 import { estimateDeviceWidth } from "../deviceWidth";
 
+/** The outline of the "Bridge 3+4" chip on both ports of a bridged pair. */
+const BRIDGE_COLOR = "#7c3aed";
+
 type ColumnItem =
   | { type: "port"; port: Port }
   | { type: "section"; name: string }
@@ -81,15 +84,44 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
     const badge = loadBadges.get(port.id);
     if (!badge) return null;
     return (
+      <>
+        {/* The loaded half shows its load; the empty half names the pair it belongs to. */}
+        {badge.bridge && !badge.text && (
+          <span
+            className="shrink-0 rounded-sm px-0.5 text-[8px] leading-[10px] font-semibold tabular-nums border"
+            style={{ borderColor: BRIDGE_COLOR, color: BRIDGE_COLOR }}
+            title={t("CH {pair} bridged into one output", { pair: badge.bridge })}
+            data-testid={`amp-bridge-${port.id}`}
+          >
+            {badge.bridge}
+          </span>
+        )}
+        {badge.text && (
+          <span
+            className="shrink-0 rounded-sm px-0.5 text-[8px] leading-3 font-semibold tabular-nums text-white"
+            style={{ background: LOAD_BADGE_COLOR[badge.status] }}
+            title={badge.title}
+            data-testid={`amp-load-${port.id}`}
+            data-status={badge.status}
+          >
+            {badge.text}
+          </span>
+        )}
+      </>
+    );
+  };
+  /** Half of a bracket next to the handles, joining the two ports of a bridged pair. */
+  const bridgeMark = (port: Port, side: "left" | "right") => {
+    const badge = loadBadges.get(port.id);
+    if (!badge?.bridge) return null;
+    const first = badge.bridgeHalf === "first";
+    return (
       <span
-        className="shrink-0 rounded-sm px-0.5 text-[8px] leading-3 font-semibold tabular-nums text-white"
-        style={{ background: LOAD_BADGE_COLOR[badge.status] }}
-        title={badge.title}
-        data-testid={`amp-load-${port.id}`}
-        data-status={badge.status}
-      >
-        {badge.text}
-      </span>
+        aria-hidden
+        className={`shrink-0 w-1 h-2 ${first ? "self-end border-t-2" : "self-start border-b-2"} ${side === "right" ? "border-r-2" : "border-l-2"}`}
+        style={{ borderColor: BRIDGE_COLOR }}
+        data-testid={`amp-bridge-mark-${port.id}`}
+      />
     );
   };
   const displayLabel = useDisplayLabel();
@@ -343,6 +375,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
             style={{ background: signalCssColor(port.signalType), top: "50%" }}
           />
         )}
+        {isLeft && bridgeMark(port, "left")}
         {!isLeft && loadBadge(port)}
         <span
           className={`text-[10px] leading-4 truncate${exclusiveLabelClass(port)}`}
@@ -352,6 +385,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
           {displayLabel(port.label)}
         </span>
         {isLeft && loadBadge(port)}
+        {!isLeft && bridgeMark(port, "right")}
         {!isLeft && (
           <Handle
             type={h.handleType}
@@ -637,6 +671,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                           className="!w-2.5 !h-2.5 !border-2 !border-[var(--color-border)] !-left-[5px]"
                           style={{ background: signalCssColor(left.signalType), top: "50%" }}
                         />
+                        {bridgeMark(left, "left")}
                         <span
                           className={`text-[10px] leading-4 truncate${exclusiveLabelClass(left)}`}
                           style={{ color: signalCssColor(left.signalType) }}
@@ -659,6 +694,7 @@ function DeviceNodeComponent({ id, data, selected }: NodeProps<DeviceNodeType>) 
                         >
                           {displayLabel(right.label)}
                         </span>
+                        {bridgeMark(right, "right")}
                         <Handle
                           type={rh.handleType}
                           position={Position.Right}

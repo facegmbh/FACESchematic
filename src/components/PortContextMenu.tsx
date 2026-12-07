@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useUpdateNodeInternals } from "@xyflow/react";
 import { useSchematicStore, loadSpecLookup } from "../store";
 import { SPEAKER_LINE_MODES, type AmpChannelSetting, type DeviceData, type Port, type SpeakerLineMode } from "../types";
-import { bridgePartnerSuffix, drivesSpeakerLines, isSpeakerLevelOutput, speakerLevelOutputs } from "../speakerLines";
+import { bridgePartnerSuffix, drivesSpeakerLines, isChannelBridged, isSpeakerLevelOutput, speakerLevelOutputs } from "../speakerLines";
 import { LINE_MODE_LABELS, defaultLineMode, hasAmpLoadData, resolveAmpLimits } from "../speakerLoad";
 import { portSide } from "../types";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
@@ -172,6 +172,8 @@ export default function PortContextMenu() {
   const limits = hasAmpLoadData(ampSpec) ? resolveAmpLimits(ampSpec, speakerLevelOutputs(data).length) : undefined;
   const setting: AmpChannelSetting = data.ampChannels?.[port.id] ?? {};
   const mode: SpeakerLineMode = setting.mode ?? defaultLineMode(ampSpec);
+  // Set on either channel of the pair, the bridge shows on both.
+  const bridged = channelIndex > 0 && isChannelBridged(data, port.id, defaultLineMode(ampSpec));
   const modeSupported = (m: SpeakerLineMode) => !limits || (m === "lo-z" ? limits.supportsLoZ : m === "70v" ? limits.supports70V : limits.supports100V);
   const setChannel = (patch: Partial<AmpChannelSetting>, close = true) => {
     useSchematicStore.getState().setAmpChannel(menu.nodeId, port.id, patch);
@@ -238,8 +240,8 @@ export default function PortContextMenu() {
           ))}
           {mode === "lo-z" ? (
             <MenuItem
-              label={`${setting.bridged ? "✓ " : "\u2003"}${t("Bridged with CH {n}", { n: bridgePartnerSuffix(channelIndex).replace("+", "") })}`}
-              onClick={() => setChannel({ bridged: setting.bridged ? undefined : true })}
+              label={`${bridged ? "✓ " : "\u2003"}${t("Bridged with CH {n}", { n: bridgePartnerSuffix(channelIndex).replace("+", "") })}`}
+              onClick={() => setChannel({ bridged: bridged ? undefined : true })}
             />
           ) : (
             <label className="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-700">

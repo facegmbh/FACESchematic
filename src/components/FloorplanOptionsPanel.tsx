@@ -2575,7 +2575,11 @@ function LineCard({ row, channelOptions, active, onActivate, onRenumber, onChang
             <select
               className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 bg-[var(--color-surface)]"
               value={mode}
-              onChange={(e) => onChange({ mode: e.target.value as SpeakerLineMode })}
+              onChange={(e) => {
+                const m = e.target.value as SpeakerLineMode;
+                // Only Lo-Z is bridged: leaving it undoes the pair's bridge.
+                onChange(m === "lo-z" ? { mode: m } : { mode: m, bridged: undefined });
+              }}
               title={t("Low impedance or 70 V / 100 V constant-voltage line")}
             >
               {SPEAKER_LINE_MODES.map((m) => (

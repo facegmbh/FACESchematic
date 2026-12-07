@@ -8,7 +8,7 @@
  */
 
 import type { ConnectionEdge, DeviceTemplate, FloorplanLine, SchematicNode, SchematicPage } from "./types";
-import { amplifiersOnSchematic, bridgePartnerSuffix, computeAmplifierLoads, type LoadSpecLookup } from "./speakerLines";
+import { amplifiersOnSchematic, computeAmplifierLoads, type LoadSpecLookup } from "./speakerLines";
 import {
   LINE_MODE_LABELS, LOAD_LIMITER_LABELS, LOAD_STATUS_LABELS, formatHeadroom, formatOhm, formatWatt,
   type ChannelLoadResult, type LoadStatus,
@@ -21,6 +21,17 @@ export interface PortLoadBadge {
   status: LoadStatus;
   /** Everything else, for the tooltip. */
   title: string;
+  /** Half of a bridged pair: the pair, "3+4" — shown on both of its ports. */
+  bridge?: string;
+  /** Which half: the pair's first channel (CH 3) or its second (CH 4) — where the bracket
+   *  joining the two ports opens and closes. */
+  bridgeHalf?: "first" | "second";
+}
+
+/** "3+4" for CH 3 or CH 4: the pair a bridge joins, lower channel first. */
+export function bridgePairLabel(channelIndex: number): string {
+  const first = channelIndex % 2 === 1 ? channelIndex : channelIndex - 1;
+  return `${first}+${first + 1}`;
 }
 
 /** Every plan's lines, for the channels they bind. A simulation has none of its own. */
@@ -34,16 +45,19 @@ export function linesOfAllPlans(pages: readonly SchematicPage[]): FloorplanLine[
 }
 
 function badgeOf(portId: string, channelIndex: number, load: ChannelLoadResult): PortLoadBadge | null {
-  if (load.speakerCount === 0) return null;
+  const bridge = load.bridged ? bridgePairLabel(channelIndex) : undefined;
+  const half = bridge ? { bridgeHalf: channelIndex % 2 === 1 ? "first" as const : "second" as const } : {};
+  // The empty half of a bridged pair carries no load, but it is part of the output.
+  if (load.speakerCount === 0) return bridge ? { portId, text: "", status: "empty", title: `${LINE_MODE_LABELS[load.mode]} · CH ${bridge}`, bridge, ...half } : null;
   const known = load.requestedW > 0;
   const text = !known ? "?" : load.mode === "lo-z" ? formatOhm(load.impedanceOhm) : formatWatt(load.requestedW);
   const lines = [
-    `${LINE_MODE_LABELS[load.mode]}${load.bridged ? ` · CH ${channelIndex}${bridgePartnerSuffix(channelIndex)}` : ""} · ${load.speakerCount} LS`,
+    `${LINE_MODE_LABELS[load.mode]}${bridge ? ` · CH ${bridge}` : ""} · ${load.speakerCount} LS`,
     known ? `${load.mode === "lo-z" ? `${formatOhm(load.impedanceOhm)} · ` : ""}${formatWatt(load.requestedW)}` : "",
     load.headroomDb !== undefined ? `${formatHeadroom(load.headroomDb)}${load.limitedBy ? ` (${LOAD_LIMITER_LABELS[load.limitedBy]})` : ""}` : "",
     LOAD_STATUS_LABELS[load.status],
   ];
-  return { portId, text, status: load.status, title: lines.filter(Boolean).join("\n") };
+  return { portId, text, status: load.status, title: lines.filter(Boolean).join("\n"), ...(bridge ? { bridge, ...half } : {}) };
 }
 
 /** The badges of every amplifier on the schematic, by amplifier node. */

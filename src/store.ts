@@ -157,7 +157,7 @@ import { DEVICE_TEMPLATES } from "./deviceLibrary";
 import { createDefaultLayout } from "./titleBlockLayout";
 import { sanitizeNoteHtml } from "./sanitizeHtml";
 import { getTemplateById } from "./templateApi";
-import { compareLineNo, isSpeakerDevice, liftLineSettings, lineForDevice, planLines, resolveLine, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
+import { bridgePartnerPortId, compareLineNo, isSpeakerDevice, liftLineSettings, lineForDevice, planLines, resolveLine, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
 import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
@@ -1492,13 +1492,27 @@ function withAmpChannel(nodes: SchematicNode[], nodeId: string, portId: string, 
   const next = nodes.map((n) => {
     if (n.id !== nodeId || n.type !== "device") return n;
     const data = n.data as DeviceData;
-    const setting: AmpChannelSetting = { ...(data.ampChannels?.[portId] ?? {}), ...patch };
-    for (const k of Object.keys(setting) as (keyof AmpChannelSetting)[]) if (setting[k] === undefined || setting[k] === false) delete setting[k];
-    if (JSON.stringify(setting) === JSON.stringify(data.ampChannels?.[portId] ?? {})) return n;
-    changed = true;
+    // A bridge is the pair's: set or cleared on one channel, the other one follows — and a
+    // pair is bridged in Lo-Z, so bridging takes its other half there too.
+    const partner = "bridged" in patch ? bridgePartnerPortId(data, portId) : undefined;
+    const patches: [string, Partial<AmpChannelSetting>][] = [[portId, patch]];
+    const partnerMode = partner ? data.ampChannels?.[partner]?.mode : undefined;
+    if (partner) {
+      patches.push([partner, !patch.bridged ? { bridged: undefined }
+        : partnerMode && partnerMode !== "lo-z" ? { bridged: true, mode: "lo-z", tapW: undefined } : { bridged: true }]);
+    }
     const ampChannels = { ...(data.ampChannels ?? {}) };
-    if (Object.keys(setting).length > 0) ampChannels[portId] = setting;
-    else delete ampChannels[portId];
+    let touched = false;
+    for (const [id, p] of patches) {
+      const setting: AmpChannelSetting = { ...(ampChannels[id] ?? {}), ...p };
+      for (const k of Object.keys(setting) as (keyof AmpChannelSetting)[]) if (setting[k] === undefined || setting[k] === false) delete setting[k];
+      if (JSON.stringify(setting) === JSON.stringify(ampChannels[id] ?? {})) continue;
+      touched = true;
+      if (Object.keys(setting).length > 0) ampChannels[id] = setting;
+      else delete ampChannels[id];
+    }
+    if (!touched) return n;
+    changed = true;
     return { ...n, data: { ...data, ampChannels: Object.keys(ampChannels).length > 0 ? ampChannels : undefined } } as SchematicNode;
   });
   return changed ? next : nodes;
