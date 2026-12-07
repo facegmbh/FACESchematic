@@ -1688,6 +1688,27 @@ export function rectFromDrag(
   return { positionMm: { x, y }, sizeMm: { w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) } };
 }
 
+/**
+ * The symbols a selection rectangle dragged from `a` to `b` (paper mm) picks up: every
+ * one whose square touches it. Symbols on a switched-off layer are not on the sheet and
+ * are left out.
+ */
+export function symbolsInRect(
+  a: Vec2,
+  b: Vec2,
+  page: Pick<FloorplanPage, "symbols" | "groups" | "symbolSizeMm">,
+): string[] {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  const half = page.symbolSizeMm / 2;
+  const visible = new Set(page.groups.filter(isGroupVisible).map((g) => g.id));
+  return page.symbols
+    .filter((s) => visible.has(s.groupId)
+      && s.positionMm.x + half >= x0 && s.positionMm.x - half <= x1
+      && s.positionMm.y + half >= y0 && s.positionMm.y - half <= y1)
+    .map((s) => s.id);
+}
+
 // ── Coverage areas ───────────────────────────────────────────────────
 
 export const DEFAULT_COVERAGE_COLOR = "#0ea5e9";

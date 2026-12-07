@@ -34,6 +34,7 @@ import {
   snapMeasurePoint,
   type MeasureSnap,
   rectFromDrag,
+  symbolsInRect,
   MASK_MIN_SIZE_MM,
   coverageAnchorMm,
   coverageRotationDeg,
@@ -173,6 +174,8 @@ type DragState =
   | { kind: "mask-draw"; start: Vec2; current: Vec2 }
   /** Moving a beam or truss — the whole run, or one vertex of it. */
   | { kind: "structure"; structureId: string; vertex?: number; startClient: Vec2; startPoints: Vec2[] }
+  /** A selection rectangle over the symbols; `base` is what was selected before and stays. */
+  | { kind: "marquee"; start: Vec2; current: Vec2; base: string[] }
   | { kind: "mask"; maskId: string; startClient: Vec2; start: Vec2 }
   | { kind: "mask-resize"; maskId: string; startClient: Vec2; startSize: { w: number; h: number } }
   | { kind: "coverage"; coverageId: string; startClient: Vec2; start: Vec2 }
@@ -651,7 +654,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     didMoveRef.current = false;
     setDidMove(false);
     if (tool === "calibrate" || tool === "straighten" || tool === "measure") return; // handled on click
-    const willPan = e.button === 1 || spaceHeld || panMode === "pan-first";
+    // As on the schematic: with "pan first" a plain drag moves the view and Shift draws
+    // the selection rectangle; otherwise a plain drag selects and Space or the wheel pans.
+    const willPan = e.button === 1 || spaceHeld || (panMode === "pan-first" && !(tool === "select" && e.shiftKey));
     if (e.button === 1) e.preventDefault();
     setPanning({ startClient: { x: e.clientX, y: e.clientY }, startPan: { ...vpRef.current.pan } });
     if (willPan) return;
@@ -663,7 +668,17 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setDragging({ kind: "mask-draw", start, current: start });
       return;
     }
+    if (tool === "select" && e.button === 0) {
+      setPanning(null);
+      const additive = e.metaKey || e.ctrlKey || (e.shiftKey && panMode !== "pan-first");
+      const current = selectionRef.current;
+      const base = additive && current.kind === "symbols" ? current.ids : [];
+      const start = clientToPaperMm(e.clientX, e.clientY);
+      setDragging({ kind: "marquee", start, current: start, base });
+      if (base.length > 0) return;
+    }
     setSelection({ kind: "none" });
+    selectionRef.current = { kind: "none" };
   }, [tool, spaceHeld, panMode, clientToPaperMm]);
 
   const handleSheetClick = useCallback((e: React.MouseEvent) => {
@@ -861,6 +876,18 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       } else if (dragging.kind === "drawing-height") {
         const d = clientDeltaToMm(0, e.clientY - dragging.startClient.y);
         updateFloorplanDrawingBlock(page.id, { minHeightMm: Math.max(0, snap(dragging.startHeight + d.y, free)) });
+      } else if (dragging.kind === "marquee") {
+        const current = clientToPaperMm(e.clientX, e.clientY);
+        setDragging({ ...dragging, current });
+        const hit = symbolsInRect(dragging.start, current, page);
+        const ids = [...dragging.base, ...hit.filter((id) => !dragging.base.includes(id))];
+        const before = selectionRef.current;
+        const beforeIds = before.kind === "symbols" ? before.ids : [];
+        if (ids.length !== beforeIds.length || ids.some((id, i) => id !== beforeIds[i])) {
+          const next: Selection = ids.length > 0 ? { kind: "symbols", ids } : { kind: "none" };
+          setSelection(next);
+          selectionRef.current = next;
+        }
       } else if (dragging.kind === "mask-draw") {
         setDragging({ ...dragging, current: clientToPaperMm(e.clientX, e.clientY) });
       } else if (dragging.kind === "structure") {
@@ -1392,6 +1419,22 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               </div>
             );
           })}
+
+          {/* Selection rectangle */}
+          {dragging?.kind === "marquee" && (
+            <div
+              className="absolute border border-blue-500 bg-blue-500/10 pointer-events-none"
+              data-testid="floorplan-marquee"
+              style={{
+                left: mmToPx(Math.min(dragging.start.x, dragging.current.x)),
+                top: mmToPx(Math.min(dragging.start.y, dragging.current.y)),
+                width: mmToPx(Math.abs(dragging.current.x - dragging.start.x)),
+                height: mmToPx(Math.abs(dragging.current.y - dragging.start.y)),
+                zIndex: 45,
+                borderWidth: 1 / zoom,
+              }}
+            />
+          )}
 
           {/* Cover being drawn */}
           {dragging?.kind === "mask-draw" && (() => {
