@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07",
+    items: [
+      { area: "Grundriss", text: "Melder mit Herstellerangaben haben jetzt auch eine feste Reichweite. Steht eine Wand davor, endet die Fläche an der Wand; die Nummer bleibt im Raum." },
+      { area: "Grundriss", text: "Kameras mit Festobjektiv halten Bildwinkel und Auflösung fest, den Zweck (Erkennen, Identifizieren …) wählst du weiter. Kameraflächen enden an Wänden, nicht an Glas." },
+      { area: "Gerätebibliothek", text: "Neu: Ajax TurretCam, BulletCam und DomeCam Mini (5 MP) je mit 2,8 mm und 4 mm Objektiv." },
+    ],
+  },
+  {
     id: "2026-12-05",
     items: [
       { area: "Simulationsplan", text: "Ein Lautsprecher bis 0,5 m über dem Boden wird jetzt immer am Boden gespiegelt, auch ohne „Auslöschungen zeigen“. Subwoofer auf dem Boden sind dadurch im Bass fast 6 dB lauter, wie im Datenblatt des Herstellers." },

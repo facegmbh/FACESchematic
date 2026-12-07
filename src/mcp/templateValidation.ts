@@ -128,7 +128,7 @@ const SHORT_TEXT = ["manufacturer", "modelNumber", "shortName"] as const;
 const LONG_TEXT = ["voltage", "installCable", "installNotes"] as const;
 const NUMBERS = ["powerDrawW", "poeBudgetW", "poeDrawW", "unitCost", "heightMm", "widthMm", "depthMm", "weightKg"] as const;
 const LINKS = ["referenceUrl", "imageUrl"] as const;
-const BLOCKS = ["speakerLoad", "ampLoad", "detection", "micCoverage", "verteiler", "klemme"] as const;
+const BLOCKS = ["speakerLoad", "ampLoad", "detection", "cameraLens", "micCoverage", "verteiler", "klemme"] as const;
 const FROM_BASE_ONLY = new Set(["slots", "wifi", "planSymbol", "speakerAcoustics", "auxiliaryData", "slotFamily", "category", "color", "headerColor", "id", "version"]);
 const PORT_FIELDS = new Set(["id", "label", "signalType", "direction", "connectorType", "section", "multiConnect", "poeDrawW", "notes"]);
 
@@ -219,6 +219,16 @@ function detection(value: unknown): Rec {
   if (d.shape === "sector" && d.apertureDeg === undefined) fail("detection mit shape sector braucht apertureDeg (Öffnungswinkel in Grad).");
   if (d.shape === "rect" && d.widthM === undefined) fail("detection mit shape rect braucht widthM (Breite des Korridors in Metern).");
   return d;
+}
+
+function cameraLens(value: unknown): Rec {
+  const l = block(value, "cameraLens", {
+    hfovDeg: (v, f) => num(v, f, 1, 360),
+    megapixels: (v, f) => num(v, f, 0.1, 200),
+    aspectRatio: (v, f) => num(v, f, 0.2, 5),
+  });
+  if (l.hfovDeg === undefined || l.megapixels === undefined) fail("cameraLens braucht hfovDeg (horizontaler Bildwinkel in Grad) und megapixels.");
+  return l;
 }
 
 function micCoverage(value: unknown): Rec {
@@ -434,7 +444,7 @@ export function klemmeProblem(value: unknown): string | null {
   }
 }
 
-const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, micCoverage, verteiler, klemme };
+const BLOCK_CHECKS: Record<(typeof BLOCKS)[number], (v: unknown) => Rec> = { speakerLoad, ampLoad, detection, cameraLens, micCoverage, verteiler, klemme };
 
 /** Port fields as given; `full` demands label, signalType and direction (a new port). */
 function portFields(port: Rec, n: number, full: boolean): Rec {

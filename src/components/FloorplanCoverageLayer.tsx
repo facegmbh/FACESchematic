@@ -3,9 +3,7 @@ import {
   coverageLabelOf,
   coverageAnchorMm,
   coverageColor,
-  coverageLabelAnchorMm,
   coveragePathD,
-  coveragePointsOnSheet,
   coverageRotationDeg,
   effectiveRangeM,
   coveragesOnScreen,
@@ -16,7 +14,8 @@ import {
   type Vec2,
 } from "../floorplan";
 import { useT } from "../i18n";
-import type { FloorplanCoverage, FloorplanPage } from "../types";
+import type { FloorplanCoverage, FloorplanPage, FloorplanWall } from "../types";
+import { coverageLabelOnSheet, coverageOnSheet } from "../coverageLock";
 
 /** Above the white covers (5, or 6 while one is selected) so an area is never whited out,
  *  and below the symbols (10) so a device always stays on top of its own area. */
@@ -40,6 +39,8 @@ interface Props {
    *  starts at the symbol that has the number; a second one at its far end reads as a
    *  number without a device (reported 02.12.2026). */
   uncaptionedSymbolIds?: ReadonlySet<string>;
+  /** The walls each symbol's area ends at — a detector's, a camera's (coverageWallStops). */
+  wallStops?: ReadonlyMap<string, FloorplanWall[]>;
   onSelect: (id: string) => void;
   onContextMenu: (e: React.MouseEvent, id: string) => void;
   onMoveStart: (e: React.MouseEvent, coverage: FloorplanCoverage) => void;
@@ -58,7 +59,7 @@ interface Props {
  * small curtain lens inside it and make the smaller one unclickable.
  */
 export default function FloorplanCoverageLayer({
-  page, mmToPx, sheetPx, interactive, selectedIds, focusSymbolIds, aimingId, uncaptionedSymbolIds,
+  page, mmToPx, sheetPx, interactive, selectedIds, focusSymbolIds, aimingId, uncaptionedSymbolIds, wallStops,
   onSelect, onContextMenu, onMoveStart, onAimStart,
 }: Props) {
   const t = useT();
@@ -83,7 +84,8 @@ export default function FloorplanCoverageLayer({
       style={{ left: 0, top: 0, zIndex: COVERAGE_Z, pointerEvents: "none", overflow: "visible" }}
     >
       {visible.map((coverage) => {
-        const points = coveragePointsOnSheet(coverage, page);
+        const walls = coverage.symbolId ? wallStops?.get(coverage.symbolId) : undefined;
+        const points = coverageOnSheet(coverage, page, walls);
         if (points.length < 3) return null;
         const fill = coverageColor(coverage, page.groups);
         const isSel = selectedIds.has(coverage.id);
@@ -94,7 +96,7 @@ export default function FloorplanCoverageLayer({
         const turn = coverageRotationDeg(coverage, page.symbols);
         const rPaper = realMmToPaperMm(effectiveRangeM(coverage) * 1000, page.scaleDenominator);
         const handle = handlePosMm(anchor, rPaper, turn);
-        const labelAt = coverageLabelAnchorMm(coverage, page);
+        const labelAt = coverageLabelOnSheet(coverage, page, walls);
         // Read from the device, not copied at creation — see coverageLabelOf.
         const labelText = !coverage.ownLabel && coverage.symbolId && uncaptionedSymbolIds?.has(coverage.symbolId) ? "" : coverageLabelOf(coverage, page.symbols);
         const grabbable = interactive && !coverage.locked;

@@ -28,7 +28,7 @@ import type { CoverageShape, DoriLevel, DeviceData, WallMaterial, FloorplanCover
 import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
 import { useSpeakerLookup } from "../useSplKey";
-import { fixedCoverageFields, fixedDetectionOf, matchesDetection } from "../coverageLock";
+import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } from "../coverageLock";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
@@ -275,6 +275,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     // A detector's lens has no zoom: shape, angle and width are the maker's, not a field.
     const fixed = fixedDetectionOf(coverage, page, nodes, customTemplates, speakerLookup);
     const fixedTitle = fixed ? t("Fixed by the device") : undefined;
+    const rangeFixed = fixesRange(fixed);
+    const lensFixed = Boolean(fixed?.lens);
     return (
       <details className="border-b-2 border-sky-400/60 bg-sky-500/5" open>
         <summary className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider cursor-pointer select-none" style={{ fontSize: 9 }}>
@@ -339,6 +341,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               <input
                 type="checkbox"
                 checked={Boolean(coverage.optics)}
+                disabled={lensFixed}
                 onChange={(e) => patch({ optics: e.target.checked ? defaultCameraOptics() : undefined })}
               />
               <span>{t("Camera — compute the reach from the lens")}</span>
@@ -364,7 +367,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     step={1}
                     min={0.3}
                     max={64}
-                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    disabled={lensFixed}
+                    title={fixedTitle}
+                    data-testid="coverage-megapixels"
+                    className="w-14 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
                     value={optics.megapixels}
                     onChange={(e) => {
                       const v = Number(e.target.value);
@@ -373,7 +379,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   />
                   <span style={{ fontSize: 10 }}>MP</span>
                   <select
-                    className="min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                    className="min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
+                    disabled={lensFixed}
                     value={optics.aspectRatio ?? DEFAULT_COVERAGE_ASPECT_RATIO}
                     onChange={(e) => patch({ optics: { ...optics, aspectRatio: Number(e.target.value) } })}
                     title={t("Sensor aspect ratio — it decides how the megapixels split into width and height.")}
@@ -382,7 +389,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   </select>
                 </label>
 
-                <div className="flex items-center gap-1 pl-14">
+                {!lensFixed && <div className="flex items-center gap-1 pl-14">
                   {COVERAGE_MP_PRESETS.map((mp) => (
                     <button
                       key={mp}
@@ -393,7 +400,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       {mp}
                     </button>
                   ))}
-                </div>
+                </div>}
 
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("How much of the picture a person has to fill. Identify needs four times the pixel density of Observe, so it reaches half as far.")}>
                   <span className="shrink-0 w-[5.25rem] leading-tight">{t("Purpose")}</span>
@@ -432,7 +439,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 step={0.5}
                 min={COVERAGE_MIN_RANGE_M}
                 max={COVERAGE_MAX_RANGE_M}
-                disabled={sizeLocked}
+                disabled={sizeLocked || rangeFixed}
+                title={rangeFixed ? fixedTitle : undefined}
                 data-testid="coverage-length"
                 className="w-16 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400 disabled:opacity-60"
                 value={coverage.rangeM}
@@ -469,7 +477,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               type="button"
               data-testid="coverage-reset-fixed"
               className="self-start rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-              onClick={() => patch(fixedCoverageFields(fixed))}
+              onClick={() => patch(fixedCoverageFields(fixed, coverage))}
             >
               {t("Manufacturer's value")}
             </button>
@@ -1598,6 +1606,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                               mount: tpl?.wifi?.mount,
                               mic: micCoverageSpecFor(tpl ?? devData),
                               detection: tpl?.detection,
+                              lens: tpl?.cameraLens,
                             }),
                             symbolId: sym.id,
                             groupId: sym.groupId,

@@ -136,6 +136,7 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
                 rangeM: tpl?.wifi ? planningRadiusM(tpl.wifi, cfgHm.band, cfgHm.pathLossExponent) : undefined,
                 mount: tpl?.wifi?.mount,
                 detection: tpl?.detection,
+                lens: tpl?.cameraLens,
               })),
               symbolId: sym.id,
               groupId: sym.groupId,

@@ -297,6 +297,10 @@ describe("parseTemplateInput — creating", () => {
     fails(parseTemplateInput({ ...mfa(), detection: { shape: "rect", rangeM: 12 } }, { mode: "create" }), /widthM/);
     fails(parseTemplateInput({ ...mfa(), detection: { shape: "circle", rangeM: 0.1 } }, { mode: "create" }), /rangeM/);
     fails(parseTemplateInput({ ...mfa(), detection: { shape: "blob", rangeM: 5 } }, { mode: "create" }), /shape/);
+    const lens = { hfovDeg: 105, megapixels: 4.67, aspectRatio: 16 / 9 };
+    expect(ok(parseTemplateInput({ ...mfa(), deviceType: "ip-camera", cameraLens: lens }, { mode: "create" })).template.cameraLens).toEqual(lens);
+    fails(parseTemplateInput({ ...mfa(), cameraLens: { megapixels: 4 } }, { mode: "create" }), /hfovDeg/);
+    fails(parseTemplateInput({ ...mfa(), cameraLens: { hfovDeg: 0, megapixels: 4 } }, { mode: "create" }), /hfovDeg/);
   });
 
   it("accepts a ceiling microphone's coverage within its limits", () => {

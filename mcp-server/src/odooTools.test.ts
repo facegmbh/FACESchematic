@@ -30,7 +30,7 @@ test("TOOLS describe the three device-template commands", () => {
   assert.deepEqual(schema("get_device_template").required, ["templateId"]);
   assert.deepEqual(schema("create_device_template").required, ["label"]);
   assert.deepEqual(schema("update_device_template").required, ["templateId"]);
-  for (const field of ["baseTemplateId", "ports", "speakerLoad", "ampLoad", "detection", "micCoverage", "productId", "allowDuplicate"]) {
+  for (const field of ["baseTemplateId", "ports", "speakerLoad", "ampLoad", "detection", "cameraLens", "micCoverage", "productId", "allowDuplicate"]) {
     assert.ok(field in schema("create_device_template").properties, `create: ${field}`);
   }
   assert.ok("baseVersion" in schema("update_device_template").properties);

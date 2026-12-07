@@ -6,6 +6,7 @@
  * mm the editor stores, and the underlay lands at exactly the size calibration solved for.
  */
 
+import { coverageLabelOnSheet, coverageOnSheet, coverageWallStops } from "./coverageLock";
 import { jsPDF } from "jspdf";
 import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, FloorplanNote, FloorplanPage, FloorplanSymbolGroup, SchematicNode, SchematicPage, TitleBlock, WallMaterial, WallMaterialSpec } from "./types";
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
@@ -36,8 +37,6 @@ import {
   realMmToPaperMm,
   drawingAreaMm,
   coverageColor,
-  coverageLabelAnchorMm,
-  coveragePointsOnSheet,
   isCoverageVisible,
   micReachOnSheet,
   DEFAULT_COVERAGE_OPACITY,
@@ -1029,9 +1028,11 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
 
     // Detection and surveillance areas, over the plan but under the symbols — the same
     // order the screen draws them in, so the print is what was judged on screen.
+    const wallStops = coverageWallStops(page, opts.nodes, opts.customTemplates);
     for (const coverage of coveragesHidden(page) ? [] : page.coverages ?? []) {
       if (!isCoverageVisible(coverage, page.groups, page.symbols)) continue;
-      const points = coveragePointsOnSheet(coverage, page);
+      const stopWalls = coverage.symbolId ? wallStops.get(coverage.symbolId) : undefined;
+      const points = coverageOnSheet(coverage, page, stopWalls);
       if (points.length < 3) continue;
       const [cr2, cg2, cb2] = hexToRgb(coverageColor(coverage, page.groups));
       const alpha = Math.min(1, Math.max(0, coverage.opacity ?? DEFAULT_COVERAGE_OPACITY));
@@ -1071,7 +1072,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       // A loudspeaker's wedge starts at the symbol that carries the number; no second one.
       const coverageLabel = onSpeaker ? "" : coverageLabelOf(coverage, page.symbols);
       if (coverageLabel) {
-        const at = coverageLabelAnchorMm(coverage, page);
+        const at = coverageLabelOnSheet(coverage, page, stopWalls);
         doc.setFont("Inter", "bold");
         doc.setFontSize(page.labelSizeMm * 0.85 * MM_TO_PT);
         doc.setTextColor(17, 17, 17);

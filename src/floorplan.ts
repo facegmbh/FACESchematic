@@ -39,6 +39,7 @@ import type { FloorplanSymbolShape,
   FloorplanWall,
   FloorplanDimension,
   DetectionSpec,
+  CameraLensSpec,
   TitleBlock,
 } from "./types";
 import { DEFAULT_FLOORPLAN_SCALE, DEFAULT_FLOORPLAN_SYMBOL_SIZE_MM, DEFAULT_HEATMAP, DORI_PX_PER_M, RSSI_STEPS, WALL_AP_APERTURE_DEG } from "./types";
@@ -2136,12 +2137,14 @@ export function isAccessPointDeviceType(deviceType?: string): boolean {
  */
 export function defaultCoverageForDevice(
   deviceType?: string,
-  opts?: { rangeM?: number; mount?: "ceiling" | "wall"; mic?: MicCoverageSpec; detection?: DetectionSpec },
+  opts?: { rangeM?: number; mount?: "ceiling" | "wall"; mic?: MicCoverageSpec; detection?: DetectionSpec; lens?: CameraLensSpec },
 ): Omit<FloorplanCoverage, "id"> {
   // A ceiling microphone is judged by the floor under it, whatever its device type says.
   if (opts?.mic) return micCoverageFor(opts.mic);
   // A detector whose datasheet figures are on the model starts from those.
   if (opts?.detection) return detectionCoverageFor(opts.detection);
+  // So does a camera with a fixed lens: its angle and sensor.
+  if (opts?.lens) return lensCoverageFor(opts.lens);
   if (isAccessPointDeviceType(deviceType)) {
     // A wall or in-wall unit throws into the room; only a ceiling unit is all round.
     if (opts?.mount === "wall") {
@@ -2217,6 +2220,16 @@ export function detectionCoverageFor(spec: DetectionSpec): Omit<FloorplanCoverag
     rangeM: spec.rangeM,
     apertureDeg: spec.shape === "sector" ? spec.apertureDeg ?? base.apertureDeg : undefined,
     widthM: spec.shape === "rect" ? spec.widthM ?? base.widthM : undefined,
+  };
+}
+
+/** The area a camera with a fixed lens sees out of the box: its field of view, its sensor,
+ *  and the default purpose — the reach follows from those. */
+export function lensCoverageFor(lens: CameraLensSpec): Omit<FloorplanCoverage, "id"> {
+  return {
+    ...defaultCoverage("sector"),
+    apertureDeg: lens.hfovDeg,
+    optics: { ...defaultCameraOptics(), megapixels: lens.megapixels, aspectRatio: lens.aspectRatio ?? DEFAULT_COVERAGE_ASPECT_RATIO },
   };
 }
 

@@ -1,3 +1,4 @@
+import { coverageWallStops } from "../coverageLock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -38,6 +39,7 @@ import {
   coverageRotationDeg,
   micCoverageFor,
   detectionCoverageFor,
+  lensCoverageFor,
   rotateVec,
   defaultCoverage,
   paperMmToRealMm,
@@ -541,6 +543,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     } else if (tpl?.detection) {
       // So does a detector: the reach and angle off its datasheet, ready to be aimed.
       addFloorplanCoverage(page.id, { ...detectionCoverageFor(tpl.detection), symbolId: id, groupId, positionMm: { x: pos.x, y: pos.y } });
+    } else if (tpl?.cameraLens) {
+      // And a camera with a fixed lens: its field of view and sensor.
+      addFloorplanCoverage(page.id, { ...lensCoverageFor(tpl.cameraLens), symbolId: id, groupId, positionMm: { x: pos.x, y: pos.y } });
     }
     setSelection({ kind: "symbols", ids: [id] });
   }, [resolveGroupForDevice, clientToPaperMm, page, addFloorplanSymbol, addFloorplanCoverage, customTemplates, activeLine, setSelection]);
@@ -597,6 +602,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const speakerSymbolIds = useMemo(
     () => new Set(page.symbols.filter((s) => splLookup(s.deviceNodeId ?? "", s)?.isSpeaker).map((s) => s.id)),
     [page.symbols, splLookup],
+  );
+  // A detector's and a camera's area end at the wall in front of them.
+  const coverageWalls = useMemo(
+    () => coverageWallStops(page, nodes, customTemplates),
+    [page, nodes, customTemplates],
   );
   // The arrows that show where each loudspeaker points still follow the mouse.
   const aimSpeakers = useMemo(
@@ -1542,6 +1552,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           <FloorplanCoverageLayer
             page={page}
             uncaptionedSymbolIds={speakerSymbolIds}
+            wallStops={coverageWalls}
             mmToPx={mmToPx}
             sheetPx={{ w: pageWPx, h: pageHPx }}
             interactive={tool === "select"}

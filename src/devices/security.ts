@@ -575,6 +575,126 @@ export const templates: DeviceTemplate[] = [
     ],
   },
   {
+    id: "c0a80101-0ba2-4000-8000-000000000180",
+    deviceType: "ip-camera",
+    label: "Ajax TurretCam (5 MP, 2.8 mm)",
+    shortName: "TurretCam 2,8 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "TurretCam 5 MP / 2.8 mm",
+    referenceUrl: "https://ajax.systems/products/specs/turretcam-5-mp-2-8-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "turret", "ip", "poe", "onvif", "video", "ueberwachung", "2,8 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 100–110°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 105, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
+    id: "c0a80101-0ba2-4000-8000-000000000181",
+    deviceType: "ip-camera",
+    label: "Ajax TurretCam (5 MP, 4 mm)",
+    shortName: "TurretCam 4 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "TurretCam 5 MP / 4 mm",
+    referenceUrl: "https://ajax.systems/products/specs/turretcam-5-mp-4-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "turret", "ip", "poe", "onvif", "video", "ueberwachung", "4 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 75–85°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 80, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
+    id: "c0a80101-0ba2-4000-8000-000000000182",
+    deviceType: "ip-camera",
+    label: "Ajax BulletCam (5 MP, 2.8 mm)",
+    shortName: "BulletCam 2,8 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "BulletCam 5 MP / 2.8 mm",
+    referenceUrl: "https://ajax.systems/products/specs/bulletcam-5-mp-2-8-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "bullet", "ip", "poe", "onvif", "video", "ueberwachung", "2,8 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 100–110°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 105, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
+    id: "c0a80101-0ba2-4000-8000-000000000183",
+    deviceType: "ip-camera",
+    label: "Ajax BulletCam (5 MP, 4 mm)",
+    shortName: "BulletCam 4 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "BulletCam 5 MP / 4 mm",
+    referenceUrl: "https://ajax.systems/products/specs/bulletcam-5-mp-4-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "bullet", "ip", "poe", "onvif", "video", "ueberwachung", "4 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 75–85°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 80, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
+    id: "c0a80101-0ba2-4000-8000-000000000184",
+    deviceType: "ip-camera",
+    label: "Ajax DomeCam Mini (5 MP, 2.8 mm)",
+    shortName: "DomeCam Mini 2,8 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "DomeCam Mini 5 MP / 2.8 mm",
+    referenceUrl: "https://ajax.systems/products/specs/domecam-mini-5-mp-2-8-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "dome", "ip", "poe", "onvif", "video", "ueberwachung", "2,8 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 100–110°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 105, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
+    id: "c0a80101-0ba2-4000-8000-000000000185",
+    deviceType: "ip-camera",
+    label: "Ajax DomeCam Mini (5 MP, 4 mm)",
+    shortName: "DomeCam Mini 4 mm",
+    manufacturer: "Ajax Systems",
+    modelNumber: "DomeCam Mini 5 MP / 4 mm",
+    referenceUrl: "https://ajax.systems/products/specs/domecam-mini-5-mp-4-mm/",
+    searchTerms: ["ajax", "kamera", "camera", "dome", "ip", "poe", "onvif", "video", "ueberwachung", "4 mm", "festbrennweite"],
+    planSymbol: { shape: "camera", glyph: "K" },
+    // Festobjektiv laut Ajax-Datenblatt: horizontal 75–85°, eingetragen die Mitte.
+    // 2880 × 1620 px = 4,67 MP bei 16:9.
+    cameraLens: { hfovDeg: 80, megapixels: 4.67, aspectRatio: 16 / 9 },
+    poeDrawW: 7,
+    voltage: "12V DC / PoE",
+    ports: [
+      port("LAN (PoE)", "ethernet", "bidirectional"),
+      port("12V DC In", "power", "input"),
+    ],
+  },
+  {
     id: "c0a80101-0ba2-4000-8000-000000000143",
     deviceType: "nvr",
     label: "Ajax NVR (16 ch)",

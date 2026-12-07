@@ -45,7 +45,7 @@ import {
 } from "./faceDrawings";
 import { getPortAbsolutePositions } from "./snapUtils";
 import { syncDeviceWithTemplate } from "./templateSync";
-import { fixedDetectionOf, matchesDetection } from "./coverageLock";
+import { fixedDetectionOf, fixesRange, matchesDetection } from "./coverageLock";
 import { getBundledTemplates, getTemplateById, getCardsByFamily, fetchTemplates, getKnownLibraryTemplates } from "./templateApi";
 import { parseTemplateInput } from "./mcp/templateValidation";
 import { createTemplateForClaude, updateTemplateForClaude, claudeWritesToOdoo, isCentral, type StoredIn } from "./centralLibrary";
@@ -2021,11 +2021,25 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       if (Object.keys(patch).length === 0 && turnSymbolTo === undefined) throw new CommandError("Nothing to update — pass at least one property of the area.");
       // A detector's lens has no zoom: what its model states is not for the plan to change.
       const fixed = fixedDetectionOf(existing, page, st().nodes, st().customTemplates, speakerDeviceLookup(st()));
-      if (fixed && (patch.shape !== undefined || patch.apertureDeg !== undefined || patch.widthM !== undefined)) {
-        const wanted = { shape: patch.shape ?? existing.shape, apertureDeg: patch.apertureDeg ?? existing.apertureDeg, widthM: patch.widthM ?? existing.widthM };
+      const touchesFixed = patch.shape !== undefined || patch.apertureDeg !== undefined || patch.widthM !== undefined
+        || (fixesRange(fixed) && patch.rangeM !== undefined) || (Boolean(fixed?.lens) && "optics" in patch);
+      if (fixed && touchesFixed) {
+        const opticsWanted = "optics" in patch ? patch.optics : existing.optics;
+        const wanted = {
+          shape: patch.shape ?? existing.shape,
+          apertureDeg: patch.apertureDeg ?? existing.apertureDeg,
+          widthM: patch.widthM ?? existing.widthM,
+          rangeM: patch.rangeM ?? existing.rangeM,
+          // The purpose (DORI) is the plan's; only the sensor is the lens's.
+          optics: opticsWanted,
+        };
         if (!matchesDetection(wanted, fixed)) {
-          const is = fixed.shape === "sector" ? `sector, ${fixed.apertureDeg}°` : fixed.shape === "rect" ? `rect, ${fixed.widthM} m wide` : fixed.shape;
-          throw new CommandError(`This area's shape and angle are fixed by its device (${is}) — the model has no zoom or setting for them. rangeM, direction, colour and caption can be changed.`);
+          const is = fixed.lens
+            ? `${fixed.apertureDeg}° fixed lens, ${fixed.lens.megapixels} MP`
+            : fixed.shape === "sector" ? `sector, ${fixed.apertureDeg}°` : fixed.shape === "rect" ? `rect, ${fixed.widthM} m wide` : fixed.shape;
+          const reach = fixesRange(fixed) ? `, ${fixed.rangeM} m` : "";
+          const free = fixed.lens ? "The DORI level, direction, colour and caption can be changed." : fixesRange(fixed) ? "Direction, colour and caption can be changed." : "rangeM, direction, colour and caption can be changed.";
+          throw new CommandError(`This area is fixed by its device (${is}${reach}) — the model has no zoom or setting for it. ${free}`);
         }
       }
       // A shape that needs a measure the old one did not carry gets the default one.
@@ -2038,12 +2052,12 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       const deviceData = deviceNode?.data as DeviceData | undefined;
       const deviceType = deviceData?.deviceType;
       // A detector whose model states its reach starts from the datasheet, as on the plan.
-      const detection = symbol && deviceData?.templateId
-        ? getTemplateById(deviceData.templateId, st().customTemplates)?.detection
-        : undefined;
+      const template = symbol && deviceData?.templateId ? getTemplateById(deviceData.templateId, st().customTemplates) : undefined;
+      const detection = template?.detection;
+      const lens = template?.cameraLens;
       // A camera starts with a lens, anything else with a reach in metres; an explicit
       // shape other than the wedge starts from that shape's own defaults.
-      const base = patch.shape && patch.shape !== "sector" ? defaultCoverage(patch.shape) : defaultCoverageForDevice(symbol ? deviceType : undefined, { detection });
+      const base = patch.shape && patch.shape !== "sector" ? defaultCoverage(patch.shape) : defaultCoverageForDevice(symbol ? deviceType : undefined, { detection, lens });
       const start = "optics" in patch ? { ...base, optics: undefined } : base;
       coverageId = st().addFloorplanCoverage(page.id, {
         ...start,

@@ -814,6 +814,9 @@ export interface DeviceTemplate {
   micCoverage?: MicCoverageSpec;
   /** What a detector reaches, off its datasheet. A coverage area on a floorplan starts from it. */
   detection?: DetectionSpec;
+  /** A camera's fixed lens, off its datasheet. Its coverage area takes angle and sensor from
+   *  it, and neither can be changed on the plan. A camera with zoom carries none. */
+  cameraLens?: CameraLensSpec;
   /** FACE: as a DIN-rail device in the Verteilerplan — TE width and terminal layout. */
   verteiler?: VerteilerGeraetSpec;
   /** FACE: as a terminal block or accessory in the Aufbauplan — width, levels, series. */
@@ -1548,6 +1551,19 @@ export interface DetectionSpec {
   apertureDeg?: number;
   /** Width of the corridor in metres, "rect" only. */
   widthM?: number;
+}
+
+/**
+ * A camera lens with a fixed focal length: no zoom, no varifocal ring. The maker states the
+ * horizontal field of view; the reach still follows from the sensor and the DORI level.
+ */
+export interface CameraLensSpec {
+  /** Horizontal field of view in degrees. */
+  hfovDeg: number;
+  /** Sensor resolution in megapixels. */
+  megapixels: number;
+  /** Sensor aspect ratio as width ÷ height. Undefined counts as 16:9. */
+  aspectRatio?: number;
 }
 
 /**

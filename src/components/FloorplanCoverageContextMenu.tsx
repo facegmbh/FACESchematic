@@ -1,5 +1,5 @@
 import { useSchematicStore } from "../store";
-import { fixedDetectionOf } from "../coverageLock";
+import { fixedDetectionOf, fixesRange } from "../coverageLock";
 import { useSpeakerLookup } from "../useSplKey";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
@@ -47,7 +47,10 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
   const anchoredDevice = anchoredTo?.deviceNodeId ? nodes.find((n) => n.id === anchoredTo.deviceNodeId) : undefined;
   const offersOptics = coverageOffersOptics(coverage, (anchoredDevice?.data as DeviceData | undefined)?.deviceType);
   // A detector's lens has no zoom: its shape and angle are not on offer.
-  const fixed = Boolean(fixedDetectionOf(coverage, page, nodes, customTemplates, speakerLookup));
+  const fixedSpec = fixedDetectionOf(coverage, page, nodes, customTemplates, speakerLookup);
+  const fixed = Boolean(fixedSpec);
+  const rangeFixed = fixesRange(fixedSpec);
+  const lensFixed = Boolean(fixedSpec?.lens);
   const turnBy = coverage.rotationDeg ?? 0;
   const fade = Math.round((coverage.opacity ?? DEFAULT_COVERAGE_OPACITY) * 100);
 
@@ -130,7 +133,7 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
       )}
 
       <Divider />
-      {offersOptics && (
+      {offersOptics && !lensFixed && (
         <Item
           label={coverage.optics ? t("Not a camera — set the reach by hand") : t("It is a camera — compute the reach")}
           onClick={() => patch({ optics: coverage.optics ? undefined : defaultCameraOptics() })}
@@ -140,8 +143,8 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
 
       {coverage.optics ? (
         <>
-          <Section>{t("Sensor")}</Section>
-          {COVERAGE_MP_PRESETS.map((mp) => (
+          {!lensFixed && <Section>{t("Sensor")}</Section>}
+          {!lensFixed && COVERAGE_MP_PRESETS.map((mp) => (
             <Item
               key={mp}
               label={`${mp} MP`}
@@ -159,7 +162,7 @@ export default function FloorplanCoverageContextMenu({ page, x, y, coverageId, o
             />
           ))}
         </>
-      ) : (
+      ) : rangeFixed ? null : (
         <>
           <Section>{t("Range")}</Section>
           {RANGE_PRESETS_M.map((m) => (

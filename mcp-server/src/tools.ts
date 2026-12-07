@@ -668,8 +668,8 @@ export const TOOLS: ToolDef[] = [
         coverageId: { type: "string", description: "An existing area. From list_floorplans → coverages." },
         symbolId: { type: "string", description: "The area anchored to this symbol; created if the symbol has none." },
         shape: { type: "string", enum: ["sector", "circle", "rect"], description: "sector = wedge (camera, PIR), circle = all round, rect = corridor." },
-        apertureDeg: { type: "number", description: "Opening angle of a sector, 1–360 — a lens's horizontal field of view at the zoom the plan should show. Refused on a detector whose model states its angle: that one has no zoom, only rangeM and the direction are the plan's." },
-        rangeM: { type: "number", description: "Reach in metres on site (0.5–300). Removes optics. Not together with optics." },
+        apertureDeg: { type: "number", description: "Opening angle of a sector, 1–360 — a lens's horizontal field of view at the zoom the plan should show. Refused on a detector whose model states its angle and on a camera with a fixed lens: those have no zoom, only the direction (and a camera's DORI level) is the plan's." },
+        rangeM: { type: "number", description: "Reach in metres on site (0.5–300). Removes optics. Not together with optics. Refused on a detector whose model states its reach — a wall in the way cuts the drawn area short by itself." },
         widthM: { type: "number", description: "Width of a rect in metres." },
         rotationDeg: { type: "number", description: "Where the area looks: clockwise degrees, 0 = right of the sheet, 90 = down, 180 = left, 270 = up. On an area anchored to a symbol this turns the symbol too, so the camera on the plan points where it looks (as aiming it in the editor does)." },
         offsetDeg: { type: "number", description: "Anchored areas only: how far the area looks off the device's own direction — an off-axis lens. Default 0; leave it unless the lens really is mounted at an angle." },
@@ -1386,6 +1386,10 @@ export const TOOLS: ToolDef[] = [
           type: ["object", "null"],
           description: "Detector reach: shape sector | circle | rect, rangeM (0.5–200); a sector needs apertureDeg, a corridor (rect) widthM. From the datasheet.",
         },
+        cameraLens: {
+          type: ["object", "null"],
+          description: "Camera with a fixed lens (no zoom, no varifocal): hfovDeg (horizontal field of view), megapixels, aspectRatio (width ÷ height, default 16:9). From the datasheet; leave out for a zoom camera. The plan then holds angle and sensor fixed.",
+        },
         micCoverage: {
           type: ["object", "null"],
           description: "Ceiling microphone: areaM { w, d } (0.5–30 m), minSideM, fixed, maxAreas, dedicatedAreaM, maxTalkerDistanceM, maxMountHeightM.",
@@ -1463,6 +1467,10 @@ export const TOOLS: ToolDef[] = [
         detection: {
           type: ["object", "null"],
           description: "Detector reach: shape sector | circle | rect, rangeM (0.5–200); a sector needs apertureDeg, a corridor (rect) widthM. From the datasheet.",
+        },
+        cameraLens: {
+          type: ["object", "null"],
+          description: "Camera with a fixed lens (no zoom, no varifocal): hfovDeg (horizontal field of view), megapixels, aspectRatio (width ÷ height, default 16:9). From the datasheet; leave out for a zoom camera. The plan then holds angle and sensor fixed.",
         },
         micCoverage: {
           type: ["object", "null"],

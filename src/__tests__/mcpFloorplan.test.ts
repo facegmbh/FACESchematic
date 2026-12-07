@@ -665,7 +665,7 @@ describe("set_floorplan_coverage / remove_floorplan_coverage", () => {
   const listed = (pageId: string) =>
     (handlers.list_floorplans({}) as { pages: { pageId: string; coverages: Cov[] }[] }).pages.find((p) => p.pageId === pageId)!.coverages;
 
-  it("keeps a detector's shape and angle as its model states them", () => {
+  it("keeps a detector's shape, angle and reach as its model states them", () => {
     // Ajax MotionProtect: 12 m / 88.5°, no zoom and no setting.
     const pir: SchematicNode = { id: "pir-1", type: "device", position: { x: 0, y: 0 },
       data: { label: "BM 1", deviceType: "motion-detector", templateId: "c0a80101-0ba2-4000-8000-000000000110", ports: [] } as DeviceData } as SchematicNode;
@@ -678,11 +678,29 @@ describe("set_floorplan_coverage / remove_floorplan_coverage", () => {
     expect(area).toMatchObject({ shape: "sector", apertureDeg: 88.5, rangeM: 12 });
     expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: pirId, apertureDeg: 60 })).toThrow(/fixed by its device/);
     expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: pirId, shape: "circle" })).toThrow(/fixed by its device/);
-    // The reach is the planner's — a wall cuts it short — and saying the angle it has is no change.
-    expect(handlers.set_floorplan_coverage({ pageId, symbolId: pirId, rangeM: 8, apertureDeg: 88.5 })).toMatchObject({ rangeM: 8, apertureDeg: 88.5 });
+    // The reach is the maker's too — a wall in the way cuts the drawing, not the figure.
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: pirId, rangeM: 8 })).toThrow(/fixed by its device \(sector, 88.5°, 12 m\)/);
+    // Saying what it has is no change; direction and colour stay the plan's.
+    expect(handlers.set_floorplan_coverage({ pageId, symbolId: pirId, rangeM: 12, apertureDeg: 88.5, color: "#ff0000" })).toMatchObject({ rangeM: 12, apertureDeg: 88.5 });
     // A device without such figures keeps every freedom.
     handlers.set_floorplan_coverage({ pageId, symbolId: placed.results[1].result.symbolId });
     expect(handlers.set_floorplan_coverage({ pageId, symbolId: placed.results[1].result.symbolId, apertureDeg: 60 })).toMatchObject({ apertureDeg: 60 });
+  });
+
+  it("keeps a fixed lens's angle and sensor, but lets the purpose change", () => {
+    // Ajax TurretCam 5 MP / 2.8 mm: 100–110° horizontal, 2880 × 1620 px.
+    const cam: SchematicNode = { id: "cam-fix", type: "device", position: { x: 0, y: 0 },
+      data: { label: "K 1", deviceType: "ip-camera", templateId: "c0a80101-0ba2-4000-8000-000000000180", ports: [] } as DeviceData } as SchematicNode;
+    useSchematicStore.setState({ nodes: [cam], edges: [], pages: [] });
+    const { pageId } = handlers.create_floorplan({ label: "Hof" }) as Summary;
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras" }) as { groupId: string };
+    const placed = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, xM: 5, yM: 5, deviceId: "cam-fix" }] }) as { results: { result: { symbolId: string } }[] };
+    const camId = placed.results[0].result.symbolId;
+    expect(handlers.set_floorplan_coverage({ pageId, symbolId: camId })).toMatchObject({ shape: "sector", apertureDeg: 105, rangeFrom: "optics" });
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: camId, apertureDeg: 60 })).toThrow(/fixed lens/);
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: camId, optics: { megapixels: 8 } })).toThrow(/fixed lens/);
+    expect(() => handlers.set_floorplan_coverage({ pageId, symbolId: camId, rangeM: 20 })).toThrow(/fixed lens/);
+    expect(handlers.set_floorplan_coverage({ pageId, symbolId: camId, optics: { megapixels: 4.67, dori: "identify" } })).toMatchObject({ apertureDeg: 105 });
   });
 
   it("gives a camera symbol its area: a lens whose reach follows from angle and megapixels", () => {
