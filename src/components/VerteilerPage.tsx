@@ -7,6 +7,7 @@ import VerteilerRenderer, { useAlleVorlagen, useBlattInfo, useVorlagen, type Ver
 import { exportVerteilerPdf } from "../verteilerPdf";
 import VerteilerProperties from "./VerteilerProperties";
 import VerteilerAufbau from "./VerteilerAufbau";
+import VerteilerContextMenu, { type VerteilerMenuTarget } from "./VerteilerContextMenu";
 
 /**
  * A Verteiler page (SPEC-verteilerplan.md): the tree of the distribution board on the left,
@@ -25,6 +26,8 @@ export default function VerteilerPage() {
   const [exportiert, setExportiert] = useState(false);
   /** Circuit diagram or the enclosure's layout (Task 70); the data is the same. */
   const [plan, setPlan] = useState<"stromlauf" | "aufbau">("stromlauf");
+  const [menu, setMenu] = useState<{ x: number; y: number; target: VerteilerMenuTarget } | null>(null);
+  const openMenu = (e: React.MouseEvent, target: VerteilerMenuTarget) => setMenu({ x: e.clientX, y: e.clientY, target });
   const info = useBlattInfo();
   const vorlage = useVorlagen();
   const vorlagen = useAlleVorlagen();
@@ -119,14 +122,24 @@ export default function VerteilerPage() {
         </div>
       </div>
       <div className="flex flex-1 overflow-hidden">
-        <VerteilerSidebar page={page} selected={sel} onSelect={setSelected} />
+        <VerteilerSidebar page={page} selected={sel} onSelect={setSelected} onMenu={(e, id) => openMenu(e, { kind: "element", id })} />
         {plan === "aufbau" ? (
-          <VerteilerAufbau page={page} auswahl={{ elementId: sel, notizId: null }} onAuswahl={setAuswahl} zoom={zoom} />
+          <VerteilerAufbau page={page} auswahl={{ elementId: sel, notizId: null }} onAuswahl={setAuswahl} zoom={zoom} onMenu={(e, id) => openMenu(e, { kind: "element", id })} />
         ) : (
-          <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} />
+          <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} onMenu={openMenu} />
         )}
         <VerteilerProperties page={page} selected={sel} onSelect={setSelected} notizId={notiz} onNotizClose={() => setAuswahl({ elementId: null, notizId: null })} />
       </div>
+      {menu && (
+        <VerteilerContextMenu
+          page={page}
+          x={menu.x}
+          y={menu.y}
+          target={menu.target}
+          onSelect={(s) => setAuswahl(s ? (s.kind === "element" ? { elementId: s.id, notizId: null } : { elementId: null, notizId: s.id }) : { elementId: null, notizId: null })}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

@@ -493,6 +493,60 @@ export function elementeHinzufuegen(
   return { page: { ...page, elemente: insertAt(page, parentId, elemente, index) }, ids: elemente.map((e) => e.id) };
 }
 
+/**
+ * A copy of an element, set right behind it among its siblings (right-click „Duplizieren“,
+ * 08.12.2026); with `mitDahinter` everything it feeds comes along. The copy is a new circuit:
+ * fixed Kennzeichen and external ids stay with the original, and each copied Abgang takes the
+ * next free terminals on its strip instead of the original's numbers.
+ */
+export function elementDuplizieren(page: VerteilerPage, id: string, mitDahinter = false): { page: VerteilerPage; ids: string[] } {
+  const original = findElement(page, id);
+  if (!original) throw new VerteilerFehler("Das Element gibt es nicht.");
+  const taken: string[] = [];
+  const naechste = new Map<string, number>();
+  const neueKlemmen = (a: VerteilerAbgang): VerteilerAbgang["klemmen"] => {
+    const leiste = normLeiste(a.klemmleiste);
+    return a.klemmen.map((k) => {
+      if (!Number.isInteger(Number(k.nr)) || k.nr === "") return { ...k };
+      const n = naechste.get(leiste) ?? Number(naechsteKlemme(page, a.klemmleiste ?? ""));
+      naechste.set(leiste, n + 1);
+      return { ...k, nr: String(n) };
+    });
+  };
+  const neuerAbgang = (a: VerteilerAbgang): VerteilerAbgang => {
+    const aid = nextId(page, "ab", taken);
+    taken.push(aid);
+    return { ...structuredClone(a), id: aid, klemmen: neueKlemmen(a) };
+  };
+  const kopie = (e: VerteilerElement, parentId: string): VerteilerElement => {
+    const eid = nextId(page, "el", taken);
+    taken.push(eid);
+    const { kennzeichen: _kz, externalId: _ext, ...rest } = structuredClone(e);
+    return {
+      ...rest,
+      id: eid,
+      parentId,
+      abgaenge: e.abgaenge.map(neuerAbgang),
+      ...(e.kanaele ? { kanaele: e.kanaele.map((k) => ({ ...k, abgaenge: k.abgaenge.map(neuerAbgang) })) } : {}),
+    };
+  };
+  const top = kopie(original, original.parentId);
+  const neu: VerteilerElement[] = [top];
+  if (mitDahinter) {
+    const walk = (from: string, to: string) => {
+      for (const k of kinder(page, from)) {
+        const c = kopie(k, to);
+        neu.push(c);
+        walk(k.id, c.id);
+      }
+    };
+    walk(original.id, top.id);
+  }
+  const siblings = kinder(page, original.parentId);
+  const withTop = insertAt(page, original.parentId, [top], siblings.indexOf(original) + 1);
+  return { page: { ...page, elemente: [...withTop, ...neu.slice(1)] }, ids: neu.map((e) => e.id) };
+}
+
 /** Change an element. Poles that its feeder cannot supply, or that its own children need,
  *  are refused. */
 export function elementAendern(page: VerteilerPage, id: string, patch: Partial<Omit<VerteilerElement, "id" | "parentId">>): VerteilerPage {

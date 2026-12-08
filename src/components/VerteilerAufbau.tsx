@@ -12,6 +12,8 @@ interface Props {
   onAuswahl: (a: VerteilerAuswahl) => void;
   /** The page's zoom: 3 = 100 %. The Aufbauplan is drawn in real millimetres at half of it. */
   zoom: number;
+  /** Right-click on a device. */
+  onMenu?: (e: React.MouseEvent, elementId: string) => void;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * true size. A click selects a device; dragging it onto another place or rail stores that
  * place in `aufbau.platz` — one undo step, the Verteilerplan stays as it is.
  */
-export default function VerteilerAufbau({ page, auswahl, onAuswahl, zoom }: Props) {
+export default function VerteilerAufbau({ page, auswahl, onAuswahl, zoom, onMenu }: Props) {
   const t = useT();
   const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
   const vorlagen = useAlleVorlagen();
@@ -94,7 +96,17 @@ export default function VerteilerAufbau({ page, auswahl, onAuswahl, zoom }: Prop
   };
 
   return (
-    <div className="flex-1 overflow-auto bg-neutral-200 select-none" data-testid="verteiler-aufbauplan" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
+    <div className="flex-1 overflow-auto bg-neutral-200 select-none" data-testid="verteiler-aufbauplan" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+      onContextMenu={(e) => {
+        const target = e.target as Element;
+        const el = target.closest("[data-element]")?.getAttribute("data-element");
+        const ab = target.closest("[data-abgang]")?.getAttribute("data-abgang");
+        const id = el ?? (ab ? abgangZuElement.get(ab) : undefined);
+        if (!id || !onMenu) return;
+        e.preventDefault();
+        onAuswahl({ elementId: id, notizId: null });
+        onMenu(e, id);
+      }}>
       {!page.aufbau && (
         <div className="m-4 mb-0 text-xs text-[var(--color-text-muted)]">
           {t("Not set up yet: the Aufbauplan proposes 3 device rails and 1 terminal rail of 12 TE.")}

@@ -28,7 +28,8 @@ test.afterEach(() => {
 });
 
 test("a new Verteiler: tab, an RCD with three circuits, a cable, selection both ways", async ({ page }) => {
-  await page.getByRole("button", { name: "⚡+" }).click();
+  await page.getByTestId("add-page").click();
+  await page.getByTitle("Add distribution board — the circuit diagram of a sub-distribution").click();
   const sidebar = page.getByTestId("verteiler-sidebar");
   await expect(sidebar).toBeVisible();
 
@@ -243,7 +244,8 @@ test("hand changes in the plan: drag a circuit, drag its label, put and move a n
 });
 
 test("space and a sheet break only for elements on a busbar", async ({ page }) => {
-  await page.getByRole("button", { name: "⚡+" }).click();
+  await page.getByTestId("add-page").click();
+  await page.getByTitle("Add distribution board — the circuit diagram of a sub-distribution").click();
   const sidebar = page.getByTestId("verteiler-sidebar");
   await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();
   await sidebar.getByRole("button", { name: /^\+ (MCB|LS)$/ }).click();
@@ -270,7 +272,8 @@ test("the device editor takes a channel list typed key by key", async ({ page })
 });
 
 test("every kind can be added, and a revision shows on the cover sheet and in the title block", async ({ page }) => {
-  await page.getByRole("button", { name: "⚡+" }).click();
+  await page.getByTestId("add-page").click();
+  await page.getByTitle("Add distribution board — the circuit diagram of a sub-distribution").click();
   const sidebar = page.getByTestId("verteiler-sidebar");
   await sidebar.getByRole("button", { name: /^\+ (Main switch|Hauptschalter)$/ }).click();
   await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();

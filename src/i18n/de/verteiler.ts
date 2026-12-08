@@ -217,4 +217,10 @@ export const DE_VERTEILER: Record<string, string> = {
   "+ Terminal block": "+ Klemme",
   "Rule": "Regel",
   "PDF": "PDF",
+  // Right-click in the Verteiler (08.12.2026)
+  "Duplicate with the {n} behind it": "Mit den {n} dahinter duplizieren",
+  "Move left": "Nach links",
+  "Move right": "Nach rechts",
+  "Put it back in its place on the rail": "Wieder auf seinen Platz auf der Schiene",
+  "Sets a copy right behind it, on the next free terminals.": "Legt eine Kopie direkt dahinter, auf die nächsten freien Klemmen.",
 };

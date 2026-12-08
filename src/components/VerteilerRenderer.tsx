@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { VerteilerMenuTarget } from "./VerteilerContextMenu";
 import type { DeviceTemplate, VerteilerPage } from "../types";
 import { useSchematicStore } from "../store";
 import { blattInfoAus, verteilerBlaetter, type BlattInfo, type VerteilerBlatt } from "../verteiler/blaetter";
@@ -25,6 +26,8 @@ interface Props {
   onWerkzeug: (w: VerteilerWerkzeug) => void;
   /** Pixels per millimetre. */
   zoom: number;
+  /** Right-click on a device or a note. */
+  onMenu?: (e: React.MouseEvent, target: VerteilerMenuTarget) => void;
 }
 
 /** The Verteiler's title block fills itself: project title block, company profile, the Odoo
@@ -117,7 +120,7 @@ function ziel(page: VerteilerPage, blatt: VerteilerBlatt, x: number, gezogen: st
  * change happens on release, as one undo step, and is stored as data (SPEC-verteilerplan.md,
  * „Hand-Änderungen“), so it survives every new circuit.
  */
-export default function VerteilerRenderer({ page, auswahl, onAuswahl, werkzeug, onWerkzeug, zoom }: Props) {
+export default function VerteilerRenderer({ page, auswahl, onAuswahl, werkzeug, onWerkzeug, zoom, onMenu }: Props) {
   const t = useT();
   const info = useBlattInfo();
   const vorlage = useVorlagen();
@@ -266,6 +269,22 @@ export default function VerteilerRenderer({ page, auswahl, onAuswahl, werkzeug, 
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onContextMenu={(e) => {
+        if (!onMenu) return;
+        const target = e.target as Element;
+        const notiz = target.closest("[data-notiz]")?.getAttribute("data-notiz");
+        const el = target.closest("[data-element],[data-abgang]");
+        const elementId = el?.getAttribute("data-element") ?? abgangZuElement.get(el?.getAttribute("data-abgang") ?? "") ?? null;
+        if (notiz) {
+          e.preventDefault();
+          onAuswahl({ elementId: null, notizId: notiz });
+          onMenu(e, { kind: "notiz", id: notiz });
+        } else if (elementId && findElement(page, elementId)) {
+          e.preventDefault();
+          onAuswahl({ elementId, notizId: null });
+          onMenu(e, { kind: "element", id: elementId });
+        }
+      }}
     >
       {page.elemente.length === 0 && (
         <div className="m-4 text-xs text-[var(--color-text-muted)]">

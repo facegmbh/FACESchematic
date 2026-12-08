@@ -24,6 +24,16 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-08c",
+    items: [
+      { area: "Grundriss", text: "Rechtsklick geht jetzt auch auf Balken, Traversen, Wände, Notizen, Maßketten, Projektionen, Unterlage, Legende und Plankopf. Duplizieren, Kopieren, Sperren und Entfernen stehen dort, bei Wänden auch der Aufbau." },
+      { area: "Grundriss", text: "⌘D dupliziert, was ausgewählt ist, ⌘C und ⌘V kopieren und fügen ein, Wände und Bauteile auch in einen anderen Grundriss. Rechtsklick auf die leere Fläche fügt an genau dieser Stelle ein oder setzt eine Notiz." },
+      { area: "Simulationsplan", text: "Hörflächen und Messpunkte haben einen Rechtsklick zum Duplizieren und Entfernen; auf der leeren Fläche setzt er einen Messpunkt oder eine Hörfläche an die Stelle." },
+      { area: "Schaltplan", text: "Rechtsklick auf die leere Fläche: Gerät hinzufügen, hier einfügen, Notiz oder Raum an dieser Stelle." },
+      { area: "Verteiler", text: "Rechtsklick auf ein Gerät im Plan, im Aufbauplan oder in der Liste: Duplizieren (auch mit allem dahinter, auf die nächsten freien Klemmen), nach links oder rechts, Beschriftung oder Platz zurücksetzen, Entfernen. Notizen lassen sich dort rahmen und entfernen." },
+    ],
+  },
+  {
     id: "2026-12-08b",
     items: [
       { area: "Simulationsplan", text: "Alle Lautsprecher mit Herstellerdaten rechnen jetzt mit dem vollen Abstrahlverhalten statt mit zwei Schnitten. Abseits der Achse stimmen die hohen Töne damit auf unter 1 dB mit EASE Focus überein; vorher zeigte die Karte dort bis 2,4 dB zu viel." },

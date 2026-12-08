@@ -10,13 +10,15 @@ interface Props {
   page: VerteilerPage;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** Right-click on a row of the tree. */
+  onMenu?: (e: React.MouseEvent, elementId: string) => void;
 }
 
 /**
  * The distribution board as a tree, in plan order: what feeds what. The buttons add behind
  * or next to the selection (formular.ts, zielFuer); a refused edit says why.
  */
-export default function VerteilerSidebar({ page, selected, onSelect }: Props) {
+export default function VerteilerSidebar({ page, selected, onSelect, onMenu }: Props) {
   const t = useT();
   const addVerteilerElemente = useSchematicStore((s) => s.addVerteilerElemente);
   const moveVerteilerElement = useSchematicStore((s) => s.moveVerteilerElement);
@@ -155,6 +157,12 @@ export default function VerteilerSidebar({ page, selected, onSelect }: Props) {
             className={`w-full text-left py-0.5 pr-2 truncate ${selected === e.id ? "bg-amber-500/15" : "hover:bg-[var(--color-surface-hover)]"}`}
             style={{ paddingLeft: 8 + (depth + 1) * 12 }}
             onClick={() => onSelect(e.id)}
+            onContextMenu={(ev) => {
+              if (!onMenu) return;
+              ev.preventDefault();
+              onSelect(e.id);
+              onMenu(ev, e.id);
+            }}
             title={[kz.get(e.id), kennwerteText(e), e.pole, e.bezeichnung].filter(Boolean).join(" · ")}
           >
             {befunde.has(e.id) && <span className="text-red-600 mr-1" aria-label={t("Check")}>!</span>}

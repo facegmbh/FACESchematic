@@ -5,6 +5,7 @@ import {
   elementAendern,
   elementEntfernen,
   elementeHinzufuegen,
+  elementDuplizieren,
   elementVerschieben,
   kennzeichenFestschreiben,
   layoutBereinigen,
@@ -1272,6 +1273,8 @@ interface SchematicState {
   addVerteilerElemente: (pageId: string, parentId: string, neu: NeuesElement[], index?: number) => string[];
   updateVerteilerElement: (pageId: string, elementId: string, patch: Partial<Omit<VerteilerElement, "id" | "parentId">>) => void;
   moveVerteilerElement: (pageId: string, elementId: string, parentId: string, index?: number) => void;
+  /** A copy right behind the element, with everything it feeds when `mitDahinter`. Returns the new ids. */
+  duplicateVerteilerElement: (pageId: string, elementId: string, mitDahinter?: boolean) => string[];
   /** Remove an element and everything it feeds. */
   removeVerteilerElement: (pageId: string, elementId: string) => void;
   /** Merge hand changes to the picture; hand changes for missing elements are dropped. */
@@ -7977,6 +7980,16 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   removeVerteilerElement: (pageId, elementId) => {
     applyVerteiler(get, set, pageId, (p) => elementEntfernen(p, elementId));
+  },
+
+  duplicateVerteilerElement: (pageId, elementId, mitDahinter) => {
+    let ids: string[] = [];
+    applyVerteiler(get, set, pageId, (p) => {
+      const r = elementDuplizieren(p, elementId, mitDahinter);
+      ids = r.ids;
+      return r.page;
+    });
+    return ids;
   },
 
   setVerteilerLayout: (pageId, patch) => {
