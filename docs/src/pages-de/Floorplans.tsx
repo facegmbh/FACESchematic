@@ -341,6 +341,16 @@ export default function FloorplansPage() {
         Die Legende druckt auf Beschallungsplänen eine <strong>Linientabelle</strong> (Linie → Endstufe · Kanal, Menge,
         Last); sie lässt sich in den Legendeneinstellungen ausschalten oder umbenennen.
       </p>
+      <p>
+        Manche Endstufen liefern 70 V / 100 V nur, indem sie <strong>zwei Kanäle brücken</strong> —
+        Blaze PowerZone Connect, Audac SCP und MFA. Ihre Vorlage sagt das, und die Prüfung folgt dem
+        Gerät: Die Kanäle 1+2, 3+4, … sind je eine Linie, die 70-V-/100-V-Nennleistung gilt für das
+        Paar und wird von allem geteilt, was an einem der beiden Kanäle hängt, und ein so betriebenes
+        Paar hat keinen niederohmigen Kanal mehr (eine Lo-Z-Linie am anderen Kanal wird als nicht
+        unterstützt gemeldet). Wo die Leistung nur innerhalb einer Kanalgruppe geteilt wird statt über
+        die ganze Endstufe, hält die Prüfung jeden Kanal an seiner Nennleistung fest — die vorsichtige
+        Lesart.
+      </p>
 
       <h2>Simulationsplan: Pegelkarte der Lautsprecher</h2>
       <p>
@@ -479,6 +489,34 @@ export default function FloorplansPage() {
       <p>
         Das Löschen eines Geräts im Schaltplan entfernt seine Symbole aus jedem Grundriss, so wie es auch
         seine Einbauplätze im Rack entfernt.
+      </p>
+
+      <h2>Erfassungsbereiche</h2>
+      <p>
+        Ein <strong>Abdeckungsbereich</strong> zeigt, was ein Gerät erreicht: den Fächer eines
+        Bewegungsmelders, den Kreis unter einem Deckenmelder, das Sichtfeld einer Kamera. Er ist im
+        Gebäude gemessen, nicht auf dem Papier — ein 15-m-Melder bleibt 15 m, wenn der Plan einen
+        anderen Maßstab bekommt — und hängt an seinem Symbol: Wird der Melder verschoben oder gedreht,
+        geht die Fläche mit. Angelegt wird er über den Rechtsklick auf das Symbol
+        (<strong>Abdeckungsbereich hinzufügen</strong>) oder im Panel unter <em>Planung</em>; dort stehen
+        auch Reichweite, Winkel, Farbe und Deckkraft.
+      </p>
+      <p>
+        Ein Melder, dessen Vorlage seine Reichweite nennt, bringt sie mit. Die Bewegungs- und
+        Glasbruchmelder von Telenot und Ajax in der Bibliothek tragen die Herstellerangaben — ein
+        histar 1015 kommt mit 15 m / 90°, ein Vorhangmelder mit seinem schmalen 25-m-Fächer, ein
+        Deckenmelder mit seinem Kreis —, die Fläche ist also gezeichnet, sobald das Gerät auf dem Plan
+        liegt, und muss nur noch ausgerichtet werden. Die Werte sind die Nennreichweite laut Datenblatt
+        bei der dort genannten Montagehöhe und stehen fest. Steht eine Wand davor, endet die Fläche an
+        der Wand; Möbel werden nicht abgezogen.
+      </p>
+      <p>
+        Dieselben Vorlagen nennen ihr <strong>BHE-Symbol</strong>, ein Plan zeichnet also den
+        Infrarot-Bewegungsmelder, den Dualmelder, den Magnetkontakt oder die Zentrale, ohne dass jemand
+        eines auswählt. Ist die BHE-Bibliothek nicht installiert, wird stattdessen die Form mit Kürzel
+        aus der Vorlage gezeichnet. Die Telenot-Busse sind als eigene Signalarten getrennt — com2BUS,
+        BUS-1 und die Funkstrecke DSS2 — neben Ajax Fibra und Jeweller, sodass der Schaltplan zeigt,
+        an welcher Linie ein Melder hängt.
       </p>
 
       <h2>Einen Projektor planen</h2>

@@ -343,6 +343,16 @@ export default function FloorplansPage() {
         The legend prints a <strong>line table</strong> (line → amplifier · channel, quantity,
         load) on loudspeaker plans; switch it off or retitle it in the legend settings.
       </p>
+      <p>
+        Some amplifiers deliver 70 V / 100 V only by <strong>bridging two channels</strong> into
+        one output — Blaze PowerZone Connect, Audac SCP and MFA. Their model says so, and the check
+        follows the hardware: channels 1+2, 3+4, … are one line each, the 70 V / 100 V rating is
+        that of the pair and is shared by whatever hangs on either channel, and a pair run that
+        way has no low-impedance channel left (a Lo-Z line on the other channel is reported as
+        not supported). Where power sharing works only inside a group of channels rather than
+        across the whole amplifier, the check holds each channel to its rated power — the
+        cautious reading.
+      </p>
 
       <h2>Simulationsplan: the loudspeaker level map</h2>
       <p>
@@ -478,6 +488,33 @@ export default function FloorplansPage() {
       <p>
         Deleting a device on the schematic removes its symbols from every floorplan, the same way it
         clears its rack placements.
+      </p>
+
+      <h2>Detection areas</h2>
+      <p>
+        A <strong>coverage area</strong> shows what a device reaches: the wedge of a motion
+        detector, the circle under a ceiling detector, what a camera sees. It is measured in the
+        building, not on paper — a 15 m detector stays 15 m when the plan is re-scaled — and it
+        is tied to its symbol: move or turn the detector and the area follows. Add one from the
+        symbol&apos;s right-click menu or under <em>Planning</em> in the panel; range, angle, colour
+        and opacity are set there.
+      </p>
+      <p>
+        A detector whose model states its reach arrives with it. The Telenot and Ajax motion and
+        glass-break detectors in the library carry the maker&apos;s figures — a histar 1015 comes
+        with 15 m / 90°, a curtain detector with its narrow 25 m wedge, a ceiling detector with
+        its circle — so the area is drawn the moment the device is dropped on the plan, ready to
+        be aimed. The figures are the datasheet&apos;s nominal reach at the stated mounting
+        height and are fixed. Where a wall stands in the way the area ends at the wall;
+        furniture is not taken off it.
+      </p>
+      <p>
+        The same models name their <strong>BHE symbol</strong>, so a plan draws the infrared
+        detector, the dual detector, the magnetic contact or the panel without anyone picking
+        one. Where the BHE library is not installed, the model&apos;s own shape and letters are
+        drawn instead. Telenot&apos;s buses are kept apart as signals of their own — com2BUS, BUS-1
+        and the DSS2 radio link — next to Ajax Fibra and Jeweller, so the schematic shows which
+        line a detector is on.
       </p>
 
       <h2>Planning a projector</h2>
