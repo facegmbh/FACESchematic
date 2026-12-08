@@ -332,4 +332,7 @@ export const DE_CANVAS: Record<string, string> = {
   "Follow View Setting": "Ansichtseinstellung folgen",
   "⚠ exclusive group \"{group}\": another port in this group is also connected, only one can be in use": "⚠ exklusive Gruppe „{group}“: ein weiterer Port dieser Gruppe ist ebenfalls verbunden, nur einer kann genutzt werden",
   "exclusive group \"{group}\"": "exklusive Gruppe „{group}“",
+  // Right-click on the empty canvas (08.12.2026)
+  "Add device…": "Gerät hinzufügen …",
+  "Room here": "Raum hier",
 };

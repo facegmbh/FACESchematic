@@ -638,7 +638,11 @@ interface SchematicState {
    *  step; a refused drop pushes none. */
   disconnectConnectionEnd: (edgeId: string, draggedEndNodeId: string | null) => ReconnectOutcome;
   copySelected: () => void;
-  pasteClipboard: () => void;
+  /** Pastes below the copied selection, or — given a point on the canvas — with its top-left
+   *  corner there (right-click on the empty canvas). */
+  pasteClipboard: (at?: { x: number; y: number }) => void;
+  /** Whether there is anything to paste. */
+  hasClipboard: () => boolean;
   alignSelectedNodes: (op: AlignOperation) => void;
   isValidConnection: (connection: Connection) => boolean;
   /** Why isValidConnection refuses this connection, or null when it doesn't (#439). */
@@ -4042,7 +4046,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     };
   },
 
-  pasteClipboard: () => {
+  hasClipboard: () => Boolean(clipboard && clipboard.nodes.length > 0),
+  pasteClipboard: (at) => {
     if (!clipboard || clipboard.nodes.length === 0) return;
     const state = get();
 
@@ -4072,8 +4077,6 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       return v;
     };
 
-    const yOffset = clipboard.boundsHeight + PASTE_GAP;
-    const shiftPoint = (p: { x: number; y: number }) => ({ x: p.x, y: p.y + yOffset });
     // A node whose parent (room) is in the clipboard too rides along inside the pasted
     // parent: it is reparented and keeps its relative position, because the parent already
     // carries the offset. Everything else was stored at its absolute position with no
@@ -4081,6 +4084,14 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // lands below.
     const clipIds = new Set(clipboard.nodes.map((n) => n.id));
     const ridesParent = (n: SchematicNode) => !!n.parentId && clipIds.has(n.parentId);
+    let offset = { x: 0, y: clipboard.boundsHeight + PASTE_GAP };
+    if (at) {
+      const free = clipboard.nodes.filter((n) => !ridesParent(n));
+      const minX = Math.min(...free.map((n) => n.position.x));
+      const minY = Math.min(...free.map((n) => n.position.y));
+      if (Number.isFinite(minX) && Number.isFinite(minY)) offset = { x: at.x - minX, y: at.y - minY };
+    }
+    const shiftPoint = (p: { x: number; y: number }) => ({ x: p.x + offset.x, y: p.y + offset.y });
 
     // Pass 1: new ids for every node, and fresh port ids per device. Port ids are only
     // unique WITHIN a device, so each device gets its own old → new map, and a connection's

@@ -52,6 +52,7 @@ import RoutingTuningPanel from "./components/RoutingTuningPanel";
 import SelectionFilterBar from "./components/SelectionFilterBar";
 import RoomContextMenu from "./components/RoomContextMenu";
 import DeviceContextMenu from "./components/DeviceContextMenu";
+import CanvasContextMenu from "./components/CanvasContextMenu";
 import StubLabelContextMenu from "./components/StubLabelContextMenu";
 import TextStubContextMenu from "./components/TextStubContextMenu";
 import RoomEditor from "./components/RoomEditor";
@@ -574,6 +575,8 @@ function SchematicCanvas() {
 
   // Quick-add device dialog state
   const [quickAddPos, setQuickAddPos] = useState<{ x: number; y: number } | null>(null);
+  /** Right-click on the empty canvas: screen point and canvas point. */
+  const [paneMenu, setPaneMenu] = useState<{ x: number; y: number; at: { x: number; y: number } } | null>(null);
   const [showDeviceCreator, setShowDeviceCreator] = useState(false);
   const deviceCreatorPosRef = useRef<{ x: number; y: number } | undefined>(undefined);
   const lastPaneClickRef = useRef<{ time: number; x: number; y: number }>({ time: 0, x: 0, y: 0 });
@@ -1761,6 +1764,10 @@ function SchematicCanvas() {
       onClickConnectEnd={onClickConnectEnd}
       onPaneClick={onPaneClick}
       // Locked room context menu is handled by capture-phase listener on rfContainerRef
+      onPaneContextMenu={(event) => {
+        event.preventDefault();
+        setPaneMenu({ x: event.clientX, y: event.clientY, at: screenToFlowPosition({ x: event.clientX, y: event.clientY }) });
+      }}
 
       onNodeClick={(event, node) => {
         if (!isClickConnectMode.current) return;
@@ -1980,6 +1987,9 @@ function SchematicCanvas() {
     </ReactFlow>
     <RoutingTuningPanel />
     <SelectionFilterBar />
+    {paneMenu && (
+      <CanvasContextMenu x={paneMenu.x} y={paneMenu.y} at={paneMenu.at} onAddDevice={setQuickAddPos} onClose={() => setPaneMenu(null)} />
+    )}
     {quickAddPos && (
       <QuickAddDevice
         position={quickAddPos}
