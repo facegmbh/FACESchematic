@@ -2,13 +2,14 @@ import { useSchematicStore } from "../store";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
-import { clampToSheet, defaultCoverageForDevice, nextMicCoverage } from "../floorplan";
+import { defaultCoverageForDevice, nextMicCoverage } from "../floorplan";
 import { planningRadiusM } from "../wifiCoverage";
 import { getTemplateById } from "../templateApi";
 import { DEFAULT_HEATMAP } from "../types";
 import type { DeviceData, FloorplanPage } from "../types";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import { useT } from "../i18n";
+import { copyOnFloorplan, duplicateOnFloorplan } from "../floorplanClipboard";
 
 interface Props {
   page: FloorplanPage;
@@ -39,7 +40,6 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
   const updateFloorplanSymbols = useSchematicStore((s) => s.updateFloorplanSymbols);
   const updateFloorplanGroup = useSchematicStore((s) => s.updateFloorplanGroup);
   const removeFloorplanSymbol = useSchematicStore((s) => s.removeFloorplanSymbol);
-  const addFloorplanSymbol = useSchematicStore((s) => s.addFloorplanSymbol);
   const addFloorplanCoverage = useSchematicStore((s) => s.addFloorplanCoverage);
   const addToast = useSchematicStore((s) => s.addToast);
   const nodes = useSchematicStore((s) => s.nodes);
@@ -62,16 +62,8 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
    *  Everything that makes the symbol what it is comes along — group, turn, line, the
    *  placement of its number — only the position moves and the number is new. */
   const duplicate = () => act(() => {
-    const step = page.symbolSizeMm * 0.9;
-    const copies: string[] = [];
-    for (const sym of symbols) {
-      const { id: _id, label: _label, positionMm, ...rest } = sym;
-      copies.push(addFloorplanSymbol(page.id, {
-        ...rest,
-        positionMm: clampToSheet({ x: positionMm.x + step, y: positionMm.y + step }, page),
-      }));
-    }
-    if (copies.length > 0) onSelectDuplicates?.(copies);
+    const made = duplicateOnFloorplan(page, { kind: "symbols", ids: symbols.map((s) => s.id) });
+    if (made?.kind === "symbols") onSelectDuplicates?.(made.ids);
   });
 
   return (
@@ -203,6 +195,10 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
         label={many ? t("Duplicate {n} symbols", { n: symbols.length }) : t("Duplicate")}
         onClick={duplicate}
         title={t("Sets a copy down beside it — same group, same turn, next number.")}
+      />
+      <Item
+        label={many ? t("Copy {n} symbols", { n: symbols.length }) : t("Copy")}
+        onClick={() => act(() => { copyOnFloorplan(page, { kind: "symbols", ids: symbols.map((s) => s.id) }); })}
       />
       <Item
         label={many ? t("Remove {n} symbols from the plan", { n: symbols.length }) : t("Remove from the plan")}

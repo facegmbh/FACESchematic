@@ -20,6 +20,7 @@ interface Props {
   interactive: boolean;
   /** The plan's level map; null while it is off. */
   splKey: PlanSplKey | null;
+  onContextMenu?: (e: React.MouseEvent, probeId: string) => void;
 }
 
 /**
@@ -29,7 +30,7 @@ interface Props {
  *
  * A drag is shown from local state and written once, when the mouse is released.
  */
-export default function FloorplanSplProbeLayer({ page, mmToPx, sheetPx, zoom, interactive, splKey }: Props) {
+export default function FloorplanSplProbeLayer({ page, mmToPx, sheetPx, zoom, interactive, splKey, onContextMenu }: Props) {
   const updateFloorplanSplProbe = useSchematicStore((s) => s.updateFloorplanSplProbe);
   const [drag, setDrag] = useState<{ id: string; startClient: Vec2; start: Vec2; at: Vec2 } | null>(null);
 
@@ -111,6 +112,12 @@ export default function FloorplanSplProbeLayer({ page, mmToPx, sheetPx, zoom, in
                   setDrag(null);
                 }}
                 onPointerCancel={() => setDrag(null)}
+                onContextMenu={(e) => {
+                  if (!onContextMenu) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onContextMenu(e, probe.id);
+                }}
               />
             )}
           </g>

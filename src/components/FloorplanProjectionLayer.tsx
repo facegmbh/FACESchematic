@@ -81,6 +81,8 @@ interface Props {
   onAudienceMoveStart: (e: React.MouseEvent, projection: FloorplanProjection) => void;
   onAudienceResizeStart: (e: React.MouseEvent, projection: FloorplanProjection, corner: number) => void;
   onAudienceTurnStart: (e: React.MouseEvent, projection: FloorplanProjection) => void;
+  /** Right-click anywhere on a projection's drawing. */
+  onContextMenu?: (e: React.MouseEvent, projection: FloorplanProjection) => void;
 }
 
 /**
@@ -90,7 +92,7 @@ interface Props {
  */
 export default function FloorplanProjectionLayer({
   page, mmToPx, sheetPx, interactive, selectedSymbolIds, onSelect, onMoveStart, onTurnStart, onSectionMoveStart, onSectionResizeStart,
-  onAudienceMoveStart, onAudienceResizeStart, onAudienceTurnStart,
+  onAudienceMoveStart, onAudienceResizeStart, onAudienceTurnStart, onContextMenu,
 }: Props) {
   const t = useT();
   const items = useMemo(
@@ -132,7 +134,17 @@ export default function FloorplanProjectionLayer({
         // picture is added — caption, audience area, heatmap.
         const isDisplay = projection.kind === "display";
         return (
-          <g key={projection.id} data-projection-id={projection.id} data-projection-ok={ok ? "1" : "0"}>
+          <g
+            key={projection.id}
+            data-projection-id={projection.id}
+            data-projection-ok={ok ? "1" : "0"}
+            onContextMenu={(e) => {
+              if (!interactive || !onContextMenu) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onContextMenu(e, projection);
+            }}
+          >
             {planning && g.distanceM > 0 && (
               <polygon
                 points={`${px(g.lensMm)} ${px(a)} ${px(b)}`}

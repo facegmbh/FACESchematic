@@ -69,7 +69,7 @@ export default function FloorplanWallLayer({
         const color = WALL_MATERIAL_COLORS[wall.material];
         const width = strokePx(wall);
         return (
-          <g key={wall.id}>
+          <g key={wall.id} data-wall-id={wall.id}>
             {/* A wider transparent line under the visible one, so a thin wall can still
                 be grabbed without having to hit it exactly. */}
             <polyline

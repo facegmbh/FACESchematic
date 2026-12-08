@@ -94,6 +94,8 @@ import { DISPLAY_BAR_MIN_DEPTH_MM, DISPLAY_DEPTH_M, SECTION_BOX_MIN_WIDTH_MM, di
 import { resizeAudienceFromCorner } from "../projectionViewing";
 import { useFloorplanPanelTab } from "../floorplanPanelTab";
 import FloorplanCoverageContextMenu from "./FloorplanCoverageContextMenu";
+import FloorplanObjectContextMenu, { type FloorplanMenuTarget } from "./FloorplanObjectContextMenu";
+import { copyOnFloorplan, duplicateOnFloorplan, pasteOnFloorplan, type FloorplanObjectRef } from "../floorplanClipboard";
 import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
@@ -155,6 +157,23 @@ export type Selection =
   | { kind: "wall"; id: string }
   | { kind: "structure"; id: string }
   | { kind: "dimension"; id: string };
+
+/** What on the sheet a selection is, for duplicating and copying. */
+function refOfSelection(sel: Selection): FloorplanObjectRef | null {
+  switch (sel.kind) {
+    case "symbols": return sel.ids.length > 0 ? sel : null;
+    case "structure": case "wall": case "note": case "dimension": case "mask": return sel;
+    default: return null;
+  }
+}
+
+/** The selection for something just made. Listening areas and measuring points have none. */
+function selectionOfRef(ref: FloorplanObjectRef | { kind: "legend" | "drawing" | "underlay" }): Selection {
+  switch (ref.kind) {
+    case "listening-area": case "probe": return { kind: "none" };
+    default: return ref;
+  }
+}
 
 /** One empty list for every render, so the level map's memo does not see a new one. */
 const NO_SPEAKERS: readonly SpeakerPlacement[] = [];
@@ -387,6 +406,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const [symbolMenu, setSymbolMenu] = useState<{ x: number; y: number; ids: string[] } | null>(null);
   const [maskMenu, setMaskMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [coverageMenu, setCoverageMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [objectMenu, setObjectMenu] = useState<{ x: number; y: number; target: FloorplanMenuTarget } | null>(null);
+  const openObjectMenu = useCallback((e: React.MouseEvent, target: FloorplanMenuTarget) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setObjectMenu({ x: e.clientX, y: e.clientY, target });
+  }, []);
   /** The wall run being drawn: vertices fixed so far, plus where the cursor is. */
   const [wallDraft, setWallDraft] = useState<{ pointsMm: Vec2[]; cursorMm: Vec2 } | null>(null);
   const wallDraftRef = useRef(wallDraft);
@@ -1139,13 +1164,34 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       if (e.defaultPrevented || editingNoteId !== null) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      // ⌘D duplicates, ⌘C copies, ⌘V pastes beside the original (floorplanClipboard.ts).
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
+        const key = e.key.toLowerCase();
+        const sel = selectionRef.current;
+        const ref = refOfSelection(sel);
+        if (key === "d" && ref) {
+          e.preventDefault();
+          const made = duplicateOnFloorplan(page, ref);
+          if (made) setSelection(selectionOfRef(made));
+          return;
+        }
+        if (key === "c" && ref) {
+          if (copyOnFloorplan(page, ref)) e.preventDefault();
+          return;
+        }
+        if (key === "v") {
+          const made = pasteOnFloorplan(page);
+          if (made) { e.preventDefault(); setSelection(selectionOfRef(made)); }
+          return;
+        }
+      }
       const turn = turnForKey(e, rotateStepOf(page));
       const nudge = turn === null ? nudgeForKey(e) : null;
       if ((turn !== null || nudge) && applyKeyMove(turn, nudge)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, applyKeyMove, editingNoteId]);
+  }, [page, applyKeyMove, editingNoteId, setSelection]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -1308,6 +1354,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           style={{ width: pageWPx, height: pageHPx, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transformOrigin: "0 0" }}
           onMouseDown={handleSheetMouseDown}
           onClick={handleSheetClick}
+          onContextMenu={(e) => {
+            if (tool !== "select") return;
+            openObjectMenu(e, { kind: "sheet", atMm: clientToPaperMm(e.clientX, e.clientY) });
+          }}
         >
           {/* Underlay */}
           {underlay && (
@@ -1330,6 +1380,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 setSelection({ kind: "underlay" });
                 setDragging({ kind: "underlay", startClient: { x: e.clientX, y: e.clientY }, start: { ...underlay.positionMm } });
               }}
+              onContextMenu={(e) => { setSelection({ kind: "underlay" }); openObjectMenu(e, { kind: "underlay" }); }}
             >
               <img
                 src={underlay.src}
@@ -1478,6 +1529,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             onSelect={(id) => { setSelection({ kind: "structure", id }); setPanelTab("properties"); }}
             onStartDrag={startStructureDrag}
             hitPx={12 / Math.max(zoom, 0.05)}
+            onContextMenu={(e, id) => openObjectMenu(e, { kind: "structure", id })}
           />
 
           {/* The building's walls: their own geometry, and what the heatmap attenuates through. */}
@@ -1489,7 +1541,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             selectedId={selection.kind === "wall" ? selection.id : null}
             drawing={tool === "wall" ? wallDraft : null}
             onSelect={(id) => { setSelection({ kind: "wall", id }); setPanelTab("properties"); }}
-            onContextMenu={() => { /* the panel on the right edits walls */ }}
+            onContextMenu={(e, id) => openObjectMenu(e, { kind: "wall", id })}
             candidates={wallCandidates?.candidates}
             // A grab strip of ~12 real pixels whatever the zoom — at fit-to-window on A1
             // a local pixel is a fifth of a screen pixel.
@@ -1517,11 +1569,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             sheetPx={{ w: pageWPx, h: pageHPx }}
             zoom={zoom}
             interactive={tool === "select"}
+            onContextMenu={(e, id) => openObjectMenu(e, { kind: "listening-area", id })}
           />
           {/* Measuring points: the level at a seat, band by band in the panel. */}
           {isSimulation && (
             <FloorplanSplProbeLayer page={page} mmToPx={mmToPx} sheetPx={{ w: pageWPx, h: pageHPx }} zoom={zoom}
-              interactive={tool === "select"} splKey={splKey} />
+              interactive={tool === "select"} splKey={splKey} onContextMenu={(e, id) => openObjectMenu(e, { kind: "probe", id })} />
           )}
 
           {/* On a Simulationsplan every loudspeaker shows where it points. */}
@@ -1588,6 +1641,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
               projectionDragStartedRef.current = false;
               setDragging({ kind: "projection-audience-turn", projectionId: projection.id });
             }}
+            onContextMenu={(e, projection) => openObjectMenu(e, { kind: "projection", id: projection.id })}
           />
 
           {/* What the cameras see and the detectors reach — under the symbols, so a device
@@ -1872,6 +1926,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                         stroke="transparent" strokeWidth={12 / Math.max(zoom, 0.05)}
                         style={{ pointerEvents: "stroke", cursor: "pointer" }}
                         onMouseDown={(e) => { e.stopPropagation(); setSelection({ kind: "dimension", id: dim.id }); }}
+                        onContextMenu={(e) => { setSelection({ kind: "dimension", id: dim.id }); openObjectMenu(e, { kind: "dimension", id: dim.id }); }}
                       />
                     )}
                   </g>
@@ -1937,6 +1992,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 setSelection({ kind: "legend" });
                 setDragging({ kind: "legend", startClient: { x: e.clientX, y: e.clientY }, start: { ...page.legend.positionMm } });
               }}
+              onContextMenu={(e) => { if (tool !== "select") return; setSelection({ kind: "legend" }); openObjectMenu(e, { kind: "legend" }); }}
             >
               <div style={{ padding: mmToPx(LEGEND_PAD_MM) }}>
                 <div
@@ -2196,6 +2252,11 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                   setEditingNoteId(note.id);
                   setNoteDraft(note.text);
                 }}
+                onContextMenu={(e) => {
+                  if (tool !== "select" || isEditing) return;
+                  setSelection({ kind: "note", id: note.id });
+                  openObjectMenu(e, { kind: "note", id: note.id });
+                }}
               >
                 {isEditing ? (
                   <textarea
@@ -2261,6 +2322,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 setSelection({ kind: "drawing" });
                 setDragging({ kind: "drawing", startClient: { x: e.clientX, y: e.clientY }, start: { ...page.drawingBlock.positionMm } });
               }}
+              onContextMenu={(e) => { if (tool !== "select") return; setSelection({ kind: "drawing" }); openObjectMenu(e, { kind: "drawing" }); }}
             >
               <FloorplanDrawingBlockView block={page.drawingBlock} layout={drawingLayout} mmToPx={mmToPx} logoSrc={blockLogo} />
               {selection.kind === "drawing" && (
@@ -2339,6 +2401,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         />
       )}
 
+      {objectMenu && (
+        <FloorplanObjectContextMenu
+          page={page}
+          x={objectMenu.x}
+          y={objectMenu.y}
+          target={objectMenu.target}
+          onSelect={(ref) => setSelection(selectionOfRef(ref))}
+          onShowProperties={showProperties}
+          onEditNote={(id, text) => {
+            setSelection({ kind: "note", id });
+            setEditingNoteId(id);
+            setNoteDraft(text);
+          }}
+          onCalibrate={() => onToolChange("calibrate")}
+          onClose={() => setObjectMenu(null)}
+        />
+      )}
       {maskMenu && (
         <FloorplanMaskContextMenu
           page={page}

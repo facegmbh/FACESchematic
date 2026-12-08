@@ -17,6 +17,7 @@ interface Props {
   zoom: number;
   /** The select tool is active: outlines can be dragged. */
   interactive: boolean;
+  onContextMenu?: (e: React.MouseEvent, areaId: string) => void;
 }
 
 type Drag =
@@ -35,7 +36,7 @@ type Drag =
  * A drag is shown from local state and written once, when the mouse is released: one
  * undo step per move, not one per pixel.
  */
-export default function FloorplanListeningAreaLayer({ page, mmToPx, sheetPx, zoom, interactive }: Props) {
+export default function FloorplanListeningAreaLayer({ page, mmToPx, sheetPx, zoom, interactive, onContextMenu }: Props) {
   const updateFloorplanListeningArea = useSchematicStore((s) => s.updateFloorplanListeningArea);
   const [drag, setDrag] = useState<Drag | null>(null);
 
@@ -115,6 +116,12 @@ export default function FloorplanListeningAreaLayer({ page, mmToPx, sheetPx, zoo
                   onPointerMove={move}
                   onPointerUp={end}
                   onPointerCancel={end}
+                  onContextMenu={(e) => {
+                    if (!onContextMenu) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onContextMenu(e, area.id);
+                  }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     const at = eventMm(e);

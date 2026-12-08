@@ -2,6 +2,7 @@ import { useSchematicStore } from "../store";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
 import { useT } from "../i18n";
+import { copyOnFloorplan, duplicateOnFloorplan } from "../floorplanClipboard";
 import type { FloorplanPage } from "../types";
 
 interface Props {
@@ -78,6 +79,8 @@ export default function FloorplanMaskContextMenu({ page, x, y, maskId, onClose }
       ))}
 
       <Divider />
+      <Item label={t("Duplicate")} onClick={() => act(() => { duplicateOnFloorplan(page, { kind: "mask", id: maskId }); })} />
+      <Item label={t("Copy")} onClick={() => act(() => { copyOnFloorplan(page, { kind: "mask", id: maskId }); })} />
       <Item
         label={mask.locked ? t("Unlock") : t("Lock in place")}
         onClick={() => patch({ locked: mask.locked ? undefined : true })}

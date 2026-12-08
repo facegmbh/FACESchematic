@@ -23,6 +23,7 @@ interface Props {
   onStartDrag?: (e: React.MouseEvent, id: string, vertex?: number) => void;
   /** Width of the invisible grab strip in local px (the renderer passes ~12 / zoom). */
   hitPx?: number;
+  onContextMenu?: (e: React.MouseEvent, id: string) => void;
 }
 
 export const STRUCTURE_KIND_LABELS: Record<FloorplanStructureKind, string> = {
@@ -31,7 +32,7 @@ export const STRUCTURE_KIND_LABELS: Record<FloorplanStructureKind, string> = {
 };
 
 /** Beams and trusses on the sheet, from the same geometry the PDF draws. */
-export default function FloorplanStructureLayer({ page, mmToPx, sheetPx, interactive, selectedId, drawing, onSelect, onStartDrag, hitPx = 10 }: Props) {
+export default function FloorplanStructureLayer({ page, mmToPx, sheetPx, interactive, selectedId, drawing, onSelect, onStartDrag, hitPx = 10, onContextMenu }: Props) {
   const t = useT();
   const structures = page.structures ?? [];
   if (structures.length === 0 && !drawing) return null;
@@ -63,6 +64,13 @@ export default function FloorplanStructureLayer({ page, mmToPx, sheetPx, interac
               e.stopPropagation();
               onSelect(s.id);
               if (!s.locked) onStartDrag?.(e, s.id);
+            }}
+            onContextMenu={(e) => {
+              if (!interactive) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onSelect(s.id);
+              onContextMenu?.(e, s.id);
             }}
           >
             <title>{structureTitle(s, page.scaleDenominator, t(STRUCTURE_KIND_LABELS[s.kind]))}</title>
