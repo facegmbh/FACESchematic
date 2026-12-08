@@ -105,6 +105,28 @@ Breitbandwerte und die Bänder bis 4 kHz erfüllt, für 8 kHz nicht.
 Die Summe mit Phase („Auslöschungen zeigen") ist eine eigene Rechnung ohne Gegenstück in
 dieser Messung: Focus zeigt für getrennte Quellen die Energiesumme.
 
+### Mit vollem Ballon (08.12.2026)
+
+Seit alle Modelle den vollen Ballon tragen (`balloon-all.ps1`, STAND.md), dieselben Messwerte
+noch einmal nachgerechnet:
+
+| Szene | Band | Versatz vorher | Versatz jetzt | Streuung vorher | Streuung jetzt |
+|---|---|---|---|---|---|
+| A: eine Box | 1 kHz | +0,1 dB | −0,1 dB | 0,17 dB | 0,11 dB |
+| | 4 kHz | +1,1 dB | +0,3 dB | 0,93 dB | 0,19 dB |
+| | 8 kHz | +2,4 dB | −0,7 dB | 1,64 dB | 0,36 dB |
+| | Breitband Z | +0,5 dB | −0,1 dB | 0,47 dB | 0,08 dB |
+| | Breitband A | +0,8 dB | −0,1 dB | 0,57 dB | 0,11 dB |
+| B: gedreht | 4 kHz | +1,2 dB | +0,4 dB | 0,82 dB | 0,16 dB |
+| C: vier Boxen | 4 kHz | +1,4 dB | +0,3 dB | 0,34 dB | 0,09 dB |
+| | Breitband Z | +0,8 dB | −0,1 dB | 0,48 dB | 0,25 dB |
+| | Breitband A | +1,2 dB | −0,1 dB | 0,44 dB | 0,06 dB |
+
+Der Versatz in den hohen Bändern war die Mischung aus zwei Schnitten; Kriterium 9 (höchstens
+1,5 dB) gilt jetzt für alle Bänder. Unverändert bleibt Szene C bei 250 Hz (Streuung 0,6 dB,
+einzeln 1,8 dB) — die Richtwirkung zwischen den Schnitten war es also nicht. Die Karte rechnet
+mit Ballon nicht langsamer (20 Lautsprecher, 14 400 Punkte: 0,62 s gegen 0,71 s).
+
 ## Was der Viewer-Vergleich nicht prüft
 
 - **Geometrie und Summe mehrerer Lautsprecher**: Der Viewer kennt keinen Raum. Das prüft

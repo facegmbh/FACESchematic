@@ -529,3 +529,10 @@ Zu Jean-Lucs Regel vom 02.12. („Was ein Gerät ohne Zoom oder Einstellung vorg
 - **Kameras:** neues Vorlagenfeld `cameraLens { hfovDeg, megapixels, aspectRatio? }` = Festobjektiv. Hält Form, Winkel, Megapixel und Seitenverhältnis fest; der DORI-Zweck bleibt frei. Vorlagen ohne `cameraLens` (Zoom, Varifokal, unbekanntes Objektiv, generische Kameras) bleiben frei. Auch über `create_device_template` / Odoo-Bibliothek angebbar.
 - **Daten:** Ajax TurretCam/BulletCam/DomeCam Mini 5 MP je 2,8 mm (100–110°, eingetragen 105°) und 4 mm (75–85°, eingetragen 80°), 2880 × 1620 px = 4,67 MP, laut Ajax-Spec-Seiten. Die bisherigen Ajax-Vorlagen ohne Objektivangabe bleiben unverändert. Wärmebildkameras (Hikvision/HIKMICRO) bekommen kein `cameraLens`: DORI nach Pixeldichte gilt für Wärmebild nicht.
 - **Offen:** Die Beschriftungen an Kamera- und Melderflächen bleiben (sie ordnen überlappende Flächen zu); Rückfrage an Jean-Luc.
+
+### Nachtrag 08.12.2026 (12): Voller Ballon für alle Modelle
+
+- **Warum.** Ab 4 kHz lag die Karte abseits der Achse 1–2,4 dB über EASE Focus. Ursache sind die „Polars 1/1 Oktave“ des GLL Viewers (dort zu breit), nicht die Mischung allein; Focus rechnet aus dem Ballon. Jean-Luc wählte am 07.12. den vollen Ballon für alle Modelle statt Schnitte aus dem Spectrum.
+- **Daten.** `balloon-all.ps1` über 92 GLLs (Liste `tools/gll-export/balloon-list.txt`, Raster 10° × 15°, 398 Richtungen, rund 15 h in einer Nacht), `build-balloons.ts` schreibt sie in alle 122 Modelle. Die Schnitte bleiben in den Daten: Abstrahlkegel und Rückfall.
+- **Ergebnis.** Focus-Szenen A–C: Versatz in allen Bändern höchstens 0,7 dB, Streuung bei 4/8 kHz 0,1–0,4 dB statt 0,3–1,6 dB (VERGLEICH.md). Kriterium 9 jetzt in allen Bändern erfüllt. Rechenzeit unverändert; Herstellerdateien gzip 375 KB statt 130 KB, je Hersteller erst beim Bedarf geladen.
+

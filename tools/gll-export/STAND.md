@@ -4,6 +4,8 @@ Erzeugt am 01.12.2026 aus den Läufen von `export.ps1` (EASE GLL Viewer 1.1.61.2
 156 GLL-Dateien wurden vollständig exportiert (je elf Tabellen, kein Fehlschlag). Welche
 davon in die Daten gehen, sagen die Zuordnungen `models-*.json`.
 
+**Voller Ballon (08.12.2026):** alle 122 Modelle mit Messdaten (Audac 85, Bose 28, Voice-Acoustic 9), aus `balloon-all.ps1` über 92 GLLs, 398 Richtungen je Modell, kein Fehlschlag.
+
 ## Audac
 
 - GLL-Dateien exportiert: 91

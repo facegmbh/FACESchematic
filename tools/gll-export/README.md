@@ -68,7 +68,8 @@ Das Skript nennt je Ordner, was gelesen wurde, was fehlt und was abgelehnt wurde
 
 ## Grenzen
 
-- Die Polartabellen des Viewers sind Horizontal- und Vertikalschnitt, nicht der volle Ballon. Wo das nicht reicht (EdgeMax), holt `balloon.ps1` das „Frequency Spectrum“ je Richtung (Raster 10° × 15°, rund 10 min je Modell; Argumente in `tools\xargs.txt`: GLL unter `gll\in`, Zielordner unter `gll\balloon`, Meridian- und Parallelenschritt), und `build-balloon.ts <Ordner> <maker.json> <Modell>` schreibt es zum Modell.
+- Die Polartabellen des Viewers sind Horizontal- und Vertikalschnitt, nicht der volle Ballon, und abseits der Achse ab 4 kHz 1–4 dB zu breit. Deshalb trägt seit dem 08.12.2026 jedes Modell den vollen Ballon: `balloon.ps1` holt das „Frequency Spectrum“ je Richtung (Raster 10° × 15°, rund 10 min je Modell; Argumente in `tools\xargs.txt`: GLL unter `gll\in`, auch `<Pfad>|<Modell>`, Zielordner unter `gll\balloon`, Meridian- und Parallelenschritt), `build-balloon.ts <Ordner> <maker.json> <Modell>` schreibt es zum Modell.
+- Alle Modelle in einer Nacht: `balloon-all.ps1` als geplante Aufgabe in der angemeldeten Sitzung (Liste `balloon-list.txt` nach `gll\tools`, Fortschritt `gll\balloon\all.log`, neu startbar). Danach `gll\balloon` auf den Mac holen und `npx tsx tools/gll-export/build-balloons.ts <Ordner> tools/gll-export/balloon-list.txt`. **`build-acoustics.ts` schreibt die Herstellerdatei neu und ohne Ballon** — danach `build-balloons.ts` wieder laufen lassen.
 - Bei GLLs mit mehreren Konfigurationen (Arrays, Voreinstellungen) wird die
   Grundkonfiguration exportiert, mit der der Viewer die Datei öffnet.
 - Die Empfindlichkeit gilt für den Eingang, den die GLL als Vorgabe hat. Bei Lautsprechern

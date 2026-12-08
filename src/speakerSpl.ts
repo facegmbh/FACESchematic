@@ -27,10 +27,9 @@
  * loudspeaker. Real walls let some sound through and sound bends around their ends; for
  * direct sound in the next room "nothing" is the honest planning answer.
  *
- * The directivity is not a full balloon. The EASE GLL Viewer exports the horizontal and the
- * vertical cut only, so directions between the two are mixed from them (`directivityDb`).
- * For anything rotationally symmetric — every ceiling speaker — that is exact; for horns
- * and columns it is an approximation between the cuts.
+ * The directivity is the full balloon where the data has one — every model exported from a
+ * GLL since 08.12.2026 (tools/gll-export/balloon-all.ps1). Without it (a template built from a
+ * data sheet, an older file) the horizontal and vertical cuts are mixed (`directivityDb`).
  */
 
 import {
@@ -407,7 +406,7 @@ function balloonAt(balloon: SpeakerBalloon, bandIndex: number, thetaDeg: number,
  *
  * Between the cuts the two are mixed by cos² / sin² of φ — the elliptical interpolation
  * ODEON uses for the same data — each cut read on the side the direction lies on. This is
- * the one place that would change if a full balloon ever became available.
+ * the fallback for data without a balloon.
  *
  * Checked against the EASE GLL Viewer's own balloon on 01.12.2026 (tools/gll-export/
  * VERGLEICH.md): the sides are as assumed here — the viewer's "Right" is 0…180° of the

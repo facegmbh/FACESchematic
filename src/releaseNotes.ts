@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-08b",
+    items: [
+      { area: "Simulationsplan", text: "Alle Lautsprecher mit Herstellerdaten rechnen jetzt mit dem vollen Abstrahlverhalten statt mit zwei Schnitten. Abseits der Achse stimmen die hohen Töne damit auf unter 1 dB mit EASE Focus überein; vorher zeigte die Karte dort bis 2,4 dB zu viel." },
+    ],
+  },
+  {
     id: "2026-12-08",
     items: [
       { area: "Schaltplan", text: "Gebrückt wird immer das Kanalpaar, egal an welchem der beiden Ausgänge du es einschaltest. Eine violette Klammer verbindet die beiden Ausgänge, der freie zeigt „3+4“; die Lastprüfung rechnet mit dem Kanal, an dem die Lautsprecher hängen." },

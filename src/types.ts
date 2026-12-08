@@ -1110,8 +1110,8 @@ export interface SpeakerAcousticSpec {
   polarH: number[][];
   /** Vertical cut per band, same layout; 0°…180° is the upper half. */
   polarV: number[][];
-  /** The whole balloon, where two cuts do not describe the loudspeaker (Bose EdgeMax). When
-   *  present it is used instead of the cuts. */
+  /** The whole balloon (every model from a GLL since 08.12.2026). When present it is used
+   *  instead of the cuts, which stay for the coverage cone and as the fallback. */
   balloon?: SpeakerBalloon;
   /** dB SPL at 1 m per band at rated input. Undefined = not stated. */
   maxSplDb?: number[];

@@ -1,10 +1,12 @@
 # Probes a GLL's full balloon in the EASE GLL Viewer: the frequency spectrum (SPL at 10 m,
 # AES2 broadband, 1/1 octave) on a grid of meridians and parallels. xargs.txt: line 1 the GLL
-# below gll\in, line 2 the output folder below gll\balloon, line 3 meridian step, line 4 parallel step.
+# below gll\in (a file with several models as <path>|<model>, as in export.ps1), line 2 the
+# output folder below gll\balloon, line 3 meridian step, line 4 parallel step.
 $ErrorActionPreference = "Stop"
 . "$env:USERPROFILE\gll\tools\lib.ps1"
 $a = Get-Content "$env:USERPROFILE\gll\tools\xargs.txt" -Encoding UTF8
-$Gll = "$env:USERPROFILE\gll\in\" + $a[0].Trim()
+$GllRel, $Variant = $a[0].Trim() -split '\|', 2
+$Gll = "$env:USERPROFILE\gll\in\" + $GllRel
 $Out = "$env:USERPROFILE\gll\balloon\" + $a[1].Trim()
 $merStep = [int]$a[2]; $parStep = [int]$a[3]
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -15,7 +17,16 @@ $work = Join-Path $Out "_work"; Remove-Item $work -Recurse -Force -ErrorAction S
 Copy-Item $Gll (Join-Path $work "table.gll"); $workTxt = Join-Path $work "table.txt"
 $script:Proc = Start-Process -FilePath $Viewer -ArgumentList "`"$(Join-Path $work 'table.gll')`"" -PassThru
 try {
-  Wait-For { Main-Window } 90 "viewer" | Out-Null; Start-Sleep 1
+  $main = Wait-For { Main-Window } 90 "viewer"; Start-Sleep 1
+  if ($Variant) {
+    $box = Combo-With $main $Variant
+    if (-not $box) { throw "the GLL offers no model '$Variant'" }
+    Select-Item $box $Variant
+    Start-Sleep -Milliseconds 600
+    $now = [G]::Text((Combo-With (Main-Window) $Variant))
+    if ($now -ne $Variant) { throw "model '$Variant' was not taken, the box says '$now'" }
+    Log "model $Variant"
+  }
   Calc-Balloon
   Menu "Graphs>Frequency Spectrum"
   $deg = [string][char]0xB0
