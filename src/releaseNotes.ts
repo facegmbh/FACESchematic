@@ -27,6 +27,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     id: "2026-12-10b",
     items: [
       { area: "Grundriss", text: "Exportierst du einen einzelnen Plan, steht sein Plantitel aus dem Plankopf im Dateinamen, zum Beispiel „Müller Büro - Erdgeschoss - 2026-12-10.pdf“. Mehrere Pläne in einer Datei heißen weiter „Grundrisse“." },
+      { area: "Grundriss", text: "„PDF exportieren“ in der Grundriss-Leiste exportiert jetzt nur den Plan, den du gerade siehst. Alle Pläne in einer Datei bekommst du über das Menü Export → Grundrisse exportieren." },
     ],
   },
   {

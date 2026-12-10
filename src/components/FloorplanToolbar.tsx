@@ -836,7 +836,8 @@ export default function FloorplanToolbar({ page, tool, onToolChange, wallCandida
 
       <button
         className="shrink-0 px-3 py-1 text-xs font-medium bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors"
-        onClick={() => { void runFloorplanExport(); }}
+        title={t("This plan alone. All plans in one file: Export menu.")}
+        onClick={() => { void runFloorplanExport(page.id); }}
       >
         {t("Export PDF")}
       </button>

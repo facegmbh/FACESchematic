@@ -256,6 +256,7 @@ export const DE_COMMON: Record<string, string> = {
   "Change": "Änderung",
   // Export: file names and the word that it happened
   "Exported: {name}": "Exportiert: {name}",
+  "This plan alone. All plans in one file: Export menu.": "Nur dieser Plan. Alle Pläne in einer Datei: Menü Export → Grundrisse exportieren.",
   "Creating export…": "Export wird erstellt …",
   "Export failed — {reason}": "Export fehlgeschlagen — {reason}",
   "Print Sheets": "Druckbögen",
