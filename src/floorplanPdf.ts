@@ -109,6 +109,7 @@ import {
   LEGEND_TITLE_MM,
   PAGE_MARGIN_MM,
   type LegendRow,
+  resolveFloorplanTokens,
 } from "./floorplan";
 import { VIEWING_HEATMAP_OPACITY, VIEWING_HINT_COLOR, VIEWING_OK_COLOR, viewingHeatmap, viewingOnSheet, viewingRasterPng } from "./projectionViewing";
 import { displayBarMm, displayOnSymbol } from "./projection";
@@ -1393,7 +1394,14 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     }
   }
 
-  const what = opts.onlyPageId ? planPages[0].label : t("Floorplans");
+  // One plan is named by what its drawing block calls it; several share a file.
+  const only = planPages.length === 1 ? planPages[0] : undefined;
+  const planTitle = only
+    ? resolveFloorplanTokens(only.drawingBlock.title, {
+        titleBlock: opts.titleBlock ?? EMPTY_TITLE_BLOCK, page: only, projectName: opts.schematicName, company: opts.companyProfile,
+      }).trim() || only.label
+    : "";
+  const what = planTitle || t("Floorplans");
   savePdf(doc, exportFileName(what, "pdf", opts.schematicName));
 }
 
