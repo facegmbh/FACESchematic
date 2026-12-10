@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { safeFilePart, withExportFeedback } from "../exportFile";
 import { useReactFlow } from "@xyflow/react";
 import { useSchematicStore } from "../store";
 import { exportImage } from "../exportUtils";
@@ -271,7 +272,7 @@ export default function MenuBar() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${data.name.replace(/[^a-zA-Z0-9-_ ]/g, "")}.json`;
+    a.download = `${safeFilePart(data.name) || "Schematic"}.json`;
     a.click();
     URL.revokeObjectURL(url);
     noteLargeSave(blob.size);
@@ -282,7 +283,7 @@ export default function MenuBar() {
     const store = useSchematicStore.getState();
     try {
       const handle = await window.showSaveFilePicker({
-        suggestedName: `${store.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")}.json`,
+        suggestedName: `${safeFilePart(store.schematicName) || "Schematic"}.json`,
         types: [{ description: t("FACESchematic files"), accept: { "application/json": [".json"] } }],
       });
       return handle;
@@ -584,7 +585,7 @@ export default function MenuBar() {
       alert(t("No rack pages to export. Create a rack page first via the page tabs."));
       return;
     }
-    await exportRackPdf({
+    await withExportFeedback(() => exportRackPdf({
       pages: state.pages,
       nodes: state.nodes,
       schematicName: state.schematicName,
@@ -592,7 +593,7 @@ export default function MenuBar() {
       // The paper picked in the print view, not a hardcoded Letter (#379).
       paper: getPaperSize(state.printPaperId, state.printCustomWidthIn, state.printCustomHeightIn),
       schematicDefaults: { useShortNames: state.useShortNames, wrapDeviceLabels: state.wrapDeviceLabels },
-    });
+    }));
   };
 
   const doExportPrintSheets = async () => {

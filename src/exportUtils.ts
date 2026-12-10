@@ -1,4 +1,5 @@
 import { type ReactFlowInstance, getViewportForBounds } from "@xyflow/react";
+import { downloadBlob, exportFileName } from "./exportFile";
 import { toBlob, toSvg } from "html-to-image";
 import { freezeSvgColors } from "./freezeSvgColors";
 import { describeExportError, scrubXmlIllegalDom } from "./exportCapturePrep";
@@ -110,13 +111,7 @@ export async function exportImage(
   }
 
   // Trigger download
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.download = `schematic.${format}`;
-  link.href = url;
-  link.click();
-  // The click only queues the download; revoke after it has been picked up.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  downloadBlob(blob, exportFileName(t("Schematic"), format));
 }
 
 export interface ViewportCapture {

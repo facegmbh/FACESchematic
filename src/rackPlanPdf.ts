@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { savePdf } from "./exportFile";
 import type { TitleBlock } from "./types";
 import type { ReportLayout } from "./reportLayout";
 import { getPageDimensions, REPORT_MARGIN_MM } from "./reportLayout";
@@ -255,5 +256,5 @@ export async function renderRackPlanPdf(
     drawGridBlock(doc, layout, titleBlock, "footer", widthMm, p, totalPages);
   }
 
-  doc.save(filename);
+  savePdf(doc, filename);
 }

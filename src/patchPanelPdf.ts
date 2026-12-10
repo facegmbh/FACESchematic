@@ -11,6 +11,8 @@
  * view uses, so screen and paper never disagree.
  */
 import { jsPDF } from "jspdf";
+import { exportFileName, savePdf } from "./exportFile";
+import { t } from "./i18n";
 import type { ConnectionEdge, DeviceData, SchematicNode } from "./types";
 import { getPanelOccupancy, resolvePortDisplay } from "./patchCircuits";
 import { getPageDimensions, REPORT_MARGIN_MM } from "./reportLayout";
@@ -147,5 +149,5 @@ export function exportPatchPanelStripsPdf(
     }
   }
 
-  doc.save(`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Patch Panel Strips.pdf`);
+  savePdf(doc, exportFileName(t("Patch Panel Strips"), "pdf", schematicName));
 }

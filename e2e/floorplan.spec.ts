@@ -92,7 +92,7 @@ test("floorplan: import an underlay, place numbered symbols, calibrate", async (
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Export PDF" }).click(),
   ]).then(([d]) => d);
-  expect(download.suggestedFilename()).toMatch(/Floorplans\.pdf$/);
+  expect(download.suggestedFilename()).toMatch(/Floorplans - \d{4}-\d{2}-\d{2}\.pdf$/);
   const pdfPath = await download.path();
   expect(pdfPath).toBeTruthy();
   console.log("exported PDF:", pdfPath);

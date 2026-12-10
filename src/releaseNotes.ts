@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10",
+    items: [
+      { area: "Export", text: "Jeder Export meldet jetzt, welche Datei er geschrieben hat; bei längeren PDF-Exporten siehst du, dass er läuft, und bei einem Fehler den Grund." },
+      { area: "Export", text: "Die Dateien heißen jetzt „Projekt - Dokument - Datum“, zum Beispiel „Müller Büro - Grundrisse - 2026-12-10.pdf“. Umlaute bleiben erhalten." },
+    ],
+  },
+  {
     id: "2026-12-08c",
     items: [
       { area: "Grundriss", text: "Rechtsklick geht jetzt auch auf Balken, Traversen, Wände, Notizen, Maßketten, Projektionen, Unterlage, Legende und Plankopf. Duplizieren, Kopieren, Sperren und Entfernen stehen dort, bei Wänden auch der Aufbau." },

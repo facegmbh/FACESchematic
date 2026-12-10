@@ -1,4 +1,6 @@
 import { jsPDF, GState } from "jspdf";
+import { exportFileName, savePdf } from "./exportFile";
+import { t } from "./i18n";
 import type {
   DeviceData,
   RackAccessory,
@@ -709,7 +711,7 @@ export async function exportRackPdf(opts: RackPdfOptions): Promise<void> {
     doc.setFont("Inter", "normal");
     doc.setFontSize(11);
     doc.text("No racks to export.", widthMm / 2, heightMm / 2, { align: "center" });
-    doc.save(`${opts.schematicName} - Racks.pdf`.replace(/[^a-zA-Z0-9-_ .]/g, ""));
+    savePdf(doc, exportFileName(t("Racks"), "pdf", opts.schematicName));
     return;
   }
 
@@ -742,6 +744,5 @@ export async function exportRackPdf(opts: RackPdfOptions): Promise<void> {
     drawStatsFooter(doc, rack, page.placements, page.accessories, deviceDataMap, widthMm / 2, statsY);
   });
 
-  const safeName = opts.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "Untitled";
-  doc.save(`${safeName} - Racks.pdf`);
+  savePdf(doc, exportFileName(t("Racks"), "pdf", opts.schematicName));
 }

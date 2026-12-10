@@ -1,5 +1,7 @@
 import type { ReactFlowInstance } from "@xyflow/react";
+import { downloadBlob, exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
+import { t } from "../i18n";
 import type { ConnectionEdge, DeviceData, SignalType } from "../types";
 import type { RoutedEdge } from "../edgeRouter";
 import { buildPrintPageLookup } from "../stubLabelResolve";
@@ -214,11 +216,6 @@ export function exportDxf(rfInstance: ReactFlowInstance) {
   if (dxf === null) return;
 
   const blob = new Blob([dxf], { type: "application/dxf" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.download = `${useSchematicStore.getState().schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")}.dxf`;
-  link.href = url;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, exportFileName(t("Schematic"), "dxf"));
 }
 

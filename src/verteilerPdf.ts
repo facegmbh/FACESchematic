@@ -9,6 +9,7 @@
  */
 
 import { jsPDF } from "jspdf";
+import { savePdf } from "./exportFile";
 import type { DeviceTemplate, VerteilerPage } from "./types";
 import { verteilerBlaetter, type BlattInfo } from "./verteiler/blaetter";
 import { folgeBlaetter, folgeBlattZahl } from "./verteiler/aufbauBlaetter";
@@ -264,5 +265,5 @@ export function verteilerPdfName(page: VerteilerPage): string {
 
 export async function exportVerteilerPdf(page: VerteilerPage, opts: VerteilerPdfOptionen): Promise<void> {
   const doc = await verteilerPdfDoc(page, opts);
-  doc.save(verteilerPdfName(page));
+  savePdf(doc, verteilerPdfName(page));
 }

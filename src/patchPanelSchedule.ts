@@ -3,6 +3,8 @@ import type {
   ConnectionEdge,
   DeviceData,
 } from "./types";
+import { downloadBlob, exportFileName } from "./exportFile";
+import { t } from "./i18n";
 import { computeCableSchedule, type CableScheduleDistanceContext } from "./cableSchedule";
 import { resolvePort, resolvePortLabel, getRoomLabel, escapeCsv, csvRow } from "./packList";
 import { PATCH_PANEL_SCHEDULE_COLUMNS } from "./patchPanelColumns";
@@ -483,12 +485,7 @@ export function exportPatchPanelScheduleCsv(
   schematicName: string,
 ): void {
   const blob = new Blob([buildPatchPanelScheduleCsv(rows, schematicName)], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Patch Panel Schedule.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, exportFileName(t("Patch Panel Schedule"), "csv", schematicName));
 }
 
 // ─── On-screen view helpers ───────────────────────────────────────────────────

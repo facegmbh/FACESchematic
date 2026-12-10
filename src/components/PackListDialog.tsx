@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from "react";
+import { exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
 import {
   computePackList,
@@ -142,7 +143,7 @@ function PackListDialog({ onClose }: PackListDialogProps) {
           titleBlock={titleBlock}
           getTableData={(layout) => getPackListTableData(data, layout)}
           onClose={() => setShowPreview(false)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Pack List.pdf`}
+          filename={exportFileName(t("Pack List"), "pdf", schematicName)}
         />
       )}
     </>

@@ -254,4 +254,16 @@ export const DE_COMMON: Record<string, string> = {
   "Being procured": "In Beschaffung",
   "Route": "Route",
   "Change": "Änderung",
+  // Export: file names and the word that it happened
+  "Exported: {name}": "Exportiert: {name}",
+  "Creating export…": "Export wird erstellt …",
+  "Export failed — {reason}": "Export fehlgeschlagen — {reason}",
+  "Print Sheets": "Druckbögen",
+  "Power Report": "Leistungsbericht",
+  "Patch Panel Schedule": "Patchfeld-Liste",
+  "Patch Panel Strips": "Patchfeld-Beschriftung",
+  "Network Report": "Netzwerkbericht",
+  "Device List": "Geräteliste",
+  "No floorplans to export. Add a floorplan page via the page tabs first.": "Keine Grundrisse zum Exportieren. Zuerst über die Seitenreiter einen Grundriss anlegen.",
+  "No print sheets to export. Add a print sheet via the page tabs first.": "Keine Druckbögen zum Exportieren. Zuerst über die Seitenreiter einen Druckbogen anlegen.",
 };

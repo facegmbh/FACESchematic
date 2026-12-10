@@ -1,4 +1,5 @@
 import React, { memo, useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { downloadBlob, exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
 import { computeNetworkReport, computeDhcpServerSummary, computePoeBudget, buildNetworkReportCsv, type NetworkReportRow } from "../networkReport";
 import { isValidIpv4, isValidSubnetMask, isValidVlan, findDuplicateIps, computeDhcpWarnings, computeSubnetConflicts, type DhcpWarning } from "../networkValidation";
@@ -149,7 +150,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
       createDefaultRackPlanLayout(),
       titleBlock,
       racks,
-      `${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Rack Plan.pdf`,
+      exportFileName(t("Rack Plan"), "pdf", schematicName),
     );
   }, [nodes, edges, titleBlock, schematicName]);
 
@@ -306,7 +307,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
             getNetworkReportTableData(computeNetworkReport(nodes, edges), layout)
           }
           onClose={() => setShowNetworkPreview(false)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Network Report.pdf`}
+          filename={exportFileName(t("Network Report"), "pdf", schematicName)}
         />
       )}
 
@@ -319,7 +320,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
             getPackListTableData(computePackList(nodes, edges, useSchematicStore.getState().pages), layout, useSchematicStore.getState().cableCosts)
           }
           onClose={() => setShowPreview(false)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Pack List.pdf`}
+          filename={exportFileName(t("Pack List"), "pdf", schematicName)}
         />
       )}
 
@@ -339,7 +340,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
             );
           }}
           onClose={() => setShowCableSchedulePreview(false)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Cable Schedule.pdf`}
+          filename={exportFileName(t("Cable Schedule"), "pdf", schematicName)}
         />
       )}
 
@@ -363,7 +364,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
             );
           }}
           onClose={() => setPatchPanelPreview(null)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Patch Panel Schedule.pdf`}
+          filename={exportFileName(t("Patch Panel Schedule"), "pdf", schematicName)}
         />
       )}
 
@@ -376,7 +377,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
             getPowerReportTableData(computePowerReport(nodes, edges), layout)
           }
           onClose={() => setShowPowerPreview(false)}
-          filename={`${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Power Report.pdf`}
+          filename={exportFileName(t("Power Report"), "pdf", schematicName)}
         />
       )}
     </>
@@ -2924,7 +2925,7 @@ function renderGroupedDevices(devices: PackListDevice[], currency = "USD") {
 
 function exportNetworkCsv(nodes: SchematicNode[], edges: import("../types").ConnectionEdge[], schematicName: string) {
   const rows = computeNetworkReport(nodes, edges);
-  downloadCsv(buildNetworkReportCsv(rows), `${schematicName} - Network Report.csv`);
+  downloadCsv(buildNetworkReportCsv(rows), exportFileName(t("Network Report"), "csv", schematicName));
 }
 
 function exportDevicesCsv(nodes: SchematicNode[], ownedGear: OwnedGearItem[], schematicName: string) {
@@ -2975,7 +2976,7 @@ function exportDevicesCsv(nodes: SchematicNode[], ownedGear: OwnedGearItem[], sc
       ).join(","),
     );
   }
-  downloadCsv(lines.join("\n"), `${schematicName} - Device List.csv`);
+  downloadCsv(lines.join("\n"), exportFileName(t("Device List"), "csv", schematicName));
 }
 
 // ─── Power Report Tab ─────────────────────────────────────────
@@ -3176,12 +3177,7 @@ function csvEscape(s: string): string {
 
 function downloadCsv(content: string, filename: string) {
   const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename.replace(/[^a-zA-Z0-9-_ .]/g, "");
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }
 
 function BusReportTab() {

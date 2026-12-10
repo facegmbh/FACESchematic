@@ -6,6 +6,8 @@ import type {
   SignalType,
   SchematicPage,
 } from "./types";
+import { downloadBlob, exportFileName } from "./exportFile";
+import { t } from "./i18n";
 import { RACK_TYPE_LABELS } from "./types";
 import { getCableType } from "./cableTypes";
 import { transformLabelNow, labelsAreRaw } from "./labelCaseUtils";
@@ -691,12 +693,7 @@ export function exportPackListCsv(
   summary?: string,
 ): void {
   const blob = new Blob([buildPackListCsv(data, schematicName, cableCosts, summary)], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Pack List.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, exportFileName(t("Pack List"), "csv", schematicName));
 }
 
 // --------------- Report Table Data Transform ---------------

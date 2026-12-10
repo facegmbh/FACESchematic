@@ -7,6 +7,7 @@
  */
 
 import { coverageLabelOnSheet, coverageOnSheet, coverageWallStops } from "./coverageLock";
+import { exportFileName, savePdf } from "./exportFile";
 import { jsPDF } from "jspdf";
 import type { CompanyProfile, ConnectionEdge, DeviceData, DeviceTemplate, FloorplanNote, FloorplanPage, FloorplanSymbolGroup, SchematicNode, SchematicPage, TitleBlock, WallMaterial, WallMaterialSpec } from "./types";
 import { DEFAULT_HEATMAP, WALL_MATERIAL_COLORS } from "./types";
@@ -1392,10 +1393,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     }
   }
 
-  const safe = (name: string) => name.replace(/[^a-zA-Z0-9-_ äöüÄÖÜß]/g, "").trim();
-  const safeName = safe(opts.schematicName) || "Untitled";
-  const only = opts.onlyPageId ? safe(planPages[0].label) : "";
-  doc.save(only ? `${safeName} - ${only}.pdf` : `${safeName} - Floorplans.pdf`);
+  const what = opts.onlyPageId ? planPages[0].label : t("Floorplans");
+  savePdf(doc, exportFileName(what, "pdf", opts.schematicName));
 }
 
 /**

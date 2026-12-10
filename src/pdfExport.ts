@@ -1,4 +1,5 @@
 import { type ReactFlowInstance } from "@xyflow/react";
+import { exportFileName, savePdf } from "./exportFile";
 import { jsPDF } from "jspdf";
 import { toBlob } from "html-to-image";
 import { freezeSvgColors } from "./freezeSvgColors";
@@ -751,7 +752,7 @@ export async function exportPdf(
   const contentHPx = (pageHIn - 2 * PAGE_MARGIN_IN) * DPI;
 
   // Derive a filename from the title block
-  const fileName = (titleBlock.drawingTitle || titleBlock.showName || "Schematic").replace(/[^a-zA-Z0-9-_ ]/g, "") || "Schematic";
+  const fileName = exportFileName(titleBlock.drawingTitle || t("Schematic"), "pdf");
 
   try {
     for (let i = 0; i < pages.length; i++) {
@@ -859,7 +860,7 @@ export async function exportPdf(
 
     // Save the PDF
     updateProgress("Saving PDF...");
-    doc.save(`${fileName}.pdf`);
+    savePdf(doc, fileName);
   } catch (err) {
     // Callers fire-and-forget exportPdf, so an unsurfaced throw is an invisible
     // failure — no download and no explanation.

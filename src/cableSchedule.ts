@@ -5,6 +5,8 @@ import type {
   DistanceSettings,
   BundleMeta,
 } from "./types";
+import { downloadBlob, exportFileName } from "./exportFile";
+import { t } from "./i18n";
 import { getCableType } from "./cableTypes";
 import { resolvePort, resolvePortLabel, getRoomLabel, escapeCsv, csvRow, groupBy } from "./packList";
 import { transformLabelNow, withRawLabels } from "./labelCaseUtils";
@@ -367,12 +369,7 @@ export function exportCableScheduleCsv(
   schematicName: string,
 ): void {
   const blob = new Blob([buildCableScheduleCsv(rows, schematicName)], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "")} - Cable Schedule.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, exportFileName(t("Cable Schedule"), "csv", schematicName));
 }
 
 export function getCableScheduleTableData(

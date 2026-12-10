@@ -1,4 +1,6 @@
 import { jsPDF } from "jspdf";
+import { exportFileName, savePdf } from "./exportFile";
+import { t } from "./i18n";
 import type {
   DeviceData,
   PrintSheetPage,
@@ -259,6 +261,5 @@ export async function exportPrintSheetPdf(opts: PrintSheetPdfOptions): Promise<v
     }
   }
 
-  const safeName = opts.schematicName.replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "Untitled";
-  doc.save(`${safeName} - Sheets.pdf`);
+  savePdf(doc, exportFileName(t("Print Sheets"), "pdf", opts.schematicName));
 }
