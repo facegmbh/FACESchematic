@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { elektroSymbolFuerName } from "./symbolLibrary";
 import { applyRoomStacking, restackRoom as restackRoomOrder, roomZIndexes, type RoomStackMove } from "./roomStacking";
 import {
   createVerteilerPage,
@@ -8515,6 +8516,11 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
           shape: group?.shape ?? "circle",
           ...group,
         };
+        // Something electrical is drawn with its standard symbol from the start.
+        if (!newGroup.symbolLibraryId && !newGroup.symbolImageSrc) {
+          const symbol = elektroSymbolFuerName(newGroup.label);
+          if (symbol) newGroup.symbolLibraryId = symbol;
+        }
         return { ...p, groups: [...p.groups, newGroup] };
       }),
       undoSize: undoStack.length, redoSize: 0,
@@ -8529,7 +8535,16 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({
       pages: mapFloorplanPage(state.pages, pageId, (p) => ({
         ...p,
-        groups: p.groups.map((g) => g.id === groupId ? { ...g, ...patch } : g),
+        groups: p.groups.map((g) => {
+          if (g.id !== groupId) return g;
+          const next = { ...g, ...patch };
+          // Renamed to something electrical and still a bare shape: it takes the standard symbol.
+          if (patch.label !== undefined && !("symbolLibraryId" in patch) && !next.symbolLibraryId && !next.symbolImageSrc) {
+            const symbol = elektroSymbolFuerName(next.label);
+            if (symbol) next.symbolLibraryId = symbol;
+          }
+          return next;
+        }),
       })),
       undoSize: undoStack.length, redoSize: 0,
     });

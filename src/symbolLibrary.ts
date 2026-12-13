@@ -315,7 +315,7 @@ const ASSIGNMENT_RULES: AssignmentRule[] = [
   },
   {
     library: "qet",
-    device: /(^|-)(light-switch|wall-switch|lichtschalter|serienschalter|wechselschalter|kreuzschalter)($|-)/,
+    device: /(^|-)(light-switch|wall-switch|lichtschalter|serienschalter|wechselschalter|kreuzschalter|schalter)($|-)/,
     chapter: /^11-14$/,
     names: [/^schalter, allgemein$/],
   },
@@ -339,7 +339,7 @@ const ASSIGNMENT_RULES: AssignmentRule[] = [
   },
   {
     library: "qet",
-    device: /(^|-)(luminaire|leuchte|ceiling-light|wall-light|light-fixture|lamp)($|-)/,
+    device: /(^|-)(luminaire|leuchte|ceiling-light|wall-light|light-fixture|lamp|lampe|licht|deckenleuchte|wandleuchte)($|-)/,
     chapter: /^11-15$/,
     names: [/^leuchte, allgemein$/],
   },
@@ -373,6 +373,28 @@ export function defaultSymbolLibraryIdFor(
         if (symbol) return symbol.id;
       }
     }
+  }
+  return undefined;
+}
+
+/**
+ * The standard symbol for a layer named after something electrical ("Steckdosen",
+ * "Leuchte Flur", "Datendose"): sockets, switches and luminaires are always drawn with
+ * their EN 60617-11 symbol, never as a bare shape (Jean-Luc, 13.12.2026). Only the
+ * electrical library answers here — a layer called "Kamera" keeps the choice of its device.
+ */
+export function elektroSymbolFuerName(
+  name: string | undefined,
+  categories: SymbolLibraryCategory[] = loaded,
+): string | undefined {
+  const slug = (name ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (!slug) return undefined;
+  const woerter = slug.split("-");
+  // The whole name first ("data-socket"), then word by word, plural endings dropped.
+  const kandidaten = [slug, ...woerter, ...woerter.map((w) => w.replace(/(en|n|s)$/, "")), ...woerter.map((w) => w.replace(/n$/, ""))];
+  for (const k of kandidaten) {
+    const id = defaultSymbolLibraryIdFor(k, categories);
+    if (id?.startsWith("qet:")) return id;
   }
   return undefined;
 }
