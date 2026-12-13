@@ -35,7 +35,8 @@ export interface ZugSumme { typ: string; meter: number; kabel: number }
 export interface ZugGruppe { titel: string; zeilen: ZugZeile[]; summen: ZugSumme[] }
 export interface Kabelzugliste { gruppen: ZugGruppe[]; summen: ZugSumme[]; kabel: number }
 
-const vonAbgang = (k: Stromkreis) => [k.verteiler.label, k.kennzeichen, k.abgang.klemmleiste ?? ""].filter(Boolean).join(" · ");
+// Beim Ziehen zählt nur, in welche Verteilung das Kabel läuft – der Automat steht im Stromlaufplan.
+const vonAbgang = (k: Stromkreis) => k.verteiler.label;
 const ersterTeil = (s: string) => s.split(" · ")[0] || s;
 
 /** Every row of the list, drawn cables first (plan by plan), then what is not drawn. */

@@ -46,10 +46,10 @@ describe("Kabelzugliste", () => {
   it("has one row per cable over all plans, then what is not drawn", () => {
     const zeilen = kabelzugZeilen(projekt(), t);
     expect(zeilen.map((z) => [z.nr, z.typ, z.von, z.nach, z.verlegung, z.laengeM, z.bemerkung, z.plan])).toEqual([
-      ["-W1", "NYM-J 3×2,5", "UV EG · -F1 · -X1", "Steckdose 1", "Ceiling", 13.97, "", "EG"],
+      ["-W1", "NYM-J 3×2,5", "UV EG", "Steckdose 1", "Ceiling", 13.97, "", "EG"],
       ["E001", "Cat 7", "Technik · Switch · 3", "Büro · AP · LAN", "Cable tray", 22, "", "EG"],
       ["K9", "Cat 7", "Rack 1", "", "Ceiling", 7.5, "", "OG"],
-      ["-W2", "NYM-J 3×1,5", "UV EG · -F2 · -X1", "Licht Flur", "", 18, "not on a plan", ""],
+      ["-W2", "NYM-J 3×1,5", "UV EG", "Licht Flur", "", 18, "not on a plan", ""],
       ["E002", "Cat 7", "Technik · Switch · 4", "Flur · AP 2 · LAN", "", 30, "not on a plan", ""],
     ]);
   });
@@ -72,7 +72,7 @@ describe("Kabelzugliste", () => {
   it("exports CSV with empty tick columns and the totals", () => {
     const csv = kabelzuglisteCsv(kabelzugliste(projekt(), t), t).split("\r\n");
     expect(csv[0]).toBe("﻿Group;No.;Type;From;To;Laying;Length (m);Remark;Plan;pulled;connected;tested");
-    expect(csv[1]).toBe("UV EG;-W1;NYM-J 3×2,5;UV EG · -F1 · -X1;Steckdose 1;Ceiling;14,0;;EG;;;");
+    expect(csv[1]).toBe("UV EG;-W1;NYM-J 3×2,5;UV EG;Steckdose 1;Ceiling;14,0;;EG;;;");
     expect(csv).toContain("Total;;Cat 7;;;;59,5;3 ×");
   });
 
