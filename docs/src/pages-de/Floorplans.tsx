@@ -710,6 +710,11 @@ export default function FloorplansPage() {
         <li>Geschlossene Flächen ohne Stempel werden gestrichelt vorgeschlagen; mit einem Namen werden sie zum Raum.</li>
         <li>Was du von Hand änderst, bleibt bei erneutem Erkennen stehen.</li>
         <li>Räume stehen nicht im PDF, solange der Schalter <strong>PDF</strong> an der Ebene aus ist.</li>
+        <li>
+          Genutzt wird der Raum für die Kabellänge (Abfall von der Höhe des Raums statt des
+          Plans), in der Kabelzugliste (Gruppierung „Nach Plan und Raum“), auf den Etiketten und
+          für die Nummerierung der Datendosen „Raum für Raum“.
+        </li>
       </ul>
       <p>Gescannte Pläne und Bilder haben weder Text noch Ebenen; dort gibt es nichts zu erkennen.</p>
 

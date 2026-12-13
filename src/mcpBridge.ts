@@ -19,8 +19,10 @@
 import { kabelInTrasse, kabelLaenge, kabelPunkte, kabelZeilen, trasseLaengeM } from "./floorplanCables";
 import { kabelKontextJetzt } from "./floorplanCableContext";
 import { alleSteigepunkte, geschossAusName, steigepunktBereich } from "./steigepunkte";
+import { raumAn, raumFlaecheM2 } from "./raeume";
+import { raeumeErkennenImPlan } from "./raumErkennenAktion";
 import { alleAbgaenge } from "./verteiler/model";
-import type { FloorplanCable, FloorplanTrasse, KabelVerlegung, VerteilerPage } from "./types";
+import type { FloorplanCable, FloorplanRoom, FloorplanTrasse, KabelVerlegung, VerteilerPage } from "./types";
 import { useEffect } from "react";
 import type { Connection } from "@xyflow/react";
 import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "./store";
@@ -128,6 +130,8 @@ import {
   type SetFloorplanStoreyParams,
   type SetFloorplanRiserParams,
   type RemoveFloorplanRiserParams,
+  type SetFloorplanRoomParams,
+  type RemoveFloorplanRoomParams,
   type FloorplanNoteSpec,
   type UpdateFloorplanNoteParams,
   type DeleteFloorplanNoteParams,
@@ -764,6 +768,8 @@ function floorplanSummary(page: FloorplanPage) {
     storey: page.geschoss ?? null,
     /** Where cables change storey; the same riserId stands on every plan the point reaches. */
     riserPoints: riserSummaries(page),
+    /** Rooms with what stands in them (detect_floorplan_rooms, set_floorplan_room). */
+    rooms: roomSummaries(page),
     cablesVisible: !page.hideCables,
     ...cableSummaries(page),
   };
@@ -910,6 +916,31 @@ function riserSummaries(page: FloorplanPage) {
       alsoOn: (ganz?.orte ?? []).filter((o) => o.plan.id !== page.id).map((o) => ({ pageId: o.plan.id, storey: o.plan.geschoss ?? null, placed: o.punkt.ausgerichtet !== false })),
     };
   });
+}
+
+/** Rooms of one plan: outline, area next to the stated one, height, and the symbols standing in each. */
+function roomSummaries(page: FloorplanPage) {
+  const drin = new Map<string, string[]>();
+  for (const s of page.symbols) {
+    const r = raumAn(page, s.positionMm);
+    if (r) drin.set(r.id, [...(drin.get(r.id) ?? []), s.id]);
+  }
+  return (page.rooms ?? []).map((r) => ({
+    roomId: r.id, number: r.nummer ?? "", name: r.name,
+    /** null: the plan's room height applies. */
+    heightM: r.hoeheM ?? null,
+    areaM2: raumFlaecheM2(r, page.scaleDenominator) ?? null,
+    /** The area the architect states on the plan. */
+    statedAreaM2: r.flaecheStempelM2 ?? null,
+    source: r.quelle === "erkannt" ? "detected" : r.quelle === "hand" ? "drawn" : "mcp",
+    /** area: outline and stated area disagree · double: two labels in one outline · no-outline: the walls do not close it in. */
+    check: r.pruefen === "flaeche" ? "area" : r.pruefen === "doppelt" ? "double" : r.pruefen === "ohne-umriss" ? "no-outline" : null,
+    /** true: closed in by walls but not labelled — offered; it counts as a room once it has a name. */
+    offered: r.vorschlag ?? false,
+    at: paperToRealM(page, r.ortMm),
+    outline: (r.umrissMm ?? []).map((p) => paperToRealM(page, p)),
+    symbolIds: drin.get(r.id) ?? [],
+  }));
 }
 
 function cablePoints(page: FloorplanPage, points: unknown): { x: number; y: number }[] {
@@ -2776,6 +2807,65 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (betroffen.length === 0) throw new CommandError(`No riser point "${p.riserId}"${p.pageId ? ` on floorplan "${p.pageId}"` : ""}.`);
     st().removeSteigepunkt(p.riserId, p.pageId);
     return { removed: true, riserId: p.riserId, pageIds: betroffen.map((pg) => pg.id) };
+  },
+
+  detect_floorplan_rooms: async (params) => {
+    const page = requireFloorplan((params ?? {} as { pageId?: unknown }).pageId);
+    const r = await raeumeErkennenImPlan(page.id);
+    if (!r.ok) {
+      throw new CommandError(
+        r.grund === "kein-pdf" ? "Rooms can only be detected on a plan imported as a vector PDF. Draw them with set_floorplan_room instead."
+        : r.grund === "keine-quelle" ? "The plan's source PDF is not on this computer any more — the user has to re-import the plan. Or draw the rooms with set_floorplan_room."
+        : r.grund === "nichts" ? "No room labels and no closed areas found in this plan. Draw the rooms with set_floorplan_room."
+        : "Could not read the geometry of this PDF.",
+      );
+    }
+    return { pageId: page.id, detected: r.raeume, toCheck: r.pruefen, offered: r.vorschlaege, wallsTaken: r.waende, rooms: roomSummaries(requireFloorplan(page.id)) };
+  },
+
+  set_floorplan_room: (params) => {
+    const p = (params ?? {}) as unknown as SetFloorplanRoomParams;
+    const page = requireFloorplan(p.pageId);
+    const patch: Partial<Omit<FloorplanRoom, "id">> = {};
+    if (p.outline !== undefined) {
+      if (!Array.isArray(p.outline) || p.outline.length < 3) throw new CommandError("outline needs at least three { xM, yM } — the corners of the room.");
+      patch.umrissMm = p.outline.map((pt) => {
+        const pos = validateRealPosition(pt?.xM, pt?.yM);
+        if (!pos.ok) throw new CommandError(pos.error);
+        return realMToPaper(page, pos.xM, pos.yM);
+      });
+      patch.ortMm = patch.umrissMm.reduce((a, q) => ({ x: a.x + q.x / patch.umrissMm!.length, y: a.y + q.y / patch.umrissMm!.length }), { x: 0, y: 0 });
+      patch.pruefen = undefined;
+    }
+    if (p.name !== undefined) patch.name = p.name.trim();
+    if (p.number !== undefined) patch.nummer = p.number.trim() || undefined;
+    if (p.heightM !== undefined) {
+      if (p.heightM !== null && (typeof p.heightM !== "number" || !(p.heightM > 0) || p.heightM > 30)) throw new CommandError("heightM must be the clear room height in metres, above 0, or null.");
+      patch.hoeheM = p.heightM ?? undefined;
+    }
+    if (p.checked) patch.pruefen = undefined;
+    let id = p.roomId;
+    if (id === undefined) {
+      if (!patch.umrissMm) throw new CommandError("A new room needs outline. To read the rooms off the plan call detect_floorplan_rooms.");
+      if (!patch.name) throw new CommandError("A new room needs a name.");
+      id = st().addFloorplanRoom(page.id, { name: patch.name, ortMm: patch.ortMm!, ...patch, quelle: "mcp" });
+    } else {
+      const room = (page.rooms ?? []).find((r) => r.id === id);
+      if (!room) throw new CommandError(`No room "${id}" on floorplan "${page.id}". list_floorplans reports them under rooms.`);
+      if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass name, number, heightM, outline or checked.");
+      if (patch.name === "" && !room.vorschlag) throw new CommandError("name must not be empty.");
+      // A change settles the room: detecting again leaves it alone, and a named offer is a room.
+      st().updateFloorplanRoom(page.id, id, { ...patch, geaendert: true, ...(patch.name ? { vorschlag: undefined } : {}) });
+    }
+    return { pageId: page.id, ...roomSummaries(requireFloorplan(page.id)).find((r) => r.roomId === id)! };
+  },
+
+  remove_floorplan_room: (params) => {
+    const p = (params ?? {}) as unknown as RemoveFloorplanRoomParams;
+    const page = requireFloorplan(p.pageId);
+    if (!(page.rooms ?? []).some((r) => r.id === p.roomId)) throw new CommandError(`No room "${p.roomId}" on floorplan "${page.id}".`);
+    st().removeFloorplanRoom(page.id, p.roomId);
+    return { removed: true, roomId: p.roomId };
   },
 
   add_floorplan_notes: (params) => {

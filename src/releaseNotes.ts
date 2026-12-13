@@ -27,6 +27,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     id: "2026-12-13g",
     items: [
       { area: "Grundriss", text: "Neu: Räume erkennen. Liegt der Plan als Vektor-PDF vor, liest „Erkennen“ in der Ebene „Räume“ die Raumstempel des Architekten (Nummer, Name, Fläche, Raumhöhe) und zieht die Umrisse aus der Wand-Ebene. Stimmt die Fläche nicht mit dem Stempel überein, ist der Raum gelb markiert. Flächen ohne Stempel werden gestrichelt vorgeschlagen und mit einem Namen zum Raum." },
+      { area: "Grundriss", text: "Der Raum wird genutzt: Ein Kabel fällt an der Dose von der Höhe des Raums ab, in dem sie sitzt. Die Kabelzugliste gruppiert nach Plan und Raum, die Etiketten nennen den Raum, Datendosen lassen sich „Raum für Raum“ nummerieren, und am Symbol steht, in welchem Raum es sitzt." },
+      { area: "Claude", text: "Claude kann Räume aus dem Plan erkennen, anlegen, benennen und entfernen und sieht, welche Symbole in welchem Raum stehen." },
       { area: "Grundriss", text: "„Erkennen“ übernimmt die Wände gleich mit, wenn der Plan noch keine hat – für WLAN-Heatmap, Beschallung und Erfassungsbereiche. Räume stehen standardmäßig nicht im PDF; der Schalter „PDF“ an der Ebene nimmt sie auf." },
     ],
   },

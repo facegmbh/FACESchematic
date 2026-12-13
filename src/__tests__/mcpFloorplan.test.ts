@@ -1357,3 +1357,42 @@ describe("storeys and riser points", () => {
     expect(() => handlers.set_floorplan_riser({ pageId: halle, xM: 2, yM: 2 })).toThrow(/set_floorplan_storey/);
   });
 });
+
+describe("rooms", () => {
+  type Room = { roomId: string; number: string; name: string; heightM: number | null; areaM2: number; source: string; check: string | null; offered: boolean; symbolIds: string[] };
+  const st = () => useSchematicStore.getState();
+
+  it("makes a room from an outline, lists what stands in it, changes and removes it", async () => {
+    const { pageId } = handlers.create_floorplan({ scaleDenominator: 100 }) as Summary;
+    const g = st().addFloorplanGroup(pageId, { label: "Steckdose" });
+    const r = handlers.set_floorplan_room({ pageId, number: "0.01", name: "Büro", heightM: 2.75, outline: [{ xM: 1, yM: 1 }, { xM: 5, yM: 1 }, { xM: 5, yM: 4 }, { xM: 1, yM: 4 }] }) as Room;
+    expect(r).toMatchObject({ number: "0.01", name: "Büro", heightM: 2.75, areaM2: 12, source: "mcp", check: null, offered: false, symbolIds: [] });
+    const page = () => floorplans().find((p) => p.id === pageId)!;
+    const mitte = page().rooms![0].ortMm;
+    const drin = st().addFloorplanSymbol(pageId, { groupId: g, positionMm: mitte });
+    st().addFloorplanSymbol(pageId, { groupId: g, positionMm: { x: mitte.x + 200, y: mitte.y } });
+    const liste = (handlers.list_floorplans({}) as { pages: { pageId: string; rooms: Room[] }[] }).pages.find((p) => p.pageId === pageId)!;
+    expect(liste.rooms).toHaveLength(1);
+    expect(liste.rooms[0].symbolIds).toEqual([drin]);
+
+    // An offer without a name becomes a room once it is named; a check mark goes with checked.
+    st().updateFloorplanRoom(pageId, r.roomId, { vorschlag: true, name: "", pruefen: "flaeche", quelle: "erkannt" });
+    const benannt = handlers.set_floorplan_room({ pageId, roomId: r.roomId, name: "Lager", heightM: null, checked: true }) as Room;
+    expect(benannt).toMatchObject({ name: "Lager", heightM: null, offered: false, check: null, source: "detected" });
+    expect(page().rooms![0].geaendert).toBe(true);
+
+    expect(() => handlers.set_floorplan_room({ pageId, name: "Flur" })).toThrow(/needs outline/);
+    expect(() => handlers.set_floorplan_room({ pageId, outline: [{ xM: 1, yM: 1 }, { xM: 2, yM: 1 }, { xM: 2, yM: 2 }] })).toThrow(/needs a name/);
+    expect(() => handlers.set_floorplan_room({ pageId, roomId: r.roomId })).toThrow(/Nothing to update/);
+    expect(() => handlers.set_floorplan_room({ pageId, roomId: r.roomId, name: "" })).toThrow(/must not be empty/);
+    expect(() => handlers.set_floorplan_room({ pageId, roomId: "nope", name: "x" })).toThrow(/No room/);
+    expect(() => handlers.set_floorplan_room({ pageId, roomId: r.roomId, heightM: -1 })).toThrow(/room height/);
+    // No PDF under this plan: there is nothing to detect from.
+    await expect(handlers.detect_floorplan_rooms({ pageId })).rejects.toThrow(/vector PDF/);
+
+    expect(handlers.remove_floorplan_room({ pageId, roomId: r.roomId })).toMatchObject({ removed: true });
+    expect(page().rooms).toHaveLength(0);
+    expect(() => handlers.remove_floorplan_room({ pageId, roomId: r.roomId })).toThrow(/No room/);
+  });
+});
+

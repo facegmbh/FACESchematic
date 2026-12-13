@@ -1127,6 +1127,48 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "detect_floorplan_rooms",
+    description: "Read the rooms off a floorplan whose underlay is a vector PDF: the architect's room labels (number, name, area, room height) and each room's outline from the wall layer. Takes the plan's walls along when it has none yet. Returns the rooms: check \"area\" means outline and stated area disagree by more than 5 %, \"double\" two labels in one outline, \"no-outline\" the walls do not close the room in; offered: true is a closed area without a label — name it with set_floorplan_room to make it a room, or remove it. Rooms changed before stay as they are. Tell the user what is to check instead of correcting outlines by guessing. Fails on scanned plans and images — there the rooms are drawn with set_floorplan_room.",
+    inputSchema: {
+      type: "object",
+      properties: { pageId: { type: "string" } },
+      required: ["pageId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "set_floorplan_room",
+    description: "Make or change a room on a floorplan. Without roomId a new room is made from outline (corners in real-world metres from the drawing area's top-left corner) and name. With roomId only what you pass changes: number, name, heightM (the room's own clear height; null = the plan's applies), outline, checked: true to take a check mark off once the user has confirmed the room. What stands in a room is read off the positions — list_floorplans reports symbolIds per room. The room's height is what a cable drops from at a symbol in that room, and the cable pulling list and the outlet labels name the room. Never invent an outline the plan does not show.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string" },
+        roomId: { type: "string", description: "Id of a room from list_floorplans → rooms. Left out, a new room is made." },
+        number: { type: "string", description: "Room number, e.g. \"0.03\"." },
+        name: { type: "string" },
+        heightM: { type: ["number", "null"], description: "Clear room height in metres; null = the plan's room height applies." },
+        outline: {
+          type: "array",
+          minItems: 3,
+          items: { type: "object", properties: { xM: { type: "number" }, yM: { type: "number" } }, required: ["xM", "yM"], additionalProperties: false },
+        },
+        checked: { type: "boolean" },
+      },
+      required: ["pageId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_floorplan_room",
+    description: "Remove a room from a floorplan. Symbols, cables and walls stay.",
+    inputSchema: {
+      type: "object",
+      properties: { pageId: { type: "string" }, roomId: { type: "string" } },
+      required: ["pageId", "roomId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "set_floorplan_masks",
     description:
       "Replace the white covers laid over the architect's plan — the way to take its legend, revision table, notes or title block out of the print so ours stand alone. Rectangles are in PAPER millimetres from the sheet's top-left corner (the sheet has the plan's format; list_floorplans reports our legend's and drawing block's positions in the same units). Pass [] to remove all covers. Only use where the user wants parts of the original plan gone.",

@@ -708,6 +708,11 @@ export default function FloorplansPage() {
         <li>Closed areas without a label are offered dashed; a name makes them a room.</li>
         <li>What you change by hand stays when you detect again.</li>
         <li>Rooms are left out of the PDF unless the <strong>PDF</strong> switch on the layer is on.</li>
+        <li>
+          The room is used for cable lengths (the drop from the room&apos;s height instead of
+          the plan&apos;s), in the cable pulling list (grouping &quot;By plan and room&quot;), on
+          the labels, and for numbering data outlets &quot;room by room&quot;.
+        </li>
       </ul>
       <p>Scanned plans and images carry neither text nor layers; there is nothing to detect in them.</p>
 

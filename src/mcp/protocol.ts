@@ -81,6 +81,9 @@ export type CommandType =
   | "set_floorplan_storey"
   | "set_floorplan_riser"
   | "remove_floorplan_riser"
+  | "detect_floorplan_rooms"
+  | "set_floorplan_room"
+  | "remove_floorplan_room"
   | "set_floorplan_masks"
   | "set_floorplan_coverage"
   | "remove_floorplan_coverage"
@@ -828,6 +831,24 @@ export interface RemoveFloorplanRiserParams {
   riserId: string;
   /** Only off this plan; left out, the point goes from every plan. */
   pageId?: string;
+}
+
+/** A room on a floor plan (SPEC-raeume.md). Without roomId a new one is made. */
+export interface SetFloorplanRoomParams extends FloorplanPageRef {
+  roomId?: string;
+  /** "0.03" — "" takes it off. */
+  number?: string;
+  name?: string;
+  /** Clear room height in metres; null = the plan's room height applies. */
+  heightM?: number | null;
+  /** Outline, real-world metres from the drawing area's top-left corner, at least three points. */
+  outline?: { xM: number; yM: number }[];
+  /** true: looked at, right as it is — takes the check mark off. */
+  checked?: boolean;
+}
+
+export interface RemoveFloorplanRoomParams extends FloorplanPageRef {
+  roomId: string;
 }
 
 export interface RemoveFloorplanCableParams extends FloorplanPageRef {
