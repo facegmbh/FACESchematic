@@ -9,6 +9,7 @@ import { verteilerPdfDoc } from "../verteilerPdf";
 import type { DeviceTemplate, VerteilerAufbau, VerteilerPage } from "../types";
 import { weidmuellerVorlagen } from "../../tools/weidmuellerTeile";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
+import { listenBlattZahl } from "../verteiler/listenBlaetter";
 
 const INFO = { firma: "FACE Communication Equipment GmbH", projekt: "Beispiel UV", datum: "2026-11-30" };
 const raw = (doc: { output: (t: "arraybuffer") => ArrayBuffer }) => new TextDecoder("latin1").decode(doc.output("arraybuffer"));
@@ -108,9 +109,10 @@ describe("the PDF with the Aufbauplan", () => {
     const doc = await verteilerPdfDoc(page, { info: INFO, schrift: false, vorlagen: BIB, odooArtikel: ODOO });
     const plan = verteilerBlaetter(page, INFO);
     const folge = folgeBlattZahl(page, { vorlagen: BIB });
-    expect(doc.getNumberOfPages()).toBe(plan.length + folge);
+    const listen = listenBlattZahl(page);
+    expect(doc.getNumberOfPages()).toBe(plan.length + folge + listen);
     const pdf = raw(doc);
-    const gesamt = plan.length + folge;
+    const gesamt = plan.length + folge + listen;
     for (const want of ["(Aufbauplan · Großverteiler 5 × 24 TE · Maßstab 1:2)", "(Stückliste Klemmen und Zubehör)", "(-X3)", "(2668950000)", `(${gesamt} / ${gesamt})`, "([2668950000] AITB 2.5 BB NDT-L-PE)"]) {
       expect(pdf, want).toContain(want);
     }
@@ -120,8 +122,8 @@ describe("the PDF with the Aufbauplan", () => {
 
   it("without the templates or an enclosure, it stays the plan alone", async () => {
     const ohne = await verteilerPdfDoc(mitAufbau(), { info: INFO, schrift: false });
-    expect(ohne.getNumberOfPages()).toBe(verteilerBlaetter(mitAufbau(), INFO).length);
+    expect(ohne.getNumberOfPages()).toBe(verteilerBlaetter(mitAufbau(), INFO).length + listenBlattZahl(mitAufbau()));
     const nicht = await verteilerPdfDoc(verteilerBeispiel(), { info: INFO, schrift: false, vorlagen: BIB });
-    expect(nicht.getNumberOfPages()).toBe(verteilerBlaetter(verteilerBeispiel(), INFO).length);
+    expect(nicht.getNumberOfPages()).toBe(verteilerBlaetter(verteilerBeispiel(), INFO).length + listenBlattZahl(verteilerBeispiel()));
   });
 });

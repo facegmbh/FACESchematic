@@ -7,6 +7,7 @@ import { verteilerBlaetter } from "../verteiler/blaetter";
 import { verteilerPdfDoc, verteilerPdfName } from "../verteilerPdf";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen } from "../verteiler/model";
+import { listenBlattZahl } from "../verteiler/listenBlaetter";
 
 const INFO = { firma: "FACE Communication Equipment GmbH", projekt: "Beispiel UV", datum: "2026-11-29" };
 const raw = (doc: { output: (t: "arraybuffer") => ArrayBuffer }) => new TextDecoder("latin1").decode(doc.output("arraybuffer"));
@@ -15,11 +16,11 @@ describe("the Verteilerdokumentation as PDF", () => {
   it("has a page per sheet, A4 landscape, with the plan's texts as text", async () => {
     const page = verteilerBeispiel();
     const doc = await verteilerPdfDoc(page, { info: INFO, schrift: false });
-    expect(doc.getNumberOfPages()).toBe(verteilerBlaetter(page, INFO).length);
+    expect(doc.getNumberOfPages()).toBe(verteilerBlaetter(page, INFO).length + listenBlattZahl(page));
     expect(Math.round(doc.internal.pageSize.getWidth())).toBe(297);
     expect(Math.round(doc.internal.pageSize.getHeight())).toBe(210);
     const pdf = raw(doc);
-    for (const want of ["(Verteilerdokumentation)", "(-F1.1)", "(-Q3)", "(-K1.1.1)", "(Herren WC)", "(2 / 11)", "(L1 v. Q1)"]) expect(pdf, want).toContain(want);
+    for (const want of ["(Verteilerdokumentation)", "(-F1.1)", "(-Q3)", "(-K1.1.1)", "(Herren WC)", `(2 / ${11 + listenBlattZahl(page)})`, "(L1 v. Q1)"]) expect(pdf, want).toContain(want);
     expect(pdf).toMatch(/\(\/\d+\.\d\)/); // cross references
     expect(pdf).not.toContain("NaN");
   });

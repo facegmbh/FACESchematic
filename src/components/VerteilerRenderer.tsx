@@ -9,6 +9,7 @@ import { findElement, kinder, VerteilerFehler } from "../verteiler/model";
 import { fetchTemplates, getKnownLibraryTemplates } from "../templateApi";
 import { verteilerBandSvg } from "../verteiler/svg";
 import { folgeBlattZahl } from "../verteiler/aufbauBlaetter";
+import { listenBlattZahl } from "../verteiler/listenBlaetter";
 import { useT } from "../i18n";
 
 export type VerteilerWerkzeug = "auswahl" | "notiz";
@@ -134,11 +135,12 @@ export default function VerteilerRenderer({ page, auswahl, onAuswahl, werkzeug, 
   const [geist, setGeist] = useState<{ left: number; top: number } | null>(null);
 
   const vorlagen = useAlleVorlagen();
-  // The Aufbauplan and Stückliste sheets follow in the PDF: "Blatt x / n" counts them here too.
+  // The Aufbauplan, Stückliste and list sheets follow in the PDF: "Blatt x / n" counts them here too.
   const folge = useMemo(() => folgeBlattZahl(page, { vorlagen }), [page, vorlagen]);
   const result = useMemo(() => {
     try {
-      return { blaetter: verteilerBlaetter(page, info, layoutVerteiler(page, { vorlage }), folge), error: null as string | null };
+      const band = layoutVerteiler(page, { vorlage });
+      return { blaetter: verteilerBlaetter(page, info, band, folge + listenBlattZahl(page, band)), error: null as string | null };
     } catch (e) {
       return { blaetter: null, error: e instanceof Error ? e.message : String(e) };
     }

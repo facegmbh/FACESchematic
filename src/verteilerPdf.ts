@@ -13,6 +13,7 @@ import { savePdf } from "./exportFile";
 import type { DeviceTemplate, VerteilerPage } from "./types";
 import { verteilerBlaetter, type BlattInfo } from "./verteiler/blaetter";
 import { folgeBlaetter, folgeBlattZahl } from "./verteiler/aufbauBlaetter";
+import { listenBlaetter, listenBlattZahl } from "./verteiler/listenBlaetter";
 import type { AufbauForm } from "./verteiler/aufbauSvg";
 import { ANSICHT_KLEMME_MIN, layoutVerteiler, SCALE, type LAnsicht, type VerteilerBand } from "./verteiler/layout";
 import { schaltzeichen, type SchaltzeichenShape } from "./verteiler/schaltzeichen";
@@ -230,9 +231,11 @@ export function zeichneFormen(doc: jsPDF, formen: AufbauForm[], family: string) 
 /** The whole Verteilerdokumentation as a jsPDF document, a page per sheet. */
 export async function verteilerPdfDoc(page: VerteilerPage, opts: VerteilerPdfOptionen): Promise<jsPDF> {
   const folge = opts.vorlagen ? { vorlagen: opts.vorlagen, odooArtikel: opts.odooArtikel } : undefined;
-  const nachher = folge ? folgeBlattZahl(page, folge) : 0;
-  const blaetter = verteilerBlaetter(page, opts.info, layoutVerteiler(page, { vorlage: opts.vorlage }), nachher);
-  const anhang = folge && nachher ? folgeBlaetter(page, opts.info, blaetter.length + 1, blaetter[0].gesamt, folge) : [];
+  const aufbauZahl = folge ? folgeBlattZahl(page, folge) : 0;
+  const band = layoutVerteiler(page, { vorlage: opts.vorlage });
+  const blaetter = verteilerBlaetter(page, opts.info, band, aufbauZahl + listenBlattZahl(page, band));
+  const anhang = folge && aufbauZahl ? folgeBlaetter(page, opts.info, blaetter.length + 1, blaetter[0].gesamt, folge) : [];
+  const listen = listenBlaetter(page, opts.info, blaetter.length + anhang.length + 1, blaetter[0].gesamt, band);
   const first = blaetter[0];
   const orient = (w: number, h: number) => (w >= h ? "landscape" : "portrait");
   const doc = new jsPDF({ unit: "mm", format: [first.breite, first.hoehe], orientation: orient(first.breite, first.hoehe) });
@@ -254,6 +257,10 @@ export async function verteilerPdfDoc(page: VerteilerPage, opts: VerteilerPdfOpt
     doc.addPage([b.breite, b.hoehe], orient(b.breite, b.hoehe));
     zeichneBand(doc, b.rahmen, { klaerpunkte: !!opts.klaerpunkte, family });
     zeichneFormen(doc, b.formen, family);
+  }
+  for (const b of listen) {
+    doc.addPage([b.breite, b.hoehe], orient(b.breite, b.hoehe));
+    zeichneBand(doc, b.rahmen, { klaerpunkte: !!opts.klaerpunkte, family });
   }
   return doc;
 }

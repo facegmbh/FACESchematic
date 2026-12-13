@@ -5,12 +5,12 @@
 import { describe, expect, it } from "vitest";
 import type { VerteilerPage } from "../types";
 import { verteilerBlaetter } from "../verteiler/blaetter";
-import { aktorBelegung, alleListen, kabelnummern, kabelplan, klemmenplan, listeCsv, stromkreisliste, verweise } from "../verteiler/listen";
+import { aktorBelegung, alleListen, kabelnummern, kabelplan, klemmenplan, listeCsv, stromkreisliste, verweise, type Liste } from "../verteiler/listen";
 import { alleAbgaenge, createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, kennzeichen } from "../verteiler/model";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 
-const zeilen = (l: { zeilen: { gruppe?: string }[] }) => l.zeilen.filter((z) => z.gruppe === undefined);
-const gruppen = (l: { zeilen: { gruppe?: string }[] }) => l.zeilen.filter((z) => z.gruppe !== undefined).map((z) => z.gruppe!);
+const zeilen = (l: Liste) => l.zeilen.filter((z) => z.gruppe === undefined);
+const gruppen = (l: Liste) => l.zeilen.filter((z) => z.gruppe !== undefined).map((z) => z.gruppe!);
 
 function klein(): VerteilerPage {
   let page = createVerteilerPage("v", "UV");
@@ -37,7 +37,7 @@ describe("Stromkreisliste", () => {
   it("lists every outgoing cable of the Prüfstein exactly once", () => {
     const page = verteilerBeispiel();
     const liste = stromkreisliste(page);
-    const ids = zeilen(liste).map((z) => (z as { abgangId?: string }).abgangId).filter(Boolean);
+    const ids = zeilen(liste).map((z) => z.abgangId).filter(Boolean);
     expect(ids.slice().sort()).toEqual(alleAbgaenge(page).map((a) => a.abgang.id).sort());
     expect(new Set(ids).size).toBe(ids.length);
     for (const z of liste.zeilen) if (z.gruppe === undefined) expect(z.zellen).toHaveLength(liste.spalten.length);
