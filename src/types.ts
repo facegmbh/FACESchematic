@@ -1426,6 +1426,11 @@ export interface FloorplanSymbol {
   /** How this loudspeaker is mounted, for the level map. Undefined fields fall back to the
    *  model's default (src/speakerPlacement.ts). */
   speaker?: FloorplanSpeakerMount;
+  /** The circuit this outlet or luminaire hangs on: an outgoing cable of a Verteiler page of
+   *  the same project (SPEC-verteiler-grundriss.md). Only the reference is kept — breaker,
+   *  cable and Kennzeichen are read from the Verteiler. A reference whose target is gone
+   *  counts as none and is reported. */
+  stromkreis?: { pageId: string; abgangId: string };
 }
 
 /** A loudspeaker's mounting on the plan. */
@@ -2366,6 +2371,11 @@ export interface FloorplanPage {
    *  keys that explain them. What gets built stays: symbols, pictures, walls. One plan,
    *  two prints: the planning plan for the customer, the execution plan for the fitter. */
   hidePlanning?: boolean;
+  /** Take the circuit tags ("-1F3") next to the symbols off this plan — screen and PDF. */
+  hideStromkreise?: boolean;
+  /** Draw a ring in the circuit's colour around every symbol; symbols without a circuit get
+   *  a grey dashed one. A view for checking the assignment, also in the PDF. */
+  stromkreisFarben?: boolean;
   /** Walls with their build-up and thickness. They document the building and they are
    *  what the Wi-Fi heatmap attenuates through. */
   walls: FloorplanWall[];
