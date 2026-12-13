@@ -43,7 +43,12 @@ Verlegeart. Werte für Kupfer, PVC, 70 °C, Umgebung 30 °C, in A, bei 2 / 3 bel
 |---|---|---|---|---|---|
 | 1,5 | 15,5 / 13,5 | 15,5 / 13,0 | 17,5 / 15,5 | 16,5 / 15,0 | 19,5 / 17,5 |
 | 2,5 | 19,5 / 18,0 | 18,5 / 17,5 | 24 / 21 | 23 / 20 | 27 / 24 |
-| 4 bis 16 | offen | offen | offen | offen | offen |
+| 4 | 26 / 24 | 25 / 23 | 32 / 28 | 30 / 27 | 36 / 32 |
+| 6 | 34 / 31 | 32 / 29 | 41 / 36 | 38 / 34 | 46 / 41 |
+| 10 | 46 / 42 | 43 / 39 | 57 / 50 | 52 / 46 | 63 / 57 |
+| 16 | 61 / 56 | 57 / 52 | 76 / 68 | 69 / 62 | 85 / 76 |
+
+Nachtrag 13.12.: Zeilen 4 bis 120 mm² und Verlegeart E (frei in Luft, Kabelbühne: 1,5 → 22 / 18,5; 2,5 → 30 / 25; 4 → 40 / 34; 6 → 51 / 43; 10 → 70 / 60; 16 → 94 / 80) aus dem ABB-Blatt 2CDC401002D0106 „Verlegearten und Strombelastbarkeit von Kabeln/Leitungen“ (nach DIN VDE 0298-4:2013-06, Tabelle für 30 °C). Die vollständige Tabelle steht in `src/verteiler/hinweise.ts`.
 
 A1/A2 in wärmegedämmten Wänden, B1/B2 in Elektroinstallationsrohren und -kanälen, C in/an Wänden.
 Für Kabelbühnen (frei in Luft, Verlegeart E) nennt der Auszug bei 1,5 / 2,5 mm² keine

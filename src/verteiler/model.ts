@@ -370,6 +370,10 @@ export interface Befund {
   elementId?: string;
   abgangId?: string;
   text: string;
+  /** Missing = "fehler". A hint (src/verteiler/hinweise.ts) never blocks anything. */
+  art?: "fehler" | "hinweis";
+  /** The rule behind a hint, for ticking it off and switching it off. */
+  regel?: string;
 }
 
 /** Why `parentId` cannot feed an element with these poles — or null when it can. */

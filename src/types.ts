@@ -2520,6 +2520,22 @@ export interface VerteilerLeitung {
   querschnittMm2?: number;            // 1.5
   laengeM?: number;
   nummer?: string;
+  /** Reference method of DIN VDE 0298-4 for the ampacity hint; empty = the board's default. */
+  verlegeart?: Verlegeart;
+}
+
+/** Reference installation methods of DIN VDE 0298-4: A1/A2 in insulated walls, B1/B2 in
+ *  conduit and trunking, C in or on walls, E in free air (cable tray). */
+export type Verlegeart = "A1" | "A2" | "B1" | "B2" | "C" | "E";
+export const VERLEGEARTEN: Verlegeart[] = ["A1", "A2", "B1", "B2", "C", "E"];
+
+/** Limits of the planning hints (SPEC-verteiler-hinweise.md); a missing value = the default. */
+export interface VerteilerHinweisWerte {
+  spannungsfallProzent?: number;
+  lsJeFi?: number;
+  verlegeart?: Verlegeart;
+  /** Rules switched off for this board. */
+  aus?: string[];
 }
 
 export interface VerteilerKlemme {
@@ -2542,6 +2558,9 @@ export interface VerteilerAbgang {
   /** Terminal templates chosen by hand, left to right, instead of the rule of
    *  src/verteiler/klemmenAusAbgaengen.ts. Kept when the Abgang changes. */
   klemmenWahl?: string[];
+  /** Load current typed by hand, for the voltage drop; empty = derived (rated current of the
+   *  breaker, or the devices of the schematic that hang on it). */
+  betriebsstromA?: number;
 }
 
 export interface VerteilerAktorKanal {
@@ -2665,6 +2684,10 @@ export interface VerteilerPage {
   /** Which lists follow the plan in the PDF (SPEC-verteiler-listen.md); a missing entry
    *  counts as on. The lists themselves are derived, nothing of them is stored. */
   listen?: { stromkreise?: boolean; klemmen?: boolean; kabel?: boolean; aktoren?: boolean };
+  /** Limits of the planning hints; undefined = the defaults of src/verteiler/hinweise.ts. */
+  hinweisWerte?: VerteilerHinweisWerte;
+  /** Hints ticked off as "checked, meant this way": element or Abgang id → rules. */
+  hinweiseAus?: Record<string, string[]>;
 }
 
 export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage | VerteilerPage;
