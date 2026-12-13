@@ -118,3 +118,35 @@ test("floorplan: a room drawn by hand, a corner moved, a symbol in it knows its 
   expect(errors).toEqual([]);
 });
 
+
+test("simulation: the reverberant field takes its volume from the room the loudspeakers stand in", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  await page.goto("/");
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const { templates } = await import("/src/devices/audac-speakers.ts" as string);
+    const st = () => useSchematicStore.getState();
+    const plan = st().addFloorplanPage("Saal", "generic");
+    st().setFloorplanScale(plan, 100);
+    const viro = templates.find((t: { modelNumber?: string }) => t.modelNumber === "VIRO5");
+    const groupId = st().addFloorplanGroup(plan, { label: "Boxen", templateId: viro.id });
+    for (const [x, y, rot] of [[150, 150, 0], [270, 150, 180]]) st().addFloorplanSymbol(plan, { groupId, positionMm: { x, y }, rotationDeg: rot });
+    // 160 × 100 mm at 1:100 is 16 × 10 m; 4 m high makes 640 m³.
+    st().addFloorplanRoom(plan, {
+      name: "Saal", quelle: "hand", hoeheM: 4, ortMm: { x: 210, y: 150 },
+      umrissMm: [{ x: 130, y: 100 }, { x: 290, y: 100 }, { x: 290, y: 200 }, { x: 130, y: 200 }],
+    });
+    st().addSimulationPage(plan);
+  });
+  await expect(page.getByTestId("floorplan-spl-map")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("spl-room").check();
+  const knopf = page.getByTestId("spl-room-from-plan");
+  await expect(knopf).toHaveText("Saal");
+  await knopf.click();
+  await expect(page.getByTestId("spl-room-volume")).toHaveValue("640");
+  await expect(knopf).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

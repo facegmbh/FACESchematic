@@ -17,6 +17,7 @@ import { A_WEIGHTING_DB, C_WEIGHTING_DB, criticalDistanceM, roomModesInfo, speed
 import { axialModesHz } from "../roomModes";
 import { listeningAreaSti, stiAt } from "../speechIntelligibility";
 import { useSplKey } from "../useSplKey";
+import { raumFuerBeschallung, raumTitel } from "../raeume";
 import { DEFAULT_SPL_MAP, SPEAKER_BANDS_HZ, type FloorplanPage, type FloorplanSpeakerMount, type FloorplanSplMap, type FloorplanSymbol } from "../types";
 import HelpTip from "./HelpTip";
 import { FIELD, NumberField, ROW } from "./ProjectionViewingRows";
@@ -192,6 +193,14 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
     ? criticalDistanceM(collected.speakers[0].acoustics, SPEAKER_BANDS_HZ.indexOf(1000), room)
     : null;
   const unit = splUnit(cfg.quantity);
+  // The room the loudspeakers stand in, drawn or detected on the floorplan: its area and
+  // height are the volume, without typing.
+  const planRaum = useMemo(() => {
+    const quelle = pages.find((p) => p.id === page.simulationOf);
+    if (!quelle || quelle.type !== "floorplan") return undefined;
+    const r = raumFuerBeschallung(quelle, speakerSymbols.map((s) => s.positionMm));
+    return r?.volumenM3 !== undefined ? r : undefined;
+  }, [pages, page.simulationOf, speakerSymbols]);
 
   // On a floorplan this section is only the way to its Simulationsplan: map, listening
   // areas and colour key live there, and the floorplan stays free of them.
@@ -348,6 +357,18 @@ export default function FloorplanSplRows({ page, selectedSymbols }: Props) {
               <NumberField className={`w-16 ${FIELD}`} digits={0} min={1} value={room.volumeM3} testId="spl-room-volume"
                 onCommit={(v) => { if (v !== undefined) patchMap({ room: { ...room, volumeM3: v } }); }} />
               <span style={{ fontSize: 10 }}>m³</span>
+              {planRaum && planRaum.volumenM3 !== room.volumeM3 && (
+                <button type="button" className="ml-1 px-1 rounded border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] truncate" style={{ fontSize: 10, maxWidth: 90 }}
+                  data-testid="spl-room-from-plan"
+                  title={t("Take the volume from the room {name}: {area} m² × {height} m = {volume} m³", { name: raumTitel(planRaum.room), area: db(planRaum.flaecheM2), height: db(planRaum.hoeheM!), volume: planRaum.volumenM3! })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    patchMap({ room: { ...room, volumeM3: planRaum.volumenM3! } });
+                    if (page.simulation?.roomHeightM === undefined) updateFloorplanSimulation(page.id, { roomHeightM: planRaum.hoeheM });
+                  }}>
+                  {raumTitel(planRaum.room)}
+                </button>
+              )}
             </label>
             {criticalM !== null && (
               <p className="pl-4 text-[var(--color-text-muted)] leading-snug" style={{ fontSize: 10 }} data-testid="spl-room-critical"

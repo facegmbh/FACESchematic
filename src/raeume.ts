@@ -53,6 +53,33 @@ export function raumHoeheAn(page: Pick<FloorplanPage, "rooms" | "deckenhoeheM">,
   return raumAn(page, p)?.hoeheM ?? page.deckenhoeheM;
 }
 
+/** The room a sound system plays in: the one most of the given points (the loudspeakers)
+ *  stand in, with what the reverberant field needs of it. No volume without a height. */
+export function raumFuerBeschallung(
+  page: Pick<FloorplanPage, "rooms" | "deckenhoeheM" | "scaleDenominator">,
+  punkte: readonly Vec2[],
+): { room: FloorplanRoom; flaecheM2: number; hoeheM?: number; volumenM3?: number } | undefined {
+  const stimmen = new Map<string, { room: FloorplanRoom; n: number }>();
+  for (const p of punkte) {
+    const r = raumAn(page, p);
+    if (!r) continue;
+    const s = stimmen.get(r.id) ?? { room: r, n: 0 };
+    s.n += 1;
+    stimmen.set(r.id, s);
+  }
+  let bester: { room: FloorplanRoom; n: number } | undefined;
+  for (const s of stimmen.values()) if (!bester || s.n > bester.n) bester = s;
+  if (!bester) return undefined;
+  const flaecheM2 = raumFlaecheM2(bester.room, page.scaleDenominator);
+  if (flaecheM2 === undefined) return undefined;
+  const hoeheM = bester.room.hoeheM ?? page.deckenhoeheM;
+  return {
+    room: bester.room,
+    flaecheM2,
+    ...(hoeheM !== undefined && hoeheM > 0 ? { hoeheM, volumenM3: Math.round(flaecheM2 * hoeheM) } : {}),
+  };
+}
+
 export interface RaeumeAusPlanOptionen {
   underlay: Pick<FloorplanUnderlay, "positionMm" | "sizeMm" | "rotationDeg">;
   scaleDenominator: number;

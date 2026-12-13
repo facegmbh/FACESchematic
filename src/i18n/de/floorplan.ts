@@ -1285,6 +1285,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Cables end at this point — they keep their course and lose the link": "An diesem Punkt enden Kabel — sie behalten ihren Verlauf und verlieren die Verknüpfung",
   "Delete everywhere": "Überall löschen",
   "Rooms": "Räume",
+  "Take the volume from the room {name}: {area} m² × {height} m = {volume} m³": "Volumen aus dem Raum {name} übernehmen: {area} m² × {height} m = {volume} m³",
   "Room": "Raum",
   "Rooms of this plan": "Räume dieses Plans",
   "Read the rooms off the plan: labels with number, name, area and room height, outlines from the wall layer. Takes the walls along when the plan has none. Rooms changed by hand stay.": "Räume aus dem Plan lesen: Stempel mit Nummer, Name, Fläche und Raumhöhe, Umrisse aus der Wand-Ebene. Übernimmt die Wände mit, wenn der Plan keine hat. Von Hand geänderte Räume bleiben.",

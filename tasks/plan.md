@@ -577,6 +577,6 @@ Keine.
   - Checkpoint: Trefferquote am Kundenplan zeigen, bevor Oberfläche gebaut wird. Stand 13.12.: 4 von 4 Stempeln gelesen, alle 4 Umrisse auf unter 3 % an der Stempelfläche (Küche und Vorraum aus Teilflächen zusammengelegt), 4 Vorschläge ohne Stempel. DXF-Text noch nicht angebunden.
 - [ ] Task 106 (Teil a gebaut 13.12.: Modell, Ebene, Erkennen samt Wänden, Anzeige, Eigenschaften, PDF-Schalter, E2E; Werkzeug „Raum“ zum Zeichnen und Ecken ziehen gebaut 13.12.; offen: Klick in eine Fläche füllt): Modell `FloorplanRoom`, Ebene „Räume“, Knopf Erkennen (übernimmt Wände mit, wenn keine da sind), Werkzeug Raum, Eigenschaften, PDF.
   - Prüfen: E2E.
-- [ ] Task 107 (gebaut 13.12.: Raumhöhe am Kabelende, Zugliste „Nach Plan und Raum“, Etiketten mit Raum, Dosen „Raum für Raum“, Raum am Symbol; offen: Raumhöhe/Volumen für die Beschallung, Stückliste): Raum nutzen: Raumhöhe und Volumen für die Beschallung, Raumhöhe in der Kabellänge, Kabelzugliste, Dosen nach Raum, Etiketten, Stückliste.
+- [ ] Task 107 (gebaut 13.12.: Raumhöhe am Kabelende, Zugliste „Nach Plan und Raum“, Etiketten mit Raum, Dosen „Raum für Raum“, Raum am Symbol; Volumen des Raums für die Raumantwort der Simulation gebaut 13.12.; offen: Stückliste): Raum nutzen: Raumhöhe und Volumen für die Beschallung, Raumhöhe in der Kabellänge, Kabelzugliste, Dosen nach Raum, Etiketten, Stückliste.
 - [x] Task 108: MCP (`detect_floorplan_rooms`, `set_floorplan_room`, `remove_floorplan_room`, `rooms` in `list_floorplans`), Handbuch, Neuigkeiten.
 

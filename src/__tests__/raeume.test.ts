@@ -1,6 +1,6 @@
 /** Rooms on the sheet (SPEC-raeume.md, Task 106): area, what stands where, taking over a detection. */
 import { describe, expect, it } from "vitest";
-import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, raumAn, raumFlaecheM2, raumHoeheAn, raumTitel } from "../raeume";
+import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, raumAn, raumFlaecheM2, raumFuerBeschallung, raumHoeheAn, raumTitel } from "../raeume";
 import type { FloorplanCable, FloorplanPage, FloorplanRoom } from "../types";
 import { kabelLaenge, type KabelKontext } from "../floorplanCables";
 import { kabelzugliste } from "../kabelzugliste";
@@ -77,6 +77,30 @@ describe("rooms on the sheet", () => {
     expect(Math.abs(Math.min(...ys) - 50)).toBeLessThan(1);
     // Without a wall layer the stamp still makes a room, marked as without outline.
     expect(raeumeAusPlan(geometry, { underlay, scaleDenominator: 50 })[0]).toMatchObject({ name: "Büro", pruefen: "ohne-umriss" });
+  });
+});
+
+describe("the room a sound system plays in", () => {
+  const page = { scaleDenominator: 50, deckenhoeheM: 3, rooms: [
+    raum("a", "Gastraum", eck(0, 0, 200, 100), { hoeheM: 4 }),
+    raum("b", "Küche", eck(200, 0, 80, 60)),
+  ] };
+  it("is where most loudspeakers stand, with area times height as its volume", () => {
+    const r = raumFuerBeschallung(page, [{ x: 20, y: 20 }, { x: 150, y: 50 }, { x: 220, y: 20 }])!;
+    expect(r.room.name).toBe("Gastraum");
+    expect(r.flaecheM2).toBe(50);
+    expect(r.hoeheM).toBe(4);
+    expect(r.volumenM3).toBe(200);
+  });
+  it("falls back to the plan's height, and gives no volume without any", () => {
+    expect(raumFuerBeschallung(page, [{ x: 220, y: 20 }])!.volumenM3).toBe(36);
+    const ohne = raumFuerBeschallung({ ...page, deckenhoeheM: undefined }, [{ x: 220, y: 20 }])!;
+    expect(ohne.flaecheM2).toBe(12);
+    expect(ohne.volumenM3).toBeUndefined();
+  });
+  it("is none when no loudspeaker stands in a room", () => {
+    expect(raumFuerBeschallung(page, [{ x: 500, y: 500 }])).toBeUndefined();
+    expect(raumFuerBeschallung(page, [])).toBeUndefined();
   });
 });
 

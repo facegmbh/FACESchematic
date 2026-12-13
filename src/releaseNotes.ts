@@ -27,6 +27,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     id: "2026-12-13h",
     items: [
       { area: "Grundriss", text: "Räume von Hand: Das Werkzeug „Raum“ zeichnet einen Raum Ecke für Ecke, Doppelklick oder Enter schließt ab. Am gewählten Raum lassen sich die Ecken ziehen – auch bei erkannten Räumen." },
+      { area: "Simulationsplan", text: "Die Raumantwort kennt den Raum: Am Feld „Volumen“ steht der Raum, in dem die Lautsprecher stehen. Ein Klick übernimmt Fläche × Raumhöhe als Volumen." },
     ],
   },
   {
