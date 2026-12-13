@@ -691,6 +691,28 @@ export default function FloorplansPage() {
         </li>
       </ul>
 
+      <h2>Räume</h2>
+      <p>
+        Liegt der Plan als Vektor-PDF vor, liest <strong>Erkennen</strong> in der Ebene
+        <strong>Räume</strong> die Raumstempel des Architekten – Nummer, Name, Fläche, Raumhöhe –
+        und zieht den Umriss jedes Raums aus der Wand-Ebene. Hat der Plan noch keine Wände,
+        kommen sie gleich mit.
+      </p>
+      <ul>
+        <li>
+          Die Fläche des Umrisses wird mit der Angabe im Stempel verglichen. Weicht sie mehr als
+          5 % ab, ist der Raum gelb markiert (⚠); das Häkchen in den Eigenschaften heißt „angesehen, passt so“.
+        </li>
+        <li>
+          Zählt der Architekt zwei Bereiche als einen Raum (Küche mit Spülküche hinter einer Tür),
+          werden sie zusammengelegt, bis die Fläche passt.
+        </li>
+        <li>Geschlossene Flächen ohne Stempel werden gestrichelt vorgeschlagen; mit einem Namen werden sie zum Raum.</li>
+        <li>Was du von Hand änderst, bleibt bei erneutem Erkennen stehen.</li>
+        <li>Räume stehen nicht im PDF, solange der Schalter <strong>PDF</strong> an der Ebene aus ist.</li>
+      </ul>
+      <p>Gescannte Pläne und Bilder haben weder Text noch Ebenen; dort gibt es nichts zu erkennen.</p>
+
       <h2>Steigepunkte zwischen Geschossen</h2>
       <p>
         Ein Steigepunkt ist die Stelle, an der Kabel das Geschoss wechseln. Im Werkzeug

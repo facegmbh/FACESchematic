@@ -32,6 +32,7 @@ import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } f
 import FloorplanStromkreisField from "./FloorplanStromkreisField";
 import FloorplanDatenField from "./FloorplanDatenField";
 import { SteigepunktProperties } from "./FloorplanSteigepunkte";
+import { RaumEbene, RaumProperties } from "./FloorplanRaeume";
 import { CableProperties, KabelEbene, MontagehoeheField, TrasseProperties } from "./FloorplanCableProperties";
 import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
@@ -1412,6 +1413,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
           </div>
         )}
         <KabelEbene page={page} selectedId={selection.kind === "cable" ? selection.id : null} onSelect={(id) => onSelectionChange({ kind: "cable", id })} />
+        <RaumEbene page={page} selectedId={selection.kind === "room" ? selection.id : null} onSelect={(id) => onSelectionChange({ kind: "room", id })} />
       </div>
     </div>
   );
@@ -1748,6 +1750,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     if (selection.kind === "cable") {
       const c = (page.cables ?? []).find((x) => x.id === selection.id);
       return c ? <CableProperties page={page} cable={c} /> : null;
+    }
+    if (selection.kind === "room") {
+      return <RaumProperties page={page} id={selection.id} onGone={() => onSelectionChange({ kind: "none" })} />;
     }
     if (selection.kind === "steigepunkt") {
       return <SteigepunktProperties page={page} id={selection.id} onGone={() => onSelectionChange({ kind: "none" })} />;

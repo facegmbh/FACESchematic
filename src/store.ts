@@ -69,6 +69,7 @@ import type {
   FloorplanStructure,
   FloorplanCable,
   FloorplanTrasse,
+  FloorplanRoom,
   KabelEinstellungen,
   FloorplanDimension,
   FloorplanHeatmap,
@@ -167,6 +168,7 @@ import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { stromkreisAusAuswahl, type StromkreisVorlage } from "./verteiler/verbraucher";
 import { alleSteigepunkte, geschossAusName, naechsterName, steigepunktOrte } from "./steigepunkte";
+import { naechsteRaumId } from "./raeume";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
@@ -1331,7 +1333,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg" | "deckenhoeheM" | "hideCables" | "geschoss">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg" | "deckenhoeheM" | "hideCables" | "geschoss" | "hideRooms" | "roomsInPdf">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -1386,6 +1388,11 @@ interface SchematicState {
   /** Cable ducts and trays. */
   addFloorplanTrasse: (pageId: string, trasse: Omit<FloorplanTrasse, "id">) => string;
   updateFloorplanTrasse: (pageId: string, trasseId: string, patch: Partial<Omit<FloorplanTrasse, "id">>, continuing?: boolean) => void;
+  /** Rooms of a floor plan (SPEC-raeume.md). setFloorplanRooms replaces the whole list in one undo step. */
+  setFloorplanRooms: (pageId: string, rooms: FloorplanRoom[]) => void;
+  addFloorplanRoom: (pageId: string, room: Omit<FloorplanRoom, "id">) => string;
+  updateFloorplanRoom: (pageId: string, roomId: string, patch: Partial<Omit<FloorplanRoom, "id">>, continuing?: boolean) => void;
+  removeFloorplanRoom: (pageId: string, roomId: string) => void;
   removeFloorplanTrasse: (pageId: string, trasseId: string) => void;
   /** A riser point on this plan and on the plans of the storeys it reaches (default: one
    *  below, one above). Plans without a storey take it from their name first. Returns its id. */
@@ -9034,6 +9041,41 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       }),
       undoSize: undoStack.length, redoSize: 0,
     });
+    get().saveToLocalStorage();
+  },
+
+  setFloorplanRooms: (pageId, rooms) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, rooms })), undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+  },
+
+  addFloorplanRoom: (pageId, room) => {
+    const state = get();
+    const page = state.pages.find((p) => p.id === pageId) as FloorplanPage | undefined;
+    if (!page || page.type !== "floorplan") return "";
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const id = naechsteRaumId(page.rooms ?? []);
+    set({ pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, rooms: [...(p.rooms ?? []), { ...room, id }] })), undoSize: undoStack.length, redoSize: 0 });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanRoom: (pageId, id, patch, continuing) => {
+    const state = get();
+    if (!continuing) pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, rooms: (p.rooms ?? []).map((x) => x.id === id ? { ...x, ...patch } : x) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanRoom: (pageId, id) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, rooms: (p.rooms ?? []).filter((x) => x.id !== id) })), undoSize: undoStack.length, redoSize: 0 });
     get().saveToLocalStorage();
   },
 

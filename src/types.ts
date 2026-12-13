@@ -1757,6 +1757,31 @@ export const DEFAULT_WALL_MATERIAL: WallMaterial = "drywall";
  * Positions are paper mm like everything else; the thickness is real millimetres on site,
  * because that is what the attenuation depends on and what an architect's plan states.
  */
+/** A room on a floor plan: its outline with number, name and height (SPEC-raeume.md). What
+ *  stands in it is not stored but read off the positions (raeume.ts → raumAn). */
+export interface FloorplanRoom {
+  id: string;
+  /** "0.03" */
+  nummer?: string;
+  /** "Küche". Empty for an area offered without a stamp. */
+  name: string;
+  /** Outline in paper mm. Missing when only the stamp was found. */
+  umrissMm?: { x: number; y: number }[];
+  /** Where the stamp stands, or the middle of the outline. */
+  ortMm: { x: number; y: number };
+  /** Room height in metres. Empty = the plan's room height. */
+  hoeheM?: number;
+  /** The area the architect states, m² — kept to check the outline against. */
+  flaecheStempelM2?: number;
+  quelle: "erkannt" | "hand" | "mcp";
+  /** What to look at: outline and stamp disagree, two stamps in one outline, no outline. */
+  pruefen?: "flaeche" | "doppelt" | "ohne-umriss";
+  /** Closed in by walls but not stamped: offered, and a room once it is named. */
+  vorschlag?: boolean;
+  /** Changed by hand since it was detected: detecting again leaves it alone. */
+  geaendert?: boolean;
+}
+
 export interface FloorplanWall {
   id: string;
   /** Polyline vertices in paper mm. Two points is a single wall, more is a run. */
@@ -2476,6 +2501,12 @@ export interface FloorplanPage {
   deckenhoeheM?: number;
   /** Take cables, ducts and trays off this plan — screen and PDF. */
   hideCables?: boolean;
+  /** Rooms of the plan (SPEC-raeume.md): read off the architect's drawing or drawn by hand. */
+  rooms?: FloorplanRoom[];
+  /** Rooms are not drawn on the sheet. */
+  hideRooms?: boolean;
+  /** Rooms are drawn into the PDF too. Off by default: the architect has labelled them already. */
+  roomsInPdf?: boolean;
   /** The storey this plan shows: 0 = ground floor, 1 = first floor, −1 = basement. Undefined =
    *  the plan takes no part in riser points. Several plans may show the same storey. */
   geschoss?: number;

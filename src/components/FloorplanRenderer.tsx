@@ -100,6 +100,7 @@ import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
 import FloorplanCableLayer, { TRASSE_LABELS, type KabelWerkzeugArt, type KabelZiel } from "./FloorplanCableLayer";
 import { SteigepunktLayer } from "./FloorplanSteigepunkte";
+import { RaumLayer } from "./FloorplanRaeume";
 import { kabelLegendeZeilen, KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM } from "../floorplanCables";
 import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbolEnde, KABEL_TOLERANZ_MM, VERLEGUNG_LABELS } from "../floorplanCables";
 import { useKabelKontext } from "../floorplanCableContext";
@@ -168,6 +169,7 @@ export type Selection =
   | { kind: "cable"; id: string }
   | { kind: "trasse"; id: string }
   | { kind: "steigepunkt"; id: string }
+  | { kind: "room"; id: string }
   | { kind: "dimension"; id: string };
 
 /** What on the sheet a selection is, for duplicating and copying. */
@@ -1395,6 +1397,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         return;
       }
     }
+    if ((e.key === "Delete" || e.key === "Backspace") && selection.kind === "room") {
+      e.preventDefault();
+      useSchematicStore.getState().removeFloorplanRoom(page.id, selection.id);
+      setSelection({ kind: "none" });
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && selection.kind === "steigepunkt") {
       // Off this plan only; "Delete everywhere" is in its properties.
       e.preventDefault();
@@ -1748,6 +1756,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             onRemoveVertex={removeRunVertex}
             hitPx={12 / Math.max(zoom, 0.05)}
             onContextMenu={(e, ziel) => openObjectMenu(e, ziel)}
+          />
+          <RaumLayer
+            page={page}
+            mmToPx={mmToPx}
+            interactive={tool === "select" && !isSimulation}
+            selectedId={selection.kind === "room" ? selection.id : null}
+            onSelect={(id) => { setSelection({ kind: "room", id }); setPanelTab("properties"); }}
           />
           <SteigepunktLayer
             page={page}

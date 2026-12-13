@@ -690,6 +690,27 @@ export default function FloorplansPage() {
         </li>
       </ul>
 
+      <h2>Rooms</h2>
+      <p>
+        With the plan as a vector PDF, <strong>Detect</strong> on the <strong>Rooms</strong> layer
+        reads the architect&apos;s room labels – number, name, area, room height – and takes each
+        room&apos;s outline from the wall layer. A plan without walls gets them along the way.
+      </p>
+      <ul>
+        <li>
+          The outline&apos;s area is checked against the stated one. More than 5 % apart, the room
+          is marked (⚠); the tick in its properties means &quot;looked at it, right as it is&quot;.
+        </li>
+        <li>
+          Where the architect counts two spaces as one room (a kitchen with a scullery behind a
+          door), they are put together until the area fits.
+        </li>
+        <li>Closed areas without a label are offered dashed; a name makes them a room.</li>
+        <li>What you change by hand stays when you detect again.</li>
+        <li>Rooms are left out of the PDF unless the <strong>PDF</strong> switch on the layer is on.</li>
+      </ul>
+      <p>Scanned plans and images carry neither text nor layers; there is nothing to detect in them.</p>
+
       <h2>Riser points between storeys</h2>
       <p>
         A riser point is where cables change storey. In the <strong>Cable</strong> tool pick

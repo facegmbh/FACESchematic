@@ -1059,6 +1059,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     drawStructures(doc, page);
     drawCables(doc, page, kabelCtx);
     drawSteigepunkte(doc, page, opts.pages);
+    drawRaeume(doc, page);
     doc.setLineJoin("round");
     doc.setLineCap("round");
 
@@ -1759,6 +1760,27 @@ function strokeTrasse(doc: jsPDF, pts: readonly { x: number; y: number }[], art:
 }
 
 /** Cables with the ducts and trays they run along — the same lines the sheet shows. */
+/** Rooms, when the plan asks for them in the PDF: thin outline and the name. Offers are left out. */
+function drawRaeume(doc: jsPDF, page: FloorplanPage): void {
+  if (!page.roomsInPdf || page.hideRooms) return;
+  doc.setFont("Inter", "normal");
+  doc.setFontSize(Math.max(1.8, page.labelSizeMm * 0.7) * MM_TO_PT);
+  doc.setLineDashPattern([], 0);
+  doc.setLineWidth(0.25);
+  doc.setDrawColor(3, 105, 161);
+  doc.setTextColor(3, 105, 161);
+  for (const r of page.rooms ?? []) {
+    if (r.vorschlag) continue;
+    const ring = r.umrissMm;
+    if (ring && ring.length >= 3) {
+      const deltas = ring.slice(1).map((p, i) => [p.x - ring[i].x, p.y - ring[i].y]);
+      doc.lines(deltas, ring[0].x, ring[0].y, [1, 1], "S", true);
+    }
+    const titel = [r.nummer, r.name].filter(Boolean).join(" ");
+    if (titel) doc.text(titel, r.ortMm.x, r.ortMm.y, { align: "center", baseline: "middle" });
+  }
+}
+
 /** Riser points: a circle with an arrow up, down or both, and the name next to it. */
 function drawSteigepunkte(doc: jsPDF, page: FloorplanPage, pages: SchematicPage[]): void {
   const punkte = page.steigepunkte ?? [];

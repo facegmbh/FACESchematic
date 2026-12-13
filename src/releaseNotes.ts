@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13g",
+    items: [
+      { area: "Grundriss", text: "Neu: Räume erkennen. Liegt der Plan als Vektor-PDF vor, liest „Erkennen“ in der Ebene „Räume“ die Raumstempel des Architekten (Nummer, Name, Fläche, Raumhöhe) und zieht die Umrisse aus der Wand-Ebene. Stimmt die Fläche nicht mit dem Stempel überein, ist der Raum gelb markiert. Flächen ohne Stempel werden gestrichelt vorgeschlagen und mit einem Namen zum Raum." },
+      { area: "Grundriss", text: "„Erkennen“ übernimmt die Wände gleich mit, wenn der Plan noch keine hat – für WLAN-Heatmap, Beschallung und Erfassungsbereiche. Räume stehen standardmäßig nicht im PDF; der Schalter „PDF“ an der Ebene nimmt sie auf." },
+    ],
+  },
+  {
     id: "2026-12-13f",
     items: [
       { area: "Grundriss", text: "Neu: Steigepunkte zwischen Geschossen. Im Kabel-Werkzeug die Art „Steigepunkt“ wählen und klicken; der Punkt (ST1, ST2 …) steht von selbst auch in den Plänen darüber und darunter, dort gestrichelt, bis du ihn an seine Stelle gezogen hast. Das Geschoss kommt aus dem Plannamen (UG, EG, 1. OG)." },
