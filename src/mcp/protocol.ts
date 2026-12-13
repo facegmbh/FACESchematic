@@ -78,6 +78,9 @@ export type CommandType =
   | "add_floorplan_cables"
   | "update_floorplan_cable"
   | "remove_floorplan_cable"
+  | "set_floorplan_storey"
+  | "set_floorplan_riser"
+  | "remove_floorplan_riser"
   | "set_floorplan_masks"
   | "set_floorplan_coverage"
   | "remove_floorplan_coverage"
@@ -766,6 +769,9 @@ export interface FloorplanCableSpec {
   /** Symbols the ends hang on; the end then sits on the symbol and follows it. */
   fromSymbolId?: string;
   toSymbolId?: string;
+  /** Riser points the ends sit on: the cable goes on from there on another storey. */
+  fromRiserId?: string;
+  toRiserId?: string;
   /** An end that leaves the plan ("UV EG", "→ OG") and the metres it still runs there. */
   fromText?: string;
   fromExtraM?: number;
@@ -794,6 +800,34 @@ export interface UpdateFloorplanCableParams extends FloorplanPageRef, Partial<Fl
   cableId: string;
   /** true removes the reference (abgang / connectionId). */
   clearReference?: boolean;
+}
+
+/** Storey and heights of a plan (SPEC-geschoss-uebergaenge.md). */
+export interface SetFloorplanStoreyParams extends FloorplanPageRef {
+  /** 0 = ground floor, 1 = first floor, -1 = basement. null takes it off. */
+  storey?: number | null;
+  /** Clear room height of this plan in metres. null takes it off. */
+  roomHeightM?: number | null;
+  /** Thickness of a floor slab in metres, for the whole project (default 0.3). */
+  slabM?: number;
+}
+
+/** A riser point: where cables change storey. Without riserId a new one is set. */
+export interface SetFloorplanRiserParams extends FloorplanPageRef {
+  riserId?: string;
+  /** Where it stands on this plan, real-world metres from the drawing area's top-left corner. */
+  xM?: number;
+  yM?: number;
+  name?: string;
+  /** The storeys it reaches, lowest and highest. Default: one below to one above this plan. */
+  fromStorey?: number;
+  toStorey?: number;
+}
+
+export interface RemoveFloorplanRiserParams {
+  riserId: string;
+  /** Only off this plan; left out, the point goes from every plan. */
+  pageId?: string;
 }
 
 export interface RemoveFloorplanCableParams extends FloorplanPageRef {

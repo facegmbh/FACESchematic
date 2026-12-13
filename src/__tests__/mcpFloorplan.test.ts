@@ -1303,3 +1303,57 @@ describe("cables, ducts and trays", () => {
     expect(floorplans().find((p) => p.id === pageId)!.trassen).toHaveLength(0);
   });
 });
+
+describe("storeys and riser points", () => {
+  type Riser = { pageId: string; riserId: string; name: string; xM: number; yM: number; placed: boolean; fromStorey: number; toStorey: number; alsoOn: { pageId: string; storey: number; placed: boolean }[] };
+  const st = () => useSchematicStore.getState();
+  const plan = (id: string) => floorplans().find((p) => p.id === id)!;
+
+  it("sets a point that appears on the next storey, moves it there, and a cable climbs over it", () => {
+    const eg = st().addFloorplanPage("EG");
+    const og = st().addFloorplanPage("Obergeschoss Büros");
+    // The ground floor's name tells its storey; the upper floor is told, with both heights.
+    expect(handlers.set_floorplan_storey({ pageId: eg, roomHeightM: 3 })).toMatchObject({ roomHeightM: 3, slabM: 0.3 });
+    expect(handlers.set_floorplan_storey({ pageId: og, storey: 1, roomHeightM: 2.8 })).toMatchObject({ storey: 1, roomHeightM: 2.8 });
+    expect(() => handlers.set_floorplan_storey({ pageId: og })).toThrow(/Nothing to set/);
+    expect(() => handlers.set_floorplan_storey({ pageId: og, storey: 1.5 })).toThrow(/whole number/);
+
+    const r = handlers.set_floorplan_riser({ pageId: eg, xM: 5, yM: 4 }) as Riser;
+    expect(r).toMatchObject({ name: "ST1", placed: true, fromStorey: 0, toStorey: 1, alsoOn: [{ pageId: og, storey: 1, placed: false }] });
+    expect(plan(og).steigepunkte).toHaveLength(1);
+
+    // On the upper floor it is moved to where it really is; the name changes on both plans.
+    const moved = handlers.set_floorplan_riser({ pageId: og, riserId: r.riserId, xM: 6, yM: 4, name: "Schacht A" }) as Riser;
+    expect(moved).toMatchObject({ name: "Schacht A", xM: 6, placed: true });
+    expect(plan(eg).steigepunkte![0].name).toBe("Schacht A");
+    expect(() => handlers.set_floorplan_riser({ pageId: og, riserId: r.riserId })).toThrow(/Nothing to update/);
+    expect(() => handlers.set_floorplan_riser({ pageId: og, riserId: "nope", name: "x" })).toThrow(/No riser point/);
+
+    // The cable runs to the point on one plan and on from it on the next.
+    const g = st().addFloorplanGroup(og, { label: "Steckdose" });
+    const dose = st().addFloorplanSymbol(og, { groupId: g, positionMm: { x: 160, y: 60 } });
+    st().updateFloorplanSymbols(og, [dose], { montagehoeheM: 0.3 });
+    const unten = handlers.add_floorplan_cables({ pageId: eg, cables: [{ points: [{ xM: 1, yM: 4 }, { xM: 5, yM: 4 }], toRiserId: r.riserId, number: "K1", type: "NYM-J 3×1,5" }] }) as { succeeded: number };
+    const oben = handlers.add_floorplan_cables({ pageId: og, cables: [{ fromRiserId: r.riserId, toSymbolId: dose }, { fromRiserId: r.riserId, fromSymbolId: dose, toSymbolId: dose }] }) as { succeeded: number; failed: number; results: { error?: string }[] };
+    expect(unten.succeeded).toBe(1);
+    expect(oben).toMatchObject({ succeeded: 1, failed: 1 });
+    expect(oben.results[1].error).toMatch(/not both/);
+    expect(plan(eg).cables![0].nach).toEqual({ art: "steigepunkt", id: r.riserId });
+    expect(plan(og).cables![0].von).toEqual({ art: "steigepunkt", id: r.riserId });
+    const liste = (handlers.list_floorplans({}) as { pages: { pageId: string; storey: number; riserPoints: Riser[]; cables: { toRiserId?: string; fromRiserId?: string }[] }[] }).pages;
+    expect(liste.find((p) => p.pageId === eg)).toMatchObject({ storey: 0, riserPoints: [{ riserId: r.riserId }], cables: [{ toRiserId: r.riserId }] });
+    expect(liste.find((p) => p.pageId === og)!.cables[0].fromRiserId).toBe(r.riserId);
+
+    // A shaft down to the basement must still include this plan; off one plan, then everywhere.
+    expect(() => handlers.set_floorplan_riser({ pageId: eg, riserId: r.riserId, fromStorey: 1 })).toThrow(/must include/);
+    expect(handlers.remove_floorplan_riser({ riserId: r.riserId, pageId: og })).toMatchObject({ pageIds: [og] });
+    expect(plan(eg).steigepunkte).toHaveLength(1);
+    expect(handlers.remove_floorplan_riser({ riserId: r.riserId })).toMatchObject({ removed: true, pageIds: [eg] });
+    expect(() => handlers.remove_floorplan_riser({ riserId: r.riserId })).toThrow(/No riser point/);
+  });
+
+  it("asks for the storey when the plan's name does not tell it", () => {
+    const halle = st().addFloorplanPage("Halle");
+    expect(() => handlers.set_floorplan_riser({ pageId: halle, xM: 2, yM: 2 })).toThrow(/set_floorplan_storey/);
+  });
+});

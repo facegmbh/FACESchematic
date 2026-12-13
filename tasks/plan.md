@@ -523,7 +523,7 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
   - Prüfen: Unit-Tests Länge, E2E. · Dateien: `floorplanCables.ts`, `kabelzugliste.ts`.
 - [x] Task 103: CAT-Schätzung über den Steigepunkt; Handbuch, Neuigkeiten, MCP (Steigepunkte lesen und setzen).
   - Prüfen: Unit-Test. · Dateien: `catPanels.ts`, `docs`, `releaseNotes.ts`, `mcpBridge.ts`.
-  - Stand 13.12.: Tasks 100–103 gebaut auf Branch `feat/steigepunkte`. Abweichungen von der Spec: Punkte liegen je Plan mit gemeinsamer Id, kein eigenes Projekt-Objekt; der längste Weg über Geschosse ist die Summe der Wege plus Sprung; statt „hier fortsetzen“ schlägt das Kabel am Punkt den ankommenden Bezug vor und übernimmt ihn; keine Legendenzeile; „geht nicht weiter“ steht nur als Bemerkung „endet an ST1“ in der Kabelzugliste; MCP nicht gebaut; Textverweise bleiben; nur Kabel, keine Trassen; Deckenstärke 0,30 m je Projekt. Offen: Deckenstärke bestätigen, Trassen, MCP.
+  - Stand 13.12.: Tasks 100–103 gebaut auf Branch `feat/steigepunkte`. Abweichungen von der Spec: Punkte liegen je Plan mit gemeinsamer Id, kein eigenes Projekt-Objekt; der längste Weg über Geschosse ist die Summe der Wege plus Sprung; statt „hier fortsetzen“ schlägt das Kabel am Punkt den ankommenden Bezug vor und übernimmt ihn; keine Legendenzeile; „geht nicht weiter“ steht nur als Bemerkung „endet an ST1“ in der Kabelzugliste; Textverweise bleiben; nur Kabel, keine Trassen; Deckenstärke 0,30 m je Projekt (Jean-Luc: passt). MCP nachgezogen: `set_floorplan_storey`, `set_floorplan_riser`, `remove_floorplan_riser`, Kabelenden `fromRiserId` / `toRiserId`, `list_floorplans` nennt `storey` und `riserPoints`. Offen: Trassen.
 
 ### Checkpoint Q (Freigabe, Push)
 

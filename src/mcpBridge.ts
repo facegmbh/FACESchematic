@@ -18,6 +18,7 @@
  */
 import { kabelInTrasse, kabelLaenge, kabelPunkte, kabelZeilen, trasseLaengeM } from "./floorplanCables";
 import { kabelKontextJetzt } from "./floorplanCableContext";
+import { alleSteigepunkte, geschossAusName, steigepunktBereich } from "./steigepunkte";
 import { alleAbgaenge } from "./verteiler/model";
 import type { FloorplanCable, FloorplanTrasse, KabelVerlegung, VerteilerPage } from "./types";
 import { useEffect } from "react";
@@ -124,6 +125,9 @@ import {
   type FloorplanCableSpec,
   type UpdateFloorplanCableParams,
   type RemoveFloorplanCableParams,
+  type SetFloorplanStoreyParams,
+  type SetFloorplanRiserParams,
+  type RemoveFloorplanRiserParams,
   type FloorplanNoteSpec,
   type UpdateFloorplanNoteParams,
   type DeleteFloorplanNoteParams,
@@ -756,6 +760,10 @@ function floorplanSummary(page: FloorplanPage) {
     notes: page.notes.map((n) => ({ noteId: n.id, text: n.text, ...paperToRealM(page, n.positionMm), widthMm: n.widthMm, fontSizeMm: n.fontSizeMm, boxed: n.boxed ?? false })),
     structures: (page.structures ?? []).map((s) => structureSummary(page, s)),
     roomHeightM: page.deckenhoeheM ?? null,
+    /** 0 = ground floor, 1 = first floor, -1 = basement; null until set (set_floorplan_storey). */
+    storey: page.geschoss ?? null,
+    /** Where cables change storey; the same riserId stands on every plan the point reaches. */
+    riserPoints: riserSummaries(page),
     cablesVisible: !page.hideCables,
     ...cableSummaries(page),
   };
@@ -866,6 +874,8 @@ function cableSummaries(page: FloorplanPage) {
         from: z?.von ?? "", to: z?.nach ?? "",
         fromSymbolId: c.von?.art === "symbol" ? c.von.symbolId : undefined,
         toSymbolId: c.nach?.art === "symbol" ? c.nach.symbolId : undefined,
+        fromRiserId: c.von?.art === "steigepunkt" ? c.von.id : undefined,
+        toRiserId: c.nach?.art === "steigepunkt" ? c.nach.id : undefined,
         abgang: c.bezug?.art === "abgang" ? { pageId: c.bezug.pageId, abgangId: c.bezug.abgangId } : undefined,
         connectionId: c.bezug?.art === "verbindung" ? c.bezug.edgeId : undefined,
         referenceGone: z?.tot ?? false,
@@ -884,6 +894,22 @@ function cableSummaries(page: FloorplanPage) {
       points: tr.punkteMm.map((p) => paperToRealM(page, p)),
     })),
   };
+}
+
+/** Riser points of one plan: where they stand, whether they were moved into place, where else they are. */
+function riserSummaries(page: FloorplanPage) {
+  const alle = new Map(alleSteigepunkte(st().pages).map((s) => [s.id, s]));
+  return (page.steigepunkte ?? []).map((s) => {
+    const ganz = alle.get(s.id);
+    const bereich = ganz ? steigepunktBereich(ganz) : undefined;
+    return {
+      riserId: s.id, name: s.name, ...paperToRealM(page, s.positionMm),
+      /** false: put here by itself from another storey, not yet moved to where it really is. */
+      placed: s.ausgerichtet !== false,
+      fromStorey: bereich?.von ?? null, toStorey: bereich?.bis ?? null,
+      alsoOn: (ganz?.orte ?? []).filter((o) => o.plan.id !== page.id).map((o) => ({ pageId: o.plan.id, storey: o.plan.geschoss ?? null, placed: o.punkt.ausgerichtet !== false })),
+    };
+  });
 }
 
 function cablePoints(page: FloorplanPage, points: unknown): { x: number; y: number }[] {
@@ -908,13 +934,26 @@ function cablePatchFromSpec(page: FloorplanPage, spec: Partial<FloorplanCableSpe
     if (!s) throw new CommandError(`${name} "${String(id)}" is not a symbol on floorplan "${page.id}". Call list_floorplans first.`);
     return s;
   };
+  const riser = (id: unknown, name: string) => {
+    const s = (page.steigepunkte ?? []).find((x) => x.id === id);
+    if (!s) throw new CommandError(`${name} "${String(id)}" is not a riser point on floorplan "${page.id}". list_floorplans reports them under riserPoints.`);
+    return s;
+  };
+  if (spec.fromSymbolId !== undefined && spec.fromRiserId !== undefined) throw new CommandError("Give fromSymbolId or fromRiserId, not both.");
+  if (spec.toSymbolId !== undefined && spec.toRiserId !== undefined) throw new CommandError("Give toSymbolId or toRiserId, not both.");
   const von = spec.fromSymbolId !== undefined ? symbol(spec.fromSymbolId, "fromSymbolId") : undefined;
   const nach = spec.toSymbolId !== undefined ? symbol(spec.toSymbolId, "toSymbolId") : undefined;
+  const vonSt = spec.fromRiserId !== undefined ? riser(spec.fromRiserId, "fromRiserId") : undefined;
+  const nachSt = spec.toRiserId !== undefined ? riser(spec.toRiserId, "toRiserId") : undefined;
+  const a = von ?? vonSt;
+  const b = nach ?? nachSt;
   if (spec.points !== undefined) patch.punkteMm = cablePoints(page, spec.points);
-  else if (!current && von && nach) patch.punkteMm = [{ ...von.positionMm }, { ...nach.positionMm }];
-  if (von) patch.von = { art: "symbol", symbolId: von.id };
+  else if (!current && a && b) patch.punkteMm = [{ ...a.positionMm }, { ...b.positionMm }];
+  if (vonSt) patch.von = { art: "steigepunkt", id: vonSt.id };
+  else if (von) patch.von = { art: "symbol", symbolId: von.id };
   else if (spec.fromText !== undefined) patch.von = spec.fromText.trim() ? { art: "verweis", text: spec.fromText.trim(), ...(spec.fromExtraM !== undefined ? { hoeheM: nonNegative(spec.fromExtraM, "fromExtraM") } : {}) } : undefined;
-  if (nach) patch.nach = { art: "symbol", symbolId: nach.id };
+  if (nachSt) patch.nach = { art: "steigepunkt", id: nachSt.id };
+  else if (nach) patch.nach = { art: "symbol", symbolId: nach.id };
   else if (spec.toText !== undefined) patch.nach = spec.toText.trim() ? { art: "verweis", text: spec.toText.trim(), ...(spec.toExtraM !== undefined ? { hoeheM: nonNegative(spec.toExtraM, "toExtraM") } : {}) } : undefined;
   if (spec.laying !== undefined) {
     if (!(spec.laying in LAYING)) throw new CommandError(`laying must be one of ${Object.keys(LAYING).join(", ")}.`);
@@ -2652,6 +2691,91 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     else if ((page.cables ?? []).some((c) => c.id === p.cableId)) st().removeFloorplanCable(page.id, p.cableId);
     else throw new CommandError(`No cable, duct or tray "${p.cableId}" on floorplan "${page.id}".`);
     return { removed: true, cableId: p.cableId };
+  },
+
+  set_floorplan_storey: (params) => {
+    const p = (params ?? {}) as unknown as SetFloorplanStoreyParams;
+    const page = requireFloorplan(p.pageId);
+    const patch: { geschoss?: number; deckenhoeheM?: number } = {};
+    let any = false;
+    if (p.storey !== undefined) {
+      if (p.storey !== null && (!Number.isInteger(p.storey) || p.storey < -5 || p.storey > 50)) throw new CommandError("storey must be a whole number: 0 = ground floor, 1 = first floor, -1 = basement.");
+      patch.geschoss = p.storey ?? undefined;
+      any = true;
+    }
+    if (p.roomHeightM !== undefined) {
+      if (p.roomHeightM !== null && (typeof p.roomHeightM !== "number" || !(p.roomHeightM > 0) || p.roomHeightM > 30)) throw new CommandError("roomHeightM must be the clear room height in metres, above 0.");
+      patch.deckenhoeheM = p.roomHeightM ?? undefined;
+      any = true;
+    }
+    if (any) st().updateFloorplanPage(page.id, patch);
+    if (p.slabM !== undefined) {
+      const slab = nonNegative(p.slabM, "slabM");
+      if (slab > 3) throw new CommandError("slabM is the thickness of a floor slab in metres, e.g. 0.3.");
+      st().setKabelEinstellungen({ deckeM: slab });
+      any = true;
+    }
+    if (!any) throw new CommandError("Nothing to set — pass storey, roomHeightM or slabM.");
+    const live = requireFloorplan(page.id);
+    return { pageId: live.id, storey: live.geschoss ?? null, roomHeightM: live.deckenhoeheM ?? null, slabM: kabelKontextJetzt().einstellungen?.deckeM ?? 0.3 };
+  },
+
+  set_floorplan_riser: (params) => {
+    const p = (params ?? {}) as unknown as SetFloorplanRiserParams;
+    const page = requireFloorplan(p.pageId);
+    const storeyOf = (v: unknown, name: string) => {
+      if (!Number.isInteger(v)) throw new CommandError(`${name} must be a whole number: 0 = ground floor, 1 = first floor, -1 = basement.`);
+      return v as number;
+    };
+    const ort = () => {
+      const pos = validateRealPosition(p.xM, p.yM);
+      if (!pos.ok) throw new CommandError(pos.error);
+      return realMToPaper(page, pos.xM, pos.yM);
+    };
+    let id = p.riserId;
+    if (id === undefined) {
+      if (page.geschoss === undefined && geschossAusName(page.label) === undefined) {
+        throw new CommandError(`Floorplan "${page.id}" has no storey yet and its name does not tell it. Call set_floorplan_storey first.`);
+      }
+      const eigen = page.geschoss ?? geschossAusName(page.label)!;
+      const bereich = p.fromStorey !== undefined || p.toStorey !== undefined
+        ? { von: p.fromStorey !== undefined ? storeyOf(p.fromStorey, "fromStorey") : eigen - 1, bis: p.toStorey !== undefined ? storeyOf(p.toStorey, "toStorey") : eigen + 1 }
+        : undefined;
+      if (bereich && (bereich.von > eigen || bereich.bis < eigen)) throw new CommandError(`fromStorey … toStorey must include this plan's storey (${eigen}).`);
+      id = st().addSteigepunkt(page.id, ort(), bereich);
+      if (!id) throw new CommandError("The riser point could not be set.");
+      if (p.name?.trim()) st().updateSteigepunkt(page.id, id, { name: p.name.trim() });
+    } else {
+      if (!(page.steigepunkte ?? []).some((s) => s.id === id)) throw new CommandError(`No riser point "${id}" on floorplan "${page.id}". list_floorplans reports them under riserPoints.`);
+      const patch: { positionMm?: { x: number; y: number }; name?: string } = {};
+      if (p.xM !== undefined || p.yM !== undefined) patch.positionMm = ort();
+      if (p.name !== undefined) {
+        if (!p.name.trim()) throw new CommandError("name must not be empty.");
+        patch.name = p.name.trim();
+      }
+      const reach = p.fromStorey !== undefined || p.toStorey !== undefined;
+      if (!reach && Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass xM and yM, name, fromStorey or toStorey.");
+      if (Object.keys(patch).length) st().updateSteigepunkt(page.id, id, patch);
+      if (reach) {
+        const ganz = alleSteigepunkte(st().pages).find((s) => s.id === id);
+        const jetzt = (ganz && steigepunktBereich(ganz)) ?? { von: page.geschoss ?? 0, bis: page.geschoss ?? 0 };
+        const bereich = { von: p.fromStorey !== undefined ? storeyOf(p.fromStorey, "fromStorey") : jetzt.von, bis: p.toStorey !== undefined ? storeyOf(p.toStorey, "toStorey") : jetzt.bis };
+        if (page.geschoss === undefined || bereich.von > page.geschoss || bereich.bis < page.geschoss) throw new CommandError("fromStorey … toStorey must include this plan's storey.");
+        st().setSteigepunktBereich(page.id, id, bereich);
+      }
+    }
+    return { pageId: page.id, ...riserSummaries(requireFloorplan(page.id)).find((s) => s.riserId === id)! };
+  },
+
+  remove_floorplan_riser: (params) => {
+    const p = (params ?? {}) as unknown as RemoveFloorplanRiserParams;
+    if (typeof p.riserId !== "string" || !p.riserId) throw new CommandError("riserId is required. list_floorplans reports riser points under riserPoints.");
+    const plaene = floorplanPages().filter((pg) => (pg.steigepunkte ?? []).some((s) => s.id === p.riserId));
+    if (p.pageId !== undefined) requireFloorplan(p.pageId);
+    const betroffen = p.pageId !== undefined ? plaene.filter((pg) => pg.id === p.pageId) : plaene;
+    if (betroffen.length === 0) throw new CommandError(`No riser point "${p.riserId}"${p.pageId ? ` on floorplan "${p.pageId}"` : ""}.`);
+    st().removeSteigepunkt(p.riserId, p.pageId);
+    return { removed: true, riserId: p.riserId, pageIds: betroffen.map((pg) => pg.id) };
   },
 
   add_floorplan_notes: (params) => {
