@@ -374,6 +374,8 @@ export interface Befund {
   art?: "fehler" | "hinweis";
   /** The rule behind a hint, for ticking it off and switching it off. */
   regel?: string;
+  /** The figures behind a hint — shown on hover, never in the line itself. */
+  detail?: string;
 }
 
 /** Why `parentId` cannot feed an element with these poles — or null when it can. */

@@ -48,7 +48,8 @@ describe("Spannungsfall", () => {
     const h = hinweise(page).filter((b) => b.regel === "spannungsfall");
     expect(h).toHaveLength(1);
     expect(h[0]).toMatchObject({ elementId: ids[0], art: "hinweis" });
-    expect(h[0].text).toBe("Steckdosen Büro: Spannungsfall 4,97 % über 3 % (30 m, 1,5 mm², 16 A – Nennstrom des Schutzorgans).");
+    expect(h[0].text).toBe("Steckdosen Büro: ΔU 4,97 %");
+    expect(h[0].detail).toBe("Grenze 3 % · 30 m, 1,5 mm², 16 A (Nennstrom des Schutzorgans)");
     expect([...spannungsfallTexte(page).values()]).toEqual(["4,97", "2,98"]);
   });
 
@@ -118,14 +119,15 @@ describe("Querschnitt und Schutzorgan", () => {
     const gedaemmt = { ...page, hinweisWerte: { verlegeart: "A2" as const } };
     const h = hinweise(gedaemmt);
     expect(h.map((b) => b.regel)).toEqual(["querschnitt"]);
-    expect(h[0].text).toBe("Licht: 1,5 mm² trägt bei Verlegeart A2 und 2 belasteten Adern 15,5 A, das Schutzorgan hat 16 A.");
+    expect(h[0].text).toBe("Licht: 1,5 mm² an 16 A");
+    expect(h[0].detail).toBe("Belastbar bis 15,5 A (Verlegeart A2, 2 belastete Adern)");
   });
 
   it("the Abgang's own method wins over the board's, three poles load three cores", () => {
     const { page } = board([ls(20, [ab("Durchlauferhitzer", 2.5, 5)], "3P"), ls(20, [ab("Ofen", 2.5, 5, { leitung: { typ: "NYM-J", adern: 5, querschnittMm2: 2.5, laengeM: 5, verlegeart: "A1" } })], "3P")]);
     // C, 3 cores: 24 A ≥ 20 A; A1, 3 cores: 18 A < 20 A.
     const h = hinweise(page).filter((b) => b.regel === "querschnitt");
-    expect(h.map((b) => b.text)).toEqual(["Ofen: 2,5 mm² trägt bei Verlegeart A1 und 3 belasteten Adern 18 A, das Schutzorgan hat 20 A."]);
+    expect(h.map((b) => [b.text, b.detail])).toEqual([["Ofen: 2,5 mm² an 20 A", "Belastbar bis 18 A (Verlegeart A1, 3 belastete Adern)"]]);
   });
 
   it("says nothing for a cross-section the table does not list", () => {
@@ -145,7 +147,7 @@ describe("FI", () => {
     const h = hinweise(page).filter((b) => b.regel === "fi-last");
     expect(h).toHaveLength(1);
     expect(h[0].elementId).toBe(fiId);
-    expect(h[0].text).toBe("Hinter dem FI 40 A stehen auf L1 Schutzorgane mit zusammen 64 A, eine Vorsicherung bis 40 A ist nicht eingetragen.");
+    expect(h[0].text).toBe("64 A auf L1 hinter FI 40 A");
   });
 
   it("an upstream fuse no larger than the RCD settles it", () => {
@@ -166,7 +168,7 @@ describe("FI", () => {
     const sieben = Array.from({ length: 7 }, (_, i) => ls(10, [ab(`Kreis ${i + 1}`, 1.5, 5)]));
     const { page, fiId } = board(sieben, { art: "fi", pole: "3P+N", kennwerte: { nennstromA: 63, differenzstromMa: 30 } });
     const h = hinweise(page).filter((b) => b.regel === "ls-je-fi");
-    expect(h.map((b) => [b.elementId, b.text])).toEqual([[fiId, "Hinter dem FI hängen 7 Stromkreise, als Richtwert gelten höchstens 6."]]);
+    expect(h.map((b) => [b.elementId, b.text])).toEqual([[fiId, "7 Stromkreise hinter dem FI"]]);
     expect(regeln({ ...page, hinweisWerte: { lsJeFi: 8 } })).not.toContain("ls-je-fi");
   });
 
@@ -193,7 +195,7 @@ describe("Phasen und Angaben", () => {
     let einseitig = page;
     for (const id of ids) einseitig = elementAendern(einseitig, id, { phase: "L1" });
     const h = hinweise(einseitig).filter((b) => b.regel === "phasen");
-    expect(h.map((b) => b.text)).toEqual(["Phasen ungleich belastet: L1 48 A, L2 0 A, L3 0 A (Summe der Nennströme)."]);
+    expect(h.map((b) => b.text)).toEqual(["L1 48 A · L2 0 A · L3 0 A"]);
     // Spread by the automatic rule the same three are even.
     expect(regeln(page)).not.toContain("phasen");
   });
@@ -205,7 +207,7 @@ describe("Phasen und Angaben", () => {
 
   it("names what is missing at an Abgang", () => {
     const { page } = board([ls(16, [{ ziel: "", klemmen: [] }]), ls(16, [ab("Licht", 1.5)])]);
-    expect(hinweise(page).map((b) => b.text)).toEqual(["Abgang: Ziel, Leitungstyp, Querschnitt, Länge fehlen.", "Licht: Länge fehlt."]);
+    expect(hinweise(page).map((b) => b.text)).toEqual(["Abgang: Ziel, Leitungstyp, Querschnitt, Länge", "Licht: Länge"]);
   });
 });
 

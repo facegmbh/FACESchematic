@@ -424,7 +424,7 @@ test("hints: voltage drop at the cable, in the list, ticked off as checked", asy
   const hinweise = page.getByTestId("verteiler-hinweise");
   const fall = hinweise.locator('[data-testid="verteiler-hinweis"][data-regel="spannungsfall"]');
   await expect(fall).toHaveCount(1);
-  await expect(fall).toContainText("4,97 %");
+  await expect(fall).toContainText("ΔU 4,97 %");
   await expect(fall).toHaveAttribute("data-abgehakt", "0");
   const offen = await hinweise.locator('[data-abgehakt="0"]').count();
 

@@ -478,26 +478,32 @@ function Hinweise({ page, onSelect }: { page: VerteilerPage; onSelect: (id: stri
       >
         {t("Hints ({n})", { n: offen.length })}
       </summary>
-      <ul className="mt-1 flex flex-col gap-0.5">
-        {alle.map((b, i) => {
-          const ab = hinweisAbgehakt(page, b);
-          return (
-            <li key={i} className={`flex items-start gap-1.5 ${ab ? "text-[var(--color-text-muted)] line-through" : "text-amber-700"}`} data-testid="verteiler-hinweis" data-regel={b.regel} data-abgehakt={ab ? "1" : "0"}>
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={ab}
-                aria-label={t("Checked, meant this way")}
-                title={t("Checked, meant this way")}
-                onChange={(e) => updatePage(page.id, { hinweiseAus: hinweisAbhaken(page, b, e.target.checked) })}
-              />
-              <button type="button" className="text-left hover:underline" disabled={!b.elementId} onClick={() => b.elementId && onSelect(b.elementId)}>
-                {b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {HINWEIS_REGELN.filter((r) => alle.some((b) => b.regel === r)).map((r) => (
+        <div key={r} className="mt-1.5">
+          <div className="text-[var(--color-text-muted)]">{t(HINWEIS_REGEL_LABELS[r])}</div>
+          <ul>
+            {/* Open ones first, those ticked off after them. */}
+            {[...alle.filter((b) => b.regel === r && !hinweisAbgehakt(page, b)), ...alle.filter((b) => b.regel === r && hinweisAbgehakt(page, b))].map((b, i) => {
+              const ab = hinweisAbgehakt(page, b);
+              return (
+                <li key={i} className={`flex items-center gap-1.5 ${ab ? "text-[var(--color-text-muted)] line-through" : ""}`} data-testid="verteiler-hinweis" data-regel={b.regel} data-abgehakt={ab ? "1" : "0"}>
+                  <input
+                    type="checkbox"
+                    checked={ab}
+                    aria-label={t("Checked, meant this way")}
+                    title={t("Checked, meant this way")}
+                    onChange={(e) => updatePage(page.id, { hinweiseAus: hinweisAbhaken(page, b, e.target.checked) })}
+                  />
+                  <button type="button" className="flex-1 min-w-0 flex gap-1.5 text-left hover:underline" title={b.detail} disabled={!b.elementId} onClick={() => b.elementId && onSelect(b.elementId)}>
+                    {b.elementId && <span className="shrink-0 font-mono text-[var(--color-text-muted)]">{kz.get(b.elementId) ?? ""}</span>}
+                    <span className="truncate">{b.text}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
       <details className="mt-1.5" data-testid="verteiler-hinweis-werte">
         <summary className="cursor-pointer text-[var(--color-text-muted)]">{t("Limits and rules")}</summary>
         <Zeile label={t("Voltage drop")}>

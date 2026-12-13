@@ -221,7 +221,8 @@ function regelSpannungsfall(page: VerteilerPage, ctx: HinweisKontext, grenze: nu
       abgangId: w.abgang.id,
       art: "hinweis",
       regel: "spannungsfall",
-      text: `${name(w.abgang)}: Spannungsfall ${zahl(s.prozent, 2)} % über ${zahl(grenze)} % (${zahl(s.laengeM)} m, ${zahl(w.abgang.leitung!.querschnittMm2!)} mm², ${zahl(s.stromA)} A – ${QUELLE_TEXT[s.quelle]}).`,
+      text: `${name(w.abgang)}: ΔU ${zahl(s.prozent, 2)} %`,
+      detail: `Grenze ${zahl(grenze)} % · ${zahl(s.laengeM)} m, ${zahl(w.abgang.leitung!.querschnittMm2!)} mm², ${zahl(s.stromA)} A (${QUELLE_TEXT[s.quelle]})`,
     });
   }
   return out;
@@ -244,7 +245,8 @@ function regelQuerschnitt(page: VerteilerPage, standard: Verlegeart): Befund[] {
       abgangId: w.abgang.id,
       art: "hinweis",
       regel: "querschnitt",
-      text: `${name(w.abgang)}: ${zahl(q)} mm² trägt bei Verlegeart ${art} und ${adern} belasteten Adern ${zahl(iz)} A, das Schutzorgan hat ${zahl(nenn)} A.`,
+      text: `${name(w.abgang)}: ${zahl(q)} mm² an ${zahl(nenn)} A`,
+      detail: `Belastbar bis ${zahl(iz)} A (Verlegeart ${art}, ${adern} belastete Adern)`,
     });
   }
   return out;
@@ -280,7 +282,8 @@ function regelFiLast(page: VerteilerPage): Befund[] {
       elementId: fi.id,
       art: "hinweis",
       regel: "fi-last",
-      text: `Hinter dem FI ${zahl(nenn)} A stehen auf ${phase} Schutzorgane mit zusammen ${zahl(max)} A, eine Vorsicherung bis ${zahl(nenn)} A ist nicht eingetragen.`,
+      text: `${zahl(max)} A auf ${phase} hinter FI ${zahl(nenn)} A`,
+      detail: `Summe der Nennströme dahinter; keine Vorsicherung bis ${zahl(nenn)} A eingetragen`,
     });
   }
   return out;
@@ -292,7 +295,7 @@ function regelLsJeFi(page: VerteilerPage, grenze: number): Befund[] {
     if (fi.art !== "fi") continue;
     const dahinter = unterbaum(page, fi.id);
     const n = page.elemente.filter((e) => e.id !== fi.id && dahinter.has(e.id) && (e.art === "ls" || e.art === "fils")).length;
-    if (n > grenze) out.push({ elementId: fi.id, art: "hinweis", regel: "ls-je-fi", text: `Hinter dem FI hängen ${n} Stromkreise, als Richtwert gelten höchstens ${grenze}.` });
+    if (n > grenze) out.push({ elementId: fi.id, art: "hinweis", regel: "ls-je-fi", text: `${n} Stromkreise hinter dem FI`, detail: `Richtwert: höchstens ${grenze}` });
   }
   return out;
 }
@@ -303,7 +306,7 @@ function regelSteckdoseOhneFi(page: VerteilerPage, ctx: HinweisKontext): Befund[
     if (!ctx.last?.get(w.abgang.id)?.steckdosen) continue;
     // An RCD without a rated residual current typed in is not held against the circuit.
     if (w.kette.some((e) => istFi(e) && (e.kennwerte.differenzstromMa ?? 30) <= 30)) continue;
-    out.push({ elementId: w.element.id, abgangId: w.abgang.id, art: "hinweis", regel: "steckdose-ohne-fi", text: `${name(w.abgang)}: Steckdosen ohne FI bis 30 mA davor.` });
+    out.push({ elementId: w.element.id, abgangId: w.abgang.id, art: "hinweis", regel: "steckdose-ohne-fi", text: name(w.abgang), detail: "Steckdosen im Grundriss, kein FI bis 30 mA davor" });
   }
   return out;
 }
@@ -323,7 +326,7 @@ function regelPhasen(page: VerteilerPage): Befund[] {
   // moving one single-phase circuit would even things out.
   const groesster = Math.max(0, ...page.elemente.filter((e) => (e.art === "ls" || e.art === "fils") && phasenZahl(e.pole) === 1).map((e) => e.kennwerte.nennstromA ?? 0));
   if (max - min <= groesster) return [];
-  return [{ art: "hinweis", regel: "phasen", text: `Phasen ungleich belastet: L1 ${zahl(s.L1)} A, L2 ${zahl(s.L2)} A, L3 ${zahl(s.L3)} A (Summe der Nennströme).` }];
+  return [{ art: "hinweis", regel: "phasen", text: `L1 ${zahl(s.L1)} A · L2 ${zahl(s.L2)} A · L3 ${zahl(s.L3)} A`, detail: "Summe der Nennströme je Phase" }];
 }
 
 function regelAngaben(page: VerteilerPage, ctx: HinweisKontext): Befund[] {
@@ -334,7 +337,7 @@ function regelAngaben(page: VerteilerPage, ctx: HinweisKontext): Befund[] {
     if (!a.leitung?.typ) fehlt.push("Leitungstyp");
     if (!a.leitung?.querschnittMm2) fehlt.push("Querschnitt");
     if (a.leitung?.laengeM === undefined && !ctx.laengeM?.has(a.id)) fehlt.push("Länge");
-    if (fehlt.length > 0) out.push({ elementId, abgangId: a.id, art: "hinweis", regel: "angaben", text: `${name(a)}: ${fehlt.join(", ")} ${fehlt.length === 1 ? "fehlt" : "fehlen"}.` });
+    if (fehlt.length > 0) out.push({ elementId, abgangId: a.id, art: "hinweis", regel: "angaben", text: `${name(a)}: ${fehlt.join(", ")}` });
   }
   return out;
 }
