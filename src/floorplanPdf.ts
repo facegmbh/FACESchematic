@@ -1717,6 +1717,7 @@ function strokeRun(doc: jsPDF, pts: readonly { x: number; y: number }[]): void {
 function strokeDouble(doc: jsPDF, pts: readonly { x: number; y: number }[], color: string, coreMm: number, edgeMm: number, core: [number, number, number] = [255, 255, 255]): void {
   const [r, g, b] = hexToRgb(color);
   doc.setLineDashPattern([], 0);
+  doc.setLineCap("butt");
   doc.setDrawColor(r, g, b);
   doc.setLineWidth(coreMm + 2 * edgeMm);
   strokeRun(doc, pts);
@@ -1758,15 +1759,17 @@ function drawCables(doc: jsPDF, page: FloorplanPage, ctx: KabelKontext): void {
     const w = doc.getTextWidth(text);
     const rad = (platz.angleDeg * Math.PI) / 180;
     // Along the run, lifted off it to the side the text reads from.
-    const bx = platz.at.x + offsetMm * Math.sin(rad) - (w / 2) * Math.cos(rad);
-    const by = platz.at.y - offsetMm * Math.cos(rad) - (w / 2) * Math.sin(rad);
+    // A negative offset puts it on the other side, the text's height further out.
+    const off = offsetMm >= 0 ? offsetMm : offsetMm - sizeMm * 0.75;
+    const bx = platz.at.x + off * Math.sin(rad) - (w / 2) * Math.cos(rad);
+    const by = platz.at.y - off * Math.cos(rad) - (w / 2) * Math.sin(rad);
     doc.text(text, bx, by, { angle: -platz.angleDeg });
   };
   doc.setLineCap("butt");
   for (const tr of page.trassen ?? []) {
     if (tr.punkteMm.length < 2) continue;
     strokeTrasse(doc, tr.punkteMm, tr.art);
-    caption(tr.punkteMm, trasseBeschriftung(tr, page, t(tr.art === "kanal" ? "Duct" : "Cable tray"), t("cables")), TRASSE_FARBE, TRASSE_PDF_MM[tr.art] / 2 + 0.8);
+    caption(tr.punkteMm, trasseBeschriftung(tr, page, t(tr.art === "kanal" ? "Duct" : "Cable tray"), t("cables")), TRASSE_FARBE, -(TRASSE_PDF_MM[tr.art] / 2 + 0.8));
   }
   const zeilen = new Map(kabelZeilen(page, ctx).map((z) => [z.id, z]));
   for (const c of page.cables ?? []) {

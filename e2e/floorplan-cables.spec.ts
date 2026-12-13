@@ -112,6 +112,28 @@ test("draw a cable to an outlet, branch to the next, length at the Verteiler and
   await expect(page.getByTestId("cable-properties")).toBeVisible();
   await expect(cables).toHaveCount(2);
 
+  // The pulling list has both cables under the board, with the total per type.
+  await page.getByText(/^(Reports|Berichte)$/).first().click();
+  await page.getByText(/^(Cable pulling list|Kabelzugliste)\.\.\.$/).click();
+  const zugliste = page.getByTestId("kabelzugliste-tabelle");
+  await expect(zugliste.locator("tbody tr").filter({ hasText: "-W1" })).toHaveCount(2);
+  await expect(page.getByTestId("kabelzugliste-gesamt")).toContainText("NYM-J 3×2,5");
+  await page.getByTestId("kabelzugliste-gruppierung").selectOption("raum");
+  await expect(zugliste.locator("tbody tr").first()).toHaveText("EG");
+  const download = page.waitForEvent("download");
+  await page.getByTestId("kabelzugliste-pdf").click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.getByRole("button", { name: /^(Close|Schließen)$/ }).click();
+  await expect(page.getByTestId("kabelzugliste-dialog")).toHaveCount(0);
+
+  // An electrical layer is drawn with its EN 60617-11 symbol, not a bare shape.
+  const gruppe = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const plan = useSchematicStore.getState().pages.find((p) => p.type === "floorplan") as { groups: { symbolLibraryId?: string }[] };
+    return plan.groups[0].symbolLibraryId ?? "";
+  });
+  expect(gruppe).toMatch(/^qet:11-13/);
+
   // Delete removes the selected cable; undo brings it back.
   await page.locator("[data-cable-id]").first().locator("polyline").first().click({ force: true });
   await page.keyboard.press("Delete");

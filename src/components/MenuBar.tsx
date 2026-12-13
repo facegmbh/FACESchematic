@@ -16,6 +16,7 @@ import TitleBlockDialog from "./TitleBlockDialog";
 import AboutDialog from "./AboutDialog";
 import PreferencesDialog from "./PreferencesDialog";
 import RoomDistancesDialog from "./RoomDistancesDialog";
+import KabelzuglisteDialog from "./KabelzuglisteDialog";
 import AlignmentMenu from "./AlignmentMenu";
 import UserMenuButton from "./UserMenuButton";
 import SchematicBrowser from "./SchematicBrowser";
@@ -163,6 +164,7 @@ export default function MenuBar() {
   const [showAboutDialog, setShowAboutDialog] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [showRoomDistances, setShowRoomDistances] = useState(false);
+  const [showKabelzugliste, setShowKabelzugliste] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [showSchematicBrowser, setShowSchematicBrowser] = useState(false);
   const [showCloudLogin, setShowCloudLogin] = useState(false);
@@ -803,6 +805,7 @@ export default function MenuBar() {
     Reports: [
       { type: "item", label: t("Device List..."), onClick: () => setReportsTab("devices") },
       { type: "item", label: t("Cable Schedule..."), onClick: () => setReportsTab("cableSchedule") },
+      { type: "item", label: t("Cable pulling list..."), onClick: () => setShowKabelzugliste(true) },
       { type: "item", label: t("Patch Panels..."), onClick: () => setReportsTab("patchPanel") },
       { type: "item", label: t("Pack List..."), onClick: () => setReportsTab("packList") },
       { type: "item", label: t("Network Report..."), onClick: () => setReportsTab("network") },
@@ -1208,6 +1211,7 @@ export default function MenuBar() {
       {showRoomDistances && (
         <RoomDistancesDialog onClose={() => setShowRoomDistances(false)} />
       )}
+      {showKabelzugliste && <KabelzuglisteDialog onClose={() => setShowKabelzugliste(false)} />}
       {showCsvImport && (
         <CsvImportWizard onClose={() => setShowCsvImport(false)} />
       )}

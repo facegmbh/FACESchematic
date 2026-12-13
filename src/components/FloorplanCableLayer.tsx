@@ -124,7 +124,7 @@ export default function FloorplanCableLayer({ page, ctx, mmToPx, sheetPx, intera
     const y = mmToPx(platz.at.y);
     return (
       <text
-        x={x} y={y - offsetPx}
+        x={x} y={offsetPx >= 0 ? y - offsetPx : y - offsetPx + fontPx * 0.75}
         transform={`rotate(${platz.angleDeg} ${x} ${y})`}
         fontSize={fontPx}
         textAnchor="middle"
@@ -178,7 +178,8 @@ export default function FloorplanCableLayer({ page, ctx, mmToPx, sheetPx, intera
             {hit(ziel, x.punkteMm, text, mmToPx(TRASSE_BREITE_MM[x.art]))}
             {isSel && <polyline points={pts(x.punkteMm)} fill="none" stroke="#3b82f6" strokeOpacity={0.3} strokeWidth={mmToPx(TRASSE_BREITE_MM[x.art]) + 8} style={{ pointerEvents: "none" }} />}
             {trasse(x.punkteMm, x.art, TRASSE_FARBE)}
-            {caption(x.punkteMm, text, TRASSE_FARBE, mmToPx(TRASSE_BREITE_MM[x.art]) / 2 + fontPx * 0.5, { "data-trasse-caption": "" })}
+            {/* Below the run: the cables in it are captioned above. */}
+            {caption(x.punkteMm, text, TRASSE_FARBE, -(mmToPx(TRASSE_BREITE_MM[x.art]) / 2 + fontPx * 0.5), { "data-trasse-caption": "" })}
             {isSel && interactive && grips(ziel, x.punkteMm)}
           </g>
         );
