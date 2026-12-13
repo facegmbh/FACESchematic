@@ -6,6 +6,8 @@ import VerteilerSidebar from "./VerteilerSidebar";
 import VerteilerRenderer, { useAlleVorlagen, useBlattInfo, useVorlagen, type VerteilerAuswahl, type VerteilerWerkzeug } from "./VerteilerRenderer";
 import { exportVerteilerPdf } from "../verteilerPdf";
 import { verbraucherTexte } from "../verteiler/verbraucher";
+import { mitGrundrissLaengen } from "../floorplanCables";
+import { kabelKontextJetzt } from "../floorplanCableContext";
 import VerteilerProperties from "./VerteilerProperties";
 import VerteilerAufbau from "./VerteilerAufbau";
 import VerteilerListen from "./VerteilerListen";
@@ -103,7 +105,7 @@ export default function VerteilerPage() {
           onClick={async () => {
             setExportiert(true);
             try {
-              await exportVerteilerPdf(page, { info: { ...info, verbraucher: verbraucherTexte(page, pages) }, vorlage, klaerpunkte: mitKlaerung, vorlagen, odooArtikel: (id) => libraryMeta[id]?.productName ?? undefined });
+              await exportVerteilerPdf(mitGrundrissLaengen(page, kabelKontextJetzt()), { info: { ...info, verbraucher: verbraucherTexte(page, pages) }, vorlage, klaerpunkte: mitKlaerung, vorlagen, odooArtikel: (id) => libraryMeta[id]?.productName ?? undefined });
             } catch (e) {
               addToast(`${t("PDF export failed:")} ${e instanceof Error ? e.message : String(e)}`, "error");
             } finally {

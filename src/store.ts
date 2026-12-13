@@ -66,6 +66,9 @@ import type {
   FloorplanProjection,
   FloorplanWall,
   FloorplanStructure,
+  FloorplanCable,
+  FloorplanTrasse,
+  KabelEinstellungen,
   FloorplanDimension,
   FloorplanHeatmap,
   FloorplanSplMap,
@@ -90,7 +93,7 @@ import { findFreeAdapterSlot, ADAPTER_GAP, DEVICE_W_EST } from "./adapterPlaceme
 import { adapterLegs, resolveHiddenAdapterIds, syncHiddenAdapterStyles } from "./adapterVisibility";
 import { findPortByHandle, strippedHandleId } from "./portHandles";
 import { textStubSideForPort, textStubBoxPosition } from "./textStub";
-import { DEFAULT_SCROLL_CONFIG, DEFAULT_LABEL_CASE, DEFAULT_DISTANCE_SETTINGS, DEFAULT_PAN_MODE, DEFAULT_STUB_LABEL_SHOW_ARROW, DEFAULT_STUB_LABEL_SHOW_PORT, DEFAULT_STUB_LABEL_SHOW_ROOM, DEFAULT_STUB_LABEL_PAGE_MODE, DEFAULT_STUB_LABEL_MODE, DEFAULT_CONNECTION_TYPE, DEFAULT_HEADER_COLOR, portSide } from "./types";
+import { DEFAULT_SCROLL_CONFIG, DEFAULT_LABEL_CASE, DEFAULT_DISTANCE_SETTINGS, DEFAULT_KABEL_EINSTELLUNGEN, DEFAULT_PAN_MODE, DEFAULT_STUB_LABEL_SHOW_ARROW, DEFAULT_STUB_LABEL_SHOW_PORT, DEFAULT_STUB_LABEL_SHOW_ROOM, DEFAULT_STUB_LABEL_PAGE_MODE, DEFAULT_STUB_LABEL_MODE, DEFAULT_CONNECTION_TYPE, DEFAULT_HEADER_COLOR, portSide } from "./types";
 import {
   DEFAULT_FLOORPLAN_SCALE,
   DEFAULT_HEATMAP,
@@ -952,6 +955,9 @@ interface SchematicState {
   // Room distance + cable-length estimation (#146)
   roomDistances: Record<string, number> | undefined;
   distanceSettings: DistanceSettings | undefined;
+  /** Extras and installation zone for cables measured on floor plans; undefined = defaults. */
+  kabelEinstellungen: KabelEinstellungen | undefined;
+  setKabelEinstellungen: (partial: Partial<KabelEinstellungen>) => void;
   setRoomDistance: (roomIdA: string, roomIdB: string, distance: number | undefined) => void;
   clearRoomDistance: (roomIdA: string, roomIdB: string) => void;
   setDistanceSettings: (partial: Partial<DistanceSettings>) => void;
@@ -1323,7 +1329,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg" | "deckenhoeheM" | "hideCables">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -1370,6 +1376,19 @@ interface SchematicState {
   /** `continuing` marks every step of a drag after the first, so one drag is one undo step. */
   updateFloorplanStructure: (pageId: string, structureId: string, patch: Partial<Omit<FloorplanStructure, "id">>, continuing?: boolean) => void;
   removeFloorplanStructure: (pageId: string, structureId: string) => void;
+  /** Cables drawn on a floor plan (SPEC-grundriss-kabel.md). */
+  addFloorplanCable: (pageId: string, cable: Omit<FloorplanCable, "id">) => string;
+  /** `continuing` marks every step of a drag after the first, so one drag is one undo step. */
+  updateFloorplanCable: (pageId: string, cableId: string, patch: Partial<Omit<FloorplanCable, "id">>, continuing?: boolean) => void;
+  removeFloorplanCable: (pageId: string, cableId: string) => void;
+  /** Cable ducts and trays. */
+  addFloorplanTrasse: (pageId: string, trasse: Omit<FloorplanTrasse, "id">) => string;
+  updateFloorplanTrasse: (pageId: string, trasseId: string, patch: Partial<Omit<FloorplanTrasse, "id">>, continuing?: boolean) => void;
+  removeFloorplanTrasse: (pageId: string, trasseId: string) => void;
+  /** "Show on the floor plan" from a Verteiler or a connection: the cables the floor plan
+   *  page selects when it opens. Not saved. */
+  kabelFokus: { pageId: string; ids: string[] } | null;
+  setKabelFokus: (fokus: { pageId: string; ids: string[] } | null) => void;
   /** Keep a measurement as a dimension line. Null when both points are the same spot. */
   addFloorplanDimension: (pageId: string, dim: Omit<FloorplanDimension, "id">) => string | null;
   removeFloorplanDimension: (pageId: string, dimensionId: string) => void;
@@ -1621,6 +1640,15 @@ function nextFloorplanWallId(): string {
   return `fpwall-${++floorplanWallIdCounter}`;
 }
 
+let floorplanCableIdCounter = 0;
+function nextFloorplanCableId(): string {
+  return `fpcable-${++floorplanCableIdCounter}`;
+}
+let floorplanTrasseIdCounter = 0;
+function nextFloorplanTrasseId(): string {
+  return `fptrasse-${++floorplanTrasseIdCounter}`;
+}
+
 let floorplanStructureIdCounter = 0;
 function nextFloorplanStructureId(): string {
   return `fpstruct-${++floorplanStructureIdCounter}`;
@@ -1764,6 +1792,14 @@ function syncRackCounters(pages: SchematicPage[]) {
       for (const st of page.structures ?? []) {
         const sm3 = st.id.match(/^fpstruct-(\d+)$/);
         if (sm3) floorplanStructureIdCounter = Math.max(floorplanStructureIdCounter, Number(sm3[1]));
+      }
+      for (const c of page.cables ?? []) {
+        const m = c.id.match(/^fpcable-(\d+)$/);
+        if (m) floorplanCableIdCounter = Math.max(floorplanCableIdCounter, Number(m[1]));
+      }
+      for (const tr of page.trassen ?? []) {
+        const m = tr.id.match(/^fptrasse-(\d+)$/);
+        if (m) floorplanTrasseIdCounter = Math.max(floorplanTrasseIdCounter, Number(m[1]));
       }
       for (const dim of page.dimensions ?? []) {
         const dm2 = dim.id.match(/^fpdim-(\d+)$/);
@@ -3226,6 +3262,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   bundles: {},
   roomDistances: undefined,
   distanceSettings: undefined,
+  kabelEinstellungen: undefined,
   titleBlock: { showName: "", venue: "", designer: "", engineer: "", date: "", drawingTitle: "", company: "", revision: "", logo: "", customFields: [] },
   titleBlockLayout: createDefaultLayout(),
   signalColors: undefined,
@@ -6753,6 +6790,14 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({ distanceSettings: merged });
     get().saveToLocalStorage();
   },
+  setKabelEinstellungen: (partial) => {
+    const merged: KabelEinstellungen = { ...DEFAULT_KABEL_EINSTELLUNGEN, ...(get().kabelEinstellungen ?? {}), ...partial };
+    for (const k of ["zuschlagProzent", "zuschlagEndeM", "zoneAbstandM"] as const) {
+      if (!Number.isFinite(merged[k]) || merged[k] < 0) merged[k] = DEFAULT_KABEL_EINSTELLUNGEN[k];
+    }
+    set({ kabelEinstellungen: merged });
+    get().saveToLocalStorage();
+  },
   setTitleBlock: (tb) => { set({ titleBlock: tb }); get().saveToLocalStorage(); },
   setCompanyProfile: (profile) => {
     // Editor-level so the next project starts with it, and into this project's autosave.
@@ -8194,6 +8239,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   stromkreisFokus: null,
   setStromkreisFokus: (ref) => set({ stromkreisFokus: ref }),
+  kabelFokus: null,
+  setKabelFokus: (fokus) => set({ kabelFokus: fokus }),
 
   updateFloorplanSymbols: (pageId, symbolIds, patch) => {
     const state = get();
@@ -8285,6 +8332,20 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       walls: (src.walls ?? []).map((w) => ({ ...w, id: nextFloorplanWallId(), pointsMm: w.pointsMm.map((pt) => ({ ...pt })) })),
       ...(src.structures
         ? { structures: src.structures.map((s) => ({ ...s, id: nextFloorplanStructureId(), pointsMm: s.pointsMm.map((pt) => ({ ...pt })), groupId: s.groupId ? groupIdMap.get(s.groupId) ?? s.groupId : undefined })) }
+        : {}),
+      // Cables follow the copy's symbols but lose their reference: the same Abgang drawn on
+      // two plans would count its metres twice.
+      ...(src.cables
+        ? {
+            cables: src.cables.map((c) => {
+              const ende = (e: FloorplanCable["von"]) => (e?.art === "symbol" ? { ...e, symbolId: symbolIdMap.get(e.symbolId) ?? e.symbolId } : e ? { ...e } : undefined);
+              const { bezug: _bezug, ...rest } = c;
+              return { ...rest, id: nextFloorplanCableId(), punkteMm: c.punkteMm.map((pt) => ({ ...pt })), von: ende(c.von), nach: ende(c.nach) };
+            }),
+          }
+        : {}),
+      ...(src.trassen
+        ? { trassen: src.trassen.map((tr) => ({ ...tr, id: nextFloorplanTrasseId(), punkteMm: tr.punkteMm.map((pt) => ({ ...pt })) })) }
         : {}),
       ...(src.dimensions
         ? { dimensions: src.dimensions.map((d) => ({ id: nextFloorplanDimensionId(), fromMm: { ...d.fromMm }, toMm: { ...d.toMm } })) }
@@ -8830,6 +8891,70 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     get().saveToLocalStorage();
   },
 
+  addFloorplanCable: (pageId, item) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const id = nextFloorplanCableId();
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, cables: [...(p.cables ?? []), { ...item, id }] })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanCable: (pageId, id, patch, continuing) => {
+    const state = get();
+    if (!continuing) pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, cables: (p.cables ?? []).map((x) => x.id === id ? { ...x, ...patch } : x) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanCable: (pageId, id) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, cables: (p.cables ?? []).filter((x) => x.id !== id) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  addFloorplanTrasse: (pageId, item) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const id = nextFloorplanTrasseId();
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, trassen: [...(p.trassen ?? []), { ...item, id }] })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateFloorplanTrasse: (pageId, id, patch, continuing) => {
+    const state = get();
+    if (!continuing) pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, trassen: (p.trassen ?? []).map((x) => x.id === id ? { ...x, ...patch } : x) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeFloorplanTrasse: (pageId, id) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: mapFloorplanPage(state.pages, pageId, (p) => ({ ...p, trassen: (p.trassen ?? []).filter((x) => x.id !== id) })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
   addFloorplanStructures: (pageId, structures) => {
     if (structures.length === 0) return [];
     const state = get();
@@ -9361,6 +9486,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       bundles: Object.keys(state.bundles).length > 0 ? state.bundles : undefined,
       roomDistances: state.roomDistances && Object.keys(state.roomDistances).length > 0 ? state.roomDistances : undefined,
       distanceSettings: state.distanceSettings,
+      kabelEinstellungen: state.kabelEinstellungen,
     };
     // Persist cloud identity alongside autosave (not part of SchematicFile export)
     const blob: Record<string, unknown> = { ...data };
@@ -9481,6 +9607,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
             bundles: data.bundles ?? {},
             roomDistances: data.roomDistances ?? undefined,
             distanceSettings: data.distanceSettings ?? undefined,
+            kabelEinstellungen: data.kabelEinstellungen ?? undefined,
             loadSeq: get().loadSeq + 1,
           });
           // Same ordering as the main load path: arm autosave before the
@@ -9588,6 +9715,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         bundles: data.bundles ?? {},
         roomDistances: data.roomDistances ?? undefined,
         distanceSettings: data.distanceSettings ?? undefined,
+        kabelEinstellungen: data.kabelEinstellungen ?? undefined,
         // Restore cloud identity from autosave (not part of SchematicFile)
         cloudSchematicId: parsed.cloudSchematicId ?? null,
         cloudSavedAt: parsed.cloudSavedAt ?? null,
@@ -9701,6 +9829,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       bundles: Object.keys(state.bundles).length > 0 ? state.bundles : undefined,
       roomDistances: state.roomDistances && Object.keys(state.roomDistances).length > 0 ? state.roomDistances : undefined,
       distanceSettings: state.distanceSettings,
+      kabelEinstellungen: state.kabelEinstellungen,
     };
   },
 
@@ -9841,6 +9970,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       bundles: data.bundles ?? {},
       roomDistances: data.roomDistances ?? undefined,
       distanceSettings: data.distanceSettings ?? undefined,
+      kabelEinstellungen: data.kabelEinstellungen ?? undefined,
       // File imports and shared schematics always start as local-only
       cloudSchematicId: null,
       cloudSavedAt: null,

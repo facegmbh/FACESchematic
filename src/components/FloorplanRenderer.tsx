@@ -98,6 +98,11 @@ import FloorplanObjectContextMenu, { type FloorplanMenuTarget } from "./Floorpla
 import { copyOnFloorplan, duplicateOnFloorplan, pasteOnFloorplan, type FloorplanObjectRef } from "../floorplanClipboard";
 import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
+import FloorplanCableLayer, { TRASSE_LABELS, type KabelWerkzeugArt, type KabelZiel } from "./FloorplanCableLayer";
+import { kabelLegendeZeilen, KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM } from "../floorplanCables";
+import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbolEnde, KABEL_TOLERANZ_MM, VERLEGUNG_LABELS } from "../floorplanCables";
+import { useKabelKontext } from "../floorplanCableContext";
+import { KABEL_VERLEGUNGEN, type FloorplanCable, type KabelVerlegung } from "../types";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
 import FloorplanSplLayer from "./FloorplanSplLayer";
@@ -157,6 +162,8 @@ export type Selection =
   | { kind: "coverage"; id: string }
   | { kind: "wall"; id: string }
   | { kind: "structure"; id: string }
+  | { kind: "cable"; id: string }
+  | { kind: "trasse"; id: string }
   | { kind: "dimension"; id: string };
 
 /** What on the sheet a selection is, for duplicating and copying. */
@@ -194,6 +201,8 @@ type DragState =
   | { kind: "mask-draw"; start: Vec2; current: Vec2 }
   /** Moving a beam or truss — the whole run, or one vertex of it. */
   | { kind: "structure"; structureId: string; vertex?: number; startClient: Vec2; startPoints: Vec2[] }
+  /** Moving a cable, duct or tray — the whole run, or one vertex of it. */
+  | { kind: "run"; ziel: KabelZiel; vertex?: number; startClient: Vec2; startPoints: Vec2[] }
   /** A selection rectangle over the symbols; `base` is what was selected before and stays. */
   | { kind: "marquee"; start: Vec2; current: Vec2; base: string[] }
   | { kind: "mask"; maskId: string; startClient: Vec2; start: Vec2 }
@@ -266,6 +275,61 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     structureDragStartedRef.current = false;
     setDragging({ kind: "structure", structureId: id, vertex, startClient: { x: e.clientX, y: e.clientY }, startPoints: st.pointsMm.map((p) => ({ ...p })) });
   }, [page.structures]);
+  // ── Cables, ducts and trays (SPEC-grundriss-kabel.md) ──
+  const addFloorplanCable = useSchematicStore((s) => s.addFloorplanCable);
+  const updateFloorplanCable = useSchematicStore((s) => s.updateFloorplanCable);
+  const removeFloorplanCable = useSchematicStore((s) => s.removeFloorplanCable);
+  const addFloorplanTrasse = useSchematicStore((s) => s.addFloorplanTrasse);
+  const updateFloorplanTrasse = useSchematicStore((s) => s.updateFloorplanTrasse);
+  const removeFloorplanTrasse = useSchematicStore((s) => s.removeFloorplanTrasse);
+  const kabelCtx = useKabelKontext();
+  /** What the cable tool draws next, and how a new cable is laid. */
+  const [kabelArt, setKabelArt] = useState<KabelWerkzeugArt>("kabel");
+  const [kabelVerlegung, setKabelVerlegung] = useState<KabelVerlegung>("decke");
+  /** Where the cable tool caught a symbol, an end, a duct or a cable under the pointer. */
+  const [kabelFangMm, setKabelFangMm] = useState<Vec2 | null>(null);
+  const runDragStartedRef = useRef(false);
+  const runPoints = useCallback((ziel: KabelZiel): Vec2[] | null => {
+    if (ziel.kind === "cable") {
+      const c = (page.cables ?? []).find((x) => x.id === ziel.id);
+      return c ? kabelPunkte(c, page).map((p) => ({ ...p })) : null;
+    }
+    const tr = (page.trassen ?? []).find((x) => x.id === ziel.id);
+    return tr ? tr.punkteMm.map((p) => ({ ...p })) : null;
+  }, [page]);
+  const writeRun = useCallback((ziel: KabelZiel, punkteMm: Vec2[], extra: Partial<FloorplanCable> = {}, continuing = false) => {
+    if (ziel.kind === "cable") updateFloorplanCable(page.id, ziel.id, { punkteMm, ...extra }, continuing);
+    else updateFloorplanTrasse(page.id, ziel.id, { punkteMm }, continuing);
+  }, [page.id, updateFloorplanCable, updateFloorplanTrasse]);
+  const startRunDrag = useCallback((e: React.MouseEvent, ziel: KabelZiel, vertex?: number) => {
+    const pts = runPoints(ziel);
+    if (!pts) return;
+    setPanning(null);
+    runDragStartedRef.current = false;
+    setDragging({ kind: "run", ziel, vertex, startClient: { x: e.clientX, y: e.clientY }, startPoints: pts });
+  }, [runPoints]);
+  /** The grip in the middle of a segment: put a vertex there and go on dragging it. */
+  const insertRunVertex = useCallback((e: React.MouseEvent, ziel: KabelZiel, segment: number, atMm: Vec2) => {
+    const pts = runPoints(ziel);
+    if (!pts) return;
+    const next = [...pts.slice(0, segment + 1), atMm, ...pts.slice(segment + 1)];
+    writeRun(ziel, next);
+    setPanning(null);
+    runDragStartedRef.current = true;
+    setDragging({ kind: "run", ziel, vertex: segment + 1, startClient: { x: e.clientX, y: e.clientY }, startPoints: next });
+  }, [runPoints, writeRun]);
+  const removeRunVertex = useCallback((ziel: KabelZiel, vertex: number) => {
+    const pts = runPoints(ziel);
+    if (!pts || pts.length <= 2) return;
+    const next = pts.filter((_, i) => i !== vertex);
+    const extra: Partial<FloorplanCable> = {};
+    if (ziel.kind === "cable") {
+      // An end vertex that goes takes the symbol it hung on with it.
+      if (vertex === 0) extra.von = symbolEnde(page, next[0]);
+      if (vertex === pts.length - 1) extra.nach = symbolEnde(page, next[next.length - 1]);
+    }
+    writeRun(ziel, next, extra);
+  }, [runPoints, writeRun, page]);
   /** What the structure tool draws next: a beam or a truss, picked next to the tool. */
   const [structureKind, setStructureKind] = useState<FloorplanStructureKind>("truss");
   const addFloorplanDimension = useSchematicStore((s) => s.addFloorplanDimension);
@@ -674,8 +738,65 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     }]);
     setSelection({ kind: "structure", id });
   }, [addFloorplanStructures, page.id, structureKind, activeGroupId]);
+  /** Where a click of the cable tool lands: on what it catches, else on the grid; Shift keeps
+   *  the segment horizontal or vertical. Ducts and trays only take the grid. */
+  const kabelPunktAt = useCallback((pos: Vec2, e: { altKey: boolean; shiftKey: boolean }, last?: Vec2): { punkt: Vec2; fang: boolean } => {
+    const fang = !e.altKey && kabelArt === "kabel" ? kabelFang(page, pos, clientDeltaToMm(10, 0).x) : null;
+    if (fang) return { punkt: fang.punkt, fang: true };
+    let p = snapVec(pos, e.altKey);
+    if (e.shiftKey && last) p = Math.abs(p.x - last.x) >= Math.abs(p.y - last.y) ? { x: p.x, y: last.y } : { x: last.x, y: p.y };
+    return { punkt: p, fang: false };
+  }, [page, kabelArt, clientDeltaToMm, snapVec]);
+
+  /** Commit a drawn cable, duct or tray. A cable that starts on the free end of another
+   *  one continues it; one that starts on a cable or on a symbol a cable passes branches
+   *  off with the same reference. */
+  const finishCable = useCallback((pointsMm: Vec2[]) => {
+    if (pointsMm.length < 2) return;
+    if (kabelArt !== "kabel") {
+      const id = addFloorplanTrasse(page.id, { art: kabelArt, punkteMm: pointsMm });
+      setSelection({ kind: "trasse", id });
+      showProperties();
+      return;
+    }
+    const start = pointsMm[0];
+    const end = pointsMm[pointsMm.length - 1];
+    const von = symbolEnde(page, start);
+    const nach = symbolEnde(page, end);
+    const cables = (page.cables ?? []).filter((c) => c.punkteMm.length >= 2);
+    const nah = (p: Vec2) => Math.hypot(p.x - start.x, p.y - start.y) <= KABEL_TOLERANZ_MM;
+    if (!von) {
+      for (const c of cables) {
+        const pts = kabelPunkte(c, page);
+        if (nah(pts[pts.length - 1]) && c.nach?.art !== "symbol") {
+          updateFloorplanCable(page.id, c.id, { punkteMm: [...pts, ...pointsMm.slice(1)], nach });
+          setSelection({ kind: "cable", id: c.id });
+          showProperties();
+          return;
+        }
+        if (nah(pts[0]) && c.von?.art !== "symbol") {
+          updateFloorplanCable(page.id, c.id, { punkteMm: [...pointsMm.slice(1).reverse(), ...pts], von: nach });
+          setSelection({ kind: "cable", id: c.id });
+          showProperties();
+          return;
+        }
+      }
+    }
+    const eltern = cables.find((c) => (naechsterPunktAufLinie(kabelPunkte(c, page), start)?.abstandMm ?? Infinity) <= KABEL_TOLERANZ_MM);
+    const vorschlag = bezugVorschlaege({ von, nach }, page, kabelCtx);
+    const bezug = eltern?.bezug ?? (vorschlag.length === 1 ? vorschlag[0] : undefined);
+    const id = addFloorplanCable(page.id, {
+      punkteMm: pointsMm,
+      verlegung: kabelVerlegung,
+      ...(von ? { von } : {}),
+      ...(nach ? { nach } : {}),
+      ...(bezug ? { bezug } : {}),
+    });
+    setSelection({ kind: "cable", id });
+    showProperties();
+  }, [kabelArt, kabelVerlegung, kabelCtx, page, addFloorplanCable, addFloorplanTrasse, updateFloorplanCable, showProperties]);
   /** The run tools share one draft: whichever is active finishes it. */
-  const finishRun = tool === "structure" ? finishStructure : finishWall;
+  const finishRun = tool === "structure" ? finishStructure : tool === "cable" ? finishCable : finishWall;
 
   // ── Mouse handling on the sheet ──────────────────────────────────
   const handleSheetMouseDown = useCallback((e: React.MouseEvent) => {
@@ -692,7 +813,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (e.button === 1) e.preventDefault();
     setPanning({ startClient: { x: e.clientX, y: e.clientY }, startPan: { ...vpRef.current.pan } });
     if (willPan) return;
-    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall" || tool === "structure") return; // handled on click
+    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable") return; // handled on click
     if (tool === "erase") {
       // Drag out a white cover — the only way to "remove" something from a raster plan.
       setPanning(null);
@@ -756,13 +877,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       }
       return;
     }
-    if (tool === "wall" || tool === "structure") {
+    if (tool === "wall" || tool === "structure" || tool === "cable") {
       // A run is built vertex by vertex. Clicking the last point again closes it, which
       // is how every CAD polyline behaves and saves reaching for a key.
       // Read the draft from the ref and commit outside the state updater: React runs an
       // updater twice in development, and a commit inside it drew every run twice.
       const cur = wallDraftRef.current;
-      const next = snapVec(pos, e.altKey);
+      const next = tool === "cable" ? kabelPunktAt(pos, e, cur?.pointsMm[cur.pointsMm.length - 1]).punkt : snapVec(pos, e.altKey);
       if (!cur) {
         setWallDraft({ pointsMm: [next], cursorMm: next });
       } else {
@@ -854,6 +975,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setMeasureSnap(at.snap);
       if (measurePicks.length === 1) setMeasureCursor(at.pointMm);
     }
+    if (tool === "cable") {
+      const cur = wallDraftRef.current;
+      const at = kabelPunktAt(clientToPaperMm(e.clientX, e.clientY), e, cur?.pointsMm[cur.pointsMm.length - 1]);
+      setKabelFangMm(at.fang ? at.punkt : null);
+      if (cur) setWallDraft({ ...cur, cursorMm: at.punkt });
+    }
     if (tool === "wall" || tool === "structure") {
       // Deliberately no `wallDraft` read here: the updater sees the live value, so the
       // rubber band cannot lag behind a captured one.
@@ -937,6 +1064,34 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         }
         updateFloorplanStructure(page.id, dragging.structureId, { pointsMm: next }, structureDragStartedRef.current);
         structureDragStartedRef.current = true;
+      } else if (dragging.kind === "run") {
+        const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
+        const pts = dragging.startPoints;
+        const { ziel, vertex } = dragging;
+        const extra: Partial<FloorplanCable> = {};
+        let next: Vec2[];
+        if (vertex === undefined) {
+          const first = { x: snap(pts[0].x + d.x, free), y: snap(pts[0].y + d.y, free) };
+          const dx = first.x - pts[0].x;
+          const dy = first.y - pts[0].y;
+          next = pts.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        } else {
+          const raw = { x: pts[vertex].x + d.x, y: pts[vertex].y + d.y };
+          // A cable's vertex catches symbols, ducts and other cables — never the cable itself.
+          const fang = ziel.kind === "cable" && !free
+            ? kabelFang({ ...page, cables: (page.cables ?? []).filter((c) => c.id !== ziel.id) }, raw, clientDeltaToMm(10, 0).x)
+            : null;
+          const at = fang?.punkt ?? { x: snap(raw.x, free), y: snap(raw.y, free) };
+          next = pts.map((p, i) => (i === vertex ? at : p));
+          if (ziel.kind === "cable" && (vertex === 0 || vertex === pts.length - 1)) {
+            const key = vertex === 0 ? "von" : "nach";
+            const cur = (page.cables ?? []).find((c) => c.id === ziel.id)?.[key];
+            if (fang?.art === "symbol") extra[key] = { art: "symbol", symbolId: fang.symbolId };
+            else if (cur?.art === "symbol") extra[key] = undefined;
+          }
+        }
+        writeRun(ziel, next, extra, runDragStartedRef.current);
+        runDragStartedRef.current = true;
       } else if (dragging.kind === "mask") {
         const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
         updateFloorplanMask(page.id, dragging.maskId, { positionMm: { x: snap(dragging.start.x + d.x, free), y: snap(dragging.start.y + d.y, free) } });
@@ -1217,6 +1372,23 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setCalibPicks([]);
       return;
     }
+    // W takes up the cable tool and puts it down again.
+    if ((e.key === "w" || e.key === "W") && !e.metaKey && !e.ctrlKey && !e.altKey && !page.simulationOf) {
+      const el = e.target as HTMLElement | null;
+      if (!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable))) {
+        e.preventDefault();
+        setWallDraft(null);
+        onToolChange(tool === "cable" ? "select" : "cable");
+        return;
+      }
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && (selection.kind === "cable" || selection.kind === "trasse")) {
+      e.preventDefault();
+      if (selection.kind === "cable") removeFloorplanCable(page.id, selection.id);
+      else removeFloorplanTrasse(page.id, selection.id);
+      setSelection({ kind: "none" });
+      return;
+    }
     if (e.key === "Enter" && wallDraft) {
       e.preventDefault();
       finishRun(wallDraft.pointsMm);
@@ -1262,7 +1434,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       removeFloorplanMask(page.id, selection.id);
       setSelection({ kind: "none" });
     }
-  }, [tool, onToolChange, selection, page.id, removeFloorplanSymbol, removeFloorplanNote, removeFloorplanMask, removeFloorplanCoverage, removeFloorplanWall, removeFloorplanStructure, wallDraft, finishRun, wallCandidates, onWallCandidatesChange, editingNoteId]);
+  }, [tool, onToolChange, selection, page.id, removeFloorplanSymbol, removeFloorplanNote, removeFloorplanMask, removeFloorplanCoverage, removeFloorplanWall, removeFloorplanStructure, wallDraft, finishRun, wallCandidates, onWallCandidatesChange, editingNoteId, removeFloorplanCable, removeFloorplanTrasse, page.simulationOf]);
 
   // ── Calibration dialog ───────────────────────────────────────────
   const calibDistanceMm = calibPicks.length === 2
@@ -1301,6 +1473,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   // ── Legend ───────────────────────────────────────────────────────
   const legendRows = useMemo(() => buildLegendRows(page), [page]);
   const legendStructureRows = useMemo(() => buildLegendStructureRows(page), [page]);
+  const legendKabelRows = useMemo(() => kabelLegendeZeilen(page, kabelCtx, t), [page, kabelCtx, t]);
   const legendLineRows = useMemo(
     () => (legendShowsLines(page) ? buildLegendLineRows(computeLineLoads(page, nodes, edges, loadSpecLookup({ customTemplates }))) : []),
     [page, nodes, edges, customTemplates],
@@ -1312,7 +1485,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   // The same goes for the heatmap of a projection's audience area.
   // And for the loudspeaker level map: its steps are levels, which only the key names.
   const legendKeys = legendColorKeys(page, undefined, splKey);
-  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm, legendStructureRows.length);
+  const legendH = legendHeightMm(legendRows, page.legend, companyProfile, legendLineRows.length, legendKeys.map(legendKeyRows), page.symbolSizeMm, legendStructureRows.length + legendKabelRows.length);
 
   const blockLogo = titleBlock.logo || companyProfile.logo || undefined;
   const drawingLayout = useMemo(
@@ -1336,7 +1509,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         className="absolute inset-0 bg-neutral-300 outline-none"
         tabIndex={0}
         style={{
-          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" || tool === "structure" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
+          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
           userSelect: "none",
         }}
         onKeyDown={handleKeyDown}
@@ -1537,6 +1710,24 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             onStartDrag={startStructureDrag}
             hitPx={12 / Math.max(zoom, 0.05)}
             onContextMenu={(e, id) => openObjectMenu(e, { kind: "structure", id })}
+          />
+
+          {/* Cables with the ducts and trays they run along. */}
+          <FloorplanCableLayer
+            page={page}
+            ctx={kabelCtx}
+            mmToPx={mmToPx}
+            sheetPx={{ w: pageWPx, h: pageHPx }}
+            interactive={tool === "select" && !isSimulation}
+            selected={selection.kind === "cable" || selection.kind === "trasse" ? selection : null}
+            drawing={tool === "cable" && wallDraft ? { ...wallDraft, art: kabelArt, verlegung: kabelVerlegung } : null}
+            fangMm={tool === "cable" ? kabelFangMm : null}
+            onSelect={(ziel) => { setSelection(ziel); setPanelTab("properties"); }}
+            onStartDrag={startRunDrag}
+            onInsertVertex={insertRunVertex}
+            onRemoveVertex={removeRunVertex}
+            hitPx={12 / Math.max(zoom, 0.05)}
+            onContextMenu={(e, ziel) => openObjectMenu(e, ziel)}
           />
 
           {/* The building's walls: their own geometry, and what the heatmap attenuates through. */}
@@ -2014,7 +2205,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           })()}
 
           {/* Legend box */}
-          {page.legend.visible && (legendRows.length > 0 || legendStructureRows.length > 0 || legendNotes.length > 0 || legendKeys.length > 0) && (
+          {page.legend.visible && (legendRows.length > 0 || legendStructureRows.length > 0 || legendKabelRows.length > 0 || legendNotes.length > 0 || legendKeys.length > 0) && (
             <div
               className="absolute bg-white"
               style={{
@@ -2126,6 +2317,32 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                         <div style={{ fontSize: mmToPx(LEGEND_SMALL_FONT_MM), height: mmToPx(LEGEND_SMALL_LINE_MM), lineHeight: `${mmToPx(LEGEND_SMALL_LINE_MM)}px`, color: "#333", whiteSpace: "nowrap" }}>
                           {legendStructureDetail(row, t("total"))}
                         </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {/* Cables: ways of laying, metres per type, ducts and trays. */}
+                {legendKabelRows.map((row) => {
+                  const w = mmToPx(page.symbolSizeMm);
+                  const h = mmToPx(LEGEND_KABEL_ROW_MM);
+                  const strich = KABEL_STRICH[row.verlegung ?? "decke"];
+                  const doppelt = row.trasse ? mmToPx(row.trasse === "kanal" ? 1.6 : 3) : strich.doppeltMm ? mmToPx(strich.doppeltMm) : 0;
+                  const sw = Math.max(1, mmToPx(KABEL_STRICH_MM));
+                  return (
+                    <div key={row.key} className="flex items-center" style={{ height: h, gap: mmToPx(2) }} data-legend-kabel={row.key}>
+                      <svg width={w} height={h} className="shrink-0" style={{ overflow: "visible" }}>
+                        {doppelt ? (
+                          <>
+                            <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke={row.farbe} strokeWidth={doppelt + 2 * sw * 0.6} />
+                            <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke={row.trasse === "buehne" ? "#e2e8f0" : "#fff"} strokeWidth={doppelt} />
+                          </>
+                        ) : (
+                          <line x1={0} y1={h / 2} x2={w} y2={h / 2} stroke={row.farbe} strokeWidth={sw} strokeDasharray={strich.dashMm?.map((d) => mmToPx(d)).join(" ")} strokeLinecap={row.verlegung === "boden" ? "round" : "butt"} />
+                        )}
+                      </svg>
+                      <div className="min-w-0">
+                        <div className="truncate" style={{ fontSize: mmToPx(LEGEND_LABEL_FONT_MM), fontWeight: 700, color: "#111", lineHeight: 1.15 }}>{row.titel}</div>
+                        <div className="truncate" style={{ fontSize: mmToPx(LEGEND_SMALL_FONT_MM), color: "#333", lineHeight: 1.15 }}>{row.detail}</div>
                       </div>
                     </div>
                   );
@@ -2634,6 +2851,44 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                 {t(STRUCTURE_KIND_LABELS[k])}
               </button>
             ))}
+          </span>
+        )}
+        {!isSimulation && (
+        <button
+          className={`px-2 py-0.5 rounded cursor-pointer ${tool === "cable" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
+          onClick={() => { setWallDraft(null); onToolChange(tool === "cable" ? "select" : "cable"); }}
+          title={t("Draw a cable (W): click along its way — it catches symbols, ducts and other cables, Shift keeps it square. Click the last point again or press Enter to finish, Esc to abandon.")}
+          data-testid="floorplan-tool-cable"
+        >
+          ⌇ {t("Cable")}
+        </button>
+        )}
+        {tool === "cable" && (
+          <span className="flex items-center gap-1" data-testid="floorplan-cable-options">
+            <span className="flex items-center rounded border border-emerald-300 overflow-hidden">
+              {(["kabel", "kanal", "buehne"] as const).map((k) => (
+                <button
+                  key={k}
+                  className={`px-1.5 py-0.5 cursor-pointer ${kabelArt === k ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
+                  onClick={() => { setWallDraft(null); setKabelArt(k); }}
+                  aria-pressed={kabelArt === k}
+                  data-testid={`floorplan-cable-art-${k}`}
+                >
+                  {k === "kabel" ? t("Cable") : t(TRASSE_LABELS[k])}
+                </button>
+              ))}
+            </span>
+            {kabelArt === "kabel" && (
+              <select
+                className="border border-emerald-300 rounded px-1 py-0.5 bg-white text-neutral-700"
+                value={kabelVerlegung}
+                onChange={(e) => setKabelVerlegung(e.target.value as KabelVerlegung)}
+                title={t("How the next cable is laid")}
+                data-testid="floorplan-cable-verlegung"
+              >
+                {KABEL_VERLEGUNGEN.map((v) => <option key={v} value={v}>{t(VERLEGUNG_LABELS[v])}</option>)}
+              </select>
+            )}
           </span>
         )}
         {!isSimulation && (

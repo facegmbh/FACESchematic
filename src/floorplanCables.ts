@@ -7,7 +7,10 @@
  * Nothing here touches the store: the callers hand in the pages and what the schematic
  * knows about its connections (floorplanCableContext.ts builds that).
  */
+import { computeCableSchedule } from "./cableSchedule";
+import { signalColor } from "./typeRegistry";
 import type {
+  ConnectionEdge, DeviceData, SchematicNode, SignalType,
   FloorplanCable, FloorplanPage, FloorplanSymbol, FloorplanTrasse, KabelBezug, KabelEinstellungen, KabelEnde,
   KabelVerlegung, SchematicPage, VerteilerPage,
 } from "./types";
@@ -122,6 +125,18 @@ export function naechsterPunktAufLinie(punkte: readonly Vec2[], p: Vec2): Linien
 
 const aufLinie = (punkte: readonly Vec2[], p: Vec2, tol = KABEL_TOLERANZ_MM) => (naechsterPunktAufLinie(punkte, p)?.abstandMm ?? Infinity) <= tol;
 
+/** The course of a cable as drawn now: an end that hangs on a symbol sits on that symbol,
+ *  so moving the symbol takes the cable along. */
+export function kabelPunkte(cable: FloorplanCable, page: Pick<FloorplanPage, "symbols">): Vec2[] {
+  const pts = cable.punkteMm;
+  if (pts.length < 2) return pts;
+  const pos = (e?: KabelEnde) => (e?.art === "symbol" ? page.symbols.find((s) => s.id === e.symbolId)?.positionMm : undefined);
+  const a = pos(cable.von);
+  const b = pos(cable.nach);
+  if (!a && !b) return pts;
+  return pts.map((p, i) => (i === 0 && a ? { ...a } : i === pts.length - 1 && b ? { ...b } : p));
+}
+
 // ── Ducts and trays ────────────────────────────────────────────────────────────────────
 
 export function trasseHoeheM(t: Pick<FloorplanTrasse, "art" | "hoeheM">, page: Pick<FloorplanPage, "deckenhoeheM">): number | undefined {
@@ -206,7 +221,7 @@ export interface KabelLaenge {
 /** `Länge = Strecke × Maßstab + Höhenanteil je Ende + Zuschlag`. */
 export function kabelLaenge(cable: FloorplanCable, page: FloorplanPage, ctx: KabelKontext): KabelLaenge {
   const e = einst(ctx);
-  const streckeM = (streckeMm(cable.punkteMm) * page.scaleDenominator) / 1000;
+  const streckeM = (streckeMm(kabelPunkte(cable, page)) * page.scaleDenominator) / 1000;
   const a = endeMass(cable.von, cable, page, ctx);
   const b = endeMass(cable.nach, cable, page, ctx);
   const hoeheM = a.hoeheM + b.hoeheM;
@@ -326,13 +341,14 @@ function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx:
   const scale = page.scaleDenominator / 1000;
   interface Anschluss { eltern: FloorplanCable; bisMm: number }
   const anschluss = new Map<string, Anschluss | null>();
+  const punkte = new Map(cables.map((c) => [c.id, kabelPunkte(c, page)]));
   for (const c of cables) {
     let found: Anschluss | null = null;
-    const start = c.punkteMm[0];
+    const start = punkte.get(c.id)![0];
     if (start) {
       for (const d of cables) {
         if (d === c) continue;
-        const hit = naechsterPunktAufLinie(d.punkteMm, start);
+        const hit = naechsterPunktAufLinie(punkte.get(d.id)!, start);
         if (hit && hit.abstandMm <= KABEL_TOLERANZ_MM) { found = { eltern: d, bisMm: hit.bisMm }; break; }
       }
     }
@@ -351,7 +367,7 @@ function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx:
     const { mm, wurzel } = bisStart(c, new Set());
     const anfang = endeMass(wurzel.von, wurzel, page, ctx);
     const ende = endeMass(c.nach, c, page, ctx);
-    const basis = (mm + streckeMm(c.punkteMm)) * scale + anfang.hoeheM + ende.hoeheM;
+    const basis = (mm + streckeMm(punkte.get(c.id)!)) * scale + anfang.hoeheM + ende.hoeheM;
     const hand = (c.zuschlagM ?? 0) + (wurzel !== c ? wurzel.zuschlagM ?? 0 : 0);
     const weg = basis * (1 + e.zuschlagProzent / 100) + (Number(anfang.schrank) + Number(ende.schrank)) * e.zuschlagEndeM + hand;
     if (weg > max) max = weg;
@@ -404,6 +420,28 @@ export function abgangLaengen(page: VerteilerPage, ctx: KabelKontext): Map<strin
   return out;
 }
 
+/**
+ * The Verteiler as its lists and its PDF read it: an outgoing cable without a length typed
+ * in takes the one measured on the floor plans. A length typed by hand stays. Only for
+ * reading — never store the result.
+ */
+export function mitGrundrissLaengen(page: VerteilerPage, ctx: KabelKontext): VerteilerPage {
+  const laengen = abgangLaengen(page, ctx);
+  if (laengen.size === 0) return page;
+  const fuelle = <T extends { id: string; leitung?: { laengeM?: number } }>(a: T): T => {
+    const l = laengen.get(a.id);
+    return l && a.leitung?.laengeM === undefined ? { ...a, leitung: { ...a.leitung, laengeM: Math.round(l.summeM * 10) / 10 } } : a;
+  };
+  return {
+    ...page,
+    elemente: page.elemente.map((e) => ({
+      ...e,
+      abgaenge: e.abgaenge.map(fuelle),
+      ...(e.kanaele ? { kanaele: e.kanaele.map((k) => ({ ...k, abgaenge: k.abgaenge.map(fuelle) })) } : {}),
+    })),
+  };
+}
+
 /** Measured length per schematic connection as the cable schedule writes lengths ("23.4 m"). */
 export function verbindungLaengen(ctx: KabelKontext): Map<string, number> {
   const out = new Map<string, number>();
@@ -451,8 +489,9 @@ export function kabelFang(page: FloorplanPage, p: Vec2, tolMm: number, symbolRad
   if (sym) return { art: "symbol", punkt: { ...sym.s.positionMm }, symbolId: sym.s.id };
   for (const c of page.cables ?? []) {
     if (c.punkteMm.length < 2) continue;
-    const a = c.punkteMm[0];
-    const b = c.punkteMm[c.punkteMm.length - 1];
+    const pts = kabelPunkte(c, page);
+    const a = pts[0];
+    const b = pts[pts.length - 1];
     if (Math.hypot(b.x - p.x, b.y - p.y) <= tolMm) return { art: "kabelende", punkt: { ...b }, cableId: c.id, ende: "ende" };
     if (Math.hypot(a.x - p.x, a.y - p.y) <= tolMm) return { art: "kabelende", punkt: { ...a }, cableId: c.id, ende: "anfang" };
   }
@@ -464,7 +503,7 @@ export function kabelFang(page: FloorplanPage, p: Vec2, tolMm: number, symbolRad
   }
   if (best) return best;
   for (const c of page.cables ?? []) {
-    const hit = naechsterPunktAufLinie(c.punkteMm, p);
+    const hit = naechsterPunktAufLinie(kabelPunkte(c, page), p);
     if (hit && hit.abstandMm <= bestD) { best = { art: "kabel", punkt: hit.punkt, cableId: c.id }; bestD = hit.abstandMm; }
   }
   return best;
@@ -581,4 +620,93 @@ export function kabelBeschriftung(z: Pick<KabelZeile, "nummer" | "typ" | "laenge
 export function trasseBeschriftung(t: FloorplanTrasse, page: FloorplanPage, art: string, kabelWort: string): string {
   const n = kabelInTrasse(t, page).length;
   return [t.label?.trim() || art, t.breiteMm ? `${t.breiteMm} mm` : "", n > 0 ? `${n} ${kabelWort}` : ""].filter(Boolean).join(" · ");
+}
+
+// ── Context from the project ───────────────────────────────────────────────────────────
+
+const SCHRANK_TYP = /rack|patch|verteil|distribution/i;
+
+export interface KabelQuelle {
+  pages: SchematicPage[];
+  nodes: SchematicNode[];
+  edges: ConnectionEdge[];
+  cableNamingScheme?: "sequential" | "type-prefix";
+  kabelEinstellungen?: KabelEinstellungen;
+}
+
+export function kabelKontextAus(q: KabelQuelle): KabelKontext {
+  const verbindungen = new Map<string, VerbindungInfo>();
+  const edgeById = new Map(q.edges.map((e) => [e.id, e]));
+  for (const r of computeCableSchedule(q.nodes, q.edges, q.cableNamingScheme ?? "sequential")) {
+    if (verbindungen.has(r.edgeId)) continue; // patched connections: the first segment names it
+    const e = edgeById.get(r.edgeId);
+    const ort = (room: string, device: string, port: string) => [room === "Unknown" ? "" : room, device, port].filter(Boolean).join(" · ");
+    verbindungen.set(r.edgeId, {
+      nummer: r.baseCableId ?? r.cableId,
+      typ: r.cableType,
+      farbe: (e?.data?.color as string | undefined) ?? signalColor(e?.data?.signalType as SignalType),
+      von: ort(r.sourceRoom, r.sourceDevice, r.sourcePort),
+      nach: ort(r.targetRoom, r.targetDevice, r.targetPort),
+      vonNodeId: e?.source,
+      nachNodeId: e?.target,
+      laenge: r.cableLength || undefined,
+      feld: r.cableUse === "field",
+    });
+  }
+  const nodeById = new Map(q.nodes.map((n) => [n.id, n]));
+  return {
+    pages: q.pages,
+    einstellungen: q.kabelEinstellungen,
+    verbindungen,
+    istSchrank: (s, page) => {
+      const gruppe = page.groups.find((g) => g.id === s.groupId)?.label ?? "";
+      if (SCHRANK_NAME.test(gruppe) || SCHRANK_NAME.test(s.label)) return true;
+      const node = s.deviceNodeId ? nodeById.get(s.deviceNodeId) : undefined;
+      return node?.type === "device" && SCHRANK_TYP.test((node.data as DeviceData).deviceType ?? "");
+    },
+  };
+}
+
+// ── Legend ─────────────────────────────────────────────────────────────────────────────
+
+export const LEGEND_KABEL_ROW_MM = 9;
+
+export interface KabelLegendeZeile {
+  key: string;
+  /** Swatch: a cable laid this way, or a duct or tray. */
+  verlegung?: KabelVerlegung;
+  trasse?: FloorplanTrasse["art"];
+  farbe: string;
+  titel: string;
+  detail: string;
+}
+
+/** The legend's block "Cables": the ways of laying that occur, the metres per cable type,
+ *  ducts and trays. Empty when the layer is off. */
+export function kabelLegendeZeilen(page: FloorplanPage, ctx: KabelKontext, t: (s: string, v?: Record<string, string | number>) => string): KabelLegendeZeile[] {
+  if (!kabelSichtbar(page)) return [];
+  const zeilen = kabelZeilen(page, ctx);
+  const out: KabelLegendeZeile[] = [];
+  for (const v of ["decke", "wand", "boden", "kanal", "buehne"] as const) {
+    const list = zeilen.filter((z) => z.verlegung === v);
+    if (list.length === 0) continue;
+    out.push({
+      key: `v-${v}`, verlegung: v, farbe: "#374151",
+      titel: `${t("Cable")} · ${t(VERLEGUNG_LABELS[v])}`,
+      detail: `${list.length} × · ${meterText(list.reduce((s, z) => s + z.laenge.gesamtM, 0))}`,
+    });
+  }
+  const typen = new Map<string, { meter: number; kabel: number; farbe: string }>();
+  for (const z of zeilen) {
+    if (!z.typ) continue;
+    const cur = typen.get(z.typ) ?? { meter: 0, kabel: 0, farbe: z.farbe };
+    typen.set(z.typ, { ...cur, meter: cur.meter + z.laenge.gesamtM, kabel: cur.kabel + 1 });
+  }
+  for (const [typ, v] of [...typen].sort((a, b) => a[0].localeCompare(b[0], "de", { numeric: true }))) {
+    out.push({ key: `t-${typ}`, verlegung: "decke", farbe: v.farbe, titel: typ, detail: `${v.kabel} × · ${meterText(v.meter)} ${t("total")}` });
+  }
+  for (const tr of kabelLegende(page, ctx).trassen) {
+    out.push({ key: `tr-${tr.art}`, trasse: tr.art, farbe: TRASSE_FARBE, titel: t(tr.art === "kanal" ? "Duct" : "Cable tray"), detail: `${tr.strecken} × · ${meterText(tr.meter)} ${t("total")}` });
+  }
+  return out;
 }

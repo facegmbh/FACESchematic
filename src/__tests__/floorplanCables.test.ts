@@ -7,7 +7,7 @@ import type { FloorplanCable, FloorplanPage, SchematicPage, VerteilerPage } from
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, elementEntfernen, findElement } from "../verteiler/model";
 import {
   abgangLaengen, bezugKey, bezugVorschlaege, kabelAngaben, kabelBeschriftung, kabelFang, kabelInTrasse, kabelLaenge, kabelLegende,
-  kabelMitBezug, kabelZeilen, kabelZeilenCsv, laengenJeBezug, toteBezuege, verbindungLaengen, type KabelKontext, type VerbindungInfo,
+  kabelLegendeZeilen, kabelMitBezug, kabelPunkte, kabelZeilen, kabelZeilenCsv, laengenJeBezug, mitGrundrissLaengen, toteBezuege, verbindungLaengen, type KabelKontext, type VerbindungInfo,
 } from "../floorplanCables";
 
 function verteiler(): { page: VerteilerPage; ls: string; abgangId: string } {
@@ -90,9 +90,13 @@ describe("Summe und längster Weg", () => {
     const page = plan([
       gerade("stamm", 0, 0, 100, 0, { bezug, von: { art: "verweis", text: "UV EG", hoeheM: 1.5 }, nach: { art: "symbol", symbolId: "a" } }),
       gerade("s1", 20, 0, 20, 30, { bezug, nach: { art: "symbol", symbolId: "b" } }),
-      gerade("s2", 50, 0, 50, 30, { bezug, nach: { art: "symbol", symbolId: "b" } }),
-      gerade("s3", 80, 0, 80, 30, { bezug, nach: { art: "symbol", symbolId: "b" } }),
+      gerade("s2", 50, 0, 50, 30, { bezug, nach: { art: "symbol", symbolId: "b2" } }),
+      gerade("s3", 80, 0, 80, 30, { bezug, nach: { art: "symbol", symbolId: "b3" } }),
     ]);
+    page.symbols.push(
+      { id: "b2", groupId: "g1", label: "4", positionMm: { x: 50, y: 30 }, montagehoeheM: 0.3 },
+      { id: "b3", groupId: "g1", label: "5", positionMm: { x: 80, y: 30 }, montagehoeheM: 0.3 },
+    );
     const l = laengenJeBezug(ctxOf([v.page, page])).get(bezugKey(bezug))!;
     // Trunk 17,62 m; each branch (3 + 2,7) × 1,1 = 6,27 m.
     expect(l.summeM).toBe(36.43);
@@ -159,6 +163,27 @@ describe("Bezug", () => {
 });
 
 describe("Liste, Legende, Fang", () => {
+  it("takes an end along with the symbol it hangs on", () => {
+    const c = gerade("k", 0, 0, 90, 0, { nach: { art: "symbol", symbolId: "a" } });
+    const page = plan([c]);
+    expect(kabelPunkte(c, page)[1]).toEqual({ x: 100, y: 0 });
+    expect(kabelLaenge(c, page, ctxOf([page])).streckeM).toBe(10);
+  });
+
+  it("fills a Verteiler's missing cable lengths from the plans, for reading", () => {
+    const v = verteiler();
+    const page = plan([gerade("k1", 0, 0, 100, 0, { bezug: { art: "abgang", pageId: "v1", abgangId: v.abgangId } })]);
+    const ctx = ctxOf([v.page, page]);
+    expect(findElement(mitGrundrissLaengen(v.page, ctx), v.ls)!.abgaenge[0].leitung?.laengeM).toBe(11);
+    const hand = { ...v.page, elemente: v.page.elemente.map((e) => ({ ...e, abgaenge: e.abgaenge.map((a) => ({ ...a, leitung: { ...a.leitung, laengeM: 25 } })) })) };
+    expect(findElement(mitGrundrissLaengen(hand, ctxOf([hand, page])), v.ls)!.abgaenge[0].leitung?.laengeM).toBe(25);
+    expect(kabelLegendeZeilen(page, ctx, (x) => x).map((z) => [z.titel, z.detail])).toEqual([
+      ["Cable · Ceiling", "1 × · 11,0 m"],
+      ["NYM-J 3×2,5", "1 × · 11,0 m total"],
+    ]);
+    expect(kabelLegendeZeilen({ ...page, hideCables: true }, ctx, (x) => x)).toEqual([]);
+  });
+
   it("lists the cables with ends, laying and length, and sums metres per type", () => {
     const page = plan([
       gerade("k1", 0, 50, 40, 50, { von: { art: "symbol", symbolId: "r" }, nach: { art: "symbol", symbolId: "ap" }, nummer: "D1", typ: "Cat 7" }),

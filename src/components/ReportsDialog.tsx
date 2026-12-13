@@ -1,4 +1,6 @@
 import React, { memo, useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { verbindungLaengen } from "../floorplanCables";
+import { kabelKontextJetzt, useKabelKontext } from "../floorplanCableContext";
 import { downloadBlob, exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
 import { computeNetworkReport, computeDhcpServerSummary, computePoeBudget, buildNetworkReportCsv, type NetworkReportRow } from "../networkReport";
@@ -120,6 +122,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
       const rows = computeCableScheduleForCsv(nodes, edges, s.cableNamingScheme, {
         roomDistances: s.roomDistances,
         distanceSettings: s.distanceSettings,
+        measuredM: verbindungLaengen(kabelKontextJetzt()),
       }, s.bundles);
       exportCableScheduleCsv(rows, schematicName);
     } else if (tab === "patchPanel") {
@@ -127,6 +130,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
       const rows = computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
         roomDistances: s.roomDistances,
         distanceSettings: s.distanceSettings,
+        measuredM: verbindungLaengen(kabelKontextJetzt()),
       });
       exportPatchPanelScheduleCsv(rows, schematicName);
     } else if (tab === "power") {
@@ -145,6 +149,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
     const racks = computeRackPlan(nodes, edges, s.pages, s.cableNamingScheme, {
       roomDistances: s.roomDistances,
       distanceSettings: s.distanceSettings,
+        measuredM: verbindungLaengen(kabelKontextJetzt()),
     });
     await renderRackPlanPdf(
       createDefaultRackPlanLayout(),
@@ -335,6 +340,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
               computeCableSchedule(nodes, edges, s.cableNamingScheme, {
                 roomDistances: s.roomDistances,
                 distanceSettings: s.distanceSettings,
+        measuredM: verbindungLaengen(kabelKontextJetzt()),
               }, s.bundles),
               layout,
             );
@@ -356,6 +362,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
               computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
                 roomDistances: s.roomDistances,
                 distanceSettings: s.distanceSettings,
+        measuredM: verbindungLaengen(kabelKontextJetzt()),
               }),
               layout,
               // The tab's filter box and "Hide empty" checkbox; the columns, sort and
@@ -1640,9 +1647,10 @@ function CableScheduleTabInline() {
   const roomDistances = useSchematicStore((s) => s.roomDistances);
   const distanceSettings = useSchematicStore((s) => s.distanceSettings);
   const bundles = useSchematicStore((s) => s.bundles);
+  const kabelCtx = useKabelKontext();
   const rows = useMemo(
-    () => computeCableSchedule(nodes, edges, cableNamingScheme, { roomDistances, distanceSettings }, bundles),
-    [nodes, edges, cableNamingScheme, roomDistances, distanceSettings, bundles],
+    () => computeCableSchedule(nodes, edges, cableNamingScheme, { roomDistances, distanceSettings, measuredM: verbindungLaengen(kabelCtx) }, bundles),
+    [nodes, edges, cableNamingScheme, roomDistances, distanceSettings, bundles, kabelCtx],
   );
 
   const filtered = useMemo(() => {

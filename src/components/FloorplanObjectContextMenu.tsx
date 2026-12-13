@@ -6,11 +6,15 @@ import type { Vec2 } from "../floorplan";
 import { structureLengthM } from "../floorplanStructures";
 import { copyOnFloorplan, duplicateOnFloorplan, floorplanClipboard, pasteOnFloorplan, type FloorplanObjectRef } from "../floorplanClipboard";
 import { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
-import { WALL_MATERIALS, WALL_MATERIAL_LABELS, type FloorplanPage } from "../types";
+import { KABEL_VERLEGUNGEN, WALL_MATERIALS, WALL_MATERIAL_LABELS, type FloorplanPage } from "../types";
+import { kabelBeschriftung, kabelZeilen, trasseBeschriftung, VERLEGUNG_LABELS } from "../floorplanCables";
+import { kabelKontextJetzt } from "../floorplanCableContext";
+import { TRASSE_LABELS } from "./FloorplanCableLayer";
 
 /** What was right-clicked: a thing on the sheet, or the sheet itself. */
 export type FloorplanMenuTarget =
   | { kind: "structure" | "wall" | "note" | "dimension" | "listening-area" | "probe" | "projection"; id: string }
+  | { kind: "cable" | "trasse"; id: string }
   | { kind: "underlay" | "legend" | "drawing" }
   | { kind: "sheet"; atMm: Vec2 };
 
@@ -72,6 +76,47 @@ export default function FloorplanObjectContextMenu({ page, x, y, target, onSelec
           <Divider />
           <Item label={st.locked ? t("Unlock") : t("Lock in place")} onClick={() => act(() => s.updateFloorplanStructure(page.id, st.id, { locked: st.locked ? undefined : true }))} />
           <Item label={t("Remove")} danger onClick={() => act(() => s.removeFloorplanStructure(page.id, st.id))} />
+        </>
+      );
+      break;
+    }
+    case "cable": {
+      const c = (page.cables ?? []).find((o) => o.id === target.id);
+      if (!c) return null;
+      const z = kabelZeilen(page, kabelKontextJetzt()).find((x) => x.id === c.id);
+      header = (z && kabelBeschriftung(z)) || t("Cable");
+      const bezug = c.bezug;
+      body = (
+        <>
+          <Item label={t("Properties")} onClick={() => act(onShowProperties)} />
+          {bezug?.art === "abgang" && !z?.tot && (
+            <Item label={t("Show in the circuit diagram")} onClick={() => act(() => s.setActivePage(bezug.pageId))} />
+          )}
+          {bezug?.art === "verbindung" && !z?.tot && (
+            <Item label={t("Show in the schematic")} onClick={() => act(() => { s.setActivePage("schematic"); s.selectEdges([bezug.edgeId]); })} />
+          )}
+          <Divider />
+          <Section>{t("Laying")}</Section>
+          {KABEL_VERLEGUNGEN.map((v) => (
+            <Item key={v} label={t(VERLEGUNG_LABELS[v])} selected={c.verlegung === v} onClick={() => act(() => s.updateFloorplanCable(page.id, c.id, { verlegung: v }))} />
+          ))}
+          <Divider />
+          <Item label={t("Remove")} danger onClick={() => act(() => s.removeFloorplanCable(page.id, c.id))} />
+        </>
+      );
+      break;
+    }
+    case "trasse": {
+      const tr = (page.trassen ?? []).find((o) => o.id === target.id);
+      if (!tr) return null;
+      const other = tr.art === "kanal" ? "buehne" : "kanal";
+      header = trasseBeschriftung(tr, page, t(TRASSE_LABELS[tr.art]), t("cables"));
+      body = (
+        <>
+          <Item label={t("Properties")} onClick={() => act(onShowProperties)} />
+          <Item label={other === "kanal" ? t("Make it a duct") : t("Make it a cable tray")} onClick={() => act(() => s.updateFloorplanTrasse(page.id, tr.id, { art: other }))} />
+          <Divider />
+          <Item label={t("Remove")} danger onClick={() => act(() => s.removeFloorplanTrasse(page.id, tr.id))} />
         </>
       );
       break;

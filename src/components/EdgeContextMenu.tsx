@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useState } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useSchematicStore } from "../store";
+import { kabelMitBezug } from "../floorplanCables";
 import { resolvePort } from "../packList";
 import { LINE_STYLE_LABELS, LINE_STYLE_DASHARRAY, type DeviceData, type LineStyle } from "../types";
 import {
@@ -531,6 +532,22 @@ export default function EdgeContextMenu() {
       {!isDirectAttach && (
         <MenuItem label={t("Set Cable Length...")} onClick={setCableLength} />
       )}
+      {(() => {
+        // Drawn as a cable on a floor plan: jump there with it selected.
+        const st = useSchematicStore.getState();
+        const ort = kabelMitBezug(st.pages, { art: "verbindung", edgeId: menu.edgeId })[0];
+        if (!ort) return null;
+        return (
+          <MenuItem
+            label={t("Show in the floor plan")}
+            onClick={() => {
+              st.setKabelFokus({ pageId: ort.page.id, ids: ort.ids });
+              st.setActivePage(ort.page.id);
+              closeMenu();
+            }}
+          />
+        );
+      })()}
       <MenuItem
         label={isCableIdHidden ? t("Show Cable ID") : t("Hide Cable ID")}
         onClick={toggleHideCableId}

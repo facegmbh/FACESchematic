@@ -6,6 +6,11 @@
  * mm the editor stores, and the underlay lands at exactly the size calibration solved for.
  */
 
+import {
+  beschriftungsPlatz, kabelBeschriftung, kabelKontextAus, kabelLegendeZeilen, kabelPunkte, kabelSichtbar, kabelZeilen, trasseBeschriftung,
+  KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM, TRASSE_FARBE, type KabelKontext, type KabelLegendeZeile,
+} from "./floorplanCables";
+import type { KabelEinstellungen, KabelVerlegung } from "./types";
 import { coverageLabelOnSheet, coverageOnSheet, coverageWallStops } from "./coverageLock";
 import { exportFileName, savePdf } from "./exportFile";
 import { jsPDF } from "jspdf";
@@ -121,6 +126,9 @@ const MM_TO_PT = 72 / IN_TO_MM;
 const LEGEND_TITLE_RULE_MM = LEGEND_TITLE_MM - 3;
 
 export interface FloorplanPdfOptions {
+  /** Project extras for cable lengths and how the schematic numbers its cables. */
+  kabelEinstellungen?: KabelEinstellungen;
+  cableNamingScheme?: "sequential" | "type-prefix";
   pages: SchematicPage[];
   nodes: SchematicNode[];
   /** Custom templates, so an access point's radio spec can be resolved for the heatmap. */
@@ -327,10 +335,10 @@ function pictureForSymbol(
 }
 
 /** Legend box: one row per symbol group, then the free-text installation notes. */
-function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map(), structureRows: LegendStructureRow[] = [], splKey: PlanSplKey | null = null) {
+function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: string[], images: Map<string, string>, company: CompanyProfile | undefined, lineRows: LegendLineRow[] = [], librarySymbols: Map<string, string> = new Map(), structureRows: LegendStructureRow[] = [], splKey: PlanSplKey | null = null, kabelRows: KabelLegendeZeile[] = []) {
   const colorKeys = legendColorKeys(page, undefined, splKey);
   const { positionMm: pos, widthMm } = page.legend;
-  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm, structureRows.length);
+  const heightMm = legendHeightMm(rows, page.legend, company, lineRows.length, colorKeys.map(legendKeyRows), page.symbolSizeMm, structureRows.length + kabelRows.length);
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(68, 68, 68);
@@ -449,6 +457,26 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     doc.setTextColor(51, 51, 51);
     doc.text(legendStructureDetail(row, t("total")), textX, top + LEGEND_LABEL_LINE_MM + LEGEND_SMALL_LINE_MM / 2, { baseline: "middle" });
     y += LEGEND_STRUCTURE_ROW_MM;
+  }
+
+  // Cables: a piece of each way of laying, each cable type with its metres, ducts and trays.
+  for (const row of kabelRows) {
+    const mid = y + LEGEND_KABEL_ROW_MM / 2;
+    const pts = [{ x: innerX, y: mid }, { x: innerX + page.symbolSizeMm, y: mid }];
+    doc.setLineCap("butt");
+    if (row.trasse) strokeTrasse(doc, pts, row.trasse);
+    else strokeCable(doc, pts, row.verlegung ?? "decke", row.farbe);
+    const textX = innerX + page.symbolSizeMm + 2;
+    const top = y + (LEGEND_KABEL_ROW_MM - LEGEND_LABEL_LINE_MM - LEGEND_SMALL_LINE_MM) / 2;
+    doc.setFont("Inter", "bold");
+    doc.setFontSize(LEGEND_LABEL_FONT_MM * MM_TO_PT);
+    doc.setTextColor(17, 17, 17);
+    doc.text(row.titel, textX, top + LEGEND_LABEL_LINE_MM / 2, { baseline: "middle" });
+    doc.setFont("Inter", "normal");
+    doc.setFontSize(LEGEND_SMALL_FONT_MM * MM_TO_PT);
+    doc.setTextColor(51, 51, 51);
+    doc.text(row.detail, textX, top + LEGEND_LABEL_LINE_MM + LEGEND_SMALL_LINE_MM / 2, { baseline: "middle" });
+    y += LEGEND_KABEL_ROW_MM;
   }
 
   // Line table: line → amplifier channel, speaker count, load.
@@ -785,6 +813,7 @@ function drawNotes(doc: jsPDF, notes: FloorplanNote[]) {
 
 export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<void> {
   const planPages = opts.pages.filter((p): p is FloorplanPage => p.type === "floorplan" && (!opts.onlyPageId || p.id === opts.onlyPageId));
+  const kabelCtx = kabelKontextAus({ pages: opts.pages, nodes: opts.nodes, edges: opts.edges ?? [], cableNamingScheme: opts.cableNamingScheme, kabelEinstellungen: opts.kabelEinstellungen });
   if (planPages.length === 0) return;
 
   const sizeOf = (page: FloorplanPage) => {
@@ -1026,6 +1055,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       doc.lines(deltas, wall.pointsMm[0].x, wall.pointsMm[0].y, [1, 1], "S", false);
     }
     drawStructures(doc, page);
+    drawCables(doc, page, kabelCtx);
     doc.setLineJoin("round");
     doc.setLineCap("round");
 
@@ -1371,7 +1401,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       ? buildLegendLineRows(computeLineLoads(page, opts.nodes, opts.edges, opts.loadSpecLookup))
       : [];
     const structureRows = buildLegendStructureRows(page);
-    if (page.legend.visible && (rows.length > 0 || structureRows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page, undefined, splKey).length > 0)) {
+    const kabelRows = kabelLegendeZeilen(page, kabelCtx, t);
+    if (page.legend.visible && (rows.length > 0 || structureRows.length > 0 || kabelRows.length > 0 || notes.length > 0 || lineRows.length > 0 || legendColorKeys(page, undefined, splKey).length > 0)) {
       // Uploaded images are data URLs already; remote references are fetched now so the
       // legend prints the same picture the screen shows — when the host allows it.
       const images = new Map<string, string>();
@@ -1383,7 +1414,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
           if (data) images.set(row.groupId, data);
         }));
       }
-      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols, structureRows, splKey);
+      drawLegend(doc, page, rows, notes, images, opts.companyProfile, lineRows, librarySymbols, structureRows, splKey, kabelRows);
     }
 
     if (page.drawingBlock.visible) {
@@ -1675,6 +1706,81 @@ function drawSectionSheet(doc: jsPDF, page: FloorplanPage, splKey: PlanSplKey): 
 
 /** Beams and trusses, from the same geometry the sheet draws: a beam's edges dashed, a
  *  truss's chords with its lacing, each labelled with type, length and underside height. */
+/** A polyline as one stroked path. */
+function strokeRun(doc: jsPDF, pts: readonly { x: number; y: number }[]): void {
+  const deltas: [number, number][] = [];
+  for (let k = 1; k < pts.length; k++) deltas.push([pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y]);
+  doc.lines(deltas, pts[0].x, pts[0].y, [1, 1], "S", false);
+}
+
+/** A double line: a wide stroke in the colour with a lighter core. */
+function strokeDouble(doc: jsPDF, pts: readonly { x: number; y: number }[], color: string, coreMm: number, edgeMm: number, core: [number, number, number] = [255, 255, 255]): void {
+  const [r, g, b] = hexToRgb(color);
+  doc.setLineDashPattern([], 0);
+  doc.setDrawColor(r, g, b);
+  doc.setLineWidth(coreMm + 2 * edgeMm);
+  strokeRun(doc, pts);
+  doc.setDrawColor(...core);
+  doc.setLineWidth(coreMm);
+  strokeRun(doc, pts);
+}
+
+function strokeCable(doc: jsPDF, pts: readonly { x: number; y: number }[], verlegung: KabelVerlegung, color: string): void {
+  const s = KABEL_STRICH[verlegung];
+  if (s.doppeltMm) { strokeDouble(doc, pts, color, s.doppeltMm, KABEL_STRICH_MM * 0.6); return; }
+  const [r, g, b] = hexToRgb(color);
+  doc.setDrawColor(r, g, b);
+  doc.setLineWidth(KABEL_STRICH_MM);
+  doc.setLineCap(verlegung === "boden" ? "round" : "butt");
+  doc.setLineDashPattern(s.dashMm ? [...s.dashMm] : [], 0);
+  strokeRun(doc, pts);
+  doc.setLineDashPattern([], 0);
+}
+
+const TRASSE_PDF_MM: Record<"kanal" | "buehne", number> = { kanal: 1.6, buehne: 3 };
+
+function strokeTrasse(doc: jsPDF, pts: readonly { x: number; y: number }[], art: "kanal" | "buehne"): void {
+  strokeDouble(doc, pts, TRASSE_FARBE, TRASSE_PDF_MM[art], 0.25, art === "buehne" ? [226, 232, 240] : [248, 250, 252]);
+}
+
+/** Cables with the ducts and trays they run along — the same lines the sheet shows. */
+function drawCables(doc: jsPDF, page: FloorplanPage, ctx: KabelKontext): void {
+  if (!kabelSichtbar(page)) return;
+  doc.setLineJoin("round");
+  doc.setFont("Inter", "normal");
+  const sizeMm = Math.max(1.8, page.labelSizeMm * 0.6);
+  const caption = (pts: readonly { x: number; y: number }[], text: string, color: string, offsetMm: number) => {
+    const platz = text ? beschriftungsPlatz(pts) : null;
+    if (!platz) return;
+    const [r, g, b] = hexToRgb(color);
+    doc.setTextColor(r, g, b);
+    doc.setFontSize(sizeMm * MM_TO_PT);
+    const w = doc.getTextWidth(text);
+    const rad = (platz.angleDeg * Math.PI) / 180;
+    // Along the run, lifted off it to the side the text reads from.
+    const bx = platz.at.x + offsetMm * Math.sin(rad) - (w / 2) * Math.cos(rad);
+    const by = platz.at.y - offsetMm * Math.cos(rad) - (w / 2) * Math.sin(rad);
+    doc.text(text, bx, by, { angle: -platz.angleDeg });
+  };
+  doc.setLineCap("butt");
+  for (const tr of page.trassen ?? []) {
+    if (tr.punkteMm.length < 2) continue;
+    strokeTrasse(doc, tr.punkteMm, tr.art);
+    caption(tr.punkteMm, trasseBeschriftung(tr, page, t(tr.art === "kanal" ? "Duct" : "Cable tray"), t("cables")), TRASSE_FARBE, TRASSE_PDF_MM[tr.art] / 2 + 0.8);
+  }
+  const zeilen = new Map(kabelZeilen(page, ctx).map((z) => [z.id, z]));
+  for (const c of page.cables ?? []) {
+    const z = zeilen.get(c.id);
+    if (!z) continue;
+    const pts = kabelPunkte(c, page);
+    const color = z.tot ? "#dc2626" : z.farbe;
+    strokeCable(doc, pts, c.verlegung, color);
+    caption(pts, kabelBeschriftung(z), color, 0.7 + (KABEL_STRICH[c.verlegung].doppeltMm ?? 0) / 2);
+  }
+  doc.setLineCap("round");
+  doc.setTextColor(0, 0, 0);
+}
+
 function drawStructures(doc: jsPDF, page: FloorplanPage): void {
   const list = (page.structures ?? []).filter((s) => s.pointsMm.length >= 2 && isStructureVisible(s, page.groups));
   if (list.length === 0) return;

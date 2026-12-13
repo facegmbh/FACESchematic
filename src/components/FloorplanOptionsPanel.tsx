@@ -30,6 +30,7 @@ import { getTemplateById } from "../templateApi";
 import { useSpeakerLookup } from "../useSplKey";
 import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } from "../coverageLock";
 import FloorplanStromkreisField from "./FloorplanStromkreisField";
+import { CableProperties, KabelEbene, MontagehoeheField, TrasseProperties } from "./FloorplanCableProperties";
 import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
@@ -1408,6 +1409,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             </button>
           </div>
         )}
+        <KabelEbene page={page} selectedId={selection.kind === "cable" ? selection.id : null} onSelect={(id) => onSelectionChange({ kind: "cable", id })} />
       </div>
     </div>
   );
@@ -1473,6 +1475,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               <FloorplanStromkreisField page={page} symbols={selectedSymbols} />
+              <MontagehoeheField page={page} symbols={selectedSymbols} />
 
               {selectedSymbols.some(numbersPerLine) && (
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>
@@ -1738,6 +1741,14 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     if (selection.kind === "structure") {
       const st = (page.structures ?? []).find((s) => s.id === selection.id);
       return st ? renderStructureEditor(st) : null;
+    }
+    if (selection.kind === "cable") {
+      const c = (page.cables ?? []).find((x) => x.id === selection.id);
+      return c ? <CableProperties page={page} cable={c} /> : null;
+    }
+    if (selection.kind === "trasse") {
+      const tr = (page.trassen ?? []).find((x) => x.id === selection.id);
+      return tr ? <TrasseProperties page={page} trasse={tr} /> : null;
     }
     if (selection.kind === "mask") {
       const i = page.masks.findIndex((m) => m.id === selection.id);

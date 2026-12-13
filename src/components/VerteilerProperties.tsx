@@ -30,6 +30,8 @@ import {
 import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
 import { stromkreisKey, verbraucherJeAbgang, verbraucherText, verbraucherVorschlag, verknuepfungsBefunde } from "../verteiler/verbraucher";
 import { REVISIONEN_DECKBLATT } from "../verteiler/blaetter";
+import { abgangLaengen, kabelMitBezug, meterText } from "../floorplanCables";
+import { useKabelKontext } from "../floorplanCableContext";
 import { nextRevisionIndex } from "../floorplan";
 import { aufbauBerechnen, reiheEntfernen, STANDARD_AUFBAU, TE_MM, teAusTabelle } from "../verteiler/aufbau";
 import { klemmenAusAbgaengen, type KlemmenErgebnis } from "../verteiler/klemmenAusAbgaengen";
@@ -298,6 +300,9 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
   const setActivePage = useSchematicStore((s) => s.setActivePage);
   const setStromkreisFokus = useSchematicStore((s) => s.setStromkreisFokus);
   const verbraucher = useMemo(() => verbraucherJeAbgang(pages), [pages]);
+  const kabelCtx = useKabelKontext();
+  const gemessen = useMemo(() => abgangLaengen(page, kabelCtx), [page, kabelCtx]);
+  const setKabelFokus = useSchematicStore((s) => s.setKabelFokus);
   return (
     <div className="mt-2">
       <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
@@ -314,6 +319,7 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
         const hatN = a.klemmen.some((k) => k.leiter === "N");
         const hatPE = a.klemmen.some((k) => k.leiter === "PE");
         const dran = verbraucher.get(stromkreisKey({ pageId: page.id, abgangId: a.id })) ?? [];
+        const lang = gemessen.get(a.id);
         return (
           <div key={a.id || i} className="mt-1 p-1.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)]">
             <Zeile label={t("Goes to")}>
@@ -339,6 +345,37 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
               <span className="self-center">×</span>
               <Feld label={t("Cross-section (mm²)")} value={a.leitung?.querschnittMm2?.toString().replace(".", ",") ?? ""} onCommit={(v) => set(i, { leitung: { ...a.leitung, querschnittMm2: num(v) } })} className="w-12" />
               <span className="self-center">mm²</span>
+            </Zeile>
+            <Zeile label={t("Length")}>
+              <Feld
+                label={t("Cable length in metres. Empty takes the length of the cables drawn on the floor plans.")}
+                value={a.leitung?.laengeM?.toString().replace(".", ",") ?? ""}
+                placeholder={lang ? lang.summeM.toFixed(1).replace(".", ",") : undefined}
+                onCommit={(v) => set(i, { leitung: { ...a.leitung, laengeM: num(v) } })}
+                className="w-12"
+              />
+              <span className="self-center">m</span>
+              {lang && (
+                <button
+                  type="button"
+                  className="flex-1 min-w-0 text-left truncate underline decoration-dotted hover:text-emerald-700"
+                  data-testid="abgang-grundriss-laenge"
+                  title={t("Measured on the floor plan: {n} cables, longest way {weg}. Click to show them there.", { n: lang.kabel, weg: meterText(lang.laengsterWegM) })}
+                  onClick={() => {
+                    const ort = kabelMitBezug(pages, { art: "abgang", pageId: page.id, abgangId: a.id })[0];
+                    if (!ort) return;
+                    setKabelFokus({ pageId: ort.page.id, ids: ort.ids });
+                    setActivePage(ort.page.id);
+                  }}
+                >
+                  {t("Floor plan: {m}", { m: meterText(lang.summeM) })}{lang.ohneHoehe ? " ⚠" : ""}
+                </button>
+              )}
+              {lang && a.leitung?.laengeM !== undefined && (
+                <button type="button" className="px-1 rounded border border-[var(--color-border)]" data-testid="abgang-laenge-uebernehmen" onClick={() => set(i, { leitung: { ...a.leitung, laengeM: undefined } })} title={t("Drop the length typed by hand and take the one from the floor plan")}>
+                  {t("take over")}
+                </button>
+              )}
             </Zeile>
             {dran.length > 0 && (
               <Zeile label={t("Consumers")}>

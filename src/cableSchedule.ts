@@ -22,6 +22,9 @@ import { cablePrefix, connectorLabel, signalLabel } from "./typeRegistry";
 export interface CableScheduleDistanceContext {
   roomDistances?: Record<string, number>;
   distanceSettings?: DistanceSettings;
+  /** Length measured on the floor plans per connection (edge id), metres. It replaces the
+   *  estimate from room distances; a length typed on the connection still wins. */
+  measuredM?: Map<string, number>;
 }
 
 export interface CableScheduleRow {
@@ -112,7 +115,8 @@ export function computeCableSchedule(
       const signalType = e.data!.signalType as SignalType;
       const srcPort = resolvePort(srcNode, e.sourceHandle);
       const tgtPort = resolvePort(tgtNode, effectiveTargetEdge.targetHandle);
-      const computedLength = computeRowEstimatedLength(
+      const measured = distanceContext?.measuredM?.get(e.id);
+      const computedLength = measured !== undefined ? `${measured.toFixed(1)} m` : computeRowEstimatedLength(
         srcNode?.parentId,
         tgtNode?.parentId,
         nodes,

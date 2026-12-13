@@ -24,6 +24,8 @@ export async function runFloorplanExport(onlyPageId?: string): Promise<void> {
       : p,
   );
   await withExportFeedback(() => exportFloorplanPdf({
+    kabelEinstellungen: state.kabelEinstellungen ?? undefined,
+    cableNamingScheme: state.cableNamingScheme,
     pages,
     nodes: state.nodes,
     edges: state.edges,
