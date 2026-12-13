@@ -5,7 +5,7 @@
  */
 import type { jsPDF } from "jspdf";
 import type { FloorplanPage, VerteilerPage } from "./types";
-import { bezugKey, kabelZeilen, meterText, VERLEGUNG_LABELS, type KabelKontext } from "./floorplanCables";
+import { bezugKey, kabelZeilen, meterText, spruengeJeBezug, VERLEGUNG_LABELS, type KabelKontext } from "./floorplanCables";
 import { kabelnummern, leitungText } from "./verteiler/listen";
 import { stromkreise, stromkreisKey, type Stromkreis } from "./verteiler/verbraucher";
 import { CAT_KABELTYP, type DatenStrecke } from "./catVerkabelung";
@@ -52,6 +52,10 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZe
   const dosenIds = new Set((daten?.strecken ?? []).map((s) => s.symbolId));
   const kreise = new Map(stromkreise(ctx.pages).map((k) => [stromkreisKey(k.ref), k]));
   const gezeichnet = new Set<string>();
+  // The climb over riser points belongs to the cable, not to one of its sections: it goes
+  // on the first section the list meets, with the points it runs over in the remark.
+  const spruenge = spruengeJeBezug(ctx);
+  const sprungDrin = new Set<string>();
   for (const page of ctx.pages) {
     if (page.type !== "floorplan" || (page as FloorplanPage).simulationOf) continue;
     const plan = page as FloorplanPage;
@@ -63,13 +67,16 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZe
       let von = z.von;
       let nach = z.nach;
       let start = z.von;
+      const key = c.bezug && !z.tot ? bezugKey(c.bezug) : "";
+      const sprung = key && !sprungDrin.has(key) ? spruenge.get(key) : undefined;
+      if (sprung) sprungDrin.add(key);
       if (c.bezug && !z.tot) {
         gezeichnet.add(bezugKey(c.bezug));
         if (c.bezug.art === "abgang") {
           const k = kreise.get(stromkreisKey(c.bezug));
           if (k) {
             // An end at the board is named with breaker and terminal strip; a branch keeps its symbol.
-            von = c.von?.art === "symbol" ? von : vonAbgang(k);
+            von = c.von?.art === "symbol" || c.von?.art === "steigepunkt" ? von : vonAbgang(k);
             nach = nach || k.abgang.ziel;
             start = k.verteiler.label;
           }
@@ -88,8 +95,13 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZe
         von,
         nach,
         verlegung: VERLEGUNG_LABELS[z.verlegung],
-        laengeM: z.laenge.gesamtM,
-        bemerkung: [z.tot ? t("reference is gone") : "", z.laenge.ohneHoehe ? t("without height") : ""].filter(Boolean).join(", "),
+        laengeM: Math.round((z.laenge.gesamtM + (sprung?.m ?? 0)) * 100) / 100,
+        bemerkung: [
+          z.tot ? t("reference is gone") : "",
+          z.laenge.ohneHoehe || sprung?.fehlt ? t("without height") : "",
+          sprung?.ueber.length ? t("via {namen}", { namen: sprung.ueber.join(", ") }) : "",
+          sprung?.offen.length ? t("ends at {namen}", { namen: sprung.offen.join(", ") }) : "",
+        ].filter(Boolean).join(", "),
         plan: plan.label,
         planId: plan.id,
         start: start || "—",

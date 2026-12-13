@@ -329,6 +329,16 @@ export function bezugVorschlaege(cable: Pick<FloorplanCable, "von" | "nach">, pa
       if (hin || her) add({ art: "verbindung", edgeId });
     }
   }
+  // A cable that starts at a riser point goes on with what arrives there on another storey.
+  for (const e of [cable.von, cable.nach]) {
+    if (e?.art !== "steigepunkt") continue;
+    for (const p of grundrisse(ctx.pages)) {
+      if (p.id === page.id) continue;
+      for (const c of p.cables ?? []) {
+        if (c.bezug && [c.von, c.nach].some((x) => x?.art === "steigepunkt" && x.id === e.id)) add(c.bezug);
+      }
+    }
+  }
   return out;
 }
 
@@ -345,7 +355,7 @@ export interface BezugLaenge {
 
 /** The way of every cable of one group on one plan, from the start of its trunk to its own
  *  end: a cable that starts on another one branches off there. Keyed by cable id. */
-function wegeAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): Map<string, number> {
+function wegeAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): Map<string, { m: number; wurzel: FloorplanCable }> {
   const e = einst(ctx);
   const scale = page.scaleDenominator / 1000;
   interface Anschluss { eltern: FloorplanCable; bisMm: number }
@@ -371,7 +381,7 @@ function wegeAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKo
     const up = bisStart(a.eltern, seen);
     return { mm: up.mm + a.bisMm, wurzel: up.wurzel };
   };
-  const out = new Map<string, number>();
+  const out = new Map<string, { m: number; wurzel: FloorplanCable }>();
   for (const c of cables) {
     const { mm, wurzel } = bisStart(c, new Set());
     const anfang = endeMass(wurzel.von, wurzel, page, ctx);
@@ -379,14 +389,14 @@ function wegeAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKo
     const basis = (mm + streckeMm(punkte.get(c.id)!)) * scale + anfang.hoeheM + ende.hoeheM;
     const hand = (c.zuschlagM ?? 0) + (wurzel !== c ? wurzel.zuschlagM ?? 0 : 0);
     const weg = basis * (1 + e.zuschlagProzent / 100) + (Number(anfang.schrank) + Number(ende.schrank)) * e.zuschlagEndeM + hand;
-    out.set(c.id, weg);
+    out.set(c.id, { m: weg, wurzel });
   }
   return out;
 }
 
 /** The longest way through the cables of one reference on one plan. */
 function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): number {
-  return Math.max(0, ...wegeAufPlan(cables, page, ctx).values());
+  return Math.max(0, ...[...wegeAufPlan(cables, page, ctx).values()].map((w) => w.m));
 }
 
 /**
@@ -401,9 +411,42 @@ export function wegeZuSymbolen(page: FloorplanPage, ctx: KabelKontext): Map<stri
   for (const c of frei) {
     const ende = c.nach?.art === "symbol" ? c.nach.symbolId : undefined;
     const weg = wege.get(c.id);
-    if (ende && weg !== undefined) out.set(ende, runden(Math.max(out.get(ende) ?? 0, weg)));
+    if (!ende || !weg) continue;
+    // A trunk that starts at a riser point comes from another storey: the way there and
+    // the climb belong to the run.
+    const von = weg.wurzel.von;
+    const davor = von?.art === "steigepunkt" ? zubringer(von.id, page, weg.wurzel, ctx) : 0;
+    out.set(ende, runden(Math.max(out.get(ende) ?? 0, weg.m + davor)));
   }
   return out;
+}
+
+/**
+ * What lies before a trunk that starts at a riser point: the longest cable without a
+ * reference that meets the same point on another plan, and the climb between the two ways.
+ * 0 when nothing arrives there yet.
+ */
+function zubringer(steigepunktId: string, page: FloorplanPage, wurzel: FloorplanCable, ctx: KabelKontext): number {
+  const e = einst(ctx);
+  const niveau = (c: FloorplanCable, p: FloorplanPage) => {
+    const lauf = laufHoeheM(c, p, ctx);
+    const boden = p.geschoss === undefined ? undefined : bodenM(ctx.pages, p.geschoss, e);
+    return lauf === undefined || !boden || boden.fehlt ? undefined : boden.m + lauf;
+  };
+  const hier = niveau(wurzel, page);
+  let best = 0;
+  for (const p of grundrisse(ctx.pages)) {
+    if (p.id === page.id) continue;
+    const frei = (p.cables ?? []).filter((c) => !c.bezug && c.punkteMm.length >= 2);
+    const wege = wegeAufPlan(frei, p, ctx);
+    for (const c of frei) {
+      if (![c.von, c.nach].some((x) => x?.art === "steigepunkt" && x.id === steigepunktId)) continue;
+      const dort = niveau(c, p);
+      const sprung = hier === undefined || dort === undefined ? 0 : Math.abs(hier - dort) * (1 + e.zuschlagProzent / 100);
+      best = Math.max(best, (wege.get(c.id)?.m ?? 0) + sprung);
+    }
+  }
+  return best;
 }
 
 /**

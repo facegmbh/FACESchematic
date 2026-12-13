@@ -7,7 +7,9 @@ import type { FloorplanCable, FloorplanPage, FloorplanSteigepunkt, KabelBezug, S
 import {
   alleSteigepunkte, bodenM, geschossAusName, geschossHoeheM, geschossName, nachbarOrt, naechsterName, plaeneImBereich, steigepunktBereich, steigepunktOrte,
 } from "../steigepunkte";
-import { endeText, kabelFang, kabelLaenge, kabelPunkte, laengenJeBezug, bezugKey, spruengeJeBezug, symbolEnde, type KabelKontext } from "../floorplanCables";
+import { bezugVorschlaege, endeText, kabelFang, kabelLaenge, kabelPunkte, laengenJeBezug, bezugKey, spruengeJeBezug, symbolEnde, type KabelKontext } from "../floorplanCables";
+import { datenLaengen } from "../catPanels";
+import { kabelzugZeilen } from "../kabelzugliste";
 
 function plan(id: string, label: string, geschoss: number | undefined, deckenhoeheM: number | undefined, rest: Partial<FloorplanPage> = {}): FloorplanPage {
   return { id, label, type: "floorplan", scaleDenominator: 100, symbolSizeMm: 6, geschoss, deckenhoeheM, groups: [], symbols: [], ...rest } as unknown as FloorplanPage;
@@ -156,5 +158,49 @@ describe("Kabel am Steigepunkt", () => {
     const ctx: KabelKontext = { pages };
     expect(spruengeJeBezug(ctx).get(bezugKey(bezug))).toMatchObject({ m: 0, fehlt: true });
     expect(laengenJeBezug(ctx).get(bezugKey(bezug))!.ohneHoehe).toBe(true);
+  });
+
+  it("a cable drawn from the point on the next storey is offered what arrives there", () => {
+    const pages = haus({ ug: [kabel("a", 0, 0, 100, 0, { nach: ende })] });
+    expect(bezugVorschlaege({ von: ende, nach: undefined }, pages[1], { pages })).toEqual([bezug]);
+    expect(bezugVorschlaege({ von: undefined, nach: undefined }, pages[1], { pages })).toEqual([]);
+  });
+
+  it("the pulling list puts the climb on the cable's first section and names the point", () => {
+    const pages = haus({ ug: [kabel("a", 0, 0, 100, 0, { nach: ende })], og: [kabel("b", 100, 0, 150, 0, { von: ende, verlegung: "boden" })] });
+    const ctx = { pages, einstellungen: { zuschlagProzent: 0, zuschlagEndeM: 2, zoneAbstandM: 0.3 }, verbindungen: new Map([["e1", { nummer: "W1", typ: "CAT7", von: "", nach: "", farbe: "#000" }]]) } as unknown as KabelKontext;
+    const z = kabelzugZeilen(ctx, (s, v) => (v ? s.replace("{namen}", String(v.namen)) : s));
+    expect(z.map((r) => [r.plan, r.nach || r.von, r.laengeM, r.bemerkung])).toEqual([
+      ["UG", "ST1", 13.6, "via ST1"],
+      ["1. OG", "ST1", 5, ""],
+    ]);
+    // A cable that reaches the point and goes on nowhere says so.
+    const offen = { ...ctx, pages: haus({ ug: [kabel("a", 0, 0, 100, 0, { nach: ende })] }) };
+    expect(kabelzugZeilen(offen, (s, v) => (v ? s.replace("{namen}", String(v.namen)) : s)).map((r) => [r.laengeM, r.bemerkung])).toEqual([[10, "ends at ST1"]]);
+  });
+});
+
+describe("CAT über Geschosse", () => {
+  const dose = { id: "d", groupId: "g", label: "D1", positionMm: { x: 150, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 1 }] } };
+  const rack = { id: "r", groupId: "g2", label: "R1", positionMm: { x: 0, y: 0 }, montagehoeheM: 1, deviceNodeId: "pp1" };
+  const gruppen = [{ id: "g", label: "Datendose" }, { id: "g2", label: "Rack" }];
+  const ende = { art: "steigepunkt", id: "st1" } as const;
+  const ohne = { zuschlagProzent: 0, zuschlagEndeM: 0, zoneAbstandM: 0.3 };
+
+  it("estimates over the riser point when the panel stands on another storey", () => {
+    const ug = plan("ug", "UG", -1, 2.5, { groups: gruppen, symbols: [rack], steigepunkte: [st("st1", 100, 0)] } as never);
+    const eg = plan("eg", "EG", 0, 3, { groups: gruppen, symbols: [dose], steigepunkte: [st("st1", 100, 0)] } as never);
+    // 5 m to the point on the EG, 2,8 m between the two floors, 10 m from the point to the rack.
+    expect(datenLaengen({ pages: [ug, eg], einstellungen: ohne }).get("d")).toEqual({ m: 17.8, geschaetzt: true });
+    // Without a point that both plans share there is nothing to estimate along.
+    expect(datenLaengen({ pages: [ug, { ...eg, steigepunkte: [] }], einstellungen: ohne }).has("d")).toBe(false);
+  });
+
+  it("measures a run drawn on two storeys: to the point, the climb, from the point to the rack", () => {
+    const frei = (id: string, x1: number, x2: number, rest: Partial<FloorplanCable>): FloorplanCable => ({ id, punkteMm: [{ x: x1, y: 0 }, { x: x2, y: 0 }], verlegung: "decke", ...rest });
+    const ug = plan("ug", "UG", -1, 2.5, { groups: gruppen, symbols: [rack], steigepunkte: [st("st1", 100, 0)], cables: [frei("a", 0, 100, { von: { art: "symbol", symbolId: "r" }, nach: ende })] } as never);
+    const eg = plan("eg", "EG", 0, 3, { groups: gruppen, symbols: [dose], steigepunkte: [st("st1", 100, 0)], cables: [frei("b", 100, 150, { von: ende, nach: { art: "symbol", symbolId: "d" } })] } as never);
+    // UG: 10 m and 1,5 m up from the rack. Climb ceiling to ceiling: 0,3 m + 3,0 m. EG: 5 m and 2,7 m down to the outlet.
+    expect(datenLaengen({ pages: [ug, eg], einstellungen: ohne }).get("d")).toEqual({ m: 22.5, geschaetzt: false });
   });
 });
