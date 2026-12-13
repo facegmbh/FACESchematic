@@ -28,6 +28,7 @@ import {
   VerteilerFehler,
 } from "../verteiler/model";
 import { klemmenAusText, klemmenText, neuerAbgang } from "../verteiler/formular";
+import { stromkreisKey, verbraucherJeAbgang, verbraucherText, verbraucherVorschlag, verknuepfungsBefunde } from "../verteiler/verbraucher";
 import { REVISIONEN_DECKBLATT } from "../verteiler/blaetter";
 import { nextRevisionIndex } from "../floorplan";
 import { aufbauBerechnen, reiheEntfernen, STANDARD_AUFBAU, TE_MM, teAusTabelle } from "../verteiler/aufbau";
@@ -292,6 +293,11 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
   const set = (i: number, patch: Partial<VerteilerAbgang>) => onChange(abgaenge.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const vorlagen = useAlleVorlagen();
   const klemmen = useMemo(() => klemmenAusAbgaengen(page, vorlagen, { reserveProzent: page.aufbau?.reserveProzent }), [page, vorlagen]);
+  // What hangs on each cable on the floor plans — derived, never kept here.
+  const pages = useSchematicStore((s) => s.pages);
+  const setActivePage = useSchematicStore((s) => s.setActivePage);
+  const setStromkreisFokus = useSchematicStore((s) => s.setStromkreisFokus);
+  const verbraucher = useMemo(() => verbraucherJeAbgang(pages), [pages]);
   return (
     <div className="mt-2">
       <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
@@ -307,10 +313,14 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
       {abgaenge.map((a, i) => {
         const hatN = a.klemmen.some((k) => k.leiter === "N");
         const hatPE = a.klemmen.some((k) => k.leiter === "PE");
+        const dran = verbraucher.get(stromkreisKey({ pageId: page.id, abgangId: a.id })) ?? [];
         return (
           <div key={a.id || i} className="mt-1 p-1.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)]">
             <Zeile label={t("Goes to")}>
-              <Feld label={t("Goes to")} value={a.ziel} onCommit={(v) => set(i, { ziel: v })} className="flex-1" />
+              <Feld label={t("Goes to")} value={a.ziel} placeholder={dran.length ? verbraucherVorschlag(dran) : undefined} onCommit={(v) => set(i, { ziel: v })} className="flex-1" />
+              {!a.ziel && dran.length > 0 && (
+                <button type="button" className="px-1 rounded border border-[var(--color-border)]" onClick={() => set(i, { ziel: verbraucherVorschlag(dran) })} title={t("Take the name from what hangs on it on the floor plan")}>↵</button>
+              )}
               <button type="button" className="text-red-700 px-1" aria-label={t("Remove cable")} onClick={() => onChange(abgaenge.filter((_, j) => j !== i))}>×</button>
             </Zeile>
             <Zeile label={t("Terminals")}>
@@ -330,6 +340,22 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
               <Feld label={t("Cross-section (mm²)")} value={a.leitung?.querschnittMm2?.toString().replace(".", ",") ?? ""} onCommit={(v) => set(i, { leitung: { ...a.leitung, querschnittMm2: num(v) } })} className="w-12" />
               <span className="self-center">mm²</span>
             </Zeile>
+            {dran.length > 0 && (
+              <Zeile label={t("Consumers")}>
+                <button
+                  type="button"
+                  className="flex-1 min-w-0 text-left truncate underline decoration-dotted hover:text-emerald-700"
+                  data-testid="abgang-verbraucher"
+                  title={t("Show in the floor plan")}
+                  onClick={() => {
+                    setStromkreisFokus({ pageId: page.id, abgangId: a.id });
+                    setActivePage(dran[0].plan.id);
+                  }}
+                >
+                  {verbraucherText(dran)}
+                </button>
+              </Zeile>
+            )}
             {a.klemmleiste && <KlemmenWahl a={a} vorlagen={vorlagen} klemmen={klemmen} onChange={(klemmenWahl) => set(i, { klemmenWahl })} />}
           </div>
         );
@@ -346,6 +372,8 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
   const ein = page.einspeisung;
   const setEin = (patch: Partial<VerteilerEinspeisung>) => set({ einspeisung: { ...ein, ...patch } });
   const befunde = useMemo(() => pruefen(page), [page]);
+  const pages = useSchematicStore((s) => s.pages);
+  const offen = useMemo(() => verknuepfungsBefunde(page, pages), [page, pages]);
   const summen = useMemo(() => phasenSummen(page), [page]);
   const kz = useMemo(() => kennzeichen(page), [page]);
   const info = useBlattInfo();
@@ -418,6 +446,11 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
       ) : (
         <ul className="list-disc pl-4 text-red-700">
           {befunde.map((b, i) => <li key={i}>{b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}</li>)}
+        </ul>
+      )}
+      {offen.length > 0 && (
+        <ul className="list-disc pl-4 text-amber-700" data-testid="verknuepfung-befunde" title={t("Other cables of this board have symbols on a floor plan; these have none.")}>
+          {offen.map((b, i) => <li key={i}>{b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}</li>)}
         </ul>
       )}
     </div>

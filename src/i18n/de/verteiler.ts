@@ -230,4 +230,8 @@ export const DE_VERTEILER: Record<string, string> = {
   "This list follows the plan's sheets in the PDF": "Diese Liste folgt im PDF auf die Blätter des Plans",
   "PDF for the door": "PDF für die Tür",
   "The circuit list alone, A4 portrait, for the enclosure's door": "Nur die Stromkreisliste, A4 hoch, für die Verteilertür",
+  "Consumers": "Verbraucher",
+  "Show in the floor plan": "Im Grundriss zeigen",
+  "Take the name from what hangs on it on the floor plan": "Namen aus den Verbrauchern im Grundriss übernehmen",
+  "Other cables of this board have symbols on a floor plan; these have none.": "Andere Abgänge dieses Verteilers haben Symbole im Grundriss; diese noch nicht.",
 };

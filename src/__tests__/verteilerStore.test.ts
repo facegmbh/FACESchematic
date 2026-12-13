@@ -130,3 +130,42 @@ describe("Verteiler pages", () => {
     expect(next).not.toBe(id);
   });
 });
+
+describe("Circuits on the floor plan", () => {
+  it("a new circuit from the selection is one undo step over both pages", () => {
+    const v = st().addVerteilerPage();
+    const [fi] = st().addVerteilerElemente(v, EINSPEISUNG, [FI]);
+    const plan = st().addFloorplanPage("EG");
+    const g = st().addFloorplanGroup(plan, { label: "Steckdose" });
+    const a = st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 50, y: 50 } });
+    const b = st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 80, y: 50 } });
+    const symbols = () => (st().pages.find((p) => p.id === plan) as unknown as { symbols: { id: string; stromkreis?: { pageId: string; abgangId: string } }[] }).symbols;
+
+    const abgangId = st().newStromkreisForSymbols(plan, [a, b], v, fi, "steckdose", "Steckdosen EG");
+    expect(kinder(page(v), fi)).toHaveLength(1);
+    expect(kinder(page(v), fi)[0].abgaenge[0]).toMatchObject({ id: abgangId, ziel: "Steckdosen EG" });
+    expect(symbols().map((s) => s.stromkreis)).toEqual([{ pageId: v, abgangId }, { pageId: v, abgangId }]);
+
+    st().undo();
+    expect(kinder(page(v), fi)).toHaveLength(0);
+    expect(symbols().every((s) => !s.stromkreis)).toBe(true);
+
+    // Assigning the whole selection is one step as well.
+    st().redo();
+    st().updateFloorplanSymbols(plan, [a, b], { stromkreis: undefined });
+    expect(symbols().every((s) => !s.stromkreis)).toBe(true);
+    st().undo();
+    expect(symbols().map((s) => s.stromkreis?.abgangId)).toEqual([abgangId, abgangId]);
+  });
+
+  it("a place that cannot feed the breaker changes nothing", () => {
+    const v = st().addVerteilerPage();
+    const [fi] = st().addVerteilerElemente(v, EINSPEISUNG, [{ art: "fi", pole: "1P+N", kennwerte: {} }]);
+    const plan = st().addFloorplanPage("EG");
+    const g = st().addFloorplanGroup(plan, { label: "Herd" });
+    const a = st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 50, y: 50 } });
+    const before = st().pages;
+    expect(() => st().newStromkreisForSymbols(plan, [a], v, fi, "herd", "Herd")).toThrow(VerteilerFehler);
+    expect(st().pages).toBe(before);
+  });
+});

@@ -71,8 +71,8 @@ function passend(s: string, breite: number, size: number): string {
 }
 
 /** The lists chosen for the PDF that have rows. */
-export function gewaehlteListen(page: VerteilerPage, band?: VerteilerBand): Liste[] {
-  return alleListen(page, band).filter((l) => listeGewaehlt(page, l.id));
+export function gewaehlteListen(page: VerteilerPage, band?: VerteilerBand, verbraucher?: Map<string, string>): Liste[] {
+  return alleListen(page, band, verbraucher).filter((l) => listeGewaehlt(page, l.id));
 }
 
 /** The drawing area of a sheet without frame and title block: a plain head, a foot line. */
@@ -158,6 +158,6 @@ export function listeAufBlaettern(page: VerteilerPage, info: BlattInfo, liste: L
 /** The chosen lists' sheets, numbered from `erste`, of `gesamt` sheets in the document. */
 export function listenBlaetter(page: VerteilerPage, info: BlattInfo, erste: number, gesamt: number, band?: VerteilerBand): ListenBlatt[] {
   const out: ListenBlatt[] = [];
-  for (const liste of gewaehlteListen(page, band)) out.push(...listeAufBlaettern(page, info, liste, { erste: erste + out.length, gesamt }));
+  for (const liste of gewaehlteListen(page, band, info.verbraucher)) out.push(...listeAufBlaettern(page, info, liste, { erste: erste + out.length, gesamt }));
   return out;
 }

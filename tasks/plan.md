@@ -471,12 +471,13 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
 ### Checkpoint P1 (Freigabe, Push)
 
 **15b verteiler-grundriss**
-- [ ] Task 85: `FloorplanSymbol.stromkreis`, Ableitung `verbraucherJeAbgang`, toter Verweis in der Prüfung.
+- [x] Task 85: `FloorplanSymbol.stromkreis`, Ableitung `verbraucherJeAbgang`, toter Verweis in der Prüfung.
   - Prüfen: Unit-Tests. · Dateien: `types.ts`, `src/verteiler/verbraucher.ts`, `model.ts`, Test.
-- [ ] Task 86: Zuweisen im Grundriss (Eigenschaften, Rechtsklick, Mehrfachauswahl als ein Undo-Schritt), „Neuer Stromkreis aus der Auswahl“.
+- [x] Task 86: Zuweisen im Grundriss (Eigenschaften, Rechtsklick, Mehrfachauswahl als ein Undo-Schritt), „Neuer Stromkreis aus der Auswahl“.
   - Prüfen: Unit-Test, E2E. · Dateien: `FloorplanSidebar.tsx`, `FloorplanSymbolContextMenu.tsx`, `verbraucher.ts`.
-- [ ] Task 87: Schild am Symbol, Ebene „Stromkreise“ (auch PDF), Einfärben nach Stromkreis, „Im Grundriss zeigen“ und Zeile „Verbraucher“ im Verteiler, Spalte in der Stromkreisliste.
+- [x] Task 87: Schild am Symbol, Ebene „Stromkreise“ (auch PDF), Einfärben nach Stromkreis, „Im Grundriss zeigen“ und Zeile „Verbraucher“ im Verteiler, Spalte in der Stromkreisliste.
   - Prüfen: E2E, PDF-Test. · Dateien: `FloorplanRenderer.tsx`, `floorplanPdf.ts`, `VerteilerProperties.tsx`, `listen.ts`.
+  - Stand 13.12.: gebaut auf Branch `feat/verteiler-grundriss`. Abweichungen von der Spec: „Im Grundriss zeigen“ wählt die Symbole des Stromkreises aus (statt eigener Hervorhebung) und sitzt an der Zeile „Verbraucher“ des Abgangs, noch nicht in Plan und Liste; die Ebene „Stromkreise“ erscheint erst, wenn ein Symbol einen Stromkreis hat; der Rechtsklick zeigt höchstens acht Stromkreise (die des Plans zuerst), alle stehen in den Eigenschaften; „Abgang ohne Verbraucher“ steht gelb unter „Prüfung“ der Verteiler-Seite und markiert nichts im Baum; den Zähler „Symbol ohne Stromkreis“ zeigt die Ebene als „4/5“; die Vorlage rät aus dem Gruppennamen (Herd, Leuchte/Licht, sonst Steckdose) und ist vor dem Anlegen wählbar; im Grundriss-PDF gibt es keinen Unit-Test (der Export liefert kein Dokument zurück), geprüft per Browser-Export.
 
 **15c grundriss-kabel**
 - [ ] Task 88: Datenmodell und Rechnung (`src/floorplanCables.ts`): `FloorplanCable`, Deckenhöhe am Plan, Montagehöhe am Symbol, Länge je Verlegung, Zuschläge, Summe und längster Weg.

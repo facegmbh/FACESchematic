@@ -161,6 +161,7 @@ import { getTemplateById } from "./templateApi";
 import { bridgePartnerPortId, compareLineNo, isSpeakerDevice, liftLineSettings, lineForDevice, planLines, resolveLine, syncLinesFromSchematic, wiringSignature, type LoadSpecLookup } from "./speakerLines";
 import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
+import { stromkreisAusAuswahl, type StromkreisVorlage } from "./verteiler/verbraucher";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
@@ -1303,6 +1304,13 @@ interface SchematicState {
   setAmpChannel: (nodeId: string, portId: string, patch: Partial<AmpChannelSetting>) => void;
   /** Drop a line's registry entry. Its symbols keep their number. */
   removeFloorplanLine: (pageId: string, lineNo: string) => void;
+  /** A new breaker with its cable in a Verteiler, and the symbols put on it — one undo
+   *  step. Returns the cable's id; throws a VerteilerFehler when the place cannot feed it. */
+  newStromkreisForSymbols: (planId: string, symbolIds: string[], verteilerId: string, parentId: string, vorlage: StromkreisVorlage, ziel: string) => string;
+  /** The circuit whose symbols the floor plan selects once it is open ("Im Grundriss
+   *  zeigen" in the Verteiler); the floor plan takes it and clears it. Not saved. */
+  stromkreisFokus: { pageId: string; abgangId: string } | null;
+  setStromkreisFokus: (ref: { pageId: string; abgangId: string } | null) => void;
   /** Patch several symbols in one undo step (label placement presets). */
   updateFloorplanSymbols: (pageId: string, symbolIds: string[], patch: Partial<Omit<FloorplanSymbol, "id">>) => void;
   /** A different patch per symbol in one step — the selection turned or nudged by a key,
@@ -1315,7 +1323,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "rotateStepDeg">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -8162,6 +8170,30 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     });
     get().saveToLocalStorage();
   },
+
+  newStromkreisForSymbols: (planId, symbolIds, verteilerId, parentId, vorlage, ziel) => {
+    const state = get();
+    const verteiler = state.pages.find((p): p is VerteilerPage => p.id === verteilerId && p.type === "verteiler");
+    const homeId = symbolHomePageId(planId, state.pages);
+    if (!verteiler) return "";
+    // Runs first: when the place cannot feed the breaker it throws and nothing changes.
+    const r = stromkreisAusAuswahl(verteiler, parentId, vorlage, ziel);
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const ids = new Set(symbolIds);
+    const stromkreis = { pageId: verteilerId, abgangId: r.abgangId };
+    set({
+      pages: mapFloorplanPage(state.pages.map((p) => (p.id === verteilerId ? r.page : p)), homeId, (p) => ({
+        ...p,
+        symbols: p.symbols.map((sym) => (ids.has(sym.id) ? { ...sym, stromkreis } : sym)),
+      })),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return r.abgangId;
+  },
+
+  stromkreisFokus: null,
+  setStromkreisFokus: (ref) => set({ stromkreisFokus: ref }),
 
   updateFloorplanSymbols: (pageId, symbolIds, patch) => {
     const state = get();

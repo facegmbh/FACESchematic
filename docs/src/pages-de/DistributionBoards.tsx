@@ -148,6 +148,32 @@ export default function DistributionBoardsPage() {
         <strong>Nur Klärpunkte</strong> darauf.
       </p>
 
+      <h2>Stromkreise im Grundriss</h2>
+      <p>
+        Ein Symbol im Grundriss trägt seinen Stromkreis: In den Eigenschaften des Symbols wählst du
+        unter <strong>Stromkreis</strong> einen Abgang des Verteilers. Das gilt für die ganze Auswahl
+        und ist ein Schritt für Rückgängig; der Rechtsklick bietet die Stromkreise des Plans zuerst
+        an. <strong>+</strong> daneben legt aus der Auswahl einen neuen Stromkreis an: Steckdosen mit
+        B16 und 3×2,5, Licht mit B10 und 3×1,5, Herd dreipolig mit 5×2,5.
+      </p>
+      <ul>
+        <li>Unter dem Symbol steht das Kennzeichen der Sicherung, zum Beispiel -F1.3.</li>
+        <li>
+          Die Ebene <strong>Stromkreise</strong> blendet die Schilder mit dem Auge aus, auch im PDF.
+          Der Punkt daneben färbt den Plan nach Stromkreis ein; Symbole ohne Stromkreis bekommen
+          einen grauen, gestrichelten Ring.
+        </li>
+        <li>
+          Im Verteiler steht am Abgang die Zeile <strong>Verbraucher</strong>, zum Beispiel
+          „6 × Steckdose, 2 × Leuchte · EG“. Ein Klick öffnet den Grundriss mit diesen Symbolen
+          ausgewählt. Die Stromkreisliste bekommt die Spalte Verbraucher.
+        </li>
+        <li>
+          Wird ein Abgang gelöscht, bleibt das Symbol stehen und zeigt ein rotes Fragezeichen; die
+          Ebene zählt solche Symbole. Abgänge ohne Verbraucher nennt die Prüfung des Verteilers.
+        </li>
+      </ul>
+
       <h2>PDF</h2>
       <p>
         <strong>PDF</strong> in der Toolbar exportiert die Verteilerdokumentation als Vektor-PDF —

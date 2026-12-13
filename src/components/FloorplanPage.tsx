@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSchematicStore, speakerDeviceLookup } from "../store";
 import { resolveSimulationPage, simulationSource } from "../simulationPlan";
 import SimulationToolbar from "./SimulationToolbar";
@@ -58,6 +58,18 @@ export default function FloorplanPage() {
     const lookup = speakerDeviceLookup({ customTemplates, nodes, pages });
     return resolveSimulationPage(page, pages, (s) => Boolean(lookup(s.deviceNodeId ?? "", s)?.isSpeaker));
   }, [page, pages, nodes, customTemplates]);
+  // "Im Grundriss zeigen" from the Verteiler: the symbols on that circuit become the
+  // selection, so the sheet frames them and the panel shows what they share.
+  const stromkreisFokus = useSchematicStore((s) => s.stromkreisFokus);
+  const setStromkreisFokus = useSchematicStore((s) => s.setStromkreisFokus);
+  useEffect(() => {
+    if (!stromkreisFokus || !fp) return;
+    const ids = fp.symbols
+      .filter((s) => s.stromkreis?.pageId === stromkreisFokus.pageId && s.stromkreis.abgangId === stromkreisFokus.abgangId)
+      .map((s) => s.id);
+    if (ids.length) setSelection({ kind: "symbols", ids });
+    setStromkreisFokus(null);
+  }, [stromkreisFokus, fp, setStromkreisFokus]);
   if (!page || !fp) return null;
   const isSimulation = Boolean(fp.simulationOf);
   const focusIds = coverageFocus?.pageId === fp.id ? coverageFocus.ids : [];

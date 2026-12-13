@@ -113,6 +113,7 @@ import {
 } from "./floorplan";
 import { VIEWING_HEATMAP_OPACITY, VIEWING_HINT_COLOR, VIEWING_OK_COLOR, viewingHeatmap, viewingOnSheet, viewingRasterPng } from "./projectionViewing";
 import { displayBarMm, displayOnSymbol } from "./projection";
+import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "./verteiler/verbraucher";
 import { PROJECTION_IN_PICTURE_COLOR, PROJECTION_OK_COLOR, PROJECTION_WARN_COLOR, inPictureLabel, projectionCaption, projectionCaptionAnchorMm, sectionBoxMm, visibleProjections, type SectionRole } from "./projection";
 
 const MM_TO_PT = 72 / IN_TO_MM;
@@ -1269,6 +1270,9 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         // A picture that will not rotate is drawn unturned rather than dropped.
       }
     }
+    const circuits = opts.pages.some((p) => p.type === "verteiler")
+      ? { index: stromkreisIndex(opts.pages), farben: stromkreisFarben(opts.pages) }
+      : null;
     for (const symbol of page.symbols) {
       const group = groupById.get(symbol.groupId);
       // A switched-off layer prints nothing — that is the point of switching it off.
@@ -1332,6 +1336,28 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       const w = doc.getTextWidth(symbol.label);
       const shift = symbol.labelAlign === "end" ? -w : symbol.labelAlign === "middle" ? -w / 2 : 0;
       doc.text(symbol.label, anchor.x + shift * Math.cos(rad), anchor.y + shift * Math.sin(rad), { baseline: "middle", angle: -rotDeg });
+
+      // Its circuit, as on screen: a ring when the plan is coloured by circuit, and the
+      // breaker's Kennzeichen under the symbol.
+      if (circuits) {
+        const key = symbol.stromkreis ? stromkreisKey(symbol.stromkreis) : "";
+        const kreis = key ? circuits.index.get(key) : undefined;
+        if (page.stromkreisFarben) {
+          const [r, g, b] = hexToRgb(kreis ? (circuits.farben.get(key) ?? OHNE_STROMKREIS_FARBE) : OHNE_STROMKREIS_FARBE);
+          doc.setDrawColor(r, g, b);
+          doc.setLineWidth(0.4);
+          if (!kreis) doc.setLineDashPattern([0.8, 0.6], 0);
+          doc.circle(symbol.positionMm.x, symbol.positionMm.y, page.symbolSizeMm / 2 + 1, "S");
+          doc.setLineDashPattern([], 0);
+        }
+        if (!page.hideStromkreise && symbol.stromkreis) {
+          doc.setFont("Inter", "normal");
+          doc.setFontSize(page.labelSizeMm * STROMKREIS_SCHILD_FAKTOR * MM_TO_PT);
+          if (kreis) doc.setTextColor(17, 17, 17);
+          else doc.setTextColor(185, 28, 28);
+          doc.text(kreis ? kreis.kennzeichen : "?", symbol.positionMm.x, symbol.positionMm.y + page.symbolSizeMm / 2 + (page.stromkreisFarben ? 1.6 : 0.4), { baseline: "top", align: "center" });
+        }
+      }
     }
 
     // Notes sit above symbols, below the legend and drawing block.

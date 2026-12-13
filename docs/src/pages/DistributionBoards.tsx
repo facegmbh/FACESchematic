@@ -74,6 +74,31 @@ export default function DistributionBoardsPage() {
         vector PDF; open points ([P], [?]) only with <strong>with open points</strong>.
       </p>
 
+      <h2>Circuits on the floor plan</h2>
+      <p>
+        A symbol on a floor plan carries its circuit: in the symbol's properties pick an outgoing
+        cable of the board under <strong>Circuit</strong>. It applies to the whole selection as one
+        undo step; the right-click menu offers the plan's circuits first. <strong>+</strong> next to
+        it makes a new circuit from the selection: outlets B16 with 3×2.5, light B10 with 3×1.5, a
+        cooker three-pole with 5×2.5.
+      </p>
+      <ul>
+        <li>The breaker's designation, e.g. -F1.3, is printed under the symbol.</li>
+        <li>
+          The <strong>Circuits</strong> layer hides the tags with its eye, in the PDF as well. The
+          dot next to it colours the plan by circuit; symbols without one get a grey dashed ring.
+        </li>
+        <li>
+          In the board the cable shows a <strong>Consumers</strong> row, e.g. “6 × Steckdose,
+          2 × Leuchte · EG”. A click opens the floor plan with those symbols selected. The circuit
+          list gains a consumers column.
+        </li>
+        <li>
+          When a cable is deleted the symbol stays and shows a red question mark; the layer counts
+          them. Cables nothing hangs on are named in the board's checks.
+        </li>
+      </ul>
+
       <h2>Changing it in the plan</h2>
       <ul>
         <li>Drag a <strong>symbol</strong> to move the circuit, also into another group.</li>

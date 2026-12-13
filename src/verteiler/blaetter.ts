@@ -33,6 +33,9 @@ export interface BlattInfo {
   genehmigtVon?: string;
   /** Fallback for the page's own date, e.g. today. */
   datum: string;
+  /** What hangs on each outgoing cable on the floor plans, by Abgang id — a column of the
+   *  Stromkreisliste (verbraucherTexte in verbraucher.ts). Comes from outside the page. */
+  verbraucher?: Map<string, string>;
 }
 
 /**

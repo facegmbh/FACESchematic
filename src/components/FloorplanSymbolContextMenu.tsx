@@ -9,6 +9,7 @@ import { DEFAULT_HEATMAP } from "../types";
 import type { DeviceData, FloorplanPage } from "../types";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import { useT } from "../i18n";
+import { stromkreise, stromkreisKey, stromkreisName } from "../verteiler/verbraucher";
 import { copyOnFloorplan, duplicateOnFloorplan } from "../floorplanClipboard";
 
 interface Props {
@@ -44,6 +45,7 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
   const addToast = useSchematicStore((s) => s.addToast);
   const nodes = useSchematicStore((s) => s.nodes);
   const customTemplates = useSchematicStore((s) => s.customTemplates);
+  const pages = useSchematicStore((s) => s.pages);
 
   useDismissMenu(onClose);
 
@@ -54,6 +56,13 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
   const many = symbols.length > 1;
   const hiddenGroups = page.groups.filter((g) => g.hidden);
   const ownCoverage = many ? undefined : (page.coverages ?? []).find((c) => c.symbolId === first.id);
+
+  // The circuits already used on this plan come first — the next outlet most often joins
+  // one of them; every other circuit is picked in the panel on the right.
+  const eigene = new Set(symbols.flatMap((s) => (s.stromkreis ? [stromkreisKey(s.stromkreis)] : [])));
+  const aufDemPlan = new Set(page.symbols.flatMap((s) => (s.stromkreis ? [stromkreisKey(s.stromkreis)] : [])));
+  const alle = stromkreise(pages);
+  const kreise = [...alle.filter((k) => aufDemPlan.has(stromkreisKey(k.ref))), ...alle.filter((k) => !aufDemPlan.has(stromkreisKey(k.ref)))];
 
   const act = (run: () => void) => { run(); onClose(); };
   const turn = (by: number) => act(() => updateFloorplanSymbols(page.id, ids, { rotationDeg: (first.rotationDeg ?? 0) + by }));
@@ -156,6 +165,23 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
               {g.hidden && <span className="ml-auto shrink-0 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>{t("hidden")}</span>}
             </button>
           ))}
+        </>
+      )}
+
+      {kreise.length > 0 && (
+        <>
+          <Divider />
+          <Section>{t("Circuit")}</Section>
+          {kreise.slice(0, 8).map((k) => (
+            <Item
+              key={stromkreisKey(k.ref)}
+              label={`${eigene.has(stromkreisKey(k.ref)) ? "\u2713 " : ""}${stromkreisName(k)}`}
+              onClick={() => act(() => updateFloorplanSymbols(page.id, ids, { stromkreis: k.ref }))}
+            />
+          ))}
+          {symbols.some((s) => s.stromkreis) && (
+            <Item label={t("No circuit")} onClick={() => act(() => updateFloorplanSymbols(page.id, ids, { stromkreis: undefined }))} />
+          )}
         </>
       )}
 

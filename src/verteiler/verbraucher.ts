@@ -108,6 +108,13 @@ export function verbraucherText(list: Verbraucher[]): string {
   return `${[...zahl].map(([g, n]) => `${n} × ${g}`).join(", ")} · ${plaene.join(", ")}`;
 }
 
+/** A name for a cable without one, from what hangs on it: "Steckdose, Leuchte EG". */
+export function verbraucherVorschlag(list: Verbraucher[]): string {
+  const gruppen = [...new Set(list.map((v) => v.gruppe).filter(Boolean))];
+  const plaene = [...new Set(list.map((v) => v.plan.label))];
+  return [gruppen.join(", "), plaene.join(", ")].filter(Boolean).join(" ");
+}
+
 /** The texts of one Verteiler's circuits by Abgang id, for its lists and its form. */
 export function verbraucherTexte(page: VerteilerPage, pages: SchematicPage[]): Map<string, string> {
   const out = new Map<string, string>();
@@ -206,6 +213,8 @@ export function stromkreisAusAuswahl(
 
 const FARBEN = ["#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#be185d", "#65a30d", "#ea580c", "#4f46e5", "#0d9488", "#a16207"];
 export const OHNE_STROMKREIS_FARBE = "#9ca3af";
+/** The tag under a symbol is written this much smaller than the symbol's number. */
+export const STROMKREIS_SCHILD_FAKTOR = 0.8;
 
 /** One colour per circuit that has symbols on it, in the Verteiler's plan order. */
 export function stromkreisFarben(pages: SchematicPage[]): Map<string, string> {

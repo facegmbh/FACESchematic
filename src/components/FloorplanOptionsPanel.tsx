@@ -29,6 +29,8 @@ import { importLegendImage, importSymbolImage } from "../floorplanUnderlay";
 import { getTemplateById } from "../templateApi";
 import { useSpeakerLookup } from "../useSplKey";
 import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } from "../coverageLock";
+import FloorplanStromkreisField from "./FloorplanStromkreisField";
+import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
 import type { Selection } from "./FloorplanRenderer";
 import { FLOORPLAN_TOKENS } from "../types";
@@ -148,6 +150,13 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
       addToast(`${added}, ${renumbered}.`, "success");
     }
   };
+
+  const allPages = useSchematicStore((s) => s.pages);
+  const stromkreisZahl = page.symbols.filter((s) => s.stromkreis).length;
+  const toteStromkreise = useMemo(
+    () => (stromkreisZahl ? toteVerweise(allPages).filter((v) => v.planId === page.id).length : 0),
+    [allPages, page.id, stromkreisZahl],
+  );
 
   const block = page.drawingBlock;
   const patchBlock = (patch: Partial<FloorplanDrawingBlock>) => updateFloorplanDrawingBlock(page.id, patch);
@@ -1369,6 +1378,36 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             </div>
           );
         })}
+        {/* Circuits are a layer of their own once a symbol carries one: the eye takes the
+            tags off sheet and PDF, the dot colours the plan by circuit. */}
+        {stromkreisZahl > 0 && (
+          <div className="mb-0.5 rounded border border-transparent hover:border-[var(--color-border)] flex items-center gap-1.5 px-1.5 py-0.5" data-testid="floorplan-layer-stromkreise">
+            <span className={`flex-1 min-w-0 truncate py-0.5 ${page.hideStromkreise ? "text-[var(--color-text-muted)] line-through" : "text-[var(--color-text)]"}`}>{t("Circuits")}</span>
+            {toteStromkreise > 0 && (
+              <span className="shrink-0 text-red-700" title={t("{n} symbols point at a circuit that is no longer there — marked with a red ? on the plan", { n: toteStromkreise })}>⚠ {toteStromkreise}</span>
+            )}
+            <span className="text-[var(--color-text-muted)] shrink-0 tabular-nums" title={t("Symbols with a circuit, of all symbols on this plan")}>
+              {stromkreisZahl}/{page.symbols.length}
+            </span>
+            <button
+              className={`px-1 shrink-0 ${page.stromkreisFarben ? "text-emerald-600" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}
+              data-testid="floorplan-stromkreis-farben"
+              aria-pressed={Boolean(page.stromkreisFarben)}
+              onClick={() => updateFloorplanPage(page.id, { stromkreisFarben: page.stromkreisFarben ? undefined : true })}
+              title={t("Colour by circuit: a ring per symbol in its circuit's colour, grey and dashed without one — on the sheet and in the PDF")}
+            >
+              ◉
+            </button>
+            <button
+              className={`px-1 shrink-0 ${page.hideStromkreise ? "text-[var(--color-text-muted)]" : "text-emerald-600 hover:text-emerald-700"}`}
+              aria-pressed={!page.hideStromkreise}
+              onClick={() => updateFloorplanPage(page.id, { hideStromkreise: page.hideStromkreise ? undefined : true })}
+              title={page.hideStromkreise ? t("Circuit tags are off — not on the sheet, not in the PDF; click to draw them again") : t("Circuit tags are on the sheet and in the PDF — click to switch them off")}
+            >
+              {page.hideStromkreise ? "🚫" : "👁"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1432,6 +1471,8 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
                 </select>
               </label>
+
+              <FloorplanStromkreisField page={page} symbols={selectedSymbols} />
 
               {selectedSymbols.some(numbersPerLine) && (
                 <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Amplifier line this speaker hangs on. Renumbering happens from the Lines section.")}>

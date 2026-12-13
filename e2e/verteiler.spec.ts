@@ -331,3 +331,71 @@ test("the lists: circuits as a table, CSV, the PDF switch, back into the plan", 
   await expect(page.getByTestId("verteiler-listen")).toHaveCount(0);
   await expect(sidebar.getByRole("treeitem", { selected: true })).toContainText("-F1.2");
 });
+
+test("circuits on the floor plan: assign two outlets, tags on the sheet, consumers at the cable, back to the plan", async ({ page }) => {
+  // A Verteiler with one circuit and a plan with two outlets, set up through the store.
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const st = () => useSchematicStore.getState();
+    const v = st().addVerteilerPage("UV EG");
+    const [fi] = st().addVerteilerElemente(v, "einspeisung", [{ art: "fi", pole: "3P+N", kennwerte: { nennstromA: 40, differenzstromMa: 30 } }]);
+    st().addVerteilerElemente(v, fi, [{
+      art: "ls", pole: "1P", kennwerte: { charakteristik: "B", nennstromA: 16 },
+      abgaenge: [{ ziel: "Steckdosen Küche", klemmleiste: "-X1", klemmen: [{ nr: "1", leiter: "L1" }] }],
+    }]);
+    const plan = st().addFloorplanPage("EG");
+    const g = st().addFloorplanGroup(plan, { label: "Steckdose" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 60, y: 60 } });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 90, y: 60 } });
+    st().setActivePage(plan);
+  });
+
+  const symbols = page.locator("[data-floorplan-symbol]");
+  await expect(symbols).toHaveCount(2);
+  await symbols.nth(0).click();
+  await symbols.nth(1).click({ modifiers: ["Shift"] });
+  const feld = page.getByTestId("floorplan-stromkreis");
+  await expect(feld).toBeVisible();
+  const wahl = page.getByTestId("floorplan-stromkreis-select");
+  await wahl.selectOption({ label: "-F1.1 · Steckdosen Küche" });
+  await expect(page.getByTestId("floorplan-stromkreis-schild")).toHaveCount(2);
+  await expect(page.getByTestId("floorplan-stromkreis-schild").first()).toHaveText("-F1.1");
+
+  // One undo step for the whole selection.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.getByTestId("floorplan-stromkreis-schild")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(page.getByTestId("floorplan-stromkreis-schild")).toHaveCount(2);
+
+  // The layer row counts them; its eye takes the tags off the sheet.
+  const ebene = page.getByTestId("floorplan-layer-stromkreise");
+  await expect(ebene).toContainText("2/2");
+  await ebene.getByRole("button").last().click();
+  await expect(page.getByTestId("floorplan-stromkreis-schild")).toHaveCount(0);
+  await ebene.getByRole("button").last().click();
+  await page.getByTestId("floorplan-stromkreis-farben").click();
+  await expect(page.locator("[data-stromkreis-ring]")).toHaveCount(2);
+
+  // In the Verteiler both stand at the cable and in the list.
+  await page.getByText(/UV EG$/).first().click();
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  await sidebar.getByRole("treeitem").filter({ hasText: "-F1.1" }).click();
+  const verbraucher = page.getByTestId("abgang-verbraucher");
+  await expect(verbraucher).toHaveText("2 × Steckdose · EG");
+  await page.getByRole("button", { name: /^(Lists|Listen)$/ }).click();
+  await expect(page.getByTestId("verteiler-listen").locator("tbody tr").nth(1)).toContainText("2 × Steckdose · EG");
+  await page.getByRole("button", { name: /^(Circuit diagram|Stromlaufplan)$/ }).click();
+
+  // "Show in the floor plan" opens the plan with both selected.
+  await verbraucher.click();
+  await expect(page.locator("[data-floorplan-symbol]")).toHaveCount(2);
+  await expect(page.getByText(/2 (symbols selected|Symbole ausgewählt)/)).toBeVisible();
+
+  // A new circuit from the selection: a B10 for light behind the RCD.
+  await page.getByTestId("floorplan-stromkreis-neu").click();
+  await page.getByTestId("floorplan-stromkreis-vorlage").selectOption("leuchte");
+  await page.getByTestId("floorplan-stromkreis-ziel").fill("Licht Küche");
+  await page.getByTestId("floorplan-stromkreis-anlegen").click();
+  await expect(page.getByTestId("floorplan-stromkreis-schild").first()).toHaveText("-F1.2");
+  await expect(wahl.locator("option:checked")).toHaveText("-F1.2 · Licht Küche");
+});

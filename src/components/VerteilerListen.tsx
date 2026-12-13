@@ -6,6 +6,7 @@ import { downloadBlob, safeFilePart } from "../exportFile";
 import { layoutVerteiler } from "../verteiler/layout";
 import { alleListen, listeCsv, listeGewaehlt, type ListenId } from "../verteiler/listen";
 import { exportStromkreislistePdf } from "../verteilerPdf";
+import { verbraucherTexte } from "../verteiler/verbraucher";
 import { useBlattInfo, useVorlagen, type VerteilerAuswahl } from "./VerteilerRenderer";
 
 interface Props {
@@ -27,7 +28,8 @@ export default function VerteilerListen({ page, auswahl, onAuswahl, onImPlanZeig
   const addToast = useSchematicStore((s) => s.addToast);
   const info = useBlattInfo();
   const vorlage = useVorlagen();
-  const listen = useMemo(() => alleListen(page, layoutVerteiler(page, { vorlage })), [page, vorlage]);
+  const pages = useSchematicStore((s) => s.pages);
+  const listen = useMemo(() => alleListen(page, layoutVerteiler(page, { vorlage }), verbraucherTexte(page, pages)), [page, vorlage, pages]);
   const [gewaehlt, setGewaehlt] = useState<ListenId>("stromkreise");
   const liste = listen.find((l) => l.id === gewaehlt) ?? listen[0];
 

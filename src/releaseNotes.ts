@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13b",
+    items: [
+      { area: "Grundriss", text: "Ein Symbol trägt jetzt seinen Stromkreis: In den Eigenschaften wählst du für die ganze Auswahl einen Abgang des Verteilers, oder legst mit „+“ einen neuen Stromkreis an. Unter dem Symbol steht das Kennzeichen der Sicherung; die Ebene „Stromkreise“ blendet es aus oder färbt den Plan nach Stromkreis ein." },
+      { area: "Verteiler", text: "Am Abgang steht, was im Grundriss daran hängt, zum Beispiel „6 × Steckdose, 2 × Leuchte · EG“. Ein Klick zeigt die Symbole im Grundriss; die Stromkreisliste hat dafür die Spalte „Verbraucher“." },
+    ],
+  },
+  {
     id: "2026-12-13",
     items: [
       { area: "Verteiler", text: "Neue Ansicht „Listen“ neben Stromlaufplan und Aufbauplan: Stromkreisliste, Klemmenplan, Kabelplan und Belegungsplan der Aktoren entstehen aus dem Plan. Jede Zeile nennt Blatt und Spalte; ein Doppelklick zeigt das Gerät im Plan." },

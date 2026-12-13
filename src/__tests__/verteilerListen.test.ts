@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { VerteilerPage } from "../types";
 import { verteilerBlaetter } from "../verteiler/blaetter";
-import { aktorBelegung, alleListen, kabelnummern, kabelplan, klemmenplan, listeCsv, stromkreisliste, verweise, type Liste } from "../verteiler/listen";
+import { aktorBelegung, alleListen, kabelnummern, kabelplan, klemmenplan, listeCsv, stromkreisliste, tuerliste, verweise, type Liste } from "../verteiler/listen";
 import { alleAbgaenge, createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, kennzeichen } from "../verteiler/model";
 import { verteilerBeispiel } from "./fixtures/verteilerBeispiel";
 
@@ -139,5 +139,23 @@ describe("CSV", () => {
     expect(csv.startsWith("﻿Nr.;Stromkreis;Schutz;")).toBe(true);
     expect(csv).toContain("-F1.1;Küche Steckdosen;B16 A · 1P;L1;;-W1;NYM-J 3×2,5;12,5 m;-X1: 1, N, PE;");
     expect(listeCsv({ id: "kabel", titel: "", spalten: [{ titel: "a", breite: 0 }], zeilen: [{ zellen: ['x;"y"'] }] })).toContain('"x;""y"""');
+  });
+});
+
+describe("Verbraucher in der Stromkreisliste", () => {
+  it("adds the column once something hangs on a circuit, and the door list stays without it", () => {
+    const page = klein();
+    const ohne = stromkreisliste(page);
+    expect(ohne.spalten.map((s) => s.titel)).not.toContain("Verbraucher");
+    expect(stromkreisliste(page, undefined, new Map()).spalten).toHaveLength(ohne.spalten.length);
+
+    const kueche = alleAbgaenge(page)[0].abgang.id;
+    const mit = stromkreisliste(page, undefined, new Map([[kueche, "3 × Steckdose · EG"]]));
+    const i = mit.spalten.findIndex((s) => s.titel === "Verbraucher");
+    expect(i).toBe(2);
+    for (const z of zeilen(mit)) expect(z.zellen).toHaveLength(mit.spalten.length);
+    expect(zeilen(mit).find((z) => z.abgangId === kueche)!.zellen[i]).toBe("3 × Steckdose · EG");
+    expect(tuerliste(mit).spalten.map((s) => s.titel)).toEqual(tuerliste(ohne).spalten.map((s) => s.titel));
+    expect(zeilen(tuerliste(mit))[0].zellen).toEqual(zeilen(tuerliste(ohne))[0].zellen);
   });
 });

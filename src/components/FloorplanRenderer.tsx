@@ -118,6 +118,7 @@ import type { WallCandidateSet } from "../pdfWalls";
 import { getTemplateById } from "../templateApi";
 import type { FloorplanTool } from "./FloorplanPage";
 import { useT } from "../i18n";
+import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "../verteiler/verbraucher";
 
 const IN_TO_MM = 25.4;
 const SCREEN_PPI = 96;
@@ -297,6 +298,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const pageNum = floorplanPages.findIndex((p) => p.id === page.id) + 1;
 
   const groupById = useMemo(() => new Map(page.groups.map((g) => [g.id, g])), [page.groups]);
+  // Circuits (SPEC-verteiler-grundriss.md): resolved once per render pass, and only in a
+  // project that has a Verteiler — a plan without one draws exactly what it drew before.
+  const circuits = useMemo(() => {
+    if (!allPages.some((p) => p.type === "verteiler")) return null;
+    return { index: stromkreisIndex(allPages), farben: stromkreisFarben(allPages) };
+  }, [allPages]);
   const deviceDataMap = useMemo(() => {
     const m = new Map<string, DeviceData>();
     for (const n of nodes) if (n.type === "device") m.set(n.id, n.data as DeviceData);
@@ -1704,6 +1711,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                     // A loudspeaker switched off in the simulation stays where it is, pale.
                     ...(isSimulation && symbol.speaker?.muted ? { opacity: 0.25 } : {}),
                   }}
+                  data-floorplan-symbol={symbol.id}
                   data-muted={isSimulation && symbol.speaker?.muted ? "true" : undefined}
                   onMouseDown={(e) => handleSymbolMouseDown(e, symbol)}
                   onContextMenu={(e) => {
@@ -1788,6 +1796,39 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                       style={{ left: -3, top: -3, right: -3, bottom: -3 }}
                     />
                   )}
+                  {/* Its circuit: a ring in the circuit's colour when the plan is coloured
+                      by circuit, and the breaker's Kennzeichen under the symbol. */}
+                  {(() => {
+                    if (!circuits) return null;
+                    const key = symbol.stromkreis ? stromkreisKey(symbol.stromkreis) : "";
+                    const kreis = key ? circuits.index.get(key) : undefined;
+                    const color = kreis ? (circuits.farben.get(key) ?? OHNE_STROMKREIS_FARBE) : OHNE_STROMKREIS_FARBE;
+                    return (
+                      <>
+                        {page.stromkreisFarben && (
+                          <div
+                            className="absolute pointer-events-none rounded-full"
+                            data-stromkreis-ring={kreis ? key : "none"}
+                            style={{ left: -4, top: -4, right: -4, bottom: -4, border: `2px ${kreis ? "solid" : "dashed"} ${color}` }}
+                          />
+                        )}
+                        {!page.hideStromkreise && symbol.stromkreis && (
+                          <div
+                            className="absolute pointer-events-none whitespace-nowrap leading-none"
+                            data-testid="floorplan-stromkreis-schild"
+                            style={{
+                              left: "50%", top: "100%", transform: "translateX(-50%)", marginTop: page.stromkreisFarben ? mmToPx(1.6) : mmToPx(0.4),
+                              fontSize: mmToPx(page.labelSizeMm * STROMKREIS_SCHILD_FAKTOR),
+                              color: kreis ? "#111" : "#b91c1c",
+                              background: "rgba(255,255,255,0.8)",
+                            }}
+                          >
+                            {kreis ? kreis.kennzeichen : "?"}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {/* Number */}
