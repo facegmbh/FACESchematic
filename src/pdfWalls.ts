@@ -67,6 +67,21 @@ export interface PdfPageGeometry {
   layers: PdfLayerSummary[];
   /** Drawing scale stated in the page text ("1:50"), as the denominator. */
   scaleDenominator?: number;
+  /** The page's text with where it stands, for the room stamps (raumErkennung.ts). */
+  texts: PdfText[];
+}
+
+/** One piece of text, in the raster's point frame (scale 1, y down): start of its baseline. */
+export interface PdfText {
+  str: string;
+  x: number;
+  y: number;
+  /** Font height in points. */
+  h: number;
+  /** Width in points. */
+  w: number;
+  /** Turn of the baseline, degrees. */
+  rotationDeg: number;
 }
 
 const PT_TO_MM = 25.4 / 72;
@@ -215,14 +230,24 @@ export async function extractPdfGeometry(
   const layers: PdfLayerSummary[] = Object.entries(layerNames).map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }));
 
   let scaleDenominator: number | undefined;
+  const texts: PdfText[] = [];
   try {
     const text = await page.getTextContent();
     scaleDenominator = detectScaleInText(text.items.map((it) => (it as { str?: string }).str ?? "").join(" "));
+    for (const it of text.items as { str?: string; transform?: number[]; width?: number }[]) {
+      if (!it.str?.trim() || !it.transform) continue;
+      const at = toFrame({ x: it.transform[4], y: it.transform[5] });
+      texts.push({
+        str: it.str.trim(), x: at.x, y: at.y,
+        h: Math.hypot(it.transform[2], it.transform[3]), w: it.width ?? 0,
+        rotationDeg: (Math.atan2(it.transform[1], it.transform[0]) * 180) / Math.PI,
+      });
+    }
   } catch {
     // A page without a text layer states no scale; nothing to detect.
   }
 
-  return { widthPt: viewport.width, heightPt: viewport.height, segments, layers, scaleDenominator };
+  return { widthPt: viewport.width, heightPt: viewport.height, segments, layers, scaleDenominator, texts };
 }
 
 /** One wall the drawing yields, on the sheet. */

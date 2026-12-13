@@ -1,7 +1,7 @@
 # Spec: raeume
 
 Modul für `CAPABILITY-MAP.md` · hängt ab von `pdf-walls`, `dxf-import` · berührt `grundriss-kabel`,
-`cat-verkabelung`, `geschoss-uebergaenge` · Stand 2026-12-13 · **Entwurf**
+`cat-verkabelung`, `geschoss-uebergaenge` · Stand 2026-12-13 · **freigegeben** (Jean-Luc, 13.12.)
 
 ## Objective
 
@@ -46,8 +46,8 @@ Drei Schritte, alle rein rechnend und einzeln testbar (`src/raumErkennung.ts`):
    ein Raumstempel, wenn er einen Namen hat und mindestens eines von: Raumnummer
    (`0.03`, `1.04`, `E.12`, `R 104`), Fläche (`F:`, `A:`, `m²`, `m2`, `qm`), Raumhöhe (`RH:`,
    `LH:`, `H =`). Ergebnis je Stempel: Ort, Nummer, Name, Fläche, Raumhöhe.
-2. **Umriss finden.** Die Wand-Ebene als Maske rastern (5 cm je Pixel), Öffnungen bis 1,25 m
-   schließen (Türen), vom Ort des Stempels aus füllen, den Rand der gefüllten Fläche als
+2. **Umriss finden.** Die Wand-Ebene als Maske rastern (5 cm je Pixel), Öffnungen bis 2 m
+   schließen (Türen, auch Doppeltüren), vom Ort des Stempels aus füllen, den Rand der gefüllten Fläche als
    Polygon nachziehen und auf rechtwinklige Kanten vereinfachen. Läuft die Füllung aus (mehr
    als das Dreifache der gestempelten Fläche oder bis an den Blattrand), gilt der Umriss als
    nicht gefunden.
@@ -112,7 +112,7 @@ Verschieben nichts veralten lässt.
 
 ## Grenzen
 
-- Offene Grundrisse (Theke im Gastraum, Durchgang ohne Tür über 1,25 m) geben einen gemeinsamen
+- Offene Grundrisse (Theke im Gastraum, Durchgang ohne Tür über 2 m) geben einen gemeinsamen
   Umriss: wird gemeldet, nicht geraten.
 - Schräge und runde Wände: Umriss wird als Vieleck übernommen, nicht begradigt.
 - Stempel in anderer Form (nur Nummer im Kreis, Raumbuch als Tabelle) werden nicht gelesen.
@@ -133,8 +133,28 @@ Verschieben nichts veralten lässt.
 - **107** Nutzen: Raumhöhe in der Kabellänge, Zugliste, Dosen nach Raum, Etiketten, Stückliste.
 - **108** MCP, Handbuch, Neuigkeiten.
 
-## Offene Fragen
+## Entschieden (Jean-Luc, 13.12.)
 
-1. Räume im PDF standardmäßig aus (Architekt beschriftet schon) – passt das?
-2. Türöffnung bis 1,25 m schließen: reicht das, oder sind Doppeltüren (bis 2 m) der Normalfall?
-3. Sollen Raum-Kästen im Schema später aus den Plan-Räumen entstehen können?
+1. Räume sind im PDF standardmäßig aus.
+2. Türöffnungen bis 2 m werden geschlossen.
+3. Raum-Kästen im Schema sollen später aus den Plan-Räumen entstehen können (eigene Task nach 108).
+4. „Auch sollen die Wände dann für Heatmap, Beschallung und Abdeckung genutzt werden.“ Die
+   Wände des Plans wirken dort schon (WLAN-Dämpfung, Schallschatten und Spiegelung,
+   Erfassungsbereiche enden an Wänden). Neu: **Erkennen übernimmt die Wände gleich mit**, wenn
+   der Plan noch keine hat – ein Knopf für Räume und Wände. Und der Raum liefert der
+   Beschallung Raumhöhe und Volumen (Fläche × Höhe) für den Nachhall.
+
+## Stand nach Task 105 (Kundenplan CBC-Osnabrück EG)
+
+| Raum | Stempel | erkannt | |
+|---|---|---|---|
+| 0.01 Gastraum | 205,60 m² | 207,91 m² | stimmt (+1,1 %) |
+| 0.03 Raum | 2,68 m² | 2,65 m² | stimmt (−1,1 %) |
+| 0.03 Küche | 30,49 m² | 6,93 m² | prüfen: der Stempel zählt zwei Bereiche mit Automatiktür dazwischen als einen Raum |
+| 0.02 Vorraum | 2,25 m² | 1,52 m² | prüfen: L-Form um eine schräge Tür |
+
+Verfahren, wie gebaut: Plan an der Hauptrichtung der Wände ausrichten, Wand-Ebene auf 2,5 cm
+rastern, quadratischer Pinsel (2,05 m, dann 1,3 / 1,05 / 0,8 / 0,55 m für schmale Räume), die
+gestempelte Fläche wählt das Ergebnis. Die Ebene „Fenster – Türen – Tore“ als zusätzliche
+Grenze wurde probiert und verworfen (Türblätter zerschneiden die Räume). Räume ohne Stempel
+(Treppe, Nebenflächen) werden noch nicht vorgeschlagen.
