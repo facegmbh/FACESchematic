@@ -451,6 +451,67 @@ live, und „Speichern legt einen Punkt an“ ändert das Speichern für alle.
   und vor „Anordnen“, Größe der Versionen klein, Wiederherstellen samt ⌘Z, „Als neue Zeichnung“ als
   Kollege ohne Sperre.
 
+### Phase 15: Stromkreise, Listen und Kabel (Entwurf 13.12., Specs noch nicht freigegeben)
+Anlass: Vergleich mit myElectricPlan. Specs: `SPEC-verteiler-listen.md`, `SPEC-verteiler-grundriss.md`,
+`SPEC-grundriss-kabel.md`, `SPEC-verteiler-hinweise.md`. Reihenfolge: Listen (nur abgeleitet, kein
+neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe ist für sich nutzbar.
+
+**15a verteiler-listen**
+- [ ] Task 81: Zeilen der vier Listen (`src/verteiler/listen.ts`): Stromkreisliste, Klemmenplan, Kabelplan, KNX-Belegung; Kabelnummer abgeleitet, Verweis Blatt.Spalte.
+  - Akzeptanz: Prüfstein 1002: jeder Abgang und jede Klemme genau einmal, Verweise wie an den Abbruchstellen im Plan.
+  - Prüfen: Unit-Tests je Liste. · Dateien: `listen.ts`, Test.
+- [ ] Task 82: Ansicht „Listen“ am Bildschirm (Umschalter Plan / Aufbau / Listen, Reiter je Liste, Klick wählt, Doppelklick springt in den Plan).
+  - Prüfen: E2E. · Dateien: `VerteilerListen.tsx`, `VerteilerPage.tsx`, i18n.
+- [ ] Task 83: Listenblätter im PDF hinter Plan und Aufbau (Umbruch, Kopfzeile, durchgehende Blattzahl), Haken je Liste in der Seitenleiste (`VerteilerPage.listen`).
+  - Prüfen: Unit-Test Umbruch, E2E Blattzahl. · Dateien: `listenBlaetter.ts`, `verteilerPdf.ts`, `VerteilerSidebar.tsx`, `types.ts`.
+- [ ] Task 84: Stromkreisliste für die Tür (PDF A4 hoch) und als CSV; Handbuch, Neuigkeiten.
+
+### Checkpoint P1 (Freigabe, Push)
+
+**15b verteiler-grundriss**
+- [ ] Task 85: `FloorplanSymbol.stromkreis`, Ableitung `verbraucherJeAbgang`, toter Verweis in der Prüfung.
+  - Prüfen: Unit-Tests. · Dateien: `types.ts`, `src/verteiler/verbraucher.ts`, `model.ts`, Test.
+- [ ] Task 86: Zuweisen im Grundriss (Eigenschaften, Rechtsklick, Mehrfachauswahl als ein Undo-Schritt), „Neuer Stromkreis aus der Auswahl“.
+  - Prüfen: Unit-Test, E2E. · Dateien: `FloorplanSidebar.tsx`, `FloorplanSymbolContextMenu.tsx`, `verbraucher.ts`.
+- [ ] Task 87: Schild am Symbol, Ebene „Stromkreise“ (auch PDF), Einfärben nach Stromkreis, „Im Grundriss zeigen“ und Zeile „Verbraucher“ im Verteiler, Spalte in der Stromkreisliste.
+  - Prüfen: E2E, PDF-Test. · Dateien: `FloorplanRenderer.tsx`, `floorplanPdf.ts`, `VerteilerProperties.tsx`, `listen.ts`.
+
+**15c grundriss-kabel**
+- [ ] Task 88: Datenmodell und Rechnung (`src/floorplanCables.ts`): `FloorplanCable`, Deckenhöhe am Plan, Montagehöhe am Symbol, Länge je Verlegung, Zuschläge, Summe und längster Weg.
+  - Akzeptanz: Rechenbeispiele der Spec. · Prüfen: Unit-Tests. · Dateien: `types.ts`, `floorplanCables.ts`, Test.
+- [ ] Task 89: Werkzeug „Kabel“ (W): zeichnen, einrasten, fortsetzen, Stichleitung, Punkte bearbeiten, Rechtsklick; Linienart je Verlegung, Beschriftung; Kanal- und Bühnenstrecken, auf denen Kabel mitlaufen.
+  - Prüfen: E2E. · Dateien: `FloorplanCableLayer.tsx`, `FloorplanToolbar.tsx`, `FloorplanRenderer.tsx`.
+- [ ] Task 90: Bezug zum Abgang: Auswahl und Vorschlag, Nummer/Typ aus dem Abgang, Länge zurück nach `leitung.laengeM` (Handwert bleibt), „Im Stromlaufplan zeigen“ / „Im Grundriss zeigen“.
+  - Prüfen: Unit-Tests Rückschreiben, E2E. · Dateien: `floorplanCables.ts`, `FloorplanSidebar.tsx`, `VerteilerProperties.tsx`.
+- [ ] Task 91: Bezug zur Verbindung im Schema: Auswahl und Vorschlag, Kabel-ID/Typ/Signalfarbe, Länge zurück nach `cableLength`, gemessene Länge schlägt die Schätzung in `cableSchedule.ts`.
+  - Prüfen: Unit-Tests, E2E. · Dateien: `floorplanCables.ts`, `cableSchedule.ts`, `EdgeContextMenu.tsx`.
+- [ ] Task 92: Ebene „Kabel“, PDF, Legendenblock mit Metern je Typ, Kabelliste des Plans (Seitenleiste, CSV).
+  - Prüfen: PDF-Test, Unit-Test Liste. · Dateien: `floorplanPdf.ts`, `floorplan.ts`, `FloorplanSidebar.tsx`.
+- [ ] Task 93: Kabelzugliste über alle Pläne (PDF mit Abhak-Kästchen, CSV; gruppiert nach Startpunkt oder Raum, Summen je Typ, nicht gezeichnete Abgänge und Feldkabel mit Vermerk).
+  - Prüfen: Unit-Tests Zeilen und Summen, PDF-Test. · Dateien: `src/kabelzugliste.ts`, `reportPdf.ts`, `ReportsDialog.tsx`.
+- [ ] Task 94: Handbuch „Kabel im Grundriss“ (de/en), Neuigkeiten, MCP-Werkzeuge für Claude (Kabel lesen und anlegen).
+
+### Checkpoint P2 (Freigabe, Push)
+
+**15d verteiler-hinweise**
+- [ ] Task 95: Regeln (`src/verteiler/hinweise.ts`) mit Grenzwerten je Projekt, `Befund.art`/`regel`.
+  - Prüfen: je Regel ein Test mit Rechenbeispiel. · Dateien: `hinweise.ts`, `model.ts`, `types.ts`, Test.
+- [ ] Task 96: Anzeige in der Seitenleiste, Abhaken je Element, Spalte „ΔU %“ in der Stromkreisliste; Handbuch, Neuigkeiten.
+
+### Checkpoint P (Freigabe, Push)
+
+**15e cat-verkabelung** (`SPEC-cat-verkabelung.md`, Entwurf 13.12., offene Fragen zuerst)
+- [ ] Task 97: Zuordnung Dose ↔ Panel-Port (`src/catVerkabelung.ts`): Datendosen-Symbole sammeln, Ports in Reihenfolge belegen, Nummernschema, Verbindungen im Schema anlegen bzw. vorhandene erkennen.
+  - Prüfen: Unit-Tests. · Dateien: `catVerkabelung.ts`, `types.ts`, Test.
+- [ ] Task 98: Bedienung: „Auf Patchpanel legen“ für die Auswahl im Grundriss, Port-Nummer als Schild an der Dose, Belegungsplan je Panel mit Raum und Dosennummer (bestehende Patchpanel-Liste erweitert).
+  - Prüfen: E2E. · Dateien: `FloorplanSidebar.tsx`, `patchPanelSchedule.ts`, `PatchPanelPage.tsx`.
+- [ ] Task 99: Längenprüfung (90 m Installationsstrecke) aus den Grundriss-Kabeln, Beschriftungsliste für Dosen und Panel (CSV), Handbuch, Neuigkeiten.
+
+### Checkpoint Q (Freigabe, Push)
+
+Vorgemerkt danach: `knx-gruppenadressen` (Export für ETS), Räume als Objekt im Grundriss (dann
+Stromkreise vorschlagen, je Raum eine PDF-Seite), Raumerkennung.
+
 ### Danach: zeichnung-mitlesen (Spec folgt nach Checkpoint O)
 
 ## Risks and Mitigations
