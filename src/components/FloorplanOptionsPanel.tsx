@@ -31,6 +31,7 @@ import { useSpeakerLookup } from "../useSplKey";
 import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } from "../coverageLock";
 import FloorplanStromkreisField from "./FloorplanStromkreisField";
 import FloorplanDatenField from "./FloorplanDatenField";
+import { SteigepunktProperties } from "./FloorplanSteigepunkte";
 import { CableProperties, KabelEbene, MontagehoeheField, TrasseProperties } from "./FloorplanCableProperties";
 import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
@@ -1747,6 +1748,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
     if (selection.kind === "cable") {
       const c = (page.cables ?? []).find((x) => x.id === selection.id);
       return c ? <CableProperties page={page} cable={c} /> : null;
+    }
+    if (selection.kind === "steigepunkt") {
+      return <SteigepunktProperties page={page} id={selection.id} onGone={() => onSelectionChange({ kind: "none" })} />;
     }
     if (selection.kind === "trasse") {
       const tr = (page.trassen ?? []).find((x) => x.id === selection.id);

@@ -6,7 +6,7 @@
  * mm the editor stores, and the underlay lands at exactly the size calibration solved for.
  */
 
-import {
+import { STEIGEPUNKT_RADIUS_MM,
   beschriftungsPlatz, kabelBeschriftung, kabelKontextAus, kabelLegendeZeilen, kabelPunkte, kabelSichtbar, kabelZeilen, trasseBeschriftung,
   KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM, TRASSE_FARBE, type KabelKontext, type KabelLegendeZeile,
 } from "./floorplanCables";
@@ -120,6 +120,7 @@ import { VIEWING_HEATMAP_OPACITY, VIEWING_HINT_COLOR, VIEWING_OK_COLOR, viewingH
 import { displayBarMm, displayOnSymbol } from "./projection";
 import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "./verteiler/verbraucher";
 import { dosenSchild } from "./catVerkabelung";
+import { alleSteigepunkte } from "./steigepunkte";
 import { PROJECTION_IN_PICTURE_COLOR, PROJECTION_OK_COLOR, PROJECTION_WARN_COLOR, inPictureLabel, projectionCaption, projectionCaptionAnchorMm, sectionBoxMm, visibleProjections, type SectionRole } from "./projection";
 
 const MM_TO_PT = 72 / IN_TO_MM;
@@ -1057,6 +1058,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     }
     drawStructures(doc, page);
     drawCables(doc, page, kabelCtx);
+    drawSteigepunkte(doc, page, opts.pages);
     doc.setLineJoin("round");
     doc.setLineCap("round");
 
@@ -1757,6 +1759,35 @@ function strokeTrasse(doc: jsPDF, pts: readonly { x: number; y: number }[], art:
 }
 
 /** Cables with the ducts and trays they run along — the same lines the sheet shows. */
+/** Riser points: a circle with an arrow up, down or both, and the name next to it. */
+function drawSteigepunkte(doc: jsPDF, page: FloorplanPage, pages: SchematicPage[]): void {
+  const punkte = page.steigepunkte ?? [];
+  if (punkte.length === 0 || page.hideCables) return;
+  const alle = new Map(alleSteigepunkte(pages).map((s) => [s.id, s]));
+  const r = STEIGEPUNKT_RADIUS_MM;
+  doc.setFont("Inter", "normal");
+  doc.setFontSize(Math.max(1.8, page.labelSizeMm * 0.7) * MM_TO_PT);
+  doc.setLineDashPattern([], 0);
+  for (const s of punkte) {
+    const andere = (alle.get(s.id)?.orte ?? []).filter((o) => o.plan.id !== page.id).map((o) => o.plan.geschoss);
+    const hoch = andere.some((g) => g !== undefined && page.geschoss !== undefined && g > page.geschoss);
+    const runter = andere.some((g) => g !== undefined && page.geschoss !== undefined && g < page.geschoss);
+    const { x, y } = s.positionMm;
+    doc.setDrawColor(15, 23, 42);
+    doc.setFillColor(255, 255, 255);
+    doc.setLineWidth(0.35);
+    doc.circle(x, y, r, "FD");
+    doc.setFillColor(15, 23, 42);
+    const h = r * 0.6;
+    if (hoch || runter) doc.line(x, y - (hoch ? h * 0.4 : h), x, y + (runter ? h * 0.4 : h));
+    if (hoch) doc.triangle(x, y - h, x - h * 0.45, y - h * 0.35, x + h * 0.45, y - h * 0.35, "F");
+    if (runter) doc.triangle(x, y + h, x - h * 0.45, y + h * 0.35, x + h * 0.45, y + h * 0.35, "F");
+    if (!hoch && !runter) doc.circle(x, y, r * 0.25, "F");
+    doc.setTextColor(15, 23, 42);
+    doc.text(s.name, x + r + 0.6, y, { baseline: "middle" });
+  }
+}
+
 function drawCables(doc: jsPDF, page: FloorplanPage, ctx: KabelKontext): void {
   if (!kabelSichtbar(page)) return;
   doc.setLineJoin("round");

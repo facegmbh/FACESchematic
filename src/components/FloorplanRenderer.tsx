@@ -99,6 +99,7 @@ import { copyOnFloorplan, duplicateOnFloorplan, pasteOnFloorplan, type Floorplan
 import FloorplanWallLayer from "./FloorplanWallLayer";
 import FloorplanStructureLayer, { STRUCTURE_KIND_LABELS } from "./FloorplanStructureLayer";
 import FloorplanCableLayer, { TRASSE_LABELS, type KabelWerkzeugArt, type KabelZiel } from "./FloorplanCableLayer";
+import { SteigepunktLayer } from "./FloorplanSteigepunkte";
 import { kabelLegendeZeilen, KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM } from "../floorplanCables";
 import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbolEnde, KABEL_TOLERANZ_MM, VERLEGUNG_LABELS } from "../floorplanCables";
 import { useKabelKontext } from "../floorplanCableContext";
@@ -166,6 +167,7 @@ export type Selection =
   | { kind: "structure"; id: string }
   | { kind: "cable"; id: string }
   | { kind: "trasse"; id: string }
+  | { kind: "steigepunkt"; id: string }
   | { kind: "dimension"; id: string };
 
 /** What on the sheet a selection is, for duplicating and copying. */
@@ -286,7 +288,9 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const removeFloorplanTrasse = useSchematicStore((s) => s.removeFloorplanTrasse);
   const kabelCtx = useKabelKontext();
   /** What the cable tool draws next, and how a new cable is laid. */
-  const [kabelArt, setKabelArt] = useState<KabelWerkzeugArt>("kabel");
+  const [kabelArt, setKabelArt] = useState<KabelWerkzeugArt | "steigepunkt">("kabel");
+  const addSteigepunkt = useSchematicStore((s) => s.addSteigepunkt);
+  const removeSteigepunkt = useSchematicStore((s) => s.removeSteigepunkt);
   const [kabelVerlegung, setKabelVerlegung] = useState<KabelVerlegung>("decke");
   /** Where the cable tool caught a symbol, an end, a duct or a cable under the pointer. */
   const [kabelFangMm, setKabelFangMm] = useState<Vec2 | null>(null);
@@ -755,7 +759,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
    *  one continues it; one that starts on a cable or on a symbol a cable passes branches
    *  off with the same reference. */
   const finishCable = useCallback((pointsMm: Vec2[]) => {
-    if (pointsMm.length < 2) return;
+    if (pointsMm.length < 2 || kabelArt === "steigepunkt") return;
     if (kabelArt !== "kabel") {
       const id = addFloorplanTrasse(page.id, { art: kabelArt, punkteMm: pointsMm });
       setSelection({ kind: "trasse", id });
@@ -878,6 +882,12 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       if (picks.length === 2) {
         setCalibInput((measureRealDistanceMm(picks[0], picks[1], page.scaleDenominator) / 1000).toFixed(2));
       }
+      return;
+    }
+    if (tool === "cable" && kabelArt === "steigepunkt") {
+      // A riser point is one click; it appears on the neighbouring storeys by itself.
+      const id = addSteigepunkt(page.id, snapVec(pos, e.altKey));
+      if (id) { setSelection({ kind: "steigepunkt", id }); showProperties(); }
       return;
     }
     if (tool === "wall" || tool === "structure" || tool === "cable") {
@@ -1385,6 +1395,13 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         return;
       }
     }
+    if ((e.key === "Delete" || e.key === "Backspace") && selection.kind === "steigepunkt") {
+      // Off this plan only; "Delete everywhere" is in its properties.
+      e.preventDefault();
+      removeSteigepunkt(selection.id, page.id);
+      setSelection({ kind: "none" });
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && (selection.kind === "cable" || selection.kind === "trasse")) {
       e.preventDefault();
       if (selection.kind === "cable") removeFloorplanCable(page.id, selection.id);
@@ -1723,7 +1740,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             sheetPx={{ w: pageWPx, h: pageHPx }}
             interactive={tool === "select" && !isSimulation}
             selected={selection.kind === "cable" || selection.kind === "trasse" ? selection : null}
-            drawing={tool === "cable" && wallDraft ? { ...wallDraft, art: kabelArt, verlegung: kabelVerlegung } : null}
+            drawing={tool === "cable" && wallDraft && kabelArt !== "steigepunkt" ? { ...wallDraft, art: kabelArt, verlegung: kabelVerlegung } : null}
             fangMm={tool === "cable" ? kabelFangMm : null}
             onSelect={(ziel) => { setSelection(ziel); setPanelTab("properties"); }}
             onStartDrag={startRunDrag}
@@ -1731,6 +1748,15 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             onRemoveVertex={removeRunVertex}
             hitPx={12 / Math.max(zoom, 0.05)}
             onContextMenu={(e, ziel) => openObjectMenu(e, ziel)}
+          />
+          <SteigepunktLayer
+            page={page}
+            mmToPx={mmToPx}
+            interactive={tool === "select" && !isSimulation}
+            selectedId={selection.kind === "steigepunkt" ? selection.id : null}
+            onSelect={(id) => { setSelection({ kind: "steigepunkt", id }); setPanelTab("properties"); }}
+            clientDeltaToMm={clientDeltaToMm}
+            snap={snapVec}
           />
 
           {/* The building's walls: their own geometry, and what the heatmap attenuates through. */}
@@ -2890,7 +2916,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         {tool === "cable" && (
           <span className="flex items-center gap-1" data-testid="floorplan-cable-options">
             <span className="flex items-center rounded border border-emerald-300 overflow-hidden">
-              {(["kabel", "kanal", "buehne"] as const).map((k) => (
+              {(["kabel", "kanal", "buehne", "steigepunkt"] as const).map((k) => (
                 <button
                   key={k}
                   className={`px-1.5 py-0.5 cursor-pointer ${kabelArt === k ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
@@ -2898,7 +2924,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                   aria-pressed={kabelArt === k}
                   data-testid={`floorplan-cable-art-${k}`}
                 >
-                  {k === "kabel" ? t("Cable") : t(TRASSE_LABELS[k])}
+                  {k === "kabel" ? t("Cable") : k === "steigepunkt" ? t("Riser point") : t(TRASSE_LABELS[k])}
                 </button>
               ))}
             </span>

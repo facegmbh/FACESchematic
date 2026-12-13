@@ -166,6 +166,7 @@ import { bridgePartnerPortId, compareLineNo, isSpeakerDevice, liftLineSettings, 
 import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { stromkreisAusAuswahl, type StromkreisVorlage } from "./verteiler/verbraucher";
+import { alleSteigepunkte, geschossAusName, naechsterName, steigepunktOrte } from "./steigepunkte";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
@@ -1330,7 +1331,7 @@ interface SchematicState {
   /** Change the drawing scale. The underlay is re-fitted so the plan keeps covering the
    *  same real-world extent; symbols keep their paper positions. */
   setFloorplanScale: (pageId: string, scaleDenominator: number) => void;
-  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg" | "deckenhoeheM" | "hideCables">>) => void;
+  updateFloorplanPage: (pageId: string, patch: Partial<Pick<FloorplanPage, "showTitleBlock" | "symbolSizeMm" | "labelSizeMm" | "labelTemplate" | "hideCoverages" | "hidePlanning" | "hideStromkreise" | "stromkreisFarben" | "rotateStepDeg" | "deckenhoeheM" | "hideCables" | "geschoss">>) => void;
   setFloorplanUnderlay: (pageId: string, underlay: FloorplanUnderlay | undefined) => void;
   updateFloorplanUnderlay: (pageId: string, patch: Partial<FloorplanUnderlay>) => void;
   /** Resolve a measured reference distance: an unlocked underlay is resized to the page's
@@ -1386,6 +1387,15 @@ interface SchematicState {
   addFloorplanTrasse: (pageId: string, trasse: Omit<FloorplanTrasse, "id">) => string;
   updateFloorplanTrasse: (pageId: string, trasseId: string, patch: Partial<Omit<FloorplanTrasse, "id">>, continuing?: boolean) => void;
   removeFloorplanTrasse: (pageId: string, trasseId: string) => void;
+  /** A riser point on this plan and on the plans of the storeys it reaches (default: one
+   *  below, one above). Plans without a storey take it from their name first. Returns its id. */
+  addSteigepunkt: (pageId: string, positionMm: { x: number; y: number }, bereich?: { von: number; bis: number }) => string;
+  /** Move it on this plan (its place there counts as confirmed), or rename it on every plan. */
+  updateSteigepunkt: (pageId: string, id: string, patch: { positionMm?: { x: number; y: number }; name?: string }, continuing?: boolean) => void;
+  /** Off this plan, or off every plan when no page is given. */
+  removeSteigepunkt: (id: string, pageId?: string) => void;
+  /** The storeys the point reaches: added where it is missing, taken off plans outside. */
+  setSteigepunktBereich: (pageId: string, id: string, bereich: { von: number; bis: number }) => void;
   /** "Show on the floor plan" from a Verteiler or a connection: the cables the floor plan
    *  page selects when it opens. Not saved. */
   kabelFokus: { pageId: string; ids: string[] } | null;
@@ -8948,6 +8958,83 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     });
     get().saveToLocalStorage();
     return id;
+  },
+
+  addSteigepunkt: (pageId, positionMm, bereich) => {
+    const state = get();
+    // The storeys come from the plans' names until they are set by hand.
+    const pages = state.pages.map((p) => {
+      if (p.type !== "floorplan" || (p as FloorplanPage).geschoss !== undefined) return p;
+      const g = geschossAusName(p.label);
+      return g === undefined ? p : { ...p, geschoss: g };
+    });
+    const quelle = pages.find((p) => p.id === pageId);
+    if (!quelle || quelle.type !== "floorplan") return "";
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const vergeben = new Set(alleSteigepunkte(pages).map((s) => s.id));
+    let n = vergeben.size + 1;
+    while (vergeben.has(`st-${n}`)) n++;
+    const id = `st-${n}`;
+    const orte = steigepunktOrte(pages, quelle as FloorplanPage, positionMm, id, naechsterName(pages), bereich);
+    set({
+      pages: pages.map((p) => (orte.has(p.id) ? { ...p, steigepunkte: [...((p as FloorplanPage).steigepunkte ?? []), orte.get(p.id)!] } : p)),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+    return id;
+  },
+
+  updateSteigepunkt: (pageId, id, patch, continuing) => {
+    const state = get();
+    if (!continuing) pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: state.pages.map((p) => {
+        if (p.type !== "floorplan" || !(p as FloorplanPage).steigepunkte?.some((s) => s.id === id)) return p;
+        return {
+          ...p,
+          steigepunkte: (p as FloorplanPage).steigepunkte!.map((s) => s.id !== id ? s : {
+            ...s,
+            ...(patch.name !== undefined ? { name: patch.name } : {}),
+            ...(patch.positionMm && p.id === pageId ? { positionMm: patch.positionMm, ausgerichtet: true } : {}),
+          }),
+        };
+      }),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removeSteigepunkt: (id, pageId) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      pages: state.pages.map((p) => {
+        if (p.type !== "floorplan" || (pageId && p.id !== pageId) || !(p as FloorplanPage).steigepunkte?.some((s) => s.id === id)) return p;
+        return { ...p, steigepunkte: (p as FloorplanPage).steigepunkte!.filter((s) => s.id !== id) };
+      }),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  setSteigepunktBereich: (pageId, id, bereich) => {
+    const state = get();
+    const quelle = state.pages.find((p) => p.id === pageId) as FloorplanPage | undefined;
+    const punkt = quelle?.steigepunkte?.find((s) => s.id === id);
+    if (!quelle || !punkt) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const orte = steigepunktOrte(state.pages, quelle, punkt.positionMm, id, punkt.name, bereich);
+    set({
+      pages: state.pages.map((p) => {
+        if (p.type !== "floorplan" || p.id === pageId) return p;
+        const plan = p as FloorplanPage;
+        const hat = plan.steigepunkte?.some((s) => s.id === id);
+        if (orte.has(p.id)) return hat ? p : { ...p, steigepunkte: [...(plan.steigepunkte ?? []), orte.get(p.id)!] };
+        return hat ? { ...p, steigepunkte: plan.steigepunkte!.filter((s) => s.id !== id) } : p;
+      }),
+      undoSize: undoStack.length, redoSize: 0,
+    });
+    get().saveToLocalStorage();
   },
 
   updateFloorplanTrasse: (pageId, id, patch, continuing) => {
