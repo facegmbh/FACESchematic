@@ -4,6 +4,7 @@
  * Nothing is created in the schematic — the panel is a device there, the outlets live on
  * the plan only. Store-free; lengths come from the cables drawn to the outlets.
  */
+import { raumAn, raumTitel } from "./raeume";
 import type { DatenPort, FloorplanPage, FloorplanSymbol, SchematicPage } from "./types";
 
 /** Cable type of a run until the project says otherwise. */
@@ -73,14 +74,24 @@ export function besetzt(pages: SchematicPage[], ohne: ReadonlySet<string> = new 
 
 // ── Order and assignment ──────────────────────────────────────────────────────────────
 
-export type Reihenfolge = "auswahl" | "plan";
+export type Reihenfolge = "auswahl" | "plan" | "raum";
 
 /** Rows of symbols count as one line when their centres lie this close, in paper mm. */
 const ZEILE_MM = 8;
 
 /** "plan": as one reads the sheet — line by line from the top, left to right. */
-export function sortiert<T extends Pick<FloorplanSymbol, "positionMm">>(symbols: T[], reihenfolge: Reihenfolge): T[] {
+export function sortiert<T extends Pick<FloorplanSymbol, "positionMm">>(symbols: T[], reihenfolge: Reihenfolge, page?: Pick<FloorplanPage, "rooms">): T[] {
   if (reihenfolge === "auswahl") return symbols;
+  if (reihenfolge === "raum" && page?.rooms?.length) {
+    // Room by room in the order of their numbers, inside a room as the plan reads; what stands in no room comes last.
+    const je = new Map<string, T[]>();
+    for (const s of symbols) {
+      const r = raumAn(page, s.positionMm);
+      const key = r ? raumTitel(r) : "\uffff";
+      je.set(key, [...(je.get(key) ?? []), s]);
+    }
+    return [...je].sort(([a], [b]) => a.localeCompare(b, "de", { numeric: true })).flatMap(([, l]) => sortiert(l, "plan"));
+  }
   const nachY = [...symbols].sort((a, b) => a.positionMm.y - b.positionMm.y);
   const zeilen: T[][] = [];
   for (const s of nachY) {
@@ -201,6 +212,8 @@ export interface DatenStrecke {
   symbolId: string;
   /** Label of the outlet on the plan. */
   dose: string;
+  /** Room the outlet stands in ("0.03 Küche"), when the plan has rooms. */
+  raum?: string;
   laengeM?: number;
 }
 
@@ -216,6 +229,7 @@ export function datenStrecken(pages: SchematicPage[], panels: Panel[], laengenM:
       out.push({
         nummer: dosenNummer(panel.label, p.nr), panelId: panel.id, panel: panel.label, nr: p.nr,
         plan: d.plan.label, planId: d.plan.id, symbolId: d.symbol.id, dose: d.symbol.label || d.gruppe, laengeM: laengenM.get(d.symbol.id),
+        ...(raumAn(d.plan, d.symbol.positionMm) ? { raum: raumTitel(raumAn(d.plan, d.symbol.positionMm)!) } : {}),
       });
     }
   }
@@ -226,6 +240,6 @@ const csvZelle = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"`
 
 /** Labels for the printer: one row per connector, the same text for outlet and panel port. */
 export function beschriftungsCsv(strecken: DatenStrecke[]): string {
-  const rows = [["Nummer", "Panel", "Port", "Plan", "Dose", "Länge (m)"], ...strecken.map((s) => [s.nummer, s.panel, String(s.nr), s.plan, s.dose, s.laengeM !== undefined ? s.laengeM.toFixed(1).replace(".", ",") : ""])];
+  const rows = [["Nummer", "Panel", "Port", "Plan", "Raum", "Dose", "Länge (m)"], ...strecken.map((s) => [s.nummer, s.panel, String(s.nr), s.plan, s.raum ?? "", s.dose, s.laengeM !== undefined ? s.laengeM.toFixed(1).replace(".", ",") : ""])];
   return "﻿" + rows.map((r) => r.map(csvZelle).join(";")).join("\r\n");
 }

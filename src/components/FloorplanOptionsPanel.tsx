@@ -33,6 +33,7 @@ import FloorplanStromkreisField from "./FloorplanStromkreisField";
 import FloorplanDatenField from "./FloorplanDatenField";
 import { SteigepunktProperties } from "./FloorplanSteigepunkte";
 import { RaumEbene, RaumProperties } from "./FloorplanRaeume";
+import { raumAn, raumTitel } from "../raeume";
 import { CableProperties, KabelEbene, MontagehoeheField, TrasseProperties } from "./FloorplanCableProperties";
 import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
@@ -1450,6 +1451,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
                     {device ? (device.data as DeviceData).label : group?.symbolLibraryId?.startsWith("qet:") || first.stromkreis || first.daten ? (group?.label ?? "") : t("no device linked")}
                   </div>
+                  {!many && raumAn(page, first.positionMm) && (
+                    <div className="text-sky-700 truncate" style={{ fontSize: 10 }} data-testid="floorplan-symbol-raum" title={t("Room")}>{raumTitel(raumAn(page, first.positionMm)!)}</div>
+                  )}
                 </div>
               </div>
 

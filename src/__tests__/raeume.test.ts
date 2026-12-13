@@ -1,7 +1,10 @@
 /** Rooms on the sheet (SPEC-raeume.md, Task 106): area, what stands where, taking over a detection. */
 import { describe, expect, it } from "vitest";
 import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, raumAn, raumFlaecheM2, raumHoeheAn, raumTitel } from "../raeume";
-import type { FloorplanRoom } from "../types";
+import type { FloorplanCable, FloorplanPage, FloorplanRoom } from "../types";
+import { kabelLaenge, type KabelKontext } from "../floorplanCables";
+import { kabelzugliste } from "../kabelzugliste";
+import { datenStrecken, sortiert } from "../catVerkabelung";
 
 const eck = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
 const raum = (id: string, name: string, umriss: { x: number; y: number }[] | undefined, rest: Partial<FloorplanRoom> = {}): FloorplanRoom =>
@@ -76,3 +79,45 @@ describe("rooms on the sheet", () => {
     expect(raeumeAusPlan(geometry, { underlay, scaleDenominator: 50 })[0]).toMatchObject({ name: "Büro", pruefen: "ohne-umriss" });
   });
 });
+
+describe("what the room is used for", () => {
+  // 1:100. A hall 5 m high on the left, an office on the right that states no height; the plan says 3 m.
+  const rooms = [
+    raum("r1", "Halle", eck(0, 0, 100, 100), { nummer: "0.02", hoeheM: 5 }),
+    raum("r2", "Büro", eck(100, 0, 100, 100), { nummer: "0.01" }),
+  ];
+  const sym = (id: string, x: number, y: number, rest: object = {}) => ({ id, groupId: "g", label: id.toUpperCase(), positionMm: { x, y }, montagehoeheM: 1, ...rest });
+  const plan = (rest: object = {}) => ({
+    id: "eg", label: "EG", type: "floorplan", scaleDenominator: 100, symbolSizeMm: 6, deckenhoeheM: 3, rooms,
+    groups: [{ id: "g", label: "Datendose" }], symbols: [sym("a", 50, 50), sym("b", 150, 50), sym("c", 150, 20), sym("d", 20, 80)], ...rest,
+  }) as unknown as FloorplanPage;
+  const ohne = { zuschlagProzent: 0, zuschlagEndeM: 0, zoneAbstandM: 0.3 };
+  const kabel = (id: string, nach: string, x: number): FloorplanCable => ({ id, punkteMm: [{ x: 100, y: 50 }, { x, y: 50 }], verlegung: "decke", nach: { art: "symbol", symbolId: nach }, nummer: id });
+
+  it("drops from the ceiling of the room the end stands in", () => {
+    const page = plan({ cables: [kabel("k1", "a", 50), kabel("k2", "b", 150)] });
+    const ctx: KabelKontext = { pages: [page], einstellungen: ohne };
+    // 5 m along the ceiling each; in the hall 4 m down to the outlet, in the office 2 m.
+    expect(kabelLaenge(page.cables![0], page, ctx).gesamtM).toBe(9);
+    expect(kabelLaenge(page.cables![1], page, ctx).gesamtM).toBe(7);
+  });
+
+  it("files the pulling list by plan and room", () => {
+    const page = plan({ cables: [kabel("k1", "a", 50), kabel("k2", "b", 150)] });
+    const liste = kabelzugliste({ pages: [page], einstellungen: ohne }, (s) => s, { gruppierung: "raum" });
+    expect(liste.gruppen.map((g) => [g.titel, g.zeilen.map((z) => z.nr)])).toEqual([["EG · 0.02 Halle", ["k1"]], ["EG · 0.01 Büro", ["k2"]]]);
+    // A plan without rooms is filed by plan alone, as before.
+    const kahl = kabelzugliste({ pages: [plan({ rooms: undefined, cables: [kabel("k1", "a", 50)] })], einstellungen: ohne }, (s) => s, { gruppierung: "raum" });
+    expect(kahl.gruppen.map((g) => g.titel)).toEqual(["EG"]);
+  });
+
+  it("numbers outlets room by room and names the room on the label", () => {
+    const page = plan();
+    // By room number: the office (0.01) first, top to bottom, then the hall (0.02).
+    expect(sortiert(page.symbols, "raum", page).map((s) => s.id)).toEqual(["c", "b", "a", "d"]);
+    expect(sortiert(page.symbols, "raum", { rooms: [] }).map((s) => s.id)).toEqual(["a", "b", "c", "d"].sort((x, y) => page.symbols.find((s) => s.id === x)!.positionMm.y - page.symbols.find((s) => s.id === y)!.positionMm.y));
+    const mitDose = plan({ symbols: [sym("b", 150, 50, { daten: { ports: [{ panelNodeId: "pp", nr: 1 }] } })] });
+    expect(datenStrecken([mitDose], [{ id: "pp", label: "PP1", ports: 24 } as never])[0]).toMatchObject({ nummer: "PP1.01", raum: "0.01 Büro" });
+  });
+});
+

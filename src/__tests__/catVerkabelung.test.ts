@@ -137,8 +137,8 @@ describe("Bestand, Prüfung, Listen", () => {
       ["PP2.01", "EG", "D2", undefined],
     ]);
     const csv = beschriftungsCsv(s).replace("﻿", "").split("\r\n");
-    expect(csv[0]).toBe("Nummer;Panel;Port;Plan;Dose;Länge (m)");
-    expect(csv[1]).toBe("PP1.01;PP1;1;EG;D1;23,5");
-    expect(csv[3]).toBe("PP2.01;PP2;1;EG;D2;");
+    expect(csv[0]).toBe("Nummer;Panel;Port;Plan;Raum;Dose;Länge (m)");
+    expect(csv[1]).toBe("PP1.01;PP1;1;EG;;D1;23,5");
+    expect(csv[3]).toBe("PP2.01;PP2;1;EG;;D2;");
   });
 });

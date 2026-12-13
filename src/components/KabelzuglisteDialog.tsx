@@ -49,7 +49,7 @@ export default function KabelzuglisteDialog({ onClose }: { onClose: () => void }
           <h2 className="font-semibold flex-1">{t("Cable pulling list")}</h2>
           <select className={FELD} value={gruppierung} onChange={(e) => setGruppierung(e.target.value as ZugGruppierung)} data-testid="kabelzugliste-gruppierung" title={t("Group by")}>
             <option value="start">{t("By start (board, rack)")}</option>
-            <option value="raum">{t("By plan")}</option>
+            <option value="raum">{t("By plan and room")}</option>
           </select>
           <select className={FELD} value={planId} onChange={(e) => setPlanId(e.target.value)} data-testid="kabelzugliste-plan">
             <option value="">{t("All plans")}</option>

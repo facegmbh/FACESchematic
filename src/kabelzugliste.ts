@@ -3,6 +3,8 @@
  * per cable over every floor plan of the project, with empty boxes to tick on site, and the
  * outgoing cables and field cables that are not drawn on a plan yet.
  */
+import { raumAn, raumTitel } from "./raeume";
+import type { FloorplanCable } from "./types";
 import type { jsPDF } from "jspdf";
 import type { FloorplanPage, VerteilerPage } from "./types";
 import { bezugKey, kabelZeilen, meterText, spruengeJeBezug, VERLEGUNG_LABELS, type KabelKontext } from "./floorplanCables";
@@ -28,6 +30,8 @@ export interface ZugZeile {
   bemerkung: string;
   /** Plan the cable is drawn on, "" when it is on none. */
   plan: string;
+  /** Room its far end stands in ("0.03 Küche"), "" when the plan has no room there. */
+  raum?: string;
   planId?: string;
   /** Where it starts: the board, the rack — what "group by start" files it under. */
   start: string;
@@ -43,6 +47,14 @@ export interface Kabelzugliste { gruppen: ZugGruppe[]; summen: ZugSumme[]; kabel
 // Beim Ziehen zählt nur, in welche Verteilung das Kabel läuft – der Automat steht im Stromlaufplan.
 const vonAbgang = (k: Stromkreis) => k.verteiler.label;
 const ersterTeil = (s: string) => s.split(" · ")[0] || s;
+
+/** The room a drawn cable runs to: where its far end stands, else its near end. */
+function raumVonKabel(plan: FloorplanPage, c: FloorplanCable): string {
+  const ort = (e: FloorplanCable["nach"]) => (e?.art === "symbol" ? plan.symbols.find((s) => s.id === e.symbolId)?.positionMm : undefined);
+  const an = ort(c.nach) ?? ort(c.von) ?? c.punkteMm[c.punkteMm.length - 1];
+  const r = an ? raumAn(plan, an) : undefined;
+  return r ? raumTitel(r) : "";
+}
 
 /** Every row of the list, drawn cables first (plan by plan), then what is not drawn. */
 export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZeile[] {
@@ -103,6 +115,7 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZe
           sprung?.offen.length ? t("ends at {namen}", { namen: sprung.offen.join(", ") }) : "",
         ].filter(Boolean).join(", "),
         plan: plan.label,
+        raum: raumVonKabel(plan, c),
         planId: plan.id,
         start: start || "—",
       });
@@ -153,6 +166,7 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZe
       laengeM: l?.m,
       bemerkung: !l ? t("not on a plan") : l.geschaetzt ? t("estimated") : "",
       plan: s.plan,
+      raum: s.raum ?? "",
       planId: s.planId,
       start: s.panel,
     });
@@ -185,7 +199,7 @@ export function kabelzugliste(ctx: KabelKontext, t: T, { gruppierung = "start", 
   const zeilen = kabelzugZeilen(ctx, t, daten).filter((z) => (!planId || z.planId === planId) && (typ === undefined || z.typ === typ));
   const gruppen = new Map<string, ZugZeile[]>();
   for (const z of zeilen) {
-    const titel = gruppierung === "raum" ? z.plan || t("not on a plan") : z.start;
+    const titel = gruppierung === "raum" ? (z.plan ? [z.plan, z.raum].filter(Boolean).join(" · ") : t("not on a plan")) : z.start;
     gruppen.set(titel, [...(gruppen.get(titel) ?? []), z]);
   }
   return {

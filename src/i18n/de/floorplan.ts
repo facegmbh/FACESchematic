@@ -1305,4 +1305,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Clear height of this room. Empty: the plan's room height applies.": "Lichte Höhe dieses Raums. Leer: Es gilt die Raumhöhe des Plans.",
   "Area of the outline · area stated on the plan": "Fläche des Umrisses · Fläche laut Plan",
   "Looked at it — it is right as it is": "Angesehen — passt so",
+  "By plan and room": "Nach Plan und Raum",
+  "room by room": "Raum für Raum",
 };

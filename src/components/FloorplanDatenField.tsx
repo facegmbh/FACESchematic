@@ -35,7 +35,7 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
   const legen = () => {
     const ids = new Set(dosen.map((s) => s.id));
     // From the chosen panel on, then the ones after it; the selection's own numbers are free again.
-    const r = belegen(sortiert(dosen, reihenfolge).map((s) => ({ symbolId: s.id, ports: jeDose(s) })), panels.slice(start), besetzt(pages, ids));
+    const r = belegen(sortiert(dosen, reihenfolge, page).map((s) => ({ symbolId: s.id, ports: jeDose(s) })), panels.slice(start), besetzt(pages, ids));
     if (r.ports.size === 0) {
       addToast(t("No free port on the panel."), "error");
       return;
@@ -69,6 +69,7 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
       <div className="ml-[5.75rem] flex items-center gap-1.5">
         <select className={`${FIELD} flex-1`} value={reihenfolge} onChange={(e) => setReihenfolge(e.target.value as Reihenfolge)} aria-label={t("Order")} title={t("Order of the numbers: as the plan reads (line by line, left to right) or as selected")}>
           <option value="plan">{t("as the plan reads")}</option>
+          {(page.rooms?.length ?? 0) > 0 && <option value="raum">{t("room by room")}</option>}
           <option value="auswahl">{t("as selected")}</option>
         </select>
         <button type="button" className="px-2 py-0.5 rounded border border-emerald-400 text-emerald-700 hover:bg-emerald-500/10" onClick={legen} data-testid="floorplan-daten-legen">

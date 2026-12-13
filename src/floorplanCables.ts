@@ -7,6 +7,7 @@
  * Nothing here touches the store: the callers hand in the pages and what the schematic
  * knows about its connections (floorplanCableContext.ts builds that).
  */
+import { raumHoeheAn } from "./raeume";
 import { bodenM } from "./steigepunkte";
 import { computeCableSchedule } from "./cableSchedule";
 import { signalColor } from "./typeRegistry";
@@ -174,9 +175,10 @@ export function symbolHoeheM(s: FloorplanSymbol): number | undefined {
   return s.montagehoeheM ?? s.speaker?.mountHeightM;
 }
 
-/** Height above the floor the cable runs at; undefined when the room height is missing. */
-export function laufHoeheM(cable: FloorplanCable, page: FloorplanPage, ctx: KabelKontext): number | undefined {
-  const decke = page.deckenhoeheM;
+/** Height above the floor the cable runs at; undefined when the room height is missing.
+ *  With `an`, the height of the room at that point counts (SPEC-raeume.md), else the plan's. */
+export function laufHoeheM(cable: FloorplanCable, page: FloorplanPage, ctx: KabelKontext, an?: { x: number; y: number }): number | undefined {
+  const decke = an ? raumHoeheAn(page, an) : page.deckenhoeheM;
   switch (cable.verlegung) {
     case "boden": return 0;
     case "decke": return decke;
@@ -208,7 +210,7 @@ function endeMass(ende: KabelEnde | undefined, cable: FloorplanCable, page: Floo
   if (ende.art === "steigepunkt") return { hoeheM: 0, fehlt: false, schrank: false };
   const s = page.symbols.find((x) => x.id === ende.symbolId);
   if (!s) return { hoeheM: 0, fehlt: false, schrank: false };
-  const lauf = laufHoeheM(cable, page, ctx);
+  const lauf = laufHoeheM(cable, page, ctx, s.positionMm);
   const montage = symbolHoeheM(s);
   const schrank = istSchrank(s, page, ctx);
   if (lauf === undefined || montage === undefined) return { hoeheM: 0, fehlt: true, schrank };
