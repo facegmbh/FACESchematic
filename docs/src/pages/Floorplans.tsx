@@ -690,6 +690,30 @@ export default function FloorplansPage() {
         </li>
       </ul>
 
+      <h2>Riser points between storeys</h2>
+      <p>
+        A riser point is where cables change storey. In the <strong>Cable</strong> tool pick
+        <strong>Riser point</strong> and click: the point gets a name (ST1, ST2 …) and stands on
+        the plans of the storeys above and below by itself. There it is dashed until you have
+        moved it into place.
+      </p>
+      <ul>
+        <li>
+          A plan&apos;s storey is read from its name (UG, EG, 1. OG …) and can be changed in the
+          point&apos;s properties, as can room height and slab thickness.
+        </li>
+        <li>
+          <strong>Reaches</strong> sets the storeys the point runs through; <strong>Also
+          on</strong> opens the other plan.
+        </li>
+        <li>
+          A cable catches the point. Drawn on from the point on the next storey it takes number
+          and type. The climb (room height plus slab) counts into the length, for voltage drop and
+          data runs too; the pulling list notes &quot;via ST1&quot;.
+        </li>
+        <li>With the patch panel on another storey, a data outlet&apos;s length is estimated over the point.</li>
+      </ul>
+
       <h2>Notes on the plan</h2>
       <p>
         Free text goes anywhere on the sheet: pick the <strong>✎ Note</strong> tool and click, or

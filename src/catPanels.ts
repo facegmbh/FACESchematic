@@ -8,6 +8,7 @@ import type { ConnectionEdge, FloorplanPage, SchematicNode } from "./types";
 import { DEFAULT_KABEL_EINSTELLUNGEN } from "./types";
 import { computePatchPanelSchedule, type PatchPanelScheduleRow } from "./patchPanelSchedule";
 import { wegeZuSymbolen, type KabelKontext } from "./floorplanCables";
+import { bodenM } from "./steigepunkte";
 import { CAT_KABELTYP, datenStrecken, type DatenStrecke, type Panel } from "./catVerkabelung";
 
 const leer = (s: string | undefined) => !s || s === "—";
@@ -87,10 +88,29 @@ export function datenLaengen(ctx: KabelKontext): Map<string, DatenLaenge> {
         out.set(d.id, { m: weg, geschaetzt: false });
         continue;
       }
-      const panel = plan.symbols.find((s) => s.deviceNodeId === d.daten!.ports[0].panelNodeId);
-      if (!panel) continue;
-      const mm = Math.abs(panel.positionMm.x - d.positionMm.x) + Math.abs(panel.positionMm.y - d.positionMm.y);
-      const m = ((mm * plan.scaleDenominator) / 1000) * (1 + e.zuschlagProzent / 100) + e.zuschlagEndeM;
+      const panelId = d.daten!.ports[0].panelNodeId;
+      const rechtwinklig = (a: { x: number; y: number }, b: { x: number; y: number }, p: FloorplanPage) => ((Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) * p.scaleDenominator) / 1000;
+      const panel = plan.symbols.find((s) => s.deviceNodeId === panelId);
+      let direkt: number | undefined = panel ? rechtwinklig(panel.positionMm, d.positionMm, plan) : undefined;
+      if (direkt === undefined && plan.geschoss !== undefined) {
+        // The panel stands on another storey: over the riser point that makes the shortest
+        // way — to the point here, the storeys between the two floors, from the point there.
+        for (const andere of ctx.pages) {
+          if (andere.type !== "floorplan" || andere.id === plan.id) continue;
+          const ziel = andere as FloorplanPage;
+          const dort = ziel.symbols.find((s) => s.deviceNodeId === panelId);
+          if (!dort || ziel.geschoss === undefined) continue;
+          const hoehe = Math.abs(bodenM(ctx.pages, ziel.geschoss, e).m - bodenM(ctx.pages, plan.geschoss, e).m);
+          for (const st of plan.steigepunkte ?? []) {
+            const drueben = ziel.steigepunkte?.find((x) => x.id === st.id);
+            if (!drueben) continue;
+            const ueber = rechtwinklig(d.positionMm, st.positionMm, plan) + hoehe + rechtwinklig(drueben.positionMm, dort.positionMm, ziel);
+            if (direkt === undefined || ueber < direkt) direkt = ueber;
+          }
+        }
+      }
+      if (direkt === undefined) continue;
+      const m = direkt * (1 + e.zuschlagProzent / 100) + e.zuschlagEndeM;
       out.set(d.id, { m: Math.round(m * 100) / 100, geschaetzt: true });
     }
   }

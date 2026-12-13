@@ -691,6 +691,30 @@ export default function FloorplansPage() {
         </li>
       </ul>
 
+      <h2>Steigepunkte zwischen Geschossen</h2>
+      <p>
+        Ein Steigepunkt ist die Stelle, an der Kabel das Geschoss wechseln. Im Werkzeug
+        <strong>Kabel</strong> die Art <strong>Steigepunkt</strong> wählen und klicken: Der Punkt
+        bekommt einen Namen (ST1, ST2 …) und steht von selbst auch auf den Plänen der Geschosse
+        darüber und darunter. Dort ist er gestrichelt, bis du ihn an seine Stelle gezogen hast.
+      </p>
+      <ul>
+        <li>
+          Das Geschoss eines Plans kommt aus seinem Namen (UG, EG, 1. OG …) und lässt sich in den
+          Eigenschaften des Punkts ändern, ebenso Raumhöhe und Deckenstärke.
+        </li>
+        <li>
+          <strong>Reicht</strong> legt fest, über welche Geschosse der Punkt geht; <strong>Auch
+          auf</strong> öffnet den anderen Plan.
+        </li>
+        <li>
+          Ein Kabel rastet am Punkt ein. Im nächsten Geschoss vom Punkt aus weitergezeichnet,
+          übernimmt es Nummer und Typ. Die Steigung (Raumhöhe plus Decke) zählt zur Länge, auch für
+          Spannungsfall und Datenstrecken; die Kabelzugliste vermerkt „über ST1“.
+        </li>
+        <li>Steht das Patchpanel in einem anderen Geschoss, wird die Länge einer Datendose über den Punkt geschätzt.</li>
+      </ul>
+
       <h2>Hinweise auf dem Plan</h2>
       <p>
         Freier Text lässt sich überall auf dem Blatt ablegen: das Werkzeug <strong>✎ Notiz</strong> wählen und klicken oder

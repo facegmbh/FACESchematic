@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13f",
+    items: [
+      { area: "Grundriss", text: "Neu: Steigepunkte zwischen Geschossen. Im Kabel-Werkzeug die Art „Steigepunkt“ wählen und klicken; der Punkt (ST1, ST2 …) steht von selbst auch in den Plänen darüber und darunter, dort gestrichelt, bis du ihn an seine Stelle gezogen hast. Das Geschoss kommt aus dem Plannamen (UG, EG, 1. OG)." },
+      { area: "Grundriss", text: "Kabel rasten am Steigepunkt ein und übernehmen im nächsten Geschoss Nummer und Typ. Die Steigung (Raumhöhe plus Decke, Standard 0,30 m) zählt zur Länge, auch für Spannungsfall und die 90 m der Datendosen." },
+      { area: "Berichte", text: "Die Kabelzugliste rechnet die Steigung ein und vermerkt „über ST1“." },
+    ],
+  },
+  {
     id: "2026-12-13e",
     items: [
       { area: "Grundriss", text: "Neu: Datendosen auf ein Patchpanel legen. In den Eigenschaften einer Datendose wählst du das Panel und klickst „Belegen“; die Auswahl bekommt die nächsten freien Nummern, durchlaufend je Panel (PP1.01, PP1.02 …). Die Nummer steht als Schild an der Dose. Im Schema entsteht dafür nichts." },
