@@ -514,6 +514,16 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
 - [x] Task 99: Längenprüfung (90 m Installationsstrecke) aus den Grundriss-Kabeln, Beschriftungsliste für Dosen und Panel (CSV), Handbuch, Neuigkeiten.
   - Stand 13.12.: Tasks 98 und 99 gebaut auf Branch `feat/cat-verkabelung`. Abweichungen von der Spec: Dosen nur im Plan (Jean-Luc), im Schema entsteht nichts; die Belegung steht in den Eigenschaften der Dose (Zeile „Patchpanel“), kein Rechtsklick-Eintrag; Anschlüsse je Dose aus dem Ebenennamen („2-fach“) oder im Feld daneben; Reihenfolge „wie der Plan“ oder „wie ausgewählt“, keine Raum-Reihenfolge (der Grundriss kennt keine Räume); kein wählbarer erster Port (es gilt der nächste freie); Kabeltyp fest „Cat.7 S/FTP“, noch nicht je Projekt; der Belegungsplan ist die Patchpanel-Liste in den Berichten (Dose, Plan, Nummer, Länge auf der Rückseite des Ports), die Patchpanel-Seite selbst zeigt die Dosen noch nicht; Länge ohne gezeichnetes Kabel wird bis zum Panel-Symbol im selben Plan geschätzt (rechtwinklig, mit Zuschlag) und ab 90 m sofort gewarnt (Jean-Luc: „beim Setzen am besten schon“); die Warnung steht am Schild und in den Eigenschaften, nicht im PDF; Etiketten-CSV im Dialog der Kabelzugliste; das Schild hat keine eigene Ebene zum Ausblenden. Offen: Geschossübergänge (Steigepunkte), siehe Wunsch vom 13.12.
 
+**15f geschoss-uebergaenge** (`SPEC-geschoss-uebergaenge.md`, Entwurf 13.12., Freigabe der Spec steht aus)
+- [ ] Task 100: Geschoss am Plan und Steigepunkt als Objekt des Projekts (`src/steigepunkte.ts`): Orte in den Nachbarplänen ableiten, Versatz über einen ausgerichteten Punkt, Höhensprung.
+  - Akzeptanz: Rechenbeispiel der Spec (3,60 m). · Prüfen: Unit-Tests. · Dateien: `types.ts`, `steigepunkte.ts`, `store.ts`, Test.
+- [ ] Task 101: Setzen und Anzeigen: Art „Steigepunkt“ im Kabel-Werkzeug, erscheint in den Nachbargeschossen, ausrichten, Eigenschaften, Sprung in den anderen Plan, PDF und Legende.
+  - Prüfen: E2E. · Dateien: `FloorplanCableLayer.tsx`, `FloorplanCableProperties.tsx`, `FloorplanRenderer.tsx`, `floorplanPdf.ts`.
+- [ ] Task 102: Kabel am Steigepunkt: einrasten, „hier fortsetzen“, Länge und längster Weg über Geschosse, Durchlaufen; Kabelzugliste „über ST1“; Prüfung „geht nicht weiter“.
+  - Prüfen: Unit-Tests Länge, E2E. · Dateien: `floorplanCables.ts`, `kabelzugliste.ts`.
+- [ ] Task 103: CAT-Schätzung über den Steigepunkt; Handbuch, Neuigkeiten, MCP (Steigepunkte lesen und setzen).
+  - Prüfen: Unit-Test. · Dateien: `catPanels.ts`, `docs`, `releaseNotes.ts`, `mcpBridge.ts`.
+
 ### Checkpoint Q (Freigabe, Push)
 
 Vorgemerkt danach: `knx-gruppenadressen` (Export für ETS), Räume als Objekt im Grundriss (dann
