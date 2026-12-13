@@ -1431,6 +1431,9 @@ export interface FloorplanSymbol {
    *  cable and Kennzeichen are read from the Verteiler. A reference whose target is gone
    *  counts as none and is reported. */
   stromkreis?: { pageId: string; abgangId: string };
+  /** Mounting height above the floor in metres, for the vertical share of a cable ending
+   *  here. A loudspeaker's `speaker.mountHeightM` counts when this is not set. */
+  montagehoeheM?: number;
 }
 
 /** A loudspeaker's mounting on the plan. */
@@ -1826,6 +1829,63 @@ export const STRUCTURE_STYLE_KEYS = [
   "color", "lineWidthMm", "lineStyle", "fillColor", "fillOpacity",
   "showCaption", "captionType", "captionLength", "captionHeight", "captionSide", "captionSizeMm",
 ] as const;
+
+/** How a cable on the floor plan is laid (SPEC-grundriss-kabel.md). Decides the line style
+ *  and the vertical share of its length at each end. */
+export type KabelVerlegung = "decke" | "wand" | "boden" | "kanal" | "buehne";
+export const KABEL_VERLEGUNGEN: readonly KabelVerlegung[] = ["decke", "wand", "boden", "kanal", "buehne"];
+
+/** What an end of a cable hangs on: a symbol of the plan, or a pointer out of it ("UV1",
+ *  "→ OG") with the height the cable still runs there (riser, way to the board). */
+export type KabelEnde =
+  | { art: "symbol"; symbolId: string }
+  | { art: "verweis"; text: string; hoeheM?: number };
+
+/** What a cable is in the rest of the project. Number, type and colour are read from
+ *  there every time and never copied to the cable. */
+export type KabelBezug =
+  | { art: "abgang"; pageId: string; abgangId: string }
+  | { art: "verbindung"; edgeId: string };
+
+export interface FloorplanCable {
+  id: string;
+  /** Course on the sheet, paper mm. */
+  punkteMm: { x: number; y: number }[];
+  verlegung: KabelVerlegung;
+  /** Kanal and Bühne: height above the floor in metres; undefined = the standard. */
+  hoeheM?: number;
+  von?: KabelEnde;
+  nach?: KabelEnde;
+  bezug?: KabelBezug;
+  /** Only without a Bezug: its own type and number. */
+  typ?: string;
+  nummer?: string;
+  /** Extra by hand in metres (loop, spare in the cabinet). */
+  zuschlagM?: number;
+}
+
+/** A cable duct or a cable tray drawn once; cables snap to it and run along. */
+export interface FloorplanTrasse {
+  id: string;
+  art: "kanal" | "buehne";
+  punkteMm: { x: number; y: number }[];
+  /** Height above the floor in metres; undefined = the standard of its kind. */
+  hoeheM?: number;
+  /** Real width in mm, for the caption. */
+  breiteMm?: number;
+  label?: string;
+}
+
+/** Project-wide extras on every measured cable (Jean-Luc, 13.12.2026: 10 % and 2 m per end
+ *  at a board, rack or patch panel) and where a cable in the wall runs. */
+export interface KabelEinstellungen {
+  zuschlagProzent: number;
+  /** Metres added per end at a Verteiler, rack or patch panel. */
+  zuschlagEndeM: number;
+  /** Upper installation zone: distance below the ceiling, metres (DIN 18015-3: 0.15–0.45). */
+  zoneAbstandM: number;
+}
+export const DEFAULT_KABEL_EINSTELLUNGEN: KabelEinstellungen = { zuschlagProzent: 10, zuschlagEndeM: 2, zoneAbstandM: 0.3 };
 
 /** How the Wi-Fi heatmap is drawn on a plan. */
 export interface FloorplanHeatmap {
@@ -2381,6 +2441,14 @@ export interface FloorplanPage {
   walls: FloorplanWall[];
   /** Beams and trusses. Undefined counts as none. */
   structures?: FloorplanStructure[];
+  /** Cables drawn on the plan. Undefined counts as none. */
+  cables?: FloorplanCable[];
+  /** Cable ducts and trays the cables run along. Undefined counts as none. */
+  trassen?: FloorplanTrasse[];
+  /** Clear room height in metres — the vertical share of every cable is measured from it. */
+  deckenhoeheM?: number;
+  /** Take cables, ducts and trays off this plan — screen and PDF. */
+  hideCables?: boolean;
   /** Dimension lines kept from the measuring tool. Undefined counts as none. */
   dimensions?: FloorplanDimension[];
   /** Projectors with their picture: throw distance, zoom and lens shift worked out on the
@@ -2714,6 +2782,8 @@ export interface SchematicFile {
   roomDistances?: Record<string, number>;
   /** Unit + slack settings for converting room distance → estimated cable length (#146). */
   distanceSettings?: DistanceSettings;
+  /** Extras and installation zone for cables measured on floor plans. */
+  kabelEinstellungen?: KabelEinstellungen;
   /** ISO 4217 currency code for cost display in reports (#158). Defaults to "USD". */
   currency?: string;
   /** Left-drag canvas behavior — select box (default) or pan viewport */
