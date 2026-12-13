@@ -142,6 +142,14 @@ function EndeFeld({ label, ende, page, onChange, testid }: { label: string; ende
       </div>
     );
   }
+  if (ende?.art === "steigepunkt") {
+    return (
+      <div className={ROW} title={t("This end sits on a riser point: the cable goes on from there on another storey.")}>
+        <span className={LABEL}>{label}</span>
+        <span className="flex-1 min-w-0 truncate text-[var(--color-text)]" data-testid={testid}>⇅ {endeText(ende, page) || "?"}</span>
+      </div>
+    );
+  }
   return (
     <div className={ROW} title={t("Where this end goes when it leaves the plan (\"UV1\", \"→ OG\"), and how many metres the cable still runs there.")}>
       <span className={LABEL}>{label}</span>

@@ -1849,7 +1849,21 @@ export const KABEL_VERLEGUNGEN: readonly KabelVerlegung[] = ["decke", "wand", "b
  *  "→ OG") with the height the cable still runs there (riser, way to the board). */
 export type KabelEnde =
   | { art: "symbol"; symbolId: string }
-  | { art: "verweis"; text: string; hoeheM?: number };
+  | { art: "verweis"; text: string; hoeheM?: number }
+  /** A riser point: the cable goes on from the same point on another storey. */
+  | { art: "steigepunkt"; id: string };
+
+/** Where cables change storey (SPEC-geschoss-uebergaenge.md). One riser point stands on
+ *  several plans under the same id and name; each plan keeps where it stands on its sheet. */
+export interface FloorplanSteigepunkt {
+  id: string;
+  /** "ST1" */
+  name: string;
+  positionMm: { x: number; y: number };
+  /** Its place on this sheet is confirmed. Set where it was drawn, after a move, and when it
+   *  was placed through an aligned point; false = put at the same sheet position, to be moved. */
+  ausgerichtet?: boolean;
+}
 
 /** What a cable is in the rest of the project. Number, type and colour are read from
  *  there every time and never copied to the cable. */
@@ -1894,8 +1908,11 @@ export interface KabelEinstellungen {
   zuschlagEndeM: number;
   /** Upper installation zone: distance below the ceiling, metres (DIN 18015-3: 0.15–0.45). */
   zoneAbstandM: number;
+  /** Thickness of a floor slab in metres: what a cable climbs between two storeys on top of
+   *  the room height. Missing in older projects = 0.3. */
+  deckeM?: number;
 }
-export const DEFAULT_KABEL_EINSTELLUNGEN: KabelEinstellungen = { zuschlagProzent: 10, zuschlagEndeM: 2, zoneAbstandM: 0.3 };
+export const DEFAULT_KABEL_EINSTELLUNGEN: KabelEinstellungen = { zuschlagProzent: 10, zuschlagEndeM: 2, zoneAbstandM: 0.3, deckeM: 0.3 };
 
 /** How the Wi-Fi heatmap is drawn on a plan. */
 export interface FloorplanHeatmap {
@@ -2459,6 +2476,11 @@ export interface FloorplanPage {
   deckenhoeheM?: number;
   /** Take cables, ducts and trays off this plan — screen and PDF. */
   hideCables?: boolean;
+  /** The storey this plan shows: 0 = ground floor, 1 = first floor, −1 = basement. Undefined =
+   *  the plan takes no part in riser points. Several plans may show the same storey. */
+  geschoss?: number;
+  /** Riser points standing on this plan; the same id on another plan is the same point. */
+  steigepunkte?: FloorplanSteigepunkt[];
   /** Dimension lines kept from the measuring tool. Undefined counts as none. */
   dimensions?: FloorplanDimension[];
   /** Projectors with their picture: throw distance, zoom and lens shift worked out on the

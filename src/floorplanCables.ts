@@ -7,6 +7,7 @@
  * Nothing here touches the store: the callers hand in the pages and what the schematic
  * knows about its connections (floorplanCableContext.ts builds that).
  */
+import { bodenM } from "./steigepunkte";
 import { computeCableSchedule } from "./cableSchedule";
 import { signalColor } from "./typeRegistry";
 import type {
@@ -26,6 +27,8 @@ export const KANAL_HOEHE_M = 1.1;
 export const BUEHNE_UNTER_DECKE_M = 0.3;
 /** How close two points on the sheet count as the same spot, paper mm. */
 export const KABEL_TOLERANZ_MM = 0.75;
+/** Radius a riser point is drawn with, paper mm. */
+export const STEIGEPUNKT_RADIUS_MM = 2.2;
 /** Colour of a cable that points at nothing, and of power cables without a signal colour. */
 export const KABEL_FARBE_OHNE = "#6b7280";
 export const KABEL_FARBE_STARKSTROM = "#b91c1c";
@@ -127,10 +130,13 @@ const aufLinie = (punkte: readonly Vec2[], p: Vec2, tol = KABEL_TOLERANZ_MM) => 
 
 /** The course of a cable as drawn now: an end that hangs on a symbol sits on that symbol,
  *  so moving the symbol takes the cable along. */
-export function kabelPunkte(cable: FloorplanCable, page: Pick<FloorplanPage, "symbols">): Vec2[] {
+export function kabelPunkte(cable: FloorplanCable, page: Pick<FloorplanPage, "symbols" | "steigepunkte">): Vec2[] {
   const pts = cable.punkteMm;
   if (pts.length < 2) return pts;
-  const pos = (e?: KabelEnde) => (e?.art === "symbol" ? page.symbols.find((s) => s.id === e.symbolId)?.positionMm : undefined);
+  const pos = (e?: KabelEnde) =>
+    e?.art === "symbol" ? page.symbols.find((s) => s.id === e.symbolId)?.positionMm
+    : e?.art === "steigepunkt" ? page.steigepunkte?.find((s) => s.id === e.id)?.positionMm
+    : undefined;
   const a = pos(cable.von);
   const b = pos(cable.nach);
   if (!a && !b) return pts;
@@ -197,6 +203,9 @@ interface EndeMass { hoeheM: number; fehlt: boolean; schrank: boolean }
 function endeMass(ende: KabelEnde | undefined, cable: FloorplanCable, page: FloorplanPage, ctx: KabelKontext): EndeMass {
   if (!ende) return { hoeheM: 0, fehlt: false, schrank: false };
   if (ende.art === "verweis") return { hoeheM: ende.hoeheM ?? 0, fehlt: false, schrank: true };
+  // At a riser point the cable stays on its way; the climb between the storeys is added
+  // once per reference (laengenJeBezug), not per section.
+  if (ende.art === "steigepunkt") return { hoeheM: 0, fehlt: false, schrank: false };
   const s = page.symbols.find((x) => x.id === ende.symbolId);
   if (!s) return { hoeheM: 0, fehlt: false, schrank: false };
   const lauf = laufHoeheM(cable, page, ctx);
@@ -428,6 +437,67 @@ export function laengenJeBezug(ctx: KabelKontext): Map<string, BezugLaenge> {
       });
     }
   }
+  // Sections that meet at a riser point are one way: the climb between them comes on top.
+  for (const [key, s] of spruengeJeBezug(ctx)) {
+    const cur = out.get(key);
+    if (!cur) continue;
+    out.set(key, { ...cur, summeM: runden(cur.summeM + s.m), laengsterWegM: runden(cur.laengsterWegM + s.m), ohneHoehe: cur.ohneHoehe || s.fehlt });
+  }
+  return out;
+}
+
+export interface BezugSprung {
+  /** Metres climbed at riser points, with the percentage on top. */
+  m: number;
+  /** A storey or room height on the way is missing: that climb counts 0. */
+  fehlt: boolean;
+  /** Names of the riser points the reference runs over ("ST1"). */
+  ueber: string[];
+  /** Riser points a section ends at with nothing going on from them on another plan. */
+  offen: string[];
+}
+
+/**
+ * The climb of every reference whose cables end at riser points. At each point the way goes
+ * from where the cable runs on the lowest plan (ceiling, wall zone, floor, duct, tray) to
+ * where it runs on the highest; storeys in between that have no section of their own are
+ * passed through and count with their full height.
+ */
+export function spruengeJeBezug(ctx: KabelKontext): Map<string, BezugSprung> {
+  const e = einst(ctx);
+  interface Anschluss { planId: string; name: string; niveau: number | undefined }
+  const je = new Map<string, Map<string, Anschluss[]>>();
+  for (const page of grundrisse(ctx.pages)) {
+    const boden = page.geschoss === undefined ? undefined : bodenM(ctx.pages, page.geschoss, e);
+    for (const c of page.cables ?? []) {
+      if (!c.bezug || c.punkteMm.length < 2) continue;
+      for (const ende of [c.von, c.nach]) {
+        if (ende?.art !== "steigepunkt") continue;
+        const lauf = laufHoeheM(c, page, ctx);
+        const niveau = boden && !boden.fehlt && lauf !== undefined ? boden.m + lauf : undefined;
+        const key = bezugKey(c.bezug);
+        const punkte = je.get(key) ?? new Map<string, Anschluss[]>();
+        punkte.set(ende.id, [...(punkte.get(ende.id) ?? []), { planId: page.id, name: page.steigepunkte?.find((x) => x.id === ende.id)?.name ?? "?", niveau }]);
+        je.set(key, punkte);
+      }
+    }
+  }
+  const out = new Map<string, BezugSprung>();
+  for (const [key, punkte] of je) {
+    const s: BezugSprung = { m: 0, fehlt: false, ueber: [], offen: [] };
+    for (const list of punkte.values()) {
+      if (new Set(list.map((a) => a.planId)).size < 2) {
+        s.offen.push(list[0].name);
+        continue;
+      }
+      s.ueber.push(list[0].name);
+      const niveaus = list.map((a) => a.niveau);
+      if (niveaus.some((n) => n === undefined)) s.fehlt = true;
+      else s.m += (Math.max(...(niveaus as number[])) - Math.min(...(niveaus as number[]))) * (1 + e.zuschlagProzent / 100);
+    }
+    s.m = runden(s.m);
+    out.set(key, s);
+  }
   return out;
 }
 
@@ -486,6 +556,7 @@ export function kabelMitBezug(pages: SchematicPage[], bezug: KabelBezug): { page
 export function endeText(ende: KabelEnde | undefined, page: FloorplanPage): string {
   if (!ende) return "";
   if (ende.art === "verweis") return ende.text;
+  if (ende.art === "steigepunkt") return page.steigepunkte?.find((x) => x.id === ende.id)?.name ?? "";
   const s = page.symbols.find((x) => x.id === ende.symbolId);
   if (!s) return "";
   const gruppe = page.groups.find((g) => g.id === s.groupId)?.label ?? "";
@@ -494,6 +565,7 @@ export function endeText(ende: KabelEnde | undefined, page: FloorplanPage): stri
 
 export type KabelFang =
   | { art: "symbol"; punkt: Vec2; symbolId: string }
+  | { art: "steigepunkt"; punkt: Vec2; id: string }
   | { art: "kabelende"; punkt: Vec2; cableId: string; ende: "anfang" | "ende" }
   | { art: "kabel"; punkt: Vec2; cableId: string }
   | { art: "trasse"; punkt: Vec2; trasseId: string };
@@ -509,6 +581,9 @@ export function kabelFang(page: FloorplanPage, p: Vec2, tolMm: number, symbolRad
     if (d <= Math.max(tolMm, symbolRadiusMm) && (!sym || d < sym.d)) sym = { s, d };
   }
   if (sym) return { art: "symbol", punkt: { ...sym.s.positionMm }, symbolId: sym.s.id };
+  for (const st of page.steigepunkte ?? []) {
+    if (Math.hypot(st.positionMm.x - p.x, st.positionMm.y - p.y) <= Math.max(tolMm, STEIGEPUNKT_RADIUS_MM)) return { art: "steigepunkt", punkt: { ...st.positionMm }, id: st.id };
+  }
   for (const c of page.cables ?? []) {
     if (c.punkteMm.length < 2) continue;
     const pts = kabelPunkte(c, page);
@@ -534,7 +609,9 @@ export function kabelFang(page: FloorplanPage, p: Vec2, tolMm: number, symbolRad
 /** The symbol a point of a cable sits on, as an end. */
 export function symbolEnde(page: FloorplanPage, p: Vec2): KabelEnde | undefined {
   const s = page.symbols.find((x) => Math.hypot(x.positionMm.x - p.x, x.positionMm.y - p.y) <= KABEL_TOLERANZ_MM);
-  return s ? { art: "symbol", symbolId: s.id } : undefined;
+  if (s) return { art: "symbol", symbolId: s.id };
+  const st = page.steigepunkte?.find((x) => Math.hypot(x.positionMm.x - p.x, x.positionMm.y - p.y) <= KABEL_TOLERANZ_MM);
+  return st ? { art: "steigepunkt", id: st.id } : undefined;
 }
 
 // ── Caption, list, legend ──────────────────────────────────────────────────────────────
