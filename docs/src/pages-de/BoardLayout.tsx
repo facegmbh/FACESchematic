@@ -129,6 +129,26 @@ export default function BoardLayoutPage() {
         Zuschnitt der Sammelschiene, Teile ohne Breite und die enthaltene Reserve.
       </p>
 
+      <h2>Listen</h2>
+      <p>
+        Die dritte Ansicht <strong>Listen</strong> zeigt dieselben Daten als Tabellen: die{" "}
+        <strong>Stromkreisliste</strong> (je Abgang Schutzorgan, Phase, Kabel, Leitung und Klemmen, nach
+        FI gruppiert; ein LS ohne Abgang steht als Reserve da), den <strong>Klemmenplan</strong> (je Klemme
+        eine Zeile, Leiste für Leiste), den <strong>Kabelplan</strong> (je Kabel ein Block, je Ader eine
+        Zeile) und den <strong>Belegungsplan der Aktoren</strong> (je Kanal Quelle, Klemmen, Verbraucher
+        und Gruppenadresse). Jede Zeile nennt Blatt und Spalte im Stromlaufplan. Ein Klick wählt das
+        Gerät, ein Doppelklick zeigt es im Plan.
+      </p>
+      <p>
+        Kabel ohne eigene Nummer zählen in Plan-Reihenfolge als -W1, -W2 …; von Hand vergebene Nummern
+        bleiben stehen. Die Listen lassen sich nicht bearbeiten: geändert wird im Plan oder im Formular.
+      </p>
+      <p>
+        <strong>Im PDF</strong> legt je Liste fest, ob sie hinter Plan und Aufbauplan ins PDF kommt; die
+        Blattzahl zählt sie mit. <strong>CSV</strong> speichert die offene Liste für Excel.{" "}
+        <strong>PDF für die Tür</strong> druckt nur die Stromkreisliste auf A4 hoch, ohne Kabelspalten.
+      </p>
+
       <h2>Die Weidmüller-Teile in der Bibliothek</h2>
       <p>
         Klemmen und Zubehör sind Vorlagen der zentralen Bibliothek mit dem Gerätetyp „terminal-block“: je

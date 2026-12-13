@@ -294,3 +294,40 @@ test("every kind can be added, and a revision shows on the cover sheet and in th
   await expect(plan.getByText("Geprüft")).toBeVisible();
   if (process.env.VERTEILER_SHOT) await page.screenshot({ path: process.env.VERTEILER_SHOT, fullPage: true });
 });
+
+test("the lists: circuits as a table, CSV, the PDF switch, back into the plan", async ({ page }) => {
+  await page.getByTestId("add-page").click();
+  await page.getByTitle("Add distribution board — the circuit diagram of a sub-distribution").click();
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();
+  await sidebar.getByLabel(/How many|Wie viele/).fill("3");
+  await sidebar.getByRole("button", { name: /× (MCB|LS) B16/ }).click();
+  await expect(sidebar.getByRole("treeitem")).toHaveCount(5);
+
+  await page.getByRole("button", { name: /^(Lists|Listen)$/ }).click();
+  const listen = page.getByTestId("verteiler-listen");
+  await expect(listen).toBeVisible();
+  await expect(listen.getByRole("tab")).toHaveCount(1);
+  await expect(listen.getByRole("tab").first()).toHaveText("Stromkreisliste");
+  const rows = listen.locator("tbody tr");
+  // The RCD's heading and its three circuits; without a cable each stands as Reserve.
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText("-Q1");
+  await expect(rows.nth(1)).toContainText("-F1.1");
+  await expect(rows.nth(1)).toContainText("B16 A");
+
+  const download = page.waitForEvent("download");
+  await listen.getByRole("button", { name: "CSV" }).click();
+  expect((await download).suggestedFilename()).toMatch(/Stromkreisliste\.csv$/);
+
+  // "In the PDF" is kept on the page.
+  const imPdf = listen.getByRole("checkbox");
+  await expect(imPdf).toBeChecked();
+  await imPdf.uncheck();
+  await expect(imPdf).not.toBeChecked();
+
+  // A double-click shows the circuit in the plan, selected.
+  await rows.nth(2).dblclick();
+  await expect(page.getByTestId("verteiler-listen")).toHaveCount(0);
+  await expect(sidebar.getByRole("treeitem", { selected: true })).toContainText("-F1.2");
+});

@@ -66,6 +66,27 @@ export default function BoardLayoutPage() {
         quantity, packs, type, designation, maker, order number and the Odoo product where the template is
         linked to one.
       </p>
+
+      <h2>Lists</h2>
+      <p>
+        The third view, <strong>Lists</strong>, shows the same data as tables: the{" "}
+        <strong>Stromkreisliste</strong> (per outgoing cable its protective device, phase, cable and
+        terminals, grouped by RCD; a breaker without a cable is listed as Reserve), the{" "}
+        <strong>Klemmenplan</strong> (a row per terminal, strip by strip), the <strong>Kabelplan</strong>{" "}
+        (a block per cable, a row per core) and the actuators' <strong>Belegungsplan</strong> (per channel
+        its source, terminals, load and group address). Every row names sheet and column in the circuit
+        diagram. A click selects the device, a double-click shows it in the plan.
+      </p>
+      <p>
+        Cables without a number of their own count -W1, -W2 … in plan order; numbers set by hand stay.
+        The lists are read-only: changes are made in the plan or the form.
+      </p>
+      <p>
+        <strong>In the PDF</strong> decides per list whether it follows the plan and the board layout in
+        the PDF; the sheet count includes them. <strong>CSV</strong> saves the open list for Excel.{" "}
+        <strong>PDF for the door</strong> prints the Stromkreisliste alone on A4 portrait, without the
+        cable columns.
+      </p>
     </>
   );
 }

@@ -13,7 +13,8 @@ import { savePdf } from "./exportFile";
 import type { DeviceTemplate, VerteilerPage } from "./types";
 import { verteilerBlaetter, type BlattInfo } from "./verteiler/blaetter";
 import { folgeBlaetter, folgeBlattZahl } from "./verteiler/aufbauBlaetter";
-import { listenBlaetter, listenBlattZahl } from "./verteiler/listenBlaetter";
+import { listeAufBlaettern, listenBlaetter, listenBlattZahl } from "./verteiler/listenBlaetter";
+import { stromkreisliste, tuerliste } from "./verteiler/listen";
 import type { AufbauForm } from "./verteiler/aufbauSvg";
 import { ANSICHT_KLEMME_MIN, layoutVerteiler, SCALE, type LAnsicht, type VerteilerBand } from "./verteiler/layout";
 import { schaltzeichen, type SchaltzeichenShape } from "./verteiler/schaltzeichen";
@@ -263,6 +264,38 @@ export async function verteilerPdfDoc(page: VerteilerPage, opts: VerteilerPdfOpt
     zeichneBand(doc, b.rahmen, { klaerpunkte: !!opts.klaerpunkte, family });
   }
   return doc;
+}
+
+/**
+ * The Stromkreisliste alone, A4 portrait, under a plain head: the sheet for
+ * the enclosure's door (SPEC-verteiler-listen.md, Task 84).
+ */
+export async function stromkreislistePdfDoc(page: VerteilerPage, opts: Pick<VerteilerPdfOptionen, "info" | "vorlage" | "schrift">): Promise<jsPDF> {
+  const band = layoutVerteiler(page, { vorlage: opts.vorlage });
+  const liste = tuerliste(stromkreisliste(page, band));
+  const hoch: VerteilerPage = { ...page, paperId: "iso-a4", orientation: "portrait" };
+  const seiten = listeAufBlaettern(hoch, opts.info, liste, { frei: true });
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  let family = "helvetica";
+  if (opts.schrift !== false) {
+    try {
+      await loadInterFont(doc);
+      family = "Inter";
+    } catch {
+      // Offline or without the font files: Helvetica keeps the PDF a vector PDF.
+    }
+  }
+  doc.setProperties({ title: `Stromkreisliste – ${page.label}`, subject: "Stromkreisliste", creator: "FACESchematic" });
+  seiten.forEach((b, i) => {
+    if (i > 0) doc.addPage("a4", "portrait");
+    zeichneBand(doc, b.rahmen, { klaerpunkte: false, family });
+  });
+  return doc;
+}
+
+export async function exportStromkreislistePdf(page: VerteilerPage, opts: Pick<VerteilerPdfOptionen, "info" | "vorlage" | "schrift">): Promise<void> {
+  const doc = await stromkreislistePdfDoc(page, opts);
+  savePdf(doc, `${[page.zeichnungsnummer, page.label, "Stromkreisliste"].filter(Boolean).join(" - ")}.pdf`.replace(/[\\/:*?"<>|]/g, "_"));
 }
 
 export function verteilerPdfName(page: VerteilerPage): string {

@@ -7,6 +7,7 @@ import VerteilerRenderer, { useAlleVorlagen, useBlattInfo, useVorlagen, type Ver
 import { exportVerteilerPdf } from "../verteilerPdf";
 import VerteilerProperties from "./VerteilerProperties";
 import VerteilerAufbau from "./VerteilerAufbau";
+import VerteilerListen from "./VerteilerListen";
 import VerteilerContextMenu, { type VerteilerMenuTarget } from "./VerteilerContextMenu";
 
 /**
@@ -24,8 +25,8 @@ export default function VerteilerPage() {
   const [zoom, setZoom] = useState(3);
   const [mitKlaerung, setMitKlaerung] = useState(false);
   const [exportiert, setExportiert] = useState(false);
-  /** Circuit diagram or the enclosure's layout (Task 70); the data is the same. */
-  const [plan, setPlan] = useState<"stromlauf" | "aufbau">("stromlauf");
+  /** Circuit diagram, the enclosure's layout (Task 70) or the lists (Task 82); the data is the same. */
+  const [plan, setPlan] = useState<"stromlauf" | "aufbau" | "listen">("stromlauf");
   const [menu, setMenu] = useState<{ x: number; y: number; target: VerteilerMenuTarget } | null>(null);
   const openMenu = (e: React.MouseEvent, target: VerteilerMenuTarget) => setMenu({ x: e.clientX, y: e.clientY, target });
   const info = useBlattInfo();
@@ -45,7 +46,7 @@ export default function VerteilerPage() {
       <div className="flex items-center gap-3 px-3 py-1.5 border-b border-[var(--color-border)] bg-[var(--color-surface)] text-xs">
         <span className="font-semibold text-[var(--color-text-heading)]">{page.label}</span>
         <div className="flex rounded border border-[var(--color-border)] overflow-hidden" role="group" aria-label={t("Plan")}>
-          {(["stromlauf", "aufbau"] as const).map((p) => (
+          {(["stromlauf", "aufbau", "listen"] as const).map((p) => (
             <button
               key={p}
               type="button"
@@ -53,7 +54,7 @@ export default function VerteilerPage() {
               className={`px-2 py-0.5 ${plan === p ? "bg-amber-500/15 text-[var(--color-text)]" : "text-[var(--color-text-muted)]"}`}
               onClick={() => setPlan(p)}
             >
-              {p === "stromlauf" ? t("Circuit diagram") : t("Aufbauplan")}
+              {p === "stromlauf" ? t("Circuit diagram") : p === "aufbau" ? t("Aufbauplan") : t("Lists")}
             </button>
           ))}
         </div>
@@ -123,7 +124,17 @@ export default function VerteilerPage() {
       </div>
       <div className="flex flex-1 overflow-hidden">
         <VerteilerSidebar page={page} selected={sel} onSelect={setSelected} onMenu={(e, id) => openMenu(e, { kind: "element", id })} />
-        {plan === "aufbau" ? (
+        {plan === "listen" ? (
+          <VerteilerListen
+            page={page}
+            auswahl={{ elementId: sel, notizId: null }}
+            onAuswahl={setAuswahl}
+            onImPlanZeigen={(id) => {
+              setSelected(id);
+              setPlan("stromlauf");
+            }}
+          />
+        ) : plan === "aufbau" ? (
           <VerteilerAufbau page={page} auswahl={{ elementId: sel, notizId: null }} onAuswahl={setAuswahl} zoom={zoom} onMenu={(e, id) => openMenu(e, { kind: "element", id })} />
         ) : (
           <VerteilerRenderer page={page} auswahl={{ elementId: sel, notizId: notiz }} onAuswahl={setAuswahl} werkzeug={werkzeug} onWerkzeug={setWerkzeug} zoom={zoom} onMenu={openMenu} />

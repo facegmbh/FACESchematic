@@ -223,4 +223,11 @@ export const DE_VERTEILER: Record<string, string> = {
   "Move right": "Nach rechts",
   "Put it back in its place on the rail": "Wieder auf seinen Platz auf der Schiene",
   "Sets a copy right behind it, on the next free terminals.": "Legt eine Kopie direkt dahinter, auf die nächsten freien Klemmen.",
+  // Lists (SPEC-verteiler-listen.md, 13.12.2026)
+  "Lists": "Listen",
+  "No circuits yet.": "Noch keine Stromkreise.",
+  "In the PDF": "Im PDF",
+  "This list follows the plan's sheets in the PDF": "Diese Liste folgt im PDF auf die Blätter des Plans",
+  "PDF for the door": "PDF für die Tür",
+  "The circuit list alone, A4 portrait, for the enclosure's door": "Nur die Stromkreisliste, A4 hoch, für die Verteilertür",
 };

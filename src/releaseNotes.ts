@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13",
+    items: [
+      { area: "Verteiler", text: "Neue Ansicht „Listen“ neben Stromlaufplan und Aufbauplan: Stromkreisliste, Klemmenplan, Kabelplan und Belegungsplan der Aktoren entstehen aus dem Plan. Jede Zeile nennt Blatt und Spalte; ein Doppelklick zeigt das Gerät im Plan." },
+      { area: "Verteiler", text: "Die Listen stehen im PDF hinter Plan und Aufbauplan, je Liste abwählbar. Dazu gibt es jede Liste als CSV und die Stromkreisliste als „PDF für die Tür“ auf A4 hoch." },
+    ],
+  },
+  {
     id: "2026-12-10b",
     items: [
       { area: "Grundriss", text: "Exportierst du einen einzelnen Plan, steht sein Plantitel aus dem Plankopf im Dateinamen, zum Beispiel „Müller Büro - Erdgeschoss - 2026-12-10.pdf“. Mehrere Pläne in einer Datei heißen weiter „Grundrisse“." },

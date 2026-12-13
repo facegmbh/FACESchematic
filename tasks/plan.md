@@ -457,14 +457,16 @@ Anlass: Vergleich mit myElectricPlan. Specs: `SPEC-verteiler-listen.md`, `SPEC-v
 neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe ist für sich nutzbar.
 
 **15a verteiler-listen**
-- [ ] Task 81: Zeilen der vier Listen (`src/verteiler/listen.ts`): Stromkreisliste, Klemmenplan, Kabelplan, KNX-Belegung; Kabelnummer abgeleitet, Verweis Blatt.Spalte.
+- [x] Task 81: Zeilen der vier Listen (`src/verteiler/listen.ts`): Stromkreisliste, Klemmenplan, Kabelplan, KNX-Belegung; Kabelnummer abgeleitet, Verweis Blatt.Spalte.
   - Akzeptanz: Prüfstein 1002: jeder Abgang und jede Klemme genau einmal, Verweise wie an den Abbruchstellen im Plan.
   - Prüfen: Unit-Tests je Liste. · Dateien: `listen.ts`, Test.
-- [ ] Task 82: Ansicht „Listen“ am Bildschirm (Umschalter Plan / Aufbau / Listen, Reiter je Liste, Klick wählt, Doppelklick springt in den Plan).
+- [x] Task 82: Ansicht „Listen“ am Bildschirm (Umschalter Plan / Aufbau / Listen, Reiter je Liste, Klick wählt, Doppelklick springt in den Plan).
   - Prüfen: E2E. · Dateien: `VerteilerListen.tsx`, `VerteilerPage.tsx`, i18n.
-- [ ] Task 83: Listenblätter im PDF hinter Plan und Aufbau (Umbruch, Kopfzeile, durchgehende Blattzahl), Haken je Liste in der Seitenleiste (`VerteilerPage.listen`).
+- [x] Task 83: Listenblätter im PDF hinter Plan und Aufbau (Umbruch, Kopfzeile, durchgehende Blattzahl), Haken je Liste in der Seitenleiste (`VerteilerPage.listen`).
   - Prüfen: Unit-Test Umbruch, E2E Blattzahl. · Dateien: `listenBlaetter.ts`, `verteilerPdf.ts`, `VerteilerSidebar.tsx`, `types.ts`.
-- [ ] Task 84: Stromkreisliste für die Tür (PDF A4 hoch) und als CSV; Handbuch, Neuigkeiten.
+- [x] Task 84: Stromkreisliste für die Tür (PDF A4 hoch) und als CSV; Handbuch, Neuigkeiten.
+
+  - Stand 13.12.: gebaut auf Branch `feat/verteiler-listen`. Abweichungen von der Spec: die vierte Liste heißt „Belegungsplan Aktoren“ (KNX und Shelly; „KNX-Belegungsplan“, wenn nur KNX), ihr Schalter `listen.aktoren`; die Haken „Im PDF“ sitzen in der Listen-Ansicht statt in der Seitenleiste; das Tür-PDF hat einen eigenen Kopf statt des Schriftfelds (das passt nicht aufs Hochformat) und lässt die Kabelspalten weg; die abgeleitete Kabelnummer steht noch nicht im Plan am Abgang.
 
 ### Checkpoint P1 (Freigabe, Push)
 

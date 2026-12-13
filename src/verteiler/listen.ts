@@ -254,6 +254,17 @@ export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand): List
   };
 }
 
+/** The Stromkreisliste for the enclosure's door: what is behind which breaker, without the
+ *  cable columns, so that the names fit an A4 portrait sheet. */
+export function tuerliste(liste: Liste): Liste {
+  const behalten = [0, 1, 2, 3, 8];
+  return {
+    ...liste,
+    spalten: behalten.map((i) => liste.spalten[i]),
+    zeilen: liste.zeilen.map((z) => (z.gruppe !== undefined ? z : { ...z, zellen: behalten.map((i) => z.zellen[i]) })),
+  };
+}
+
 // ── Klemmenplan ───────────────────────────────────────────────────────────────────────
 
 const OHNE_LEISTE = "ohne Klemmleiste";

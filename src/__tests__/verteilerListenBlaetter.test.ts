@@ -78,3 +78,19 @@ describe("the list sheets of the Prüfstein", () => {
     expect(aus.getNumberOfPages()).toBe(verteilerBlaetter(page, INFO).length);
   });
 });
+
+describe("the Stromkreisliste for the door", () => {
+  it("is A4 portrait, the list alone, numbered for itself", async () => {
+    const { stromkreislistePdfDoc } = await import("../verteilerPdf");
+    const page = verteilerBeispiel();
+    const doc = await stromkreislistePdfDoc(page, { info: INFO, schrift: false });
+    expect(Math.round(doc.internal.pageSize.getWidth())).toBe(210);
+    expect(Math.round(doc.internal.pageSize.getHeight())).toBe(297);
+    const pdf = raw(doc);
+    const n = doc.getNumberOfPages();
+    expect(pdf).toContain("(Stromkreisliste");
+    expect(pdf).toContain(`(${n} / ${n})`);
+    expect(pdf).not.toContain("(Klemmenplan");
+    expect(pdf).not.toContain("NaN");
+  });
+});

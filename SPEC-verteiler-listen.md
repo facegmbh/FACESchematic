@@ -1,6 +1,6 @@
 # Spec: verteiler-listen
 
-Modul für `CAPABILITY-MAP.md` · hängt ab von `verteilerplan` · Stand 2026-12-13 · **Entwurf**
+Modul für `CAPABILITY-MAP.md` · hängt ab von `verteilerplan` · Stand 2026-12-13 · **freigegeben 13.12., gebaut (Tasks 81–84)**; Abweichungen stehen in `tasks/plan.md`
 
 ## Objective
 

@@ -4,7 +4,7 @@
  * heads repeat on every sheet, and a heading never stands alone at the foot of one.
  */
 import type { VerteilerPage } from "../types";
-import { blattMasse, KOPF_H, RAND, rahmenBand, SCHRIFTFELD_H, type BlattInfo } from "./blaetter";
+import { blattMasse, KOPF_H, letzteAenderung, RAND, rahmenBand, SCHRIFTFELD_H, type BlattInfo } from "./blaetter";
 import type { VerteilerBand } from "./layout";
 import { alleListen, listeGewaehlt, type Liste, type ListenId, type ListenZeile } from "./listen";
 
@@ -75,8 +75,17 @@ export function gewaehlteListen(page: VerteilerPage, band?: VerteilerBand): List
   return alleListen(page, band).filter((l) => listeGewaehlt(page, l.id));
 }
 
-function seitenVon(page: VerteilerPage, liste: Liste): ListenZeile[][] {
-  const f = flaeche(page);
+/** The drawing area of a sheet without frame and title block: a plain head, a foot line. */
+function freieFlaeche(page: VerteilerPage) {
+  const { w, h } = blattMasse(page);
+  const x1 = 14;
+  const x2 = w - 12;
+  const y1 = 30;
+  const y2 = h - 14;
+  return { w, h, x1, x2, y1, y2, breite: x2 - x1, hoehe: y2 - y1 };
+}
+
+function seitenVon(page: VerteilerPage, liste: Liste, f = flaeche(page)): ListenZeile[][] {
   return listeUmbrechen(liste.zeilen, Math.floor(f.hoehe / LISTE_ZEILE_H) - 1);
 }
 
@@ -85,41 +94,70 @@ export function listenBlattZahl(page: VerteilerPage, band?: VerteilerBand): numb
   return gewaehlteListen(page, band).reduce((n, l) => n + seitenVon(page, l).length, 0);
 }
 
-/** The list sheets, numbered from `erste`, of `gesamt` sheets in the document. */
-export function listenBlaetter(page: VerteilerPage, info: BlattInfo, erste: number, gesamt: number, band?: VerteilerBand): ListenBlatt[] {
-  const f = flaeche(page);
-  const out: ListenBlatt[] = [];
-  for (const liste of gewaehlteListen(page, band)) {
-    const breiten = spaltenBreiten(liste, f.breite);
-    const seiten = seitenVon(page, liste);
-    seiten.forEach((teil, s) => {
-      const nr = erste + out.length;
-      const rahmen = rahmenBand(page, info, nr, gesamt);
-      const titel = seiten.length > 1 ? `${liste.titel} (${s + 1}/${seiten.length})` : liste.titel;
-      rahmen.texte.push({ x: f.x1, y: RAND.oben + KOPF_H + 4.5, text: titel, size: 3, anchor: "start", bold: true });
-      const zeile = (y: number, werte: string[], kopf: boolean, z?: ListenZeile) => {
-        let x = f.x1;
-        werte.forEach((v, i) => {
-          rahmen.kaesten.push({ x, y, w: breiten[i], h: LISTE_ZEILE_H, leer: true });
-          const size = kopf ? 2.2 : 2.5;
-          const rechts = liste.spalten[i].rechts;
-          rahmen.texte.push({
-            x: rechts ? x + breiten[i] - 1.2 : x + 1.2, y: y + LISTE_ZEILE_H - 1.4, text: passend(v, breiten[i], size), size,
-            anchor: rechts ? "end" : "start", bold: kopf || undefined, elementId: z?.elementId, abgangId: z?.abgangId,
-          });
-          x += breiten[i];
+/** A sheet with a plain head instead of the plan's frame: title and Verteiler on the left,
+ *  company and project on the right, date and sheet number at the foot. */
+function freierKopf(page: VerteilerPage, info: BlattInfo, titel: string, nr: number, gesamt: number, f: ReturnType<typeof freieFlaeche>): VerteilerBand {
+  const band: VerteilerBand = { breite: f.w, hoehe: f.h, symbole: [], leiter: [], schienen: [], punkte: [], texte: [], kaesten: [], striche: [], bilder: [], ansichten: [], spalten: [] };
+  const t = (x: number, y: number, text: string | undefined, size: number, anchor: "start" | "end" = "start", bold = false) => {
+    if (text) band.texte.push({ x, y, text, size, anchor, bold: bold || undefined });
+  };
+  t(f.x1, 16, titel, 5, "start", true);
+  t(f.x1, 22, [page.label, page.zeichnungsnummer].filter(Boolean).join(" · "), 3.2);
+  t(f.x2, 15, info.firma, 3, "end", true);
+  t(f.x2, 19.5, info.projekt, 2.8, "end");
+  t(f.x2, 23.5, info.adresse?.split("\n").filter(Boolean).join(", "), 2.6, "end");
+  band.striche.push({ x1: f.x1, y1: 26, x2: f.x2, y2: 26, durchgezogen: true });
+  t(f.x1, f.h - 8, letzteAenderung(page, info), 2.6);
+  t(f.x2, f.h - 8, `${nr} / ${gesamt}`, 2.6, "end");
+  return band;
+}
+
+export interface ListenBlattOptionen {
+  erste?: number;
+  gesamt?: number;
+  /** Without the plan's frame and title block, with a plain head (the sheet for the door). */
+  frei?: boolean;
+}
+
+/** One list on its sheets, numbered from `erste`, of `gesamt` sheets (default: its own). */
+export function listeAufBlaettern(page: VerteilerPage, info: BlattInfo, liste: Liste, { erste = 1, gesamt, frei = false }: ListenBlattOptionen = {}): ListenBlatt[] {
+  const f = frei ? freieFlaeche(page) : flaeche(page);
+  const breiten = spaltenBreiten(liste, f.breite);
+  const seiten = seitenVon(page, liste, f);
+  const n = gesamt ?? seiten.length;
+  return seiten.map((teil, s) => {
+    const nr = erste + s;
+    const titel = seiten.length > 1 && !frei ? `${liste.titel} (${s + 1}/${seiten.length})` : liste.titel;
+    const rahmen = frei ? freierKopf(page, info, titel, nr, n, f) : rahmenBand(page, info, nr, n);
+    if (!frei) rahmen.texte.push({ x: f.x1, y: RAND.oben + KOPF_H + 4.5, text: titel, size: 3, anchor: "start", bold: true });
+    const zeile = (y: number, werte: string[], kopf: boolean, z?: ListenZeile) => {
+      let x = f.x1;
+      werte.forEach((v, i) => {
+        rahmen.kaesten.push({ x, y, w: breiten[i], h: LISTE_ZEILE_H, leer: true });
+        const size = kopf ? 2.2 : 2.5;
+        const rechts = liste.spalten[i].rechts;
+        rahmen.texte.push({
+          x: rechts ? x + breiten[i] - 1.2 : x + 1.2, y: y + LISTE_ZEILE_H - 1.4, text: passend(v, breiten[i], size), size,
+          anchor: rechts ? "end" : "start", bold: kopf || undefined, elementId: z?.elementId, abgangId: z?.abgangId,
         });
-      };
-      zeile(f.y1, liste.spalten.map((c) => c.titel), true);
-      teil.forEach((z, i) => {
-        const y = f.y1 + (i + 1) * LISTE_ZEILE_H;
-        if (z.gruppe !== undefined) {
-          rahmen.kaesten.push({ x: f.x1, y, w: f.breite, h: LISTE_ZEILE_H, leer: true });
-          rahmen.texte.push({ x: f.x1 + 1.2, y: y + LISTE_ZEILE_H - 1.4, text: passend(z.gruppe, f.breite, 2.6), size: 2.6, anchor: "start", bold: true, elementId: z.elementId });
-        } else zeile(y, z.zellen, false, z);
+        x += breiten[i];
       });
-      out.push({ nr, gesamt, art: "liste", liste: liste.id, breite: f.w, hoehe: f.h, rahmen });
+    };
+    zeile(f.y1, liste.spalten.map((c) => c.titel), true);
+    teil.forEach((z, i) => {
+      const y = f.y1 + (i + 1) * LISTE_ZEILE_H;
+      if (z.gruppe !== undefined) {
+        rahmen.kaesten.push({ x: f.x1, y, w: f.breite, h: LISTE_ZEILE_H, leer: true });
+        rahmen.texte.push({ x: f.x1 + 1.2, y: y + LISTE_ZEILE_H - 1.4, text: passend(z.gruppe, f.breite, 2.6), size: 2.6, anchor: "start", bold: true, elementId: z.elementId });
+      } else zeile(y, z.zellen, false, z);
     });
-  }
+    return { nr, gesamt: n, art: "liste" as const, liste: liste.id, breite: f.w, hoehe: f.h, rahmen };
+  });
+}
+
+/** The chosen lists' sheets, numbered from `erste`, of `gesamt` sheets in the document. */
+export function listenBlaetter(page: VerteilerPage, info: BlattInfo, erste: number, gesamt: number, band?: VerteilerBand): ListenBlatt[] {
+  const out: ListenBlatt[] = [];
+  for (const liste of gewaehlteListen(page, band)) out.push(...listeAufBlaettern(page, info, liste, { erste: erste + out.length, gesamt }));
   return out;
 }
