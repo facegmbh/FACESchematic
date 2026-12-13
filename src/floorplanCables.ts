@@ -334,9 +334,9 @@ export interface BezugLaenge {
   ohneHoehe: boolean;
 }
 
-/** The longest way through the cables of one reference on one plan: a cable that starts on
- *  another one branches off there, and its way begins at the start of that trunk. */
-function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): number {
+/** The way of every cable of one group on one plan, from the start of its trunk to its own
+ *  end: a cable that starts on another one branches off there. Keyed by cable id. */
+function wegeAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): Map<string, number> {
   const e = einst(ctx);
   const scale = page.scaleDenominator / 1000;
   interface Anschluss { eltern: FloorplanCable; bisMm: number }
@@ -362,7 +362,7 @@ function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx:
     const up = bisStart(a.eltern, seen);
     return { mm: up.mm + a.bisMm, wurzel: up.wurzel };
   };
-  let max = 0;
+  const out = new Map<string, number>();
   for (const c of cables) {
     const { mm, wurzel } = bisStart(c, new Set());
     const anfang = endeMass(wurzel.von, wurzel, page, ctx);
@@ -370,9 +370,31 @@ function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx:
     const basis = (mm + streckeMm(punkte.get(c.id)!)) * scale + anfang.hoeheM + ende.hoeheM;
     const hand = (c.zuschlagM ?? 0) + (wurzel !== c ? wurzel.zuschlagM ?? 0 : 0);
     const weg = basis * (1 + e.zuschlagProzent / 100) + (Number(anfang.schrank) + Number(ende.schrank)) * e.zuschlagEndeM + hand;
-    if (weg > max) max = weg;
+    out.set(c.id, weg);
   }
-  return max;
+  return out;
+}
+
+/** The longest way through the cables of one reference on one plan. */
+function laengsterWegAufPlan(cables: FloorplanCable[], page: FloorplanPage, ctx: KabelKontext): number {
+  return Math.max(0, ...wegeAufPlan(cables, page, ctx).values());
+}
+
+/**
+ * Cables without a reference that end at a symbol — a data outlet's run to the rack: per
+ * symbol the way from the start of the trunk to the symbol, in metres. Several outlets may
+ * share one drawn trunk; each gets its own way along it.
+ */
+export function wegeZuSymbolen(page: FloorplanPage, ctx: KabelKontext): Map<string, number> {
+  const frei = (page.cables ?? []).filter((c) => !c.bezug && c.punkteMm.length >= 2);
+  const wege = wegeAufPlan(frei, page, ctx);
+  const out = new Map<string, number>();
+  for (const c of frei) {
+    const ende = c.nach?.art === "symbol" ? c.nach.symbolId : undefined;
+    const weg = wege.get(c.id);
+    if (ende && weg !== undefined) out.set(ende, runden(Math.max(out.get(ende) ?? 0, weg)));
+  }
+  return out;
 }
 
 /**

@@ -76,11 +76,17 @@ zeigt zwölf Ports mit Raum.
 - Nie: Ports umbelegen, die im Schema schon von Hand verbunden sind, ohne Nachfrage.
 - Nicht Teil: LWL-Strecken, aktive Komponenten (Switch-Ports, VLAN), Messprotokolle.
 
+## Entschieden (Jean-Luc, 13.12.)
+
+1. **Dosen nur im Plan.** Im Schema entsteht nichts: kein Platzhalter-Gerät, kein Feldkabel.
+   Die Belegung steht am Symbol (`FloorplanSymbol.daten.ports`: Panel und laufende Nummer);
+   das Panel bleibt ein Gerät im Schema. Der Abschnitt „Daten“ oben gilt insoweit nicht mehr.
+2. **Nummer: durchlaufend je Patchpanel.** `<Panel>.<Nr>` zweistellig (`PP1.07`); die Nummer
+   ist der Port am Panel. Im Schema von Hand verbundene Ports werden übersprungen.
+
 ## Open Questions
 
-1. Sollen die Dosen im Schema sichtbar werden (als Platzhalter-Geräte am Panel, wie im Entwurf),
-   oder reicht die Belegung in Grundriss und Panel-Liste, damit das Schema nicht mit 48 Dosen
-   vollläuft?
-2. Nummernschema: Was steht bei euch auf Dose und Panel (z. B. `A.01`, `1.2.07`, Raumnummer)?
-3. Reihenfolge der Belegung: nach Raum der Reihe nach, oder gibt es eine feste Hausregel?
-4. Gemeinsamer Strang für mehrere Dosen: so zeichnen wollen, oder je Dose ein eigenes Kabel?
+3. Reihenfolge der Belegung: gesetzt ist „wie man den Plan liest“ (zeilenweise von oben, links
+   nach rechts) oder die Reihenfolge der Auswahl. Gibt es eine Hausregel?
+4. Gemeinsamer Strang: gesetzt ist, dass mehrere Dosen an einem gezeichneten Strang hängen
+   dürfen (Stichleitung zur Dose); die Länge je Dose ist der Weg vom Strang-Anfang bis zur Dose.

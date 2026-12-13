@@ -506,8 +506,9 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
 ### Checkpoint P (Freigabe, Push)
 
 **15e cat-verkabelung** (`SPEC-cat-verkabelung.md`, Entwurf 13.12., offene Fragen zuerst)
-- [ ] Task 97: Zuordnung Dose ↔ Panel-Port (`src/catVerkabelung.ts`): Datendosen-Symbole sammeln, Ports in Reihenfolge belegen, Nummernschema, Verbindungen im Schema anlegen bzw. vorhandene erkennen.
+- [x] Task 97: Zuordnung Dose ↔ Panel-Port (`src/catVerkabelung.ts`): Datendosen-Symbole sammeln, Ports in Reihenfolge belegen, Nummernschema, Verbindungen im Schema anlegen bzw. vorhandene erkennen.
   - Prüfen: Unit-Tests. · Dateien: `catVerkabelung.ts`, `types.ts`, Test.
+  - Stand 13.12.: Logik gebaut auf Branch `feat/cat-verkabelung` (ab `feat/verteiler-hinweise`). Nach Jean-Lucs Antworten: Dosen nur im Plan, im Schema entsteht nichts (anders als im Task-Text); Nummer durchlaufend je Panel (`PP1.07`). `wegeZuSymbolen` in `floorplanCables.ts` liefert die Länge je Dose und hat noch keinen eigenen Test (kommt mit Task 99).
 - [ ] Task 98: Bedienung: „Auf Patchpanel legen“ für die Auswahl im Grundriss, Port-Nummer als Schild an der Dose, Belegungsplan je Panel mit Raum und Dosennummer (bestehende Patchpanel-Liste erweitert).
   - Prüfen: E2E. · Dateien: `FloorplanSidebar.tsx`, `patchPanelSchedule.ts`, `PatchPanelPage.tsx`.
 - [ ] Task 99: Längenprüfung (90 m Installationsstrecke) aus den Grundriss-Kabeln, Beschriftungsliste für Dosen und Panel (CSV), Handbuch, Neuigkeiten.

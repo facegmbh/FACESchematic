@@ -1394,9 +1394,19 @@ export interface FloorplanSymbolGroup {
 /** A symbol placed on the plan. Positions are paper mm — real-world distances follow
  *  from the page's scale — and `deviceNodeId` shares the device by reference with the
  *  schematic, exactly like a rack placement. */
+/** One connector of a data outlet: the patch panel and the running number on it (1-based). */
+export interface DatenPort {
+  panelNodeId: string;
+  nr: number;
+}
+
 export interface FloorplanSymbol {
   id: string;
   groupId: string;
+  /** A data outlet's ports on the patch panels (SPEC-cat-verkabelung.md): per connector the
+   *  panel (a device of the schematic) and its running number there. Kept on the plan only —
+   *  nothing is created in the schematic. */
+  daten?: { ports: DatenPort[] };
   /** Links to the device's node ID in the schematic. Undefined for symbols that only
    *  document a position (e.g. a planned outlet with no device yet). */
   deviceNodeId?: string;
