@@ -9,9 +9,17 @@ import type {
   VerteilerElement,
   VerteilerElementArt,
   VerteilerEinspeisung,
+  VerteilerHinweisWerte,
   VerteilerPage,
   VerteilerPole,
+  Verlegeart,
 } from "../types";
+import { VERLEGEARTEN } from "../types";
+import {
+  alleHinweise, HINWEIS_REGEL_LABELS, HINWEIS_REGELN, HINWEIS_STANDARD, hinweisAbgehakt, hinweisAbhaken, hinweisWerte, spannungsfaelle, strombelastbarkeit,
+  type HinweisRegel,
+} from "../verteiler/hinweise";
+import { useHinweisKontext } from "../verteilerHinweisContext";
 import { useT } from "../i18n";
 import {
   artWechsel,
@@ -141,7 +149,7 @@ export default function VerteilerProperties({ page, selected, onSelect, notizId,
           <Darstellung page={page} e={e} />
         </>
       ) : (
-        <SeitenForm page={page} />
+        <SeitenForm page={page} onSelect={onSelect} />
       )}
       <p className="mt-4 text-[10px] text-[var(--color-text-muted)]">
         {t("Schaltzeichen: EN 60617 from the QElectroTech collection (CC-BY 3.0) and FACE's own drawings.")}
@@ -303,6 +311,9 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
   const kabelCtx = useKabelKontext();
   const gemessen = useMemo(() => abgangLaengen(page, kabelCtx), [page, kabelCtx]);
   const setKabelFokus = useSchematicStore((s) => s.setKabelFokus);
+  const hinweisCtx = useHinweisKontext(page);
+  const faelle = useMemo(() => spannungsfaelle(page, hinweisCtx), [page, hinweisCtx]);
+  const werte = hinweisWerte(page);
   return (
     <div className="mt-2">
       <div className="flex items-center gap-2 font-semibold text-[var(--color-text-heading)]">
@@ -320,6 +331,9 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
         const hatPE = a.klemmen.some((k) => k.leiter === "PE");
         const dran = verbraucher.get(stromkreisKey({ pageId: page.id, abgangId: a.id })) ?? [];
         const lang = gemessen.get(a.id);
+        const fall = faelle.get(a.id);
+        const art = a.leitung?.verlegeart ?? werte.verlegeart;
+        const iz = a.leitung?.querschnittMm2 ? strombelastbarkeit(art, a.leitung.querschnittMm2, phasenZahl(e.pole) === 3 ? 3 : 2) : undefined;
         return (
           <div key={a.id || i} className="mt-1 p-1.5 rounded bg-[var(--color-bg)] border border-[var(--color-border)]">
             <Zeile label={t("Goes to")}>
@@ -377,6 +391,36 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
                 </button>
               )}
             </Zeile>
+            <Zeile label={t("Load")}>
+              <select
+                className={sel}
+                aria-label={t("Laying method")}
+                title={`${t(VERLEGEART_LABELS[art])}${iz !== undefined ? ` · Iz ${iz.toString().replace(".", ",")} A` : ""}`}
+                data-testid="abgang-verlegeart"
+                value={a.leitung?.verlegeart ?? ""}
+                onChange={(ev) => set(i, { leitung: { ...a.leitung, verlegeart: (ev.target.value || undefined) as Verlegeart | undefined } })}
+              >
+                <option value="">{`(${werte.verlegeart})`}</option>
+                {VERLEGEARTEN.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+              <Feld
+                label={t("Load current in A for the voltage drop. Empty takes the breaker's rated current, or the devices of the schematic that hang on it.")}
+                value={a.betriebsstromA?.toString().replace(".", ",") ?? ""}
+                placeholder={fall && fall.quelle !== "hand" ? fall.stromA.toFixed(1).replace(".", ",") : undefined}
+                onCommit={(v) => set(i, { betriebsstromA: num(v) || undefined })}
+                className="w-12"
+              />
+              <span className="self-center">A</span>
+              {fall && (
+                <span
+                  className={`self-center ml-auto ${fall.prozent > werte.spannungsfallProzent ? "text-amber-700" : "text-[var(--color-text-muted)]"}`}
+                  data-testid="abgang-spannungsfall"
+                  title={t("Voltage drop over {m} m at {a} A", { m: fall.laengeM.toFixed(1).replace(".", ","), a: fall.stromA.toFixed(1).replace(".", ",") })}
+                >
+                  ΔU {fall.prozent.toFixed(2).replace(".", ",")} %
+                </span>
+              )}
+            </Zeile>
             {dran.length > 0 && (
               <Zeile label={t("Consumers")}>
                 <button
@@ -401,7 +445,94 @@ function Abgaenge({ page, e, abgaenge, onChange }: {
   );
 }
 
-function SeitenForm({ page }: { page: VerteilerPage }) {
+/** English keys for the i18n dictionary; the letters are those of DIN VDE 0298-4. */
+const VERLEGEART_LABELS: Record<Verlegeart, string> = {
+  A1: "A1 – cores in conduit in an insulated wall",
+  A2: "A2 – cable in conduit in an insulated wall",
+  B1: "B1 – cores in conduit or trunking",
+  B2: "B2 – cable in conduit or trunking",
+  C: "C – cable in or on the wall",
+  E: "E – in free air, on a cable tray",
+};
+
+/** Planning hints of the board: open ones, those ticked off, and the limits behind them. */
+function Hinweise({ page, onSelect }: { page: VerteilerPage; onSelect: (id: string | null) => void }) {
+  const t = useT();
+  const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
+  const ctx = useHinweisKontext(page);
+  const alle = useMemo(() => alleHinweise(page, ctx), [page, ctx]);
+  const kz = useMemo(() => kennzeichen(page), [page]);
+  const w = hinweisWerte(page);
+  const offen = alle.filter((b) => !hinweisAbgehakt(page, b));
+  const setWerte = (patch: Partial<VerteilerHinweisWerte>) => {
+    const next = { ...page.hinweisWerte, ...patch };
+    for (const k of Object.keys(next) as (keyof VerteilerHinweisWerte)[]) if (next[k] === undefined || (k === "aus" && next.aus?.length === 0)) delete next[k];
+    updatePage(page.id, { hinweisWerte: Object.keys(next).length ? next : undefined });
+  };
+  const regelAn = (r: HinweisRegel, an: boolean) => setWerte({ aus: an ? w.aus.filter((x) => x !== r) : [...w.aus, r] });
+  return (
+    <details className="mt-3" open={offen.length > 0} data-testid="verteiler-hinweise">
+      <summary
+        className="font-semibold text-sm text-[var(--color-text-heading)] cursor-pointer"
+        title={t("Hints help while planning. They are no proof after DIN VDE 0100 and never block an export.")}
+      >
+        {t("Hints ({n})", { n: offen.length })}
+      </summary>
+      <ul className="mt-1 flex flex-col gap-0.5">
+        {alle.map((b, i) => {
+          const ab = hinweisAbgehakt(page, b);
+          return (
+            <li key={i} className={`flex items-start gap-1.5 ${ab ? "text-[var(--color-text-muted)] line-through" : "text-amber-700"}`} data-testid="verteiler-hinweis" data-regel={b.regel} data-abgehakt={ab ? "1" : "0"}>
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={ab}
+                aria-label={t("Checked, meant this way")}
+                title={t("Checked, meant this way")}
+                onChange={(e) => updatePage(page.id, { hinweiseAus: hinweisAbhaken(page, b, e.target.checked) })}
+              />
+              <button type="button" className="text-left hover:underline" disabled={!b.elementId} onClick={() => b.elementId && onSelect(b.elementId)}>
+                {b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <details className="mt-1.5" data-testid="verteiler-hinweis-werte">
+        <summary className="cursor-pointer text-[var(--color-text-muted)]">{t("Limits and rules")}</summary>
+        <Zeile label={t("Voltage drop")}>
+          <Feld label={t("Largest voltage drop in percent (DIN 18015-1: 3 %)")} value={page.hinweisWerte?.spannungsfallProzent?.toString().replace(".", ",") ?? ""} placeholder={String(HINWEIS_STANDARD.spannungsfallProzent)} onCommit={(v) => setWerte({ spannungsfallProzent: num(v) || undefined })} className="w-12" />
+          <span className="self-center">%</span>
+        </Zeile>
+        <Zeile label={t("Circuits per RCD")}>
+          <Feld label={t("Circuits per RCD")} type="number" value={page.hinweisWerte?.lsJeFi?.toString() ?? ""} placeholder={String(HINWEIS_STANDARD.lsJeFi)} onCommit={(v) => setWerte({ lsJeFi: num(v) || undefined })} className="w-12" />
+        </Zeile>
+        <Zeile label={t("Laying method")}>
+          <select
+            className={`${sel} flex-1 min-w-0`}
+            data-testid="verteiler-verlegeart"
+            aria-label={t("Laying method")}
+            title={t("Reference method of DIN VDE 0298-4 for the ampacity; a cable can have its own.")}
+            value={w.verlegeart}
+            onChange={(e) => setWerte({ verlegeart: e.target.value === HINWEIS_STANDARD.verlegeart ? undefined : (e.target.value as Verlegeart) })}
+          >
+            {VERLEGEARTEN.map((v) => <option key={v} value={v}>{t(VERLEGEART_LABELS[v])}</option>)}
+          </select>
+        </Zeile>
+        <div className="flex flex-col mt-1">
+          {HINWEIS_REGELN.map((r) => (
+            <label key={r} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={!w.aus.includes(r)} onChange={(e) => regelAn(r, e.target.checked)} data-testid={`verteiler-regel-${r}`} />
+              {t(HINWEIS_REGEL_LABELS[r])}
+            </label>
+          ))}
+        </div>
+      </details>
+    </details>
+  );
+}
+
+function SeitenForm({ page, onSelect }: { page: VerteilerPage; onSelect: (id: string | null) => void }) {
   const t = useT();
   const updatePage = useSchematicStore((s) => s.updateVerteilerPage);
   const festschreiben = useSchematicStore((s) => s.festschreibenVerteilerKennzeichen);
@@ -490,6 +621,7 @@ function SeitenForm({ page }: { page: VerteilerPage }) {
           {offen.map((b, i) => <li key={i}>{b.elementId ? `${kz.get(b.elementId) ?? ""}: ` : ""}{b.text}</li>)}
         </ul>
       )}
+      <Hinweise page={page} onSelect={onSelect} />
     </div>
   );
 }

@@ -174,6 +174,38 @@ export default function DistributionBoardsPage() {
         </li>
       </ul>
 
+      <h2>Hinweise</h2>
+      <p>
+        Ist nichts ausgewählt, stehen rechts unter der Prüfung die <strong>Hinweise</strong>. Sie
+        helfen beim Planen, sind kein Nachweis nach DIN VDE 0100 und sperren keinen Export. Ein
+        Klick wählt das Element, das Häkchen davor heißt „geprüft, so gewollt“.
+      </p>
+      <ul>
+        <li>
+          <strong>Spannungsfall</strong> über 3 % (DIN 18015-1): aus Länge, Querschnitt und Strom.
+          Die Länge kommt vom Abgang oder vom längsten Weg der Kabel im Grundriss. Als Strom gilt
+          der Nennstrom des Schutzorgans; hängen nur Geräte aus dem Schema mit Leistung daran,
+          deren Betriebsstrom. Am Abgang lässt sich ein Betriebsstrom eintragen; dort steht auch
+          ΔU in Prozent, ebenso als Spalte in der Stromkreisliste.
+        </li>
+        <li>
+          <strong>Querschnitt und Schutzorgan</strong>: Nennstrom gegen die Strombelastbarkeit
+          nach DIN VDE 0298-4 (Kupfer, PVC, 30 °C, ohne Häufung) für 1,5 bis 120 mm². Die
+          Verlegeart gilt je Verteiler (Standard C) und lässt sich je Abgang ändern.
+        </li>
+        <li>
+          <strong>FI</strong>: Nennströme dahinter je Phase über dem Nennstrom des FI, solange
+          keine passende Vorsicherung eingetragen ist; mehr als sechs Stromkreise je FI;
+          Steckdosen im Grundriss ohne FI bis 30 mA davor.
+        </li>
+        <li><strong>Phasenlast</strong>: die größte Phase liegt über dem 1,5-Fachen der kleinsten und ein Stromkreis ließe sich umlegen.</li>
+        <li><strong>Fehlende Angaben</strong>: Abgang ohne Ziel, Leitungstyp, Querschnitt oder Länge.</li>
+      </ul>
+      <p>
+        Unter <strong>Grenzwerte und Regeln</strong> änderst du die Grenzen für diesen Verteiler
+        und schaltest einzelne Regeln ab.
+      </p>
+
       <h2>PDF</h2>
       <p>
         <strong>PDF</strong> in der Toolbar exportiert die Verteilerdokumentation als Vektor-PDF —

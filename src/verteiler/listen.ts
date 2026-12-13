@@ -194,7 +194,7 @@ function hatAbgang(page: VerteilerPage, e: VerteilerElement): boolean {
  * One row per outgoing cable, the circuits of an RCD under its heading; an LS that feeds
  * nothing yet stands in as "Reserve". The list for the enclosure's door.
  */
-export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbraucher?: Map<string, string>): Liste {
+export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbraucher?: Map<string, string>, spannungsfall?: Map<string, string>): Liste {
   const c = kontext(page, band);
   const zeilen: ListenZeile[] = [];
   let gruppe: string | undefined;
@@ -207,6 +207,8 @@ export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbr
   const wege = abgaengeMitWeg(page);
   // The column appears once something on a floor plan hangs on one of these circuits.
   const mitVerbrauchern = Boolean(verbraucher?.size);
+  // ΔU % appears once one circuit has a length, a cross-section and a current to work it out.
+  const mitDeltaU = Boolean(spannungsfall?.size);
   for (const e of planOrdnung(page)) {
     const eigene = wege.filter((w) => w.element.id === e.id);
     for (const w of eigene) {
@@ -225,6 +227,7 @@ export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbr
           c.kabel.get(w.abgang.id) ?? "",
           leitungText(w.abgang),
           laengeText(w.abgang),
+          ...(mitDeltaU ? [spannungsfall!.get(w.abgang.id) ?? ""] : []),
           klemmenKurz(w.abgang),
           c.ref.abgang.get(w.abgang.id) ?? c.ref.element.get(w.element.id) ?? "",
         ],
@@ -234,7 +237,7 @@ export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbr
       kopf(schutzUndFi(page, e).fi);
       zeilen.push({
         elementId: e.id,
-        zellen: [c.kz.get(e.id) ?? "", e.bezeichnung || "Reserve", ...(mitVerbrauchern ? [""] : []), schutzText(e), phaseText(e, c.ph), "", "", "", "", "", c.ref.element.get(e.id) ?? ""],
+        zellen: [c.kz.get(e.id) ?? "", e.bezeichnung || "Reserve", ...(mitVerbrauchern ? [""] : []), schutzText(e), phaseText(e, c.ph), "", "", "", "", ...(mitDeltaU ? [""] : []), "", c.ref.element.get(e.id) ?? ""],
       });
     }
   }
@@ -251,6 +254,7 @@ export function stromkreisliste(page: VerteilerPage, band?: VerteilerBand, verbr
       { titel: "Kabel", breite: 14 },
       { titel: "Leitung", breite: 30 },
       { titel: "Länge", breite: 14, rechts: true },
+      ...(mitDeltaU ? [{ titel: "ΔU %", breite: 13, rechts: true }] : []),
       { titel: "Klemmen", breite: 38 },
       { titel: "Blatt", breite: 13 },
     ],
@@ -424,8 +428,8 @@ export function listeGewaehlt(page: VerteilerPage, id: ListenId): boolean {
 }
 
 /** Every list that has rows, in the order of the document. */
-export function alleListen(page: VerteilerPage, band?: VerteilerBand, verbraucher?: Map<string, string>): Liste[] {
-  return [stromkreisliste(page, band, verbraucher), klemmenplan(page, band), kabelplan(page, band), aktorBelegung(page, band)].filter((l) => l.zeilen.length > 0);
+export function alleListen(page: VerteilerPage, band?: VerteilerBand, verbraucher?: Map<string, string>, spannungsfall?: Map<string, string>): Liste[] {
+  return [stromkreisliste(page, band, verbraucher, spannungsfall), klemmenplan(page, band), kabelplan(page, band), aktorBelegung(page, band)].filter((l) => l.zeilen.length > 0);
 }
 
 // ── CSV ───────────────────────────────────────────────────────────────────────────────

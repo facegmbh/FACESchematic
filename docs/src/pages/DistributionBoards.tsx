@@ -99,6 +99,39 @@ export default function DistributionBoardsPage() {
         </li>
       </ul>
 
+      <h2>Hints</h2>
+      <p>
+        With nothing selected, the <strong>Hints</strong> stand on the right below the checks. They
+        help while planning, are no proof after DIN VDE 0100 and never block an export. A click
+        selects the element; the tick in front means "checked, meant this way".
+      </p>
+      <ul>
+        <li>
+          <strong>Voltage drop</strong> above 3 % (DIN 18015-1): from length, cross-section and
+          current. The length comes from the cable or from the longest way of the cables on the
+          floor plan. The current is the breaker's rated current; where only devices of the
+          schematic with a power rating hang on the circuit, their load current. A load current
+          can be typed at the cable; ΔU in percent stands there and as a column of the circuit
+          list.
+        </li>
+        <li>
+          <strong>Cross-section and breaker</strong>: rated current against the ampacity of DIN
+          VDE 0298-4 (copper, PVC, 30 °C, no grouping) for 1.5 to 120 mm². The laying method is
+          set per board (default C) and can differ per cable.
+        </li>
+        <li>
+          <strong>RCD</strong>: rated currents behind it per phase above the RCD's rating while no
+          matching upstream fuse is entered; more than six circuits per RCD; sockets on the floor
+          plan without an RCD up to 30 mA.
+        </li>
+        <li><strong>Phase balance</strong>: the largest phase is above 1.5 times the smallest and moving one circuit would help.</li>
+        <li><strong>Missing data</strong>: a cable without destination, type, cross-section or length.</li>
+      </ul>
+      <p>
+        <strong>Limits and rules</strong> changes the limits for this board and switches single
+        rules off.
+      </p>
+
       <h2>Changing it in the plan</h2>
       <ul>
         <li>Drag a <strong>symbol</strong> to move the circuit, also into another group.</li>

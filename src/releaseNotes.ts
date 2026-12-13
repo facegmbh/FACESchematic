@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13d",
+    items: [
+      { area: "Verteiler", text: "Neu: Hinweise beim Planen. Ist nichts ausgewählt, nennt die rechte Leiste zu hohen Spannungsfall (über 3 %), zu kleinen Querschnitt für das Schutzorgan (nach DIN VDE 0298-4, je Verlegeart), überlastete FI, Steckdosen ohne FI, ungleiche Phasen und fehlende Angaben. Ein Häkchen heißt „geprüft, so gewollt“; Grenzwerte und Regeln stellst du je Verteiler ein. Hinweise sind kein Nachweis und sperren keinen Export." },
+      { area: "Verteiler", text: "Am Abgang stehen Verlegeart, Betriebsstrom und der Spannungsfall in Prozent; die Stromkreisliste bekommt die Spalte „ΔU %“. Die Länge dafür kommt vom Abgang oder vom längsten Weg der Kabel im Grundriss." },
+      { area: "Berichte", text: "Die Kabelzugliste nennt unter „von“ nur noch die Verteilung." },
+    ],
+  },
+  {
     id: "2026-12-13c",
     items: [
       { area: "Grundriss", text: "Neues Werkzeug „Kabel“ (Taste W): Du zeichnest, wo ein Kabel läuft, und wählst, was es ist: ein Abgang im Verteiler oder eine Verbindung im Schema. Nummer, Typ und Farbe kommen von dort. Die Länge ergibt sich aus Strecke, Raum- und Montagehöhe und dem Zuschlag (10 % und 2 m je Schrank-Ende)." },

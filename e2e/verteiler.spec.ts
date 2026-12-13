@@ -399,3 +399,47 @@ test("circuits on the floor plan: assign two outlets, tags on the sheet, consume
   await expect(page.getByTestId("floorplan-stromkreis-schild").first()).toHaveText("-F1.2");
   await expect(wahl.locator("option:checked")).toHaveText("-F1.2 · Licht Küche");
 });
+
+test("hints: voltage drop at the cable, in the list, ticked off as checked", async ({ page }) => {
+  await page.getByTestId("add-page").click();
+  await page.getByTitle("Add distribution board — the circuit diagram of a sub-distribution").click();
+  const sidebar = page.getByTestId("verteiler-sidebar");
+  await sidebar.getByRole("button", { name: /^\+ (RCD|FI)$/ }).click();
+  await sidebar.getByRole("button", { name: /× (MCB|LS) B16/ }).click();
+  await sidebar.getByRole("treeitem").filter({ hasText: "-F1.1" }).click();
+
+  // 1,5 mm² on B16 over 30 m: 2 · 30 · 16 / (56 · 1,5) = 11,4 V = 4,97 %.
+  const props = page.getByTestId("verteiler-properties");
+  await props.getByRole("button", { name: /^\+ (Cable|Abgang)$/ }).click();
+  const quer = props.getByLabel(/^(Cross-section \(mm²\)|Querschnitt \(mm²\))$/);
+  await quer.fill("1,5");
+  await quer.press("Enter");
+  const laenge = props.getByLabel(/^(Cable length in metres|Leitungslänge in Metern)/);
+  await laenge.fill("30");
+  await laenge.press("Enter");
+  await expect(props.getByTestId("abgang-spannungsfall")).toHaveText("ΔU 4,97 %");
+
+  // Nothing selected: the board's hints, the voltage drop among them.
+  await sidebar.getByRole("treeitem").first().click();
+  const hinweise = page.getByTestId("verteiler-hinweise");
+  const fall = hinweise.locator('[data-testid="verteiler-hinweis"][data-regel="spannungsfall"]');
+  await expect(fall).toHaveCount(1);
+  await expect(fall).toContainText("4,97 %");
+  await expect(fall).toHaveAttribute("data-abgehakt", "0");
+  const offen = await hinweise.locator('[data-abgehakt="0"]').count();
+
+  // Ticked off it stays listed, struck through, and no longer counts.
+  await fall.getByRole("checkbox").check();
+  await expect(fall).toHaveAttribute("data-abgehakt", "1");
+  await expect(hinweise.locator('[data-abgehakt="0"]')).toHaveCount(offen - 1);
+
+  // A click on a hint selects its element.
+  await fall.getByRole("button").click();
+  await expect(sidebar.getByRole("treeitem", { selected: true })).toContainText("-F1.1");
+
+  // The Stromkreisliste carries the column.
+  await page.getByRole("button", { name: /^(Lists|Listen)$/ }).click();
+  const listen = page.getByTestId("verteiler-listen");
+  await expect(listen.locator("thead")).toContainText("ΔU %");
+  await expect(listen.locator("tbody tr").nth(1)).toContainText("4,97");
+});

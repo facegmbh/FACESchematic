@@ -9,6 +9,8 @@ import { exportStromkreislistePdf } from "../verteilerPdf";
 import { verbraucherTexte } from "../verteiler/verbraucher";
 import { mitGrundrissLaengen } from "../floorplanCables";
 import { useKabelKontext } from "../floorplanCableContext";
+import { spannungsfallTexte } from "../verteiler/hinweise";
+import { useHinweisKontext } from "../verteilerHinweisContext";
 import { useBlattInfo, useVorlagen, type VerteilerAuswahl } from "./VerteilerRenderer";
 
 interface Props {
@@ -32,11 +34,12 @@ export default function VerteilerListen({ page, auswahl, onAuswahl, onImPlanZeig
   const vorlage = useVorlagen();
   const pages = useSchematicStore((s) => s.pages);
   const kabelCtx = useKabelKontext();
+  const hinweisCtx = useHinweisKontext(page);
   const listen = useMemo(() => {
     // Cable lengths not typed in come from the cables drawn on the floor plans.
     const gemessen = mitGrundrissLaengen(page, kabelCtx);
-    return alleListen(gemessen, layoutVerteiler(gemessen, { vorlage }), verbraucherTexte(page, pages));
-  }, [page, vorlage, pages, kabelCtx]);
+    return alleListen(gemessen, layoutVerteiler(gemessen, { vorlage }), verbraucherTexte(page, pages), spannungsfallTexte(page, hinweisCtx));
+  }, [page, vorlage, pages, kabelCtx, hinweisCtx]);
   const [gewaehlt, setGewaehlt] = useState<ListenId>("stromkreise");
   const liste = listen.find((l) => l.id === gewaehlt) ?? listen[0];
 

@@ -498,9 +498,10 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
 ### Checkpoint P2 (Freigabe, Push)
 
 **15d verteiler-hinweise**
-- [ ] Task 95: Regeln (`src/verteiler/hinweise.ts`) mit Grenzwerten je Projekt, `Befund.art`/`regel`.
+- [x] Task 95: Regeln (`src/verteiler/hinweise.ts`) mit Grenzwerten je Projekt, `Befund.art`/`regel`.
   - Prüfen: je Regel ein Test mit Rechenbeispiel. · Dateien: `hinweise.ts`, `model.ts`, `types.ts`, Test.
-- [ ] Task 96: Anzeige in der Seitenleiste, Abhaken je Element, Spalte „ΔU %“ in der Stromkreisliste; Handbuch, Neuigkeiten.
+- [x] Task 96: Anzeige in der Seitenleiste, Abhaken je Element, Spalte „ΔU %“ in der Stromkreisliste; Handbuch, Neuigkeiten.
+  - Stand 13.12.: gebaut auf Branch `feat/verteiler-hinweise`. Strombelastbarkeit 1,5–120 mm² für A1–E aus dem ABB-Blatt 2CDC401002D0106 (DIN VDE 0298-4:2013-06, Tabelle für 30 °C); Bühne = E. Abweichungen von der Spec: `Befund.art`/`regel` sind optional (fehlt = Fehler); die Hinweise stehen in der rechten Leiste unter „Prüfung“ (nichts ausgewählt), nicht im Baum links; abgehakt wird je Abgang, sonst je Element, sonst für die Seite; die Tabelle der Strombelastbarkeit ist nicht je Projekt änderbar, dafür Verlegeart, ΔU-Grenze, LS je FI und jede Regel einzeln; „Reserve zu klein“ bleibt beim Aufbau stehen und wird nicht doppelt gelistet; „FI überlastet“ schweigt, wenn eine Vorsicherung ≤ FI-Nennstrom eingetragen ist (auch aus dem Freitext der Einspeisung); „Phasen ungleich“ erst ab drei Stromkreisen; ein FI ohne eingetragenen Differenzstrom gilt für die Steckdosen-Regel als 30 mA; ΔU % steht in Ansicht und CSV der Stromkreisliste, nicht im PDF; die Verlegeart wird nicht aus der Verlegung der Grundriss-Kabel abgeleitet. Offen: Standard-Verlegeart (gesetzt: C) und „6 LS je FI“ (gesetzt, abschaltbar).
 
 ### Checkpoint P (Freigabe, Push)
 
