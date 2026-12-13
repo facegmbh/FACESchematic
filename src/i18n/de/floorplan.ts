@@ -1307,4 +1307,5 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Looked at it — it is right as it is": "Angesehen — passt so",
   "By plan and room": "Nach Plan und Raum",
   "room by room": "Raum für Raum",
+  "Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. On a PDF plan, Detect on the Rooms layer reads them off the drawing.": "Raum zeichnen: Ecken nacheinander anklicken, die letzte erneut anklicken oder Enter schließt, Esc bricht ab. Bei einem PDF-Plan liest „Erkennen“ in der Ebene „Räume“ sie aus der Zeichnung.",
 };

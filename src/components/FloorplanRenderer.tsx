@@ -805,7 +805,17 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     showProperties();
   }, [kabelArt, kabelVerlegung, kabelCtx, page, addFloorplanCable, addFloorplanTrasse, updateFloorplanCable, showProperties]);
   /** The run tools share one draft: whichever is active finishes it. */
-  const finishRun = tool === "structure" ? finishStructure : tool === "cable" ? finishCable : finishWall;
+  /** Commit a room drawn by hand: its corners in the order clicked, named so it can be found and renamed. */
+  const finishRoom = useCallback((pointsMm: Vec2[]) => {
+    if (pointsMm.length < 3) return;
+    const st = useSchematicStore.getState();
+    const n = ((st.pages.find((p) => p.id === page.id) as { rooms?: { vorschlag?: boolean }[] } | undefined)?.rooms ?? []).filter((r) => !r.vorschlag).length + 1;
+    const ortMm = pointsMm.reduce((a, p) => ({ x: a.x + p.x / pointsMm.length, y: a.y + p.y / pointsMm.length }), { x: 0, y: 0 });
+    const id = st.addFloorplanRoom(page.id, { name: `${t("Room")} ${n}`, umrissMm: pointsMm, ortMm, quelle: "hand" });
+    if (id) { setSelection({ kind: "room", id }); showProperties(); }
+    onToolChange("select");
+  }, [page.id, t, showProperties, onToolChange]);
+  const finishRun = tool === "structure" ? finishStructure : tool === "cable" ? finishCable : tool === "room" ? finishRoom : finishWall;
 
   // ── Mouse handling on the sheet ──────────────────────────────────
   const handleSheetMouseDown = useCallback((e: React.MouseEvent) => {
@@ -822,7 +832,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (e.button === 1) e.preventDefault();
     setPanning({ startClient: { x: e.clientX, y: e.clientY }, startPan: { ...vpRef.current.pan } });
     if (willPan) return;
-    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable") return; // handled on click
+    if (tool === "place" || tool === "note" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable" || tool === "room") return; // handled on click
     if (tool === "erase") {
       // Drag out a white cover — the only way to "remove" something from a raster plan.
       setPanning(null);
@@ -892,7 +902,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       if (id) { setSelection({ kind: "steigepunkt", id }); showProperties(); }
       return;
     }
-    if (tool === "wall" || tool === "structure" || tool === "cable") {
+    if (tool === "wall" || tool === "structure" || tool === "cable" || tool === "room") {
       // A run is built vertex by vertex. Clicking the last point again closes it, which
       // is how every CAD polyline behaves and saves reaching for a key.
       // Read the draft from the ref and commit outside the state updater: React runs an
@@ -996,7 +1006,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
       setKabelFangMm(at.fang ? at.punkt : null);
       if (cur) setWallDraft({ ...cur, cursorMm: at.punkt });
     }
-    if (tool === "wall" || tool === "structure") {
+    if (tool === "wall" || tool === "structure" || tool === "room") {
       // Deliberately no `wallDraft` read here: the updater sees the live value, so the
       // rubber band cannot lag behind a captured one.
       setWallDraft((cur) => cur ? { ...cur, cursorMm: clientToPaperMm(e.clientX, e.clientY) } : cur);
@@ -1537,7 +1547,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         className="absolute inset-0 bg-neutral-300 outline-none"
         tabIndex={0}
         style={{
-          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
+          cursor: tool === "calibrate" || tool === "straighten" || tool === "measure" || tool === "erase" || tool === "coverage" || tool === "wall" || tool === "structure" || tool === "cable" || tool === "room" ? "crosshair" : tool === "place" ? "copy" : tool === "note" ? "text" : isPanning ? "grabbing" : spaceHeld ? "grab" : "default",
           userSelect: "none",
         }}
         onKeyDown={handleKeyDown}
@@ -1763,6 +1773,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
             interactive={tool === "select" && !isSimulation}
             selectedId={selection.kind === "room" ? selection.id : null}
             onSelect={(id) => { setSelection({ kind: "room", id }); setPanelTab("properties"); }}
+            drawing={tool === "room" ? wallDraft : null}
+            clientDeltaToMm={clientDeltaToMm}
+            snap={snapVec}
+            pxScale={1 / Math.max(zoom, 0.05)}
           />
           <SteigepunktLayer
             page={page}
@@ -2902,6 +2916,16 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           data-testid="floorplan-tool-structure"
         >
           ⧉ {t("Structure")}
+        </button>
+        )}
+        {!isSimulation && (
+        <button
+          className={`px-2 py-0.5 rounded cursor-pointer ${tool === "room" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
+          onClick={() => { setWallDraft(null); onToolChange(tool === "room" ? "select" : "room"); }}
+          title={t("Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. On a PDF plan, Detect on the Rooms layer reads them off the drawing.")}
+          data-testid="floorplan-tool-room"
+        >
+          ▱ {t("Room")}
         </button>
         )}
         {tool === "structure" && (

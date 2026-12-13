@@ -708,6 +708,7 @@ export default function FloorplansPage() {
           werden sie zusammengelegt, bis die Fläche passt.
         </li>
         <li>Geschlossene Flächen ohne Stempel werden gestrichelt vorgeschlagen; mit einem Namen werden sie zum Raum.</li>
+        <li>Mit dem Werkzeug <strong>Raum</strong> zeichnest du einen Raum von Hand: Ecke für Ecke klicken, Doppelklick oder Enter schließt ab. Am gewählten Raum lassen sich die Ecken ziehen.</li>
         <li>Was du von Hand änderst, bleibt bei erneutem Erkennen stehen.</li>
         <li>Räume stehen nicht im PDF, solange der Schalter <strong>PDF</strong> an der Ebene aus ist.</li>
         <li>

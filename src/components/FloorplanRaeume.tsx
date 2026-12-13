@@ -9,23 +9,67 @@ const zahlText = (n: number, stellen = 2) => n.toFixed(stellen).replace(".", ","
 const FARBE = "#0369a1";
 const FARBE_PRUEFEN = "#d97706";
 
+type Vec2 = { x: number; y: number };
+
 interface LayerProps {
   page: FloorplanPage;
   mmToPx: (mm: number) => number;
   interactive: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** The room being drawn: corners so far and where the pointer is. */
+  drawing?: { pointsMm: Vec2[]; cursorMm: Vec2 } | null;
+  clientDeltaToMm: (dx: number, dy: number) => Vec2;
+  snap: (p: Vec2, free: boolean) => Vec2;
+  /** Sheet pixels per screen pixel, so lines and handles keep their size at any zoom. */
+  pxScale: number;
 }
 
 /** Rooms on the sheet: a thin outline with the name where the stamp stands. Only the line
  *  and the name take a click, so the room never gets between the pointer and what is in it. */
-export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect }: LayerProps) {
+export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect, drawing, clientDeltaToMm, snap, pxScale }: LayerProps) {
   const t = useT();
-  const rooms = page.rooms ?? [];
-  if (rooms.length === 0 || page.hideRooms) return null;
+  const update = useSchematicStore((s) => s.updateFloorplanRoom);
+  const rooms = page.hideRooms ? [] : page.rooms ?? [];
+  if (rooms.length === 0 && !drawing) return null;
   const schrift = mmToPx(Math.max(1.8, page.labelSizeMm * 0.7));
+  /** Drag one corner of the selected room; the first move opens the undo step. */
+  const zieheEcke = (e: React.MouseEvent, room: FloorplanRoom, index: number) => {
+    if (!interactive || e.button !== 0 || !room.umrissMm) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const start = room.umrissMm[index];
+    const ring = room.umrissMm;
+    const x0 = e.clientX, y0 = e.clientY;
+    let bewegt = false;
+    const move = (ev: MouseEvent) => {
+      if (!bewegt && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      const d = clientDeltaToMm(ev.clientX - x0, ev.clientY - y0);
+      const neu = snap({ x: start.x + d.x, y: start.y + d.y }, ev.altKey);
+      update(page.id, room.id, { umrissMm: ring.map((p, i) => (i === index ? neu : p)), geaendert: true, pruefen: undefined }, bewegt);
+      bewegt = true;
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      if (!bewegt) return;
+      // The click that ends the drag lands on the sheet under the pointer: it must not deselect the room.
+      const schlucke = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener("click", schlucke, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener("click", schlucke, { capture: true }), 0);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
+  const entwurf = drawing ? [...drawing.pointsMm, drawing.cursorMm] : null;
   return (
     <>
+      {entwurf && (
+        <svg className="absolute overflow-visible" style={{ left: 0, top: 0, width: 1, height: 1, zIndex: 33, pointerEvents: "none" }} data-testid="floorplan-raum-entwurf">
+          <polygon points={entwurf.map((p) => `${mmToPx(p.x)},${mmToPx(p.y)}`).join(" ")} fill={FARBE} fillOpacity={0.1} stroke={FARBE} strokeWidth={1.5 * pxScale} strokeDasharray={`${4 * pxScale} ${3 * pxScale}`} />
+          {drawing!.pointsMm.map((p, i) => <circle key={i} cx={mmToPx(p.x)} cy={mmToPx(p.y)} r={3 * pxScale} fill="white" stroke={FARBE} strokeWidth={1.5 * pxScale} />)}
+        </svg>
+      )}
       {rooms.map((r) => {
         const farbe = r.pruefen ? FARBE_PRUEFEN : FARBE;
         const gewaehlt = selectedId === r.id;
@@ -34,7 +78,8 @@ export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect }: L
         const y0 = ring ? Math.min(...ring.map((p) => p.y)) : 0;
         const w = ring ? Math.max(...ring.map((p) => p.x)) - x0 : 0;
         const h = ring ? Math.max(...ring.map((p) => p.y)) - y0 : 0;
-        const rand = 4;
+        const rand = 4 * pxScale;
+        const griff = 10 * pxScale;
         const klick = (e: React.MouseEvent) => { if (!interactive) return; e.stopPropagation(); onSelect(r.id); };
         return (
           <div key={r.id} data-testid="floorplan-raum" data-raum-id={r.id} data-pruefen={r.pruefen ?? ""} data-vorschlag={r.vorschlag ? "1" : "0"}>
@@ -48,8 +93,8 @@ export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect }: L
                   fill={gewaehlt ? farbe : "none"}
                   fillOpacity={0.12}
                   stroke={farbe}
-                  strokeWidth={gewaehlt ? 2.5 : 1.25}
-                  strokeDasharray={r.vorschlag ? "5 4" : undefined}
+                  strokeWidth={(gewaehlt ? 2.5 : 1.25) * pxScale}
+                  strokeDasharray={r.vorschlag ? `${5 * pxScale} ${4 * pxScale}` : undefined}
                   style={{ pointerEvents: interactive ? "stroke" : "none", cursor: interactive ? "pointer" : "default" }}
                   onMouseDown={(e) => { if (interactive) e.stopPropagation(); }}
                   onClick={klick}
@@ -61,9 +106,9 @@ export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect }: L
               data-testid="floorplan-raum-name"
               title={r.pruefen === "flaeche" ? t("Outline and stated area do not agree") : r.pruefen === "doppelt" ? t("Two room stamps in one outline") : r.pruefen === "ohne-umriss" ? t("The walls do not close this room in") : r.vorschlag ? t("Closed in but not labelled — give it a name to make it a room") : undefined}
               style={{
-                left: mmToPx(r.ortMm.x), top: mmToPx(r.ortMm.y), transform: "translate(-50%, -50%)", zIndex: 32,
+                left: mmToPx(r.ortMm.x), top: mmToPx(r.ortMm.y), transform: "translate(-50%, -50%)", zIndex: 9,
                 fontSize: schrift, lineHeight: 1.1, color: farbe, background: "rgba(255,255,255,0.8)",
-                outline: gewaehlt ? `2px solid ${farbe}` : undefined,
+                outline: gewaehlt ? `${2 * pxScale}px solid ${farbe}` : undefined,
                 cursor: interactive ? "pointer" : "default", pointerEvents: interactive ? "auto" : "none",
               }}
               onMouseDown={(e) => { if (interactive) e.stopPropagation(); }}
@@ -71,6 +116,16 @@ export function RaumLayer({ page, mmToPx, interactive, selectedId, onSelect }: L
             >
               {r.pruefen ? "⚠ " : ""}{raumTitel(r) || "?"}
             </div>
+            {gewaehlt && interactive && ring && ring.map((p, i) => (
+              <div
+                key={i}
+                className="absolute rounded-full bg-white"
+                data-testid="floorplan-raum-ecke"
+                style={{ left: mmToPx(p.x) - griff / 2, top: mmToPx(p.y) - griff / 2, width: griff, height: griff, zIndex: 33, border: `${2 * pxScale}px solid ${farbe}`, cursor: "move" }}
+                onMouseDown={(e) => zieheEcke(e, r, i)}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ))}
           </div>
         );
       })}

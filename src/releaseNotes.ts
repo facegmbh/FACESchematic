@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13h",
+    items: [
+      { area: "Grundriss", text: "Räume von Hand: Das Werkzeug „Raum“ zeichnet einen Raum Ecke für Ecke, Doppelklick oder Enter schließt ab. Am gewählten Raum lassen sich die Ecken ziehen – auch bei erkannten Räumen." },
+    ],
+  },
+  {
     id: "2026-12-13g",
     items: [
       { area: "Grundriss", text: "Neu: Räume erkennen. Liegt der Plan als Vektor-PDF vor, liest „Erkennen“ in der Ebene „Räume“ die Raumstempel des Architekten (Nummer, Name, Fläche, Raumhöhe) und zieht die Umrisse aus der Wand-Ebene. Stimmt die Fläche nicht mit dem Stempel überein, ist der Raum gelb markiert. Flächen ohne Stempel werden gestrichelt vorgeschlagen und mit einem Namen zum Raum." },

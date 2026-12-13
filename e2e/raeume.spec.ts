@@ -71,3 +71,50 @@ test("floorplan: rooms are read off the plan and can be named, checked and remov
 
   expect(errors).toEqual([]);
 });
+
+test("floorplan: a room drawn by hand, a corner moved, a symbol in it knows its room", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  await page.goto("/");
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const st = () => useSchematicStore.getState();
+    const plan = st().addFloorplanPage("EG");
+    const g = st().addFloorplanGroup(plan, { label: "Steckdose" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 120, y: 80 } });
+    st().setActivePage(plan);
+  });
+  const symbol = page.locator("[data-floorplan-symbol]");
+  await expect(symbol).toHaveCount(1);
+  const box = (await symbol.boundingBox())!;
+  const m = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  // Four corners around the symbol; clicking the last one again closes the room.
+  await page.getByTestId("floorplan-tool-room").click();
+  for (const [dx, dy] of [[-80, -60], [80, -60], [80, 60], [-80, 60], [-80, 60]]) await page.mouse.click(m.x + dx, m.y + dy);
+  await expect(page.getByTestId("floorplan-raum")).toHaveCount(1);
+  await expect(page.getByTestId("raum-properties")).toBeVisible();
+  await expect(page.getByTestId("raum-name")).toHaveValue(/^(Room|Raum) 1$/);
+  const flaeche = await page.getByTestId("raum-flaeche").textContent();
+  expect(flaeche).toMatch(/m²$/);
+
+  // A corner dragged outwards makes it larger.
+  const ecken = page.getByTestId("floorplan-raum-ecke");
+  await expect(ecken).toHaveCount(4);
+  const e = (await ecken.nth(1).boundingBox())!;
+  await page.mouse.move(e.x + e.width / 2, e.y + e.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(e.x + 45, e.y + e.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByTestId("raum-flaeche")).not.toHaveText(flaeche!);
+
+  // The symbol inside names its room.
+  await page.getByTestId("raum-name").fill("Büro");
+  await page.getByTestId("raum-name").blur();
+  await symbol.click();
+  await expect(page.getByTestId("floorplan-symbol-raum")).toHaveText("Büro");
+  expect(errors).toEqual([]);
+});
+

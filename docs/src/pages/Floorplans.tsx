@@ -707,6 +707,7 @@ export default function FloorplansPage() {
         </li>
         <li>Closed areas without a label are offered dashed; a name makes them a room.</li>
         <li>What you change by hand stays when you detect again.</li>
+        <li>The <strong>Room</strong> tool draws a room by hand: click corner by corner, double-click or Enter to finish. The corners of a selected room can be dragged.</li>
         <li>Rooms are left out of the PDF unless the <strong>PDF</strong> switch on the layer is on.</li>
         <li>
           The room is used for cable lengths (the drop from the room&apos;s height instead of
