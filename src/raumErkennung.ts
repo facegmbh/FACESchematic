@@ -9,10 +9,11 @@
  *    stamp that the walls close in.
  *
  * Doors are gaps in the walls. Filling from the stamp would run through them, so the room
- * is first found with a brush wider than a door: where a square of that size can stand
- * without touching a wall is the room's core, and the core grown back by half the brush is
- * the room up to its walls. A room narrower than the brush is tried with smaller ones; the
- * stamped area then says which result is the room.
+ * is found with a brush wider than a door: where a square of that size can stand without
+ * touching a wall is the room's core, and the core grown back by half the brush is the room
+ * up to its walls. What is narrower than the brush is found with smaller ones afterwards.
+ * The stamped area then checks the result, and takes in the neighbour without a stamp when
+ * the architect counted two spaces as one room.
  *
  * Everything works in the page's own frame (points, y down) and in real metres, so it is
  * independent of where the plan lies on the sheet. Pure functions, no pdf.js in here.
@@ -133,6 +134,8 @@ export interface UmrissOptionen {
   tuerM?: number;
   /** Stamped and found area may differ by this share and still agree. */
   toleranz?: number;
+  /** Closed areas without a stamp are offered from this size on, m². */
+  ohneStempelAbM2?: number;
 }
 
 export type RaumPruefen = "flaeche" | "doppelt" | "ohne-umriss";
@@ -143,6 +146,8 @@ export interface ErkannterRaum extends RaumStempel {
   /** Area of the outline, m². */
   flaecheUmrissM2?: number;
   pruefen?: RaumPruefen;
+  /** Closed in by walls but not stamped: offered without a name. */
+  ohneStempel?: boolean;
 }
 
 /** Walls as a raster: 1 where a wall line runs. */
@@ -187,70 +192,139 @@ export function wandRaster(strecken: readonly WandStrecke[], o: UmrissOptionen):
   return { w, h, zelleM, einheitJeZelle: e, wand, abstand };
 }
 
-interface Flaeche { maske: Uint8Array; zellen: number; amRand: boolean }
+/** The free space of a plan cut into areas: `id` per cell (0 = none), and each area's size. */
+export interface Zerlegung {
+  id: Int32Array;
+  /** Index = id; entry 0 is unused. */
+  flaechen: { zellen: number; amRand: boolean }[];
+}
+
+const N8 = (w: number) => [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1];
 
 /**
- * The room around a cell, found with a square brush of half side `k` cells: the core is
- * where the brush stands clear of every wall, and the room is the core grown back by `k`
- * through free cells.
+ * Cuts the free space into areas, widest first. For each brush (half side in cells, wide to
+ * narrow) the core is where the brush stands clear of every wall and of the areas already
+ * found; the core grown back by the brush is the area. So a hall is found whole with the
+ * brush that no door lets through, and the corridor beside it with the next smaller one.
  */
-export function fuelle(r: WandRaster, sx: number, sy: number, k: number): Flaeche | undefined {
+export function zerlege(r: WandRaster, pinsel: readonly number[]): Zerlegung {
   const { w, h, wand, abstand } = r;
-  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return undefined;
-  const N8 = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1];
-  const amKante = (i: number) => { const x = i % w; return x === 0 || x === w - 1 || i < w || i >= w * (h - 1); };
-  const schritte = (von: number[], gesehen: Uint8Array, n: number, stopp?: (i: number) => boolean): number | undefined => {
-    let front = von;
-    for (let s = 0; s < n && front.length; s++) {
+  const id = new Int32Array(w * h);
+  const flaechen: Zerlegung["flaechen"] = [{ zellen: 0, amRand: false }];
+  const n8 = N8(w);
+  for (const k of pinsel) {
+    const kerne: number[] = [];
+    for (let i = 0; i < id.length; i++) {
+      if (id[i] || wand[i] || abstand[i] <= k) continue;
+      const nr = flaechen.length;
+      flaechen.push({ zellen: 0, amRand: false });
+      id[i] = nr;
+      const q = [i];
+      for (let p = 0; p < q.length; p++) {
+        const c = q[p];
+        kerne.push(c);
+        const x = c % w;
+        if (x > 0) { const j = c - 1; if (!id[j] && !wand[j] && abstand[j] > k) { id[j] = nr; q.push(j); } }
+        if (x < w - 1) { const j = c + 1; if (!id[j] && !wand[j] && abstand[j] > k) { id[j] = nr; q.push(j); } }
+        if (c >= w) { const j = c - w; if (!id[j] && !wand[j] && abstand[j] > k) { id[j] = nr; q.push(j); } }
+        if (c < id.length - w) { const j = c + w; if (!id[j] && !wand[j] && abstand[j] > k) { id[j] = nr; q.push(j); } }
+      }
+    }
+    // All cores of this brush grow back together, so none takes what is another's.
+    let front = kerne;
+    for (let s = 0; s < k && front.length; s++) {
       const next: number[] = [];
-      for (const i of front) {
-        const x = i % w;
-        for (const d of N8) {
-          const j = i + d;
-          if (j < 0 || j >= wand.length) continue;
-          const jx = j % w;
-          if (Math.abs(jx - x) > 1 || wand[j] || gesehen[j]) continue;
-          gesehen[j] = 1;
-          if (stopp?.(j)) return j;
+      for (const c of front) {
+        const x = c % w;
+        for (const d of n8) {
+          const j = c + d;
+          if (j < 0 || j >= id.length || id[j] || wand[j] || Math.abs((j % w) - x) > 1) continue;
+          id[j] = id[c];
           next.push(j);
         }
       }
       front = next;
     }
-    return undefined;
-  };
-
-  // The nearest place around the stamp where the brush fits.
-  const start = sy * w + sx;
-  const passt = (i: number) => abstand[i] > k;
-  let kern0: number | undefined = !wand[start] && passt(start) ? start : undefined;
-  if (kern0 === undefined) {
-    const gesehen = new Uint8Array(wand.length);
-    gesehen[start] = 1;
-    kern0 = schritte([start], gesehen, k + 1, passt);
   }
-  if (kern0 === undefined) return undefined;
+  for (let i = 0; i < id.length; i++) {
+    const f = flaechen[id[i]];
+    if (!id[i]) continue;
+    f.zellen++;
+    const x = i % w;
+    if (x === 0 || x === w - 1 || i < w || i >= id.length - w) f.amRand = true;
+  }
+  return { id, flaechen };
+}
 
-  // The core: every place the brush reaches from there without crossing a wall.
-  const maske = new Uint8Array(wand.length);
-  const kern: number[] = [kern0];
-  maske[kern0] = 1;
-  let amRand = false;
-  for (let q = 0; q < kern.length; q++) {
-    const i = kern[q];
-    if (amKante(i)) amRand = true;
-    for (const d of [-1, 1, -w, w]) {
-      const j = i + d;
-      if (j < 0 || j >= wand.length || maske[j] || !passt(j) || Math.abs((j % w) - (i % w)) > 1) continue;
-      maske[j] = 1;
-      kern.push(j);
+/** Clearance in cells a way between two areas must have: a passage of half a metre. The
+ *  hollow between a wall's two faces is narrower, so nothing is joined through a wall. */
+const durchgang = (r: WandRaster) => Math.floor(0.25 / r.zelleM) - 1;
+
+/** Which areas lie next to each other: touching, or a door reveal (up to `spalt` cells) apart. */
+export function nachbarn(r: WandRaster, z: Zerlegung, spalt: number): Map<number, Set<number>> {
+  const { w, wand } = r;
+  const frei = durchgang(r);
+  const lab = Int32Array.from(z.id);
+  const n8 = N8(w);
+  let front: number[] = [];
+  for (let i = 0; i < lab.length; i++) if (lab[i]) front.push(i);
+  for (let s = 0; s < spalt && front.length; s++) {
+    const next: number[] = [];
+    for (const c of front) {
+      const x = c % w;
+      for (const d of n8) {
+        const j = c + d;
+        if (j < 0 || j >= lab.length || lab[j] || wand[j] || r.abstand[j] <= frei || Math.abs((j % w) - x) > 1) continue;
+        lab[j] = lab[c];
+        next.push(j);
+      }
     }
+    front = next;
   }
-  // Grown back to the walls.
-  schritte(kern, maske, k);
-  let zellen = 0;
-  for (let i = 0; i < maske.length; i++) if (maske[i]) { zellen++; if (amKante(i)) amRand = true; }
-  return { maske, zellen, amRand };
+  const out = new Map<number, Set<number>>();
+  const paar = (a: number, b: number) => {
+    if (!a || !b || a === b) return;
+    (out.get(a) ?? out.set(a, new Set()).get(a)!).add(b);
+    (out.get(b) ?? out.set(b, new Set()).get(b)!).add(a);
+  };
+  for (let i = 0; i < lab.length; i++) {
+    if (!lab[i]) continue;
+    if ((i % w) < w - 1) paar(lab[i], lab[i + 1]);
+    if (i < lab.length - w) paar(lab[i], lab[i + w]);
+  }
+  return out;
+}
+
+/** The free cells between two neighbouring areas: the door reveal that joins them. */
+function bruecke(r: WandRaster, z: Zerlegung, a: number, b: number, spalt: number): number[] {
+  const { w, wand } = r;
+  const frei = durchgang(r);
+  const n8 = N8(w);
+  const weit = (nr: number) => {
+    const dist = new Map<number, number>();
+    let front: number[] = [];
+    for (let i = 0; i < z.id.length; i++) if (z.id[i] === nr) front.push(i);
+    for (let s = 1; s <= spalt + 2 && front.length; s++) {
+      const next: number[] = [];
+      for (const c of front) {
+        const x = c % w;
+        for (const d of n8) {
+          const j = c + d;
+          if (j < 0 || j >= z.id.length || z.id[j] || wand[j] || r.abstand[j] <= frei || dist.has(j) || Math.abs((j % w) - x) > 1) continue;
+          dist.set(j, s);
+          next.push(j);
+        }
+      }
+      front = next;
+    }
+    return dist;
+  };
+  const da = weit(a), db = weit(b);
+  let min = Infinity;
+  for (const [c, d] of da) { const e = db.get(c); if (e !== undefined && d + e < min) min = d + e; }
+  const out: number[] = [];
+  for (const [c, d] of da) { const e = db.get(c); if (e !== undefined && d + e <= min + 2) out.push(c); }
+  return out;
 }
 
 /** The outer edge of a filled area as a closed polygon along the cell edges, in cells. */
@@ -360,36 +434,90 @@ export function raeumeErkennen(stempel: readonly RaumStempel[], strecken: readon
   const zelle2 = r.zelleM * r.zelleM;
   const halb = (m: number) => Math.max(1, Math.ceil(m / r.zelleM / 2));
   const pinsel = [...new Set([tuer + 0.05, 1.3, 1.05, 0.8, 0.55].filter((m) => m <= tuer + 0.05).map(halb))];
+  const spalt = Math.ceil(0.5 / r.zelleM);
+  const z = zerlege(r, pinsel);
+  const neben = nachbarn(r, z, spalt);
   const ganz = r.w * r.h;
-  const zelleVon = (p: Vec2) => ({ x: Math.floor(p.x / r.einheitJeZelle), y: Math.floor(p.y / r.einheitJeZelle) });
-  const gefunden = stempel.map((s, i) => {
-    const c = zelleVon(orte[i]);
-    let beste: { f: Flaeche; m2: number; ring: Vec2[] } | undefined;
-    for (const k of pinsel) {
-      const f = fuelle(r, c.x, c.y, k);
-      if (!f || f.amRand || f.zellen > ganz * 0.6) continue;
-      if (s.flaecheM2 !== undefined && f.zellen * zelle2 > s.flaecheM2 * 3) continue;
-      const ring = randVon(f.maske, r.w, r.h);
-      // The wall's own cells are not filled: half a cell along the edge belongs to the room.
-      const m2 = f.zellen * zelle2 + ring.length * zelle2 * 0.5;
-      if (s.flaecheM2 === undefined) { beste = { f, m2, ring }; break; }
-      if (!beste || Math.abs(m2 - s.flaecheM2) < Math.abs(beste.m2 - s.flaecheM2)) beste = { f, m2, ring };
-      if (Math.abs(m2 - s.flaecheM2) <= tol * s.flaecheM2) break;
+  const aussen = (nr: number) => z.flaechen[nr].amRand || z.flaechen[nr].zellen > ganz * 0.6;
+  const m2Von = (nr: number) => z.flaechen[nr].zellen * zelle2;
+
+  // The area each stamp stands in; a stamp on a sliver takes the nearest area around it.
+  const flaecheAn = (p: Vec2): number => {
+    const cx = Math.floor(p.x / r.einheitJeZelle), cy = Math.floor(p.y / r.einheitJeZelle);
+    if (cx < 0 || cy < 0 || cx >= r.w || cy >= r.h) return 0;
+    for (let d = 0; d <= spalt * 2; d++) {
+      for (let y = Math.max(0, cy - d); y <= Math.min(r.h - 1, cy + d); y++) for (let x = Math.max(0, cx - d); x <= Math.min(r.w - 1, cx + d); x++) {
+        if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) === d && z.id[y * r.w + x]) return z.id[y * r.w + x];
+      }
     }
-    return beste;
-  });
-  return stempel.map((s, i) => {
-    const g = gefunden[i];
-    if (!g) return { ...s, pruefen: "ohne-umriss" as const };
-    const ring = vereinfache(g.ring, 2.5).map((p) => zurueck({ x: p.x * r.einheitJeZelle, y: p.y * r.einheitJeZelle }));
-    const m2 = Math.round(g.m2 * 100) / 100;
+    return 0;
+  };
+  const eigen = orte.map(flaecheAn);
+  const gestempelt = new Map<number, number>();
+  for (const nr of eigen) if (nr) gestempelt.set(nr, (gestempelt.get(nr) ?? 0) + 1);
+
+  // A stamp may count several spaces as one room (a kitchen and its scullery behind a door):
+  // while the area is short, the neighbour without a stamp that fits best is taken in.
+  const vergeben = new Set<number>(gestempelt.keys());
+  // Small rooms choose first: what a lobby lacks is a corner, what a kitchen lacks is a room.
+  const reihenfolge = eigen.map((_, i) => i).sort((a, b) => (stempel[a].flaecheM2 ?? Infinity) - (stempel[b].flaecheM2 ?? Infinity));
+  const teile: ({ glieder: number[]; bruecken: number[] } | undefined)[] = eigen.map(() => undefined);
+  for (const i of reihenfolge) teile[i] = (() => {
+    const nr = eigen[i];
+    if (!nr || aussen(nr)) return undefined;
+    const glieder = [nr];
+    const bruecken: number[] = [];
+    const soll = stempel[i].flaecheM2;
+    if (soll === undefined || gestempelt.get(nr)! > 1) return { glieder, bruecken };
+    let ist = m2Von(nr);
+    while (ist < soll * (1 - tol)) {
+      let bester: { nr: number; an: number } | undefined;
+      for (const g of glieder) for (const n of neben.get(g) ?? []) {
+        if (vergeben.has(n) || aussen(n) || ist + m2Von(n) > soll * (1 + tol)) continue;
+        if (!bester || m2Von(n) > m2Von(bester.nr)) bester = { nr: n, an: g };
+      }
+      if (!bester) break;
+      glieder.push(bester.nr);
+      vergeben.add(bester.nr);
+      bruecken.push(...bruecke(r, z, bester.an, bester.nr, spalt));
+      ist += m2Von(bester.nr);
+    }
+    return { glieder, bruecken };
+  })();
+
+  const umrissVon = (glieder: readonly number[], bruecken: readonly number[]) => {
+    const drin = new Set(glieder);
+    const maske = new Uint8Array(z.id.length);
+    let zellen = 0;
+    for (let i = 0; i < maske.length; i++) if (drin.has(z.id[i])) { maske[i] = 1; zellen++; }
+    for (const c of bruecken) maske[c] = 1;
+    const ring = randVon(maske, r.w, r.h);
+    // The wall's own cells are not filled: half a cell along the edge belongs to the room.
+    const m2 = Math.round((zellen * zelle2 + ring.length * zelle2 * 0.5) * 100) / 100;
+    return { m2, umriss: vereinfache(ring, 2.5).map((p) => zurueck({ x: p.x * r.einheitJeZelle, y: p.y * r.einheitJeZelle })) };
+  };
+
+  const out: ErkannterRaum[] = stempel.map((s, i) => {
+    const t = teile[i];
+    if (!t) return { ...s, pruefen: "ohne-umriss" as const };
+    const { m2, umriss } = umrissVon(t.glieder, t.bruecken);
     // Two stamps in one outline: a wall is missing between them, or the passage is open.
-    const doppelt = stempel.some((_, j) => {
-      if (j === i || !gefunden[j]) return false;
-      const andere = zelleVon(orte[j]), eigene = zelleVon(orte[i]);
-      return g.f.maske[andere.y * r.w + andere.x] === 1 && gefunden[j]!.f.maske[eigene.y * r.w + eigene.x] === 1;
-    });
-    const pruefen: RaumPruefen | undefined = doppelt ? "doppelt" : s.flaecheM2 !== undefined && Math.abs(m2 - s.flaecheM2) > tol * s.flaecheM2 ? "flaeche" : undefined;
-    return { ...s, umriss: ring, flaecheUmrissM2: m2, ...(pruefen ? { pruefen } : {}) };
+    const pruefen: RaumPruefen | undefined = gestempelt.get(eigen[i])! > 1 ? "doppelt"
+      : s.flaecheM2 !== undefined && Math.abs(m2 - s.flaecheM2) > tol * s.flaecheM2 ? "flaeche" : undefined;
+    return { ...s, umriss, flaecheUmrissM2: m2, ...(pruefen ? { pruefen } : {}) };
   });
+
+  // What is closed in and carries no stamp is offered as a room without a name.
+  // A recess open to the outside is closed in on three sides only: not a room.
+  const mindest = (o.ohneStempelAbM2 ?? 2) / zelle2;
+  const beruehrt = nachbarn(r, z, 0);
+  for (let nr = 1; nr < z.flaechen.length; nr++) {
+    if (vergeben.has(nr) || aussen(nr) || z.flaechen[nr].zellen < mindest) continue;
+    if ([...(beruehrt.get(nr) ?? [])].some(aussen)) continue;
+    const { m2, umriss } = umrissVon([nr], []);
+    if (umriss.length < 3) continue;
+    const mitte = umriss.reduce((a, p) => ({ x: a.x + p.x / umriss.length, y: a.y + p.y / umriss.length }), { x: 0, y: 0 });
+    out.push({ ort: mitte, name: "", umriss, flaecheUmrissM2: m2, ohneStempel: true });
+  }
+  return out;
 }

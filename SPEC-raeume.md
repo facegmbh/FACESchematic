@@ -148,13 +148,23 @@ Verschieben nichts veralten lässt.
 
 | Raum | Stempel | erkannt | |
 |---|---|---|---|
-| 0.01 Gastraum | 205,60 m² | 207,91 m² | stimmt (+1,1 %) |
+| 0.01 Gastraum | 205,60 m² | 207,89 m² | stimmt (+1,1 %) |
 | 0.03 Raum | 2,68 m² | 2,65 m² | stimmt (−1,1 %) |
-| 0.03 Küche | 30,49 m² | 6,93 m² | prüfen: der Stempel zählt zwei Bereiche mit Automatiktür dazwischen als einen Raum |
-| 0.02 Vorraum | 2,25 m² | 1,52 m² | prüfen: L-Form um eine schräge Tür |
+| 0.03 Küche | 30,49 m² | 29,63 m² | stimmt (−2,8 %), aus drei Teilflächen zusammengelegt |
+| 0.02 Vorraum | 2,25 m² | 2,21 m² | stimmt (−1,8 %), aus zwei Teilflächen zusammengelegt |
 
-Verfahren, wie gebaut: Plan an der Hauptrichtung der Wände ausrichten, Wand-Ebene auf 2,5 cm
-rastern, quadratischer Pinsel (2,05 m, dann 1,3 / 1,05 / 0,8 / 0,55 m für schmale Räume), die
-gestempelte Fläche wählt das Ergebnis. Die Ebene „Fenster – Türen – Tore“ als zusätzliche
-Grenze wurde probiert und verworfen (Türblätter zerschneiden die Räume). Räume ohne Stempel
-(Treppe, Nebenflächen) werden noch nicht vorgeschlagen.
+Dazu vier Flächen ohne Stempel als Vorschlag (Treppe in zwei Teilen, zwei Hohlräume in der
+Außenwand).
+
+Verfahren, wie gebaut (`src/raumErkennung.ts`):
+1. Plan an der Hauptrichtung der Wände ausrichten, Wand-Ebene auf 2,5 cm rastern.
+2. Freie Fläche zerlegen, breit zuerst: quadratischer Pinsel 2,05 m (keine Tür lässt ihn
+   durch), dann 1,3 / 1,05 / 0,8 / 0,55 m für das, was schmaler ist.
+3. Jeder Stempel nimmt die Fläche, in der er steht. Fehlt Fläche zur Angabe im Stempel, kommt
+   die größte Nachbarfläche ohne Stempel dazu, die durch einen Durchgang ab 0,5 m erreichbar
+   ist und die Angabe nicht überschreitet. Kleine Räume wählen zuerst.
+4. Prüfung ±5 % gegen den Stempel; zwei Stempel in einer Fläche → „doppelt“.
+5. Was übrig bleibt, ab 2 m², geschlossen und nicht nach außen offen, wird ohne Namen vorgeschlagen.
+
+Die Ebene „Fenster – Türen – Tore“ als zusätzliche Grenze wurde probiert und verworfen
+(Türblätter zerschneiden die Räume). DXF-Text ist noch nicht angebunden.

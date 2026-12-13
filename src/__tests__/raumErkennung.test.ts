@@ -83,6 +83,20 @@ describe("outlines", () => {
     expect(offen.umriss).toBeUndefined();
   });
 
+  it("puts two spaces together when the stamp counts them as one room, and offers the rest", () => {
+    // Kitchen 4 × 3 m and scullery 2 × 3 m behind a door, stamped as 18 m²; a store beside them without a stamp.
+    // The scullery shares the kitchen's wall with the door: its own left wall is left out.
+    const waende = [...box(1, 1, 4, 3, [2, 2.9]), ...box(5, 1, 2, 3).filter((_, i) => i !== 2), ...box(8, 1, 3, 3)];
+    const r = raeumeErkennen([{ ort: { x: 3, y: 2.5 }, name: "Küche", flaecheM2: 18 }], waende, o);
+    expect(r[0].pruefen).toBeUndefined();
+    expect(r[0].flaecheUmrissM2).toBeCloseTo(18, 0);
+    expect(r.filter((x) => x.ohneStempel).map((x) => Math.round(x.flaecheUmrissM2!))).toEqual([9]);
+    // Stamped as 12 m², the kitchen stays alone and the scullery is offered too.
+    const allein = raeumeErkennen([{ ort: { x: 3, y: 2.5 }, name: "Küche", flaecheM2: 12 }], waende, o);
+    expect(allein[0].flaecheUmrissM2).toBeCloseTo(12, 0);
+    expect(allein.filter((x) => x.ohneStempel).map((x) => Math.round(x.flaecheUmrissM2!)).sort()).toEqual([6, 9]);
+  });
+
   it("follows walls that are not square to the sheet", () => {
     const rad = (7 * Math.PI) / 180;
     const dreh = (p: { x: number; y: number }) => ({ x: 6 + p.x * Math.cos(rad) - p.y * Math.sin(rad), y: 2 + p.x * Math.sin(rad) + p.y * Math.cos(rad) });
@@ -125,8 +139,10 @@ describe("rooms from the real plan", () => {
 
   const raum = (name: string) => raeume.find((r) => r.name === name)!;
 
+  const gestempelt = () => raeume.filter((r) => !r.ohneStempel);
+
   it("reads the four stamps, and nothing out of legend or remarks", () => {
-    expect(raeume.map((r) => `${r.nummer} ${r.name}`).sort()).toEqual(["0.01 Gastraum", "0.02 Vorraum", "0.03 Küche", "0.03 Raum"]);
+    expect(gestempelt().map((r) => `${r.nummer} ${r.name}`).sort()).toEqual(["0.01 Gastraum", "0.02 Vorraum", "0.03 Küche", "0.03 Raum"]);
     expect(raum("Gastraum")).toMatchObject({ flaecheM2: 205.6, hoeheM: 3.33 });
     expect(raum("Küche")).toMatchObject({ flaecheM2: 30.49, hoeheM: 2.79 });
     expect(raum("Vorraum")).toMatchObject({ flaecheM2: 2.25, hoeheM: 2.79 });
@@ -134,22 +150,27 @@ describe("rooms from the real plan", () => {
     expect(raum("Raum")).toMatchObject({ flaecheM2: 2.68, hoeheM: undefined });
   });
 
-  it("closes in the dining room and the small room to within two percent of the stamped area", () => {
-    for (const name of ["Gastraum", "Raum"]) {
-      const r = raum(name);
-      expect(r.pruefen).toBeUndefined();
-      expect(Math.abs(r.flaecheUmrissM2! - r.flaecheM2!) / r.flaecheM2!).toBeLessThan(0.02);
+  it("closes in all four rooms to within three percent of the stamped area", () => {
+    for (const r of gestempelt()) {
+      expect(r.pruefen, r.name).toBeUndefined();
+      expect(Math.abs(r.flaecheUmrissM2! - r.flaecheM2!) / r.flaecheM2!, r.name).toBeLessThan(0.03);
       expect(r.umriss!.length).toBeGreaterThanOrEqual(4);
     }
     // The dining room runs along the bar and around the entrance: no leak into the kitchen.
-    expect(raum("Gastraum").flaecheUmrissM2).toBeGreaterThan(200);
+    expect(raum("Gastraum").flaecheUmrissM2).toBeCloseTo(207.9, 0);
+    // The kitchen's stamp counts the kitchen and the passage behind its automatic door as one
+    // room; the lobby is an L around a slanted door. Both are put together from their parts.
+    expect(raum("Küche").flaecheUmrissM2).toBeCloseTo(29.6, 0);
+    expect(raum("Vorraum").flaecheUmrissM2).toBeCloseTo(2.2, 1);
   });
 
-  it("marks what the walls do not decide instead of guessing", () => {
-    // The kitchen's stamp counts two spaces with an automatic door between them as one room;
-    // the lobby is an L around a slanted door. Both get an outline and the mark "flaeche".
-    expect(raum("Küche")).toMatchObject({ pruefen: "flaeche" });
-    expect(raum("Vorraum")).toMatchObject({ pruefen: "flaeche" });
-    expect(raum("Küche").flaecheUmrissM2).toBeLessThan(raum("Küche").flaecheM2!);
+  it("offers what is closed in without a stamp, the staircase among it", () => {
+    const ohne = raeume.filter((r) => r.ohneStempel);
+    expect(ohne.length).toBeGreaterThanOrEqual(2);
+    expect(ohne.length).toBeLessThanOrEqual(6);
+    for (const r of ohne) {
+      expect(r.name).toBe("");
+      expect(r.flaecheUmrissM2).toBeGreaterThanOrEqual(2);
+    }
   });
 });

@@ -574,7 +574,7 @@ Keine.
 - [x] Task 104: Raumstempel aus PDF- und DXF-Text lesen (Nummer, Name, Fläche, Raumhöhe).
   - Prüfen: Unit-Test am Kundenplan. · Dateien: `raumErkennung.ts`, `pdfWalls.ts`, Test.
 - [x] Task 105: Umriss aus der Wand-Ebene (Maske, Türen schließen, füllen, Vieleck), Flächenprüfung ±5 %.
-  - Checkpoint: Trefferquote am Kundenplan zeigen, bevor Oberfläche gebaut wird. Stand 13.12.: 4 von 4 Stempeln gelesen, 2 Umrisse stimmen auf 1,1 %, 2 als „prüfen“ markiert (siehe Spec). DXF-Text noch nicht angebunden.
+  - Checkpoint: Trefferquote am Kundenplan zeigen, bevor Oberfläche gebaut wird. Stand 13.12.: 4 von 4 Stempeln gelesen, alle 4 Umrisse auf unter 3 % an der Stempelfläche (Küche und Vorraum aus Teilflächen zusammengelegt), 4 Vorschläge ohne Stempel. DXF-Text noch nicht angebunden.
 - [ ] Task 106: Modell `FloorplanRoom`, Ebene „Räume“, Knopf Erkennen (übernimmt Wände mit, wenn keine da sind), Werkzeug Raum, Eigenschaften, PDF.
   - Prüfen: E2E.
 - [ ] Task 107: Raum nutzen: Raumhöhe und Volumen für die Beschallung, Raumhöhe in der Kabellänge, Kabelzugliste, Dosen nach Raum, Etiketten, Stückliste.
