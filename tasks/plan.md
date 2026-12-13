@@ -569,3 +569,14 @@ Stromkreise vorschlagen, je Raum eine PDF-Seite), Raumerkennung.
 ## Open Questions
 
 Keine.
+
+**15g raeume** (`SPEC-raeume.md`, Entwurf 13.12., Freigabe der Spec steht aus)
+- [ ] Task 104: Raumstempel aus PDF- und DXF-Text lesen (Nummer, Name, Fläche, Raumhöhe).
+  - Prüfen: Unit-Test am Kundenplan. · Dateien: `raumErkennung.ts`, `pdfWalls.ts`, Test.
+- [ ] Task 105: Umriss aus der Wand-Ebene (Maske, Türen schließen, füllen, Vieleck), Flächenprüfung ±5 %.
+  - Checkpoint: Trefferquote am Kundenplan zeigen, bevor Oberfläche gebaut wird.
+- [ ] Task 106: Modell `FloorplanRoom`, Ebene „Räume“, Knopf Erkennen, Werkzeug Raum, Eigenschaften, PDF.
+  - Prüfen: E2E.
+- [ ] Task 107: Raum nutzen: Raumhöhe in der Kabellänge, Kabelzugliste, Dosen nach Raum, Etiketten, Stückliste.
+- [ ] Task 108: MCP (`detect_floorplan_rooms`, `set_floorplan_room`, `remove_floorplan_room`, `rooms` in `list_floorplans`), Handbuch, Neuigkeiten.
+

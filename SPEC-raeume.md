@@ -1,0 +1,140 @@
+# Spec: raeume
+
+Modul für `CAPABILITY-MAP.md` · hängt ab von `pdf-walls`, `dxf-import` · berührt `grundriss-kabel`,
+`cat-verkabelung`, `geschoss-uebergaenge` · Stand 2026-12-13 · **Entwurf**
+
+## Objective
+
+Der Grundriss kennt Räume: Fläche, Nummer, Name, Raumhöhe. Sie werden aus dem Plan des
+Architekten **erkannt** und nur dort von Hand gezeichnet, wo das Erkennen nicht reicht.
+
+Jean-Luc, 13.12.: „Erkennen wir oder per MCP schon Räume und können die eintragen?“ –
+„Erkennen ist wichtig.“
+
+Heute gibt es Räume nur im Schema (Kästen ohne Bezug zum Plan). Die Kabelzugliste gruppiert
+unter „Raum“ nach Plan, die Dosen-Nummerierung kann nicht nach Raum laufen, die Raumhöhe gilt
+für den ganzen Plan.
+
+Erfolg heißt:
+1. Kundenplan CBC-Osnabrück (EG, 1:50) importieren → „Räume erkennen“ → Küche (0.03), Gastraum
+   (0.01) und die übrigen gestempelten Räume stehen mit Nummer, Name und Raumhöhe im Plan,
+   ohne dass jemand etwas zeichnet.
+2. Die erkannte Fläche jedes Raums stimmt auf ±5 % mit der Angabe im Stempel (Küche 30,49 m²,
+   Gastraum 205,60 m²); was nicht stimmt, ist markiert.
+3. Eine Steckdose in der Küche weiß, dass sie in der Küche sitzt: Zugliste, Etiketten und
+   Stückliste nennen den Raum.
+
+## Was der Plan hergibt (am Kundenplan nachgesehen)
+
+Der Architekt stempelt jeden Raum mit einem Textblock:
+
+```
+0.03
+Küche
+F:   30,49 m2
+RH:   2,79 m
+```
+
+Das ist als Text in der PDF, mit Position. Daraus kommen Nummer, Name, Fläche (zur Kontrolle)
+und Raumhöhe. Die Wände liegen auf einer eigenen Ebene (`pdfWalls.ts` liest sie schon).
+
+## Erkennen
+
+Drei Schritte, alle rein rechnend und einzeln testbar (`src/raumErkennung.ts`):
+
+1. **Stempel lesen.** Textstücke, die nah beieinander stehen, zu Blöcken fassen. Ein Block ist
+   ein Raumstempel, wenn er einen Namen hat und mindestens eines von: Raumnummer
+   (`0.03`, `1.04`, `E.12`, `R 104`), Fläche (`F:`, `A:`, `m²`, `m2`, `qm`), Raumhöhe (`RH:`,
+   `LH:`, `H =`). Ergebnis je Stempel: Ort, Nummer, Name, Fläche, Raumhöhe.
+2. **Umriss finden.** Die Wand-Ebene als Maske rastern (5 cm je Pixel), Öffnungen bis 1,25 m
+   schließen (Türen), vom Ort des Stempels aus füllen, den Rand der gefüllten Fläche als
+   Polygon nachziehen und auf rechtwinklige Kanten vereinfachen. Läuft die Füllung aus (mehr
+   als das Dreifache der gestempelten Fläche oder bis an den Blattrand), gilt der Umriss als
+   nicht gefunden.
+3. **Prüfen.** Fläche des Umrisses gegen die gestempelte Fläche: bis 5 % „stimmt“, darüber
+   „prüfen“. Zwei Stempel in einem Umriss → beide „prüfen“ (fehlende Wand, offener Durchgang).
+
+Ohne Stempel (Plan ohne Text): geschlossene Flächen der Wand-Ebene ab 2 m² werden als Räume
+ohne Namen vorgeschlagen. Ohne Wand-Ebene werden nur die Stempel gesetzt (Raum als Punkt mit
+Namen, Umriss fehlt).
+
+Quellen: Vektor-PDF (Quelle liegt in IndexedDB, wie bei den Wänden) und DXF (TEXT/MTEXT und
+Linien der gewählten Ebene). Ein Rasterbild oder eine gescannte PDF hat weder Text noch Ebenen:
+dort gibt es kein Erkennen, nur Zeichnen oder MCP.
+
+## Der Raum
+
+```ts
+interface FloorplanRoom {
+  id: string;
+  nummer?: string;            // „0.03“
+  name: string;               // „Küche“
+  umrissMm?: Vec2[];          // Papier-mm; fehlt, wenn nur der Stempel gefunden wurde
+  ortMm: Vec2;                // Stempelort bzw. Schwerpunkt
+  hoeheM?: number;            // Raumhöhe; leer = Raumhöhe des Plans
+  flaecheStempelM2?: number;  // Angabe des Architekten, zur Kontrolle
+  quelle: "erkannt" | "hand" | "mcp";
+  pruefen?: "flaeche" | "doppelt" | "ohne-umriss";
+}
+```
+
+`FloorplanPage.rooms?: FloorplanRoom[]`. Der Raum eines Symbols, Steigepunkts oder Kabelendes
+wird **nicht gespeichert**, sondern aus der Lage berechnet (`raumAn(page, punkt)`), damit
+Verschieben nichts veralten lässt.
+
+## Bedienung
+
+- Ebene **Räume** in der rechten Leiste, mit Auge und Zähler („7 · 2 prüfen“). Standard:
+  im Editor sichtbar als dünner Umriss, im PDF aus (der Architekt hat sie schon beschriftet).
+- Knopf **Erkennen** an der Ebene. Ergebnis sofort im Plan; Räume mit „prüfen“ gelb. Erneutes
+  Erkennen ersetzt nur erkannte Räume, nie von Hand gezeichnete oder geänderte.
+- Werkzeug **Raum**: Umriss Punkt für Punkt, oder ein Klick in eine Fläche („füllen“) nimmt den
+  Umriss aus den Wänden.
+- Eigenschaften: Nummer, Name, Raumhöhe, Fläche (berechnet · Stempel), Umriss-Punkte ziehbar.
+- Kein Dialog, kein Assistent, keine festen Erklärsätze; Hinweise im Tooltip.
+
+## Wo der Raum gebraucht wird
+
+- **Kabellänge:** Raumhöhe des Raums statt der des Plans für den Höhenanteil am Kabelende.
+- **Kabelzugliste:** Spalte und Gruppierung „Raum“ meint den Raum, nicht mehr den Plan.
+- **Datendosen:** Reihenfolge „nach Raum“ (Raumnummer, dann Lage); Etiketten-CSV mit Raum.
+- **Symbole:** Raum in den Eigenschaften und in der Stückliste des Plans.
+- **Schema:** nichts. Die Raum-Kästen im Schema bleiben, wie sie sind (kein Abgleich in dieser Phase).
+
+## MCP
+
+- `list_floorplans` nennt `rooms` (Nummer, Name, Umriss, Fläche, Raumhöhe, `check`) und je
+  Symbol `roomId`.
+- `detect_floorplan_rooms({ pageId })`: wie der Knopf; gibt die Räume und was zu prüfen ist zurück.
+- `set_floorplan_room({ pageId, roomId?, number?, name?, heightM?, outline? | atXM/atYM })`:
+  anlegen oder ändern; `atXM/atYM` füllt von einem Punkt aus.
+- `remove_floorplan_room`.
+
+## Grenzen
+
+- Offene Grundrisse (Theke im Gastraum, Durchgang ohne Tür über 1,25 m) geben einen gemeinsamen
+  Umriss: wird gemeldet, nicht geraten.
+- Schräge und runde Wände: Umriss wird als Vieleck übernommen, nicht begradigt.
+- Stempel in anderer Form (nur Nummer im Kreis, Raumbuch als Tabelle) werden nicht gelesen.
+- Keine Raumerkennung aus Bildern; kein Abgleich mit Odoo.
+
+## Prüfen
+
+- Unit: Stempel lesen, Füllen, Vereinfachen, Flächenvergleich an gebauten Fällen.
+- Kalibrierung am Kundenplan (Fixture ist freigegeben): Zahl der Räume, Namen, Fläche ±5 %.
+- E2E: Plan importieren → Erkennen → Raum anklicken → Dose im Raum → Zugliste nennt den Raum.
+
+## Tasks
+
+- **104** Stempel lesen aus PDF-Text und DXF-Text (`raumErkennung.ts`), Test am Kundenplan.
+- **105** Umriss aus der Wand-Ebene, Flächenprüfung, Test am Kundenplan. **Checkpoint: Trefferquote
+  zeigen, bevor Oberfläche gebaut wird.**
+- **106** Modell, Ebene „Räume“, Knopf Erkennen, Werkzeug Raum, Eigenschaften, PDF.
+- **107** Nutzen: Raumhöhe in der Kabellänge, Zugliste, Dosen nach Raum, Etiketten, Stückliste.
+- **108** MCP, Handbuch, Neuigkeiten.
+
+## Offene Fragen
+
+1. Räume im PDF standardmäßig aus (Architekt beschriftet schon) – passt das?
+2. Türöffnung bis 1,25 m schließen: reicht das, oder sind Doppeltüren (bis 2 m) der Normalfall?
+3. Sollen Raum-Kästen im Schema später aus den Plan-Räumen entstehen können?
