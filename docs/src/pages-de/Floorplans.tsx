@@ -561,6 +561,70 @@ export default function FloorplansPage() {
         Linien des Architekten gezeichnet.
       </p>
 
+      <h2>Kabel im Grundriss</h2>
+      <p>
+        Mit dem Werkzeug <strong>Kabel</strong> (Taste <kbd>W</kbd>) zeichnest du Klick für Klick, wo ein Kabel
+        läuft. Es rastet an Symbolen, Kanälen, Bühnen und anderen Kabeln ein, <kbd>Shift</kbd> hält rechtwinklig.
+        Ein zweiter Klick auf den letzten Punkt oder <kbd>Enter</kbd> beendet das Kabel, <kbd>Esc</kbd> verwirft es.
+      </p>
+      <ul>
+        <li>
+          <strong>Bezug:</strong> Ein Kabel gehört zu einem Abgang im Verteiler oder zu einer Verbindung im Schema.
+          Nummer, Typ und Farbe kommen von dort. Endet es an einem Symbol mit Stromkreis oder verbindet es zwei
+          Geräte, die im Schema verbunden sind, schlägt der Plan den Bezug vor.
+        </li>
+        <li>
+          <strong>Verlegung:</strong> Decke (durchgezogen), Wand (gestrichelt), Boden (gepunktet), Kanal und Bühne
+          (Doppellinie). Du wählst sie neben dem Werkzeug und änderst sie später in den Eigenschaften oder per
+          Rechtsklick.
+        </li>
+        <li>
+          <strong>Länge:</strong> Strecke im Plan nach Maßstab, dazu an jedem Ende die Höhe bis zur Verlegung und
+          der Zuschlag. Dafür brauchst du die Raumhöhe des Plans und die Montagehöhe am Symbol; fehlt eine, zählt
+          das Ende 0 m und das Kabel zeigt ein Warnzeichen. Der Zuschlag gilt fürs ganze Projekt: 10 % und 2 m je
+          Ende an Verteiler, Rack oder Patchpanel.
+        </li>
+        <li>
+          <strong>Enden:</strong> Ein Ende an einem Symbol wandert mit dem Symbol. Ein offenes Ende bekommt einen
+          Verweis wie „UV EG“ oder „→ OG“ mit den Metern, die das Kabel dort noch läuft.
+        </li>
+        <li>
+          <strong>Fortsetzen und abzweigen:</strong> Ein Klick auf das freie Ende eines Kabels setzt es fort. Ein
+          Kabel, das auf einem anderen oder an dessen Symbol beginnt, wird eine Stichleitung mit demselben Bezug.
+        </li>
+        <li>
+          <strong>Punkte:</strong> Am ausgewählten Kabel ziehst du Punkte, der kleine Punkt in der Mitte einer
+          Strecke fügt einen ein, ein Doppelklick löscht einen.
+        </li>
+      </ul>
+      <p>
+        <strong>Kanal und Kabelbühne</strong> zeichnest du mit demselben Werkzeug einmal als Strecke mit Höhe und
+        Breite. Kabel, deren Punkte darauf liegen, laufen mit: Sie übernehmen die Höhe, und an der Strecke steht,
+        wie viele Kabel darin liegen.
+      </p>
+      <p>
+        Die gemessene Länge steht am Abgang im Verteiler und in dessen Kabelplan, solange dort keine Länge von
+        Hand eingetragen ist, und ersetzt in der Kabelliste des Schemas die Schätzung über Raumabstände. Vom
+        Abgang und von der Verbindung aus führt „Im Grundriss zeigen“ zum Kabel, vom Kabel aus „Im
+        Stromlaufplan zeigen“ oder „Im Schema zeigen“ zurück.
+      </p>
+      <p>
+        Die Ebene <strong>Kabel</strong> blendet Kabel, Kanäle und Bühnen aus, auch im PDF. Dahinter liegt die
+        Kabelliste des Plans mit CSV. Die Legende bekommt Zeilen für die Verlegearten und die Meter je Kabeltyp.
+      </p>
+      <h3>Kabelzugliste</h3>
+      <p>
+        Unter <strong>Berichte → Kabelzugliste</strong> steht eine Zeile je Kabel über alle Pläne: Nummer, Typ,
+        von, nach, Verlegung, Länge und Bemerkung. Das PDF hat je Zeile drei Kästchen zum Abhaken (gezogen,
+        aufgelegt, geprüft). Die Liste ist nach Startpunkt oder nach Plan gruppiert, je Gruppe mit Metern je
+        Kabeltyp und am Ende mit der Gesamtmenge. Abgänge und Feldkabel, die noch nicht gezeichnet sind, stehen
+        mit dem Vermerk „nicht im Plan“ darin.
+      </p>
+      <p>
+        Ebenen mit elektrischem Namen wie „Steckdosen“, „Schalter“ oder „Leuchten“ bekommen beim Anlegen oder
+        Umbenennen das Schaltzeichen nach EN 60617-11.
+      </p>
+
       <h2>Der Legendenkasten</h2>
       <p>
         Die Legende wird aus den verwendeten Gruppen erzeugt: Farbfeld, Titel, Beschreibung und

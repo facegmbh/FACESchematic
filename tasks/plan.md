@@ -480,19 +480,20 @@ neues Datenfeld) → Symbol trägt Stromkreis → Kabel → Hinweise. Jede Stufe
   - Stand 13.12.: gebaut auf Branch `feat/verteiler-grundriss`. Abweichungen von der Spec: „Im Grundriss zeigen“ wählt die Symbole des Stromkreises aus (statt eigener Hervorhebung) und sitzt an der Zeile „Verbraucher“ des Abgangs, noch nicht in Plan und Liste; die Ebene „Stromkreise“ erscheint erst, wenn ein Symbol einen Stromkreis hat; der Rechtsklick zeigt höchstens acht Stromkreise (die des Plans zuerst), alle stehen in den Eigenschaften; „Abgang ohne Verbraucher“ steht gelb unter „Prüfung“ der Verteiler-Seite und markiert nichts im Baum; den Zähler „Symbol ohne Stromkreis“ zeigt die Ebene als „4/5“; die Vorlage rät aus dem Gruppennamen (Herd, Leuchte/Licht, sonst Steckdose) und ist vor dem Anlegen wählbar; im Grundriss-PDF gibt es keinen Unit-Test (der Export liefert kein Dokument zurück), geprüft per Browser-Export.
 
 **15c grundriss-kabel**
-- [ ] Task 88: Datenmodell und Rechnung (`src/floorplanCables.ts`): `FloorplanCable`, Deckenhöhe am Plan, Montagehöhe am Symbol, Länge je Verlegung, Zuschläge, Summe und längster Weg.
+- [x] Task 88: Datenmodell und Rechnung (`src/floorplanCables.ts`): `FloorplanCable`, Deckenhöhe am Plan, Montagehöhe am Symbol, Länge je Verlegung, Zuschläge, Summe und längster Weg.
   - Akzeptanz: Rechenbeispiele der Spec. · Prüfen: Unit-Tests. · Dateien: `types.ts`, `floorplanCables.ts`, Test.
-- [ ] Task 89: Werkzeug „Kabel“ (W): zeichnen, einrasten, fortsetzen, Stichleitung, Punkte bearbeiten, Rechtsklick; Linienart je Verlegung, Beschriftung; Kanal- und Bühnenstrecken, auf denen Kabel mitlaufen.
+- [x] Task 89: Werkzeug „Kabel“ (W): zeichnen, einrasten, fortsetzen, Stichleitung, Punkte bearbeiten, Rechtsklick; Linienart je Verlegung, Beschriftung; Kanal- und Bühnenstrecken, auf denen Kabel mitlaufen.
   - Prüfen: E2E. · Dateien: `FloorplanCableLayer.tsx`, `FloorplanToolbar.tsx`, `FloorplanRenderer.tsx`.
-- [ ] Task 90: Bezug zum Abgang: Auswahl und Vorschlag, Nummer/Typ aus dem Abgang, Länge zurück nach `leitung.laengeM` (Handwert bleibt), „Im Stromlaufplan zeigen“ / „Im Grundriss zeigen“.
+- [x] Task 90: Bezug zum Abgang: Auswahl und Vorschlag, Nummer/Typ aus dem Abgang, Länge zurück nach `leitung.laengeM` (Handwert bleibt), „Im Stromlaufplan zeigen“ / „Im Grundriss zeigen“.
   - Prüfen: Unit-Tests Rückschreiben, E2E. · Dateien: `floorplanCables.ts`, `FloorplanSidebar.tsx`, `VerteilerProperties.tsx`.
-- [ ] Task 91: Bezug zur Verbindung im Schema: Auswahl und Vorschlag, Kabel-ID/Typ/Signalfarbe, Länge zurück nach `cableLength`, gemessene Länge schlägt die Schätzung in `cableSchedule.ts`.
+- [x] Task 91: Bezug zur Verbindung im Schema: Auswahl und Vorschlag, Kabel-ID/Typ/Signalfarbe, Länge zurück nach `cableLength`, gemessene Länge schlägt die Schätzung in `cableSchedule.ts`.
   - Prüfen: Unit-Tests, E2E. · Dateien: `floorplanCables.ts`, `cableSchedule.ts`, `EdgeContextMenu.tsx`.
-- [ ] Task 92: Ebene „Kabel“, PDF, Legendenblock mit Metern je Typ, Kabelliste des Plans (Seitenleiste, CSV).
+- [x] Task 92: Ebene „Kabel“, PDF, Legendenblock mit Metern je Typ, Kabelliste des Plans (Seitenleiste, CSV).
   - Prüfen: PDF-Test, Unit-Test Liste. · Dateien: `floorplanPdf.ts`, `floorplan.ts`, `FloorplanSidebar.tsx`.
-- [ ] Task 93: Kabelzugliste über alle Pläne (PDF mit Abhak-Kästchen, CSV; gruppiert nach Startpunkt oder Raum, Summen je Typ, nicht gezeichnete Abgänge und Feldkabel mit Vermerk).
+- [x] Task 93: Kabelzugliste über alle Pläne (PDF mit Abhak-Kästchen, CSV; gruppiert nach Startpunkt oder Raum, Summen je Typ, nicht gezeichnete Abgänge und Feldkabel mit Vermerk).
   - Prüfen: Unit-Tests Zeilen und Summen, PDF-Test. · Dateien: `src/kabelzugliste.ts`, `reportPdf.ts`, `ReportsDialog.tsx`.
-- [ ] Task 94: Handbuch „Kabel im Grundriss“ (de/en), Neuigkeiten, MCP-Werkzeuge für Claude (Kabel lesen und anlegen).
+- [x] Task 94: Handbuch „Kabel im Grundriss“ (de/en), Neuigkeiten, MCP-Werkzeuge für Claude (Kabel lesen und anlegen).
+  - Stand 13.12.: gebaut auf Branch `feat/grundriss-kabel`. Abweichungen von der Spec: nichts wird zurückgeschrieben – die Länge aus dem Grundriss gilt abgeleitet am Abgang (`mitGrundrissLaengen`) und ersetzt in der Kabelliste die Schätzung (`measuredM`); „übernehmen“ löscht den Handwert; das Längen-Schild auf der Schema-Linie nimmt die Messung noch nicht. Kabel sind nur als Ebene gesamt schaltbar, nicht je Gewerk; die Ebene „Kabel“ erscheint erst mit dem ersten Kabel oder der ersten Trasse. Punkt einfügen über den Mittelgriff, löschen per Doppelklick; der Rechtsklick führt zu den Eigenschaften statt zu „Bezug wählen“. Trassen-Meter stehen in der Legende, nicht in der Stückliste. Kabelzugliste filtert nach Plan und Kabeltyp, nicht nach Gewerk; Feldkabel nur mit `cableUse: "field"`; der längste Weg wird über mehrere Pläne addiert. Kein Hinweis „Maßstab setzen“. Dazu die Regel vom 13.12.: Elektrisches bekommt immer das Schaltzeichen (`elektroSymbolFuerName` beim Anlegen und Umbenennen einer Ebene, auch über MCP); bestehende Ebenen alter Pläne werden nicht still umgestellt. Kein Unit-Test für das Grundriss-PDF (Browser-Export und Sichtprüfung).
 
 ### Checkpoint P2 (Freigabe, Push)
 

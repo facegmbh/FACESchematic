@@ -24,6 +24,16 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13c",
+    items: [
+      { area: "Grundriss", text: "Neues Werkzeug „Kabel“ (Taste W): Du zeichnest, wo ein Kabel läuft, und wählst, was es ist: ein Abgang im Verteiler oder eine Verbindung im Schema. Nummer, Typ und Farbe kommen von dort. Die Länge ergibt sich aus Strecke, Raum- und Montagehöhe und dem Zuschlag (10 % und 2 m je Schrank-Ende)." },
+      { area: "Grundriss", text: "Kanäle und Kabelbühnen zeichnest du einmal als Strecke; Kabel rasten darauf ein und laufen mit. Die Ebene „Kabel“ blendet alles aus, auch im PDF, und zeigt die Kabelliste des Plans. Die Legende nennt Verlegearten und Meter je Kabeltyp." },
+      { area: "Grundriss", text: "Ebenen mit elektrischem Namen (Steckdosen, Schalter, Leuchten, Datendosen) bekommen beim Anlegen oder Umbenennen das Schaltzeichen nach EN 60617-11 statt eines Kreises." },
+      { area: "Verteiler", text: "Am Abgang steht die im Grundriss gemessene Leitungslänge; sie gilt im Kabelplan, solange du keine Länge von Hand einträgst. Ein Klick zeigt die Kabel im Grundriss." },
+      { area: "Berichte", text: "Neu: Kabelzugliste über alle Pläne als PDF mit Kästchen zum Abhaken (gezogen, aufgelegt, geprüft) und als CSV, gruppiert nach Startpunkt oder Plan, mit Metern je Kabeltyp. Die Kabelliste des Schemas nimmt die gemessene Länge statt der Schätzung." },
+    ],
+  },
+  {
     id: "2026-12-13b",
     items: [
       { area: "Grundriss", text: "Ein Symbol trägt jetzt seinen Stromkreis: In den Eigenschaften wählst du für die ganze Auswahl einen Abgang des Verteilers, oder legst mit „+“ einen neuen Stromkreis an. Unter dem Symbol steht das Kennzeichen der Sicherung; die Ebene „Stromkreise“ blendet es aus oder färbt den Plan nach Stromkreis ein." },

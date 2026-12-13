@@ -42,6 +42,38 @@ const PORT_ITEM = {
   additionalProperties: false,
 };
 
+/** What a cable, duct or tray on a floorplan can be given (add_floorplan_cables, update_floorplan_cable). */
+const CABLE_PROPERTIES = {
+  kind: { type: "string", enum: ["cable", "duct", "tray"], description: "Default cable. duct = Kanal, tray = Kabelbühne." },
+  points: {
+    type: "array",
+    minItems: 2,
+    items: { type: "object", properties: { xM: { type: "number" }, yM: { type: "number" } }, required: ["xM", "yM"], additionalProperties: false },
+    description: "The course, metres from the drawing area's top-left corner.",
+  },
+  laying: { type: "string", enum: ["ceiling", "wall", "floor", "duct", "tray"], description: "How the cable is laid (default ceiling). Wall runs in the upper installation zone, 0.30 m below the ceiling." },
+  heightM: { type: "number", description: "Height above the floor in metres — of a duct or tray, or of a cable laid in one. Defaults: duct 1.10, tray 0.30 below the ceiling, floor duct 0." },
+  fromSymbolId: { type: "string", description: "Symbol the start hangs on." },
+  toSymbolId: { type: "string", description: "Symbol the end hangs on." },
+  fromText: { type: "string", description: "Start that leaves the plan, e.g. \"UV EG\"." },
+  fromExtraM: { type: "number", description: "Metres the cable still runs beyond that start (riser, way to the board)." },
+  toText: { type: "string" },
+  toExtraM: { type: "number" },
+  abgang: {
+    type: "object",
+    properties: { pageId: { type: "string" }, abgangId: { type: "string" } },
+    required: ["pageId", "abgangId"],
+    additionalProperties: false,
+    description: "Outgoing cable of a Verteiler page this cable is.",
+  },
+  connectionId: { type: "string", description: "Connection (edge id) of the schematic this cable is." },
+  type: { type: "string", description: "Own cable type, only without a reference, e.g. \"NYM-J 3×1,5\"." },
+  number: { type: "string", description: "Own cable number, only without a reference." },
+  extraM: { type: "number", description: "Extra metres by hand (loop, spare)." },
+  widthMm: { type: "number", description: "Duct / tray: real width in mm." },
+  label: { type: "string", description: "Duct / tray: its name." },
+} as const;
+
 export const TOOLS: ToolDef[] = [
   {
     name: "get_schematic",
@@ -998,6 +1030,54 @@ export const TOOLS: ToolDef[] = [
       type: "object",
       properties: { pageId: { type: "string" }, structureId: { type: "string" } },
       required: ["pageId", "structureId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_floorplan_cables",
+    description:
+      "Draw cables on a floorplan, and the ducts and trays they run along, in one call (best-effort, per-item results). A cable is drawn where it runs (points in real-world metres from the drawing area's top-left corner, like symbols) and points at what it is in the project: an outgoing cable of a Verteiler page (abgang) or a connection of the schematic (connectionId) — number, type and colour are read from there, and the measured length appears at that Abgang and in the cable schedule. Length = course at the plan's scale + the height each end runs up or down (room height of the plan, mounting height of the end symbol, by way of laying) + the project's extras (10 % and 2 m per end at a board or rack by default). Give fromSymbolId / toSymbolId so the ends hang on symbols; with both and no points the cable is a straight line. An end that leaves the plan takes fromText / toText (\"UV EG\", \"→ OG\") with the metres it still runs. kind duct / tray draws a run for cables to lie in: cables whose points lie on it are counted in it and take its height. Never invent a route through walls the plan does not show — ask where the cable runs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string" },
+        cables: {
+          type: "array",
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: "object",
+            properties: CABLE_PROPERTIES,
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["pageId", "cables"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_floorplan_cable",
+    description: "Change a cable, duct or tray on a floorplan: course, way of laying, height, ends, reference (abgang or connectionId; clearReference removes it), own type and number, extra metres; for a duct or tray also width and name. Only what you pass changes. Returns it with its new length.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string" },
+        cableId: { type: "string", description: "Id of a cable, duct or tray from list_floorplans / add_floorplan_cables." },
+        clearReference: { type: "boolean" },
+        ...CABLE_PROPERTIES,
+      },
+      required: ["pageId", "cableId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_floorplan_cable",
+    description: "Remove a cable, duct or tray from a floorplan. What it pointed at (the Abgang, the connection) stays.",
+    inputSchema: {
+      type: "object",
+      properties: { pageId: { type: "string" }, cableId: { type: "string" } },
+      required: ["pageId", "cableId"],
       additionalProperties: false,
     },
   },

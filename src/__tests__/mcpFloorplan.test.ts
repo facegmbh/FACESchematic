@@ -1244,3 +1244,62 @@ describe("beams and trusses", () => {
     expect(floorplans()[0].structures).toHaveLength(0);
   });
 });
+
+describe("cables, ducts and trays", () => {
+  type CableOut = { cableId: string; number: string; type: string; laying: string; from: string; to: string; lengthM: number; heightMissing: boolean; abgang?: { abgangId: string }; referenceGone: boolean };
+  type Batch = { succeeded: number; failed: number; results: { ok: boolean; error?: string; result?: { cableId: string; kind: string; lengthM: number } }[] };
+
+  it("draws a cable between two symbols on an Abgang, a duct, and lists them with their length", () => {
+    const st = () => useSchematicStore.getState();
+    const v = st().addVerteilerPage("UV EG");
+    const [ls] = st().addVerteilerElemente(v, "einspeisung", [{
+      art: "ls", pole: "1P", kennwerte: { charakteristik: "B", nennstromA: 16 },
+      abgaenge: [{ ziel: "Steckdosen", klemmleiste: "-X1", klemmen: [{ nr: "1", leiter: "L1" }], leitung: { typ: "NYM-J", adern: 3, querschnittMm2: 2.5 } }],
+    }]);
+    const abgangId = (st().pages.find((p) => p.id === v) as unknown as { elemente: { id: string; abgaenge: { id: string }[] }[] }).elemente.find((e) => e.id === ls)!.abgaenge[0].id;
+    const { pageId } = handlers.create_floorplan({ scaleDenominator: 100 }) as Summary;
+    const g = st().addFloorplanGroup(pageId, { label: "Steckdose" });
+    const a = st().addFloorplanSymbol(pageId, { groupId: g, positionMm: { x: 60, y: 60 } });
+    const b = st().addFloorplanSymbol(pageId, { groupId: g, positionMm: { x: 160, y: 60 } });
+    st().updateFloorplanSymbols(pageId, [a, b], { montagehoeheM: 0.3 });
+    st().updateFloorplanPage(pageId, { deckenhoeheM: 3 });
+
+    const res = handlers.add_floorplan_cables({ pageId, cables: [
+      { fromSymbolId: a, toSymbolId: b, abgang: { pageId: v, abgangId } },
+      { kind: "duct", points: [{ xM: 1, yM: 2 }, { xM: 9, yM: 2 }], heightM: 1.1, widthMm: 130, label: "BRK" },
+      { points: [{ xM: 1, yM: 1 }] },
+      { fromSymbolId: a, toSymbolId: "nope" },
+      { fromSymbolId: a, toSymbolId: b, abgang: { pageId: v, abgangId: "nope" } },
+      { fromSymbolId: a, toSymbolId: b, laying: "air" as never },
+    ] }) as Batch;
+    expect(res.succeeded).toBe(2);
+    expect(res.results[2].error).toMatch(/at least two/);
+    expect(res.results[3].error).toMatch(/not a symbol/);
+    expect(res.results[4].error).toMatch(/No outgoing cable/);
+    expect(res.results[5].error).toMatch(/laying must be one of/);
+    // 10 m on the sheet, 2 × 2,7 m down to the outlets, 10 %.
+    expect(res.results[0].result!.lengthM).toBeCloseTo(16.94, 2);
+    expect(res.results[1].result).toMatchObject({ kind: "duct", lengthM: 8 });
+
+    const list = handlers.list_floorplans({}) as { pages: { roomHeightM: number; cables: CableOut[]; ducts: { cableId: string; kind: string; label: string; cablesInIt: string[] }[] }[] };
+    const page = list.pages.find((p) => p.cables.length > 0)!;
+    expect(page.roomHeightM).toBe(3);
+    expect(page.cables[0]).toMatchObject({ number: "-W1", type: "NYM-J 3×2,5", laying: "ceiling", from: "Steckdose 1", to: "Steckdose 2", heightMissing: false, referenceGone: false });
+    expect(page.ducts[0]).toMatchObject({ kind: "duct", label: "BRK", cablesInIt: [] });
+
+    const id = page.cables[0].cableId;
+    const changed = handlers.update_floorplan_cable({ pageId, cableId: id, laying: "floor", clearReference: true, type: "NYM-J 5×2,5", number: "K1", extraM: 1 }) as CableOut;
+    expect(changed).toMatchObject({ laying: "floor", number: "K1", type: "NYM-J 5×2,5" });
+    expect(changed.abgang).toBeUndefined();
+    expect(changed.lengthM).toBeCloseTo((10 + 0.6) * 1.1 + 1, 2);
+    expect(() => handlers.update_floorplan_cable({ pageId, cableId: id })).toThrow(/Nothing to update/);
+    expect(() => handlers.update_floorplan_cable({ pageId, cableId: id, abgang: { pageId: v, abgangId }, connectionId: "e" })).toThrow(/not both/);
+    expect(() => handlers.update_floorplan_cable({ pageId, cableId: "nope", laying: "wall" })).toThrow(/No cable, duct or tray/);
+    const tray = handlers.update_floorplan_cable({ pageId, cableId: page.ducts[0].cableId, kind: "tray" }) as { kind: string };
+    expect(tray.kind).toBe("tray");
+    handlers.remove_floorplan_cable({ pageId, cableId: id });
+    handlers.remove_floorplan_cable({ pageId, cableId: page.ducts[0].cableId });
+    expect(floorplans().find((p) => p.id === pageId)!.cables).toHaveLength(0);
+    expect(floorplans().find((p) => p.id === pageId)!.trassen).toHaveLength(0);
+  });
+});

@@ -559,6 +559,71 @@ export default function FloorplansPage() {
         architect&apos;s lines.
       </p>
 
+      <h2>Cables on the floor plan</h2>
+      <p>
+        With the <strong>Cable</strong> tool (key <kbd>W</kbd>) you draw click by click where a cable runs. It
+        catches symbols, ducts, trays and other cables; <kbd>Shift</kbd> keeps it square. A second click on the
+        last point or <kbd>Enter</kbd> finishes the cable, <kbd>Esc</kbd> abandons it.
+      </p>
+      <ul>
+        <li>
+          <strong>Reference:</strong> a cable belongs to an outgoing cable of a distribution board or to a
+          connection of the schematic. Number, type and colour come from there. When it ends on a symbol with a
+          circuit, or joins two devices that are connected in the schematic, the plan suggests the reference.
+        </li>
+        <li>
+          <strong>Laying:</strong> ceiling (solid), wall (dashed), floor (dotted), duct and tray (double line).
+          Pick it next to the tool; change it later under Properties or with a right-click.
+        </li>
+        <li>
+          <strong>Length:</strong> the course at the plan&apos;s scale, plus the height at each end up or down to
+          where the cable is laid, plus the extras. This needs the room height of the plan and the mounting
+          height of the symbol; where one is missing the end counts 0 m and the cable shows a warning. The extras
+          apply to the whole project: 10 % and 2 m per end at a board, rack or patch panel.
+        </li>
+        <li>
+          <strong>Ends:</strong> an end on a symbol moves with the symbol. An open end takes a pointer such as
+          &quot;UV EG&quot; or &quot;→ OG&quot; with the metres the cable still runs there.
+        </li>
+        <li>
+          <strong>Continue and branch:</strong> a click on the free end of a cable continues it. A cable that
+          starts on another one, or on a symbol of it, becomes a branch with the same reference.
+        </li>
+        <li>
+          <strong>Points:</strong> on the selected cable drag its points; the small grip in the middle of a
+          segment adds one, a double-click removes one.
+        </li>
+      </ul>
+      <p>
+        <strong>Ducts and cable trays</strong> are drawn once with the same tool, as a run with height and width.
+        Cables whose points lie on it run along: they take its height, and the run shows how many cables lie in
+        it.
+      </p>
+      <p>
+        The measured length appears at the outgoing cable of the distribution board and in its cable list, as
+        long as no length is typed there by hand, and it replaces the estimate from room distances in the
+        schematic&apos;s cable schedule. &quot;Show in the floor plan&quot; leads from the board and from the
+        connection to the cable; &quot;Show in the circuit diagram&quot; and &quot;Show in the schematic&quot;
+        lead back.
+      </p>
+      <p>
+        The layer <strong>Cables</strong> takes cables, ducts and trays off the sheet and out of the PDF. Behind
+        it is the plan&apos;s cable list with CSV. The legend gets rows for the ways of laying and the metres per
+        cable type.
+      </p>
+      <h3>Cable pulling list</h3>
+      <p>
+        <strong>Reports → Cable pulling list</strong> has one row per cable over all plans: number, type, from,
+        to, laying, length and remark. The PDF has three boxes per row to tick on site (pulled, connected,
+        tested). The list is grouped by start or by plan, with metres per cable type for each group and the total
+        at the end. Outgoing cables and field cables that are not drawn yet are listed as &quot;not on a
+        plan&quot;.
+      </p>
+      <p>
+        Layers with an electrical name such as &quot;Steckdosen&quot;, &quot;Schalter&quot; or &quot;Leuchten&quot;
+        take their EN 60617-11 symbol when they are created or renamed.
+      </p>
+
       <h2>The legend box</h2>
       <p>
         The legend is generated from the groups in use: swatch, title, description and product

@@ -16,6 +16,10 @@
  * (long polling under /face/bridge, SPEC-cloud-bridge.md) so Claude can work here via the
  * Odoo connector, with nothing installed. Both ways run commands through `runCommand`.
  */
+import { kabelInTrasse, kabelLaenge, kabelPunkte, kabelZeilen, trasseLaengeM } from "./floorplanCables";
+import { kabelKontextJetzt } from "./floorplanCableContext";
+import { alleAbgaenge } from "./verteiler/model";
+import type { FloorplanCable, FloorplanTrasse, KabelVerlegung, VerteilerPage } from "./types";
 import { useEffect } from "react";
 import type { Connection } from "@xyflow/react";
 import { useSchematicStore, loadSpecLookup, speakerDeviceLookup } from "./store";
@@ -116,6 +120,10 @@ import {
   type FloorplanStructureSpec,
   type UpdateFloorplanStructureParams,
   type RemoveFloorplanStructureParams,
+  type AddFloorplanCablesParams,
+  type FloorplanCableSpec,
+  type UpdateFloorplanCableParams,
+  type RemoveFloorplanCableParams,
   type FloorplanNoteSpec,
   type UpdateFloorplanNoteParams,
   type DeleteFloorplanNoteParams,
@@ -747,6 +755,9 @@ function floorplanSummary(page: FloorplanPage) {
     },
     notes: page.notes.map((n) => ({ noteId: n.id, text: n.text, ...paperToRealM(page, n.positionMm), widthMm: n.widthMm, fontSizeMm: n.fontSizeMm, boxed: n.boxed ?? false })),
     structures: (page.structures ?? []).map((s) => structureSummary(page, s)),
+    roomHeightM: page.deckenhoeheM ?? null,
+    cablesVisible: !page.hideCables,
+    ...cableSummaries(page),
   };
 }
 
@@ -834,6 +845,107 @@ function addNoteCore(page: FloorplanPage, spec: FloorplanNoteSpec) {
     color,
   });
   return { noteId, text, xM: pos.xM, yM: pos.yM };
+}
+
+// ── Cables, ducts and trays on a floor plan ──────────────────────────────────────────────
+
+const LAYING: Record<NonNullable<FloorplanCableSpec["laying"]>, KabelVerlegung> = { ceiling: "decke", wall: "wand", floor: "boden", duct: "kanal", tray: "buehne" };
+const LAYING_BACK = Object.fromEntries(Object.entries(LAYING).map(([k, v]) => [v, k])) as Record<KabelVerlegung, string>;
+
+/** Cables with number, type, ends and measured length; ducts and trays with what lies in them. */
+function cableSummaries(page: FloorplanPage) {
+  const ctx = kabelKontextJetzt();
+  const zeilen = new Map(kabelZeilen(page, ctx).map((z) => [z.id, z]));
+  return {
+    cables: (page.cables ?? []).map((c) => {
+      const z = zeilen.get(c.id);
+      return {
+        cableId: c.id,
+        number: z?.nummer ?? "", type: z?.typ ?? "",
+        laying: LAYING_BACK[c.verlegung],
+        from: z?.von ?? "", to: z?.nach ?? "",
+        fromSymbolId: c.von?.art === "symbol" ? c.von.symbolId : undefined,
+        toSymbolId: c.nach?.art === "symbol" ? c.nach.symbolId : undefined,
+        abgang: c.bezug?.art === "abgang" ? { pageId: c.bezug.pageId, abgangId: c.bezug.abgangId } : undefined,
+        connectionId: c.bezug?.art === "verbindung" ? c.bezug.edgeId : undefined,
+        referenceGone: z?.tot ?? false,
+        lengthM: z?.laenge.gesamtM ?? 0,
+        runM: z?.laenge.streckeM ?? 0, heightShareM: z?.laenge.hoeheM ?? 0, extraM: z?.laenge.zuschlagM ?? 0,
+        heightMissing: z?.laenge.ohneHoehe ?? false,
+        points: kabelPunkte(c, page).map((p) => paperToRealM(page, p)),
+      };
+    }),
+    ducts: (page.trassen ?? []).map((tr) => ({
+      cableId: tr.id,
+      kind: tr.art === "kanal" ? "duct" : "tray",
+      label: tr.label ?? "", heightM: tr.hoeheM ?? null, widthMm: tr.breiteMm ?? null,
+      lengthM: trasseLaengeM(tr, page),
+      cablesInIt: kabelInTrasse(tr, page).map((c) => c.id),
+      points: tr.punkteMm.map((p) => paperToRealM(page, p)),
+    })),
+  };
+}
+
+function cablePoints(page: FloorplanPage, points: unknown): { x: number; y: number }[] {
+  if (!Array.isArray(points) || points.length < 2) throw new CommandError("points needs at least two { xM, yM } — the start and the end of the run.");
+  return points.map((pt) => {
+    const pos = validateRealPosition(pt?.xM, pt?.yM);
+    if (!pos.ok) throw new CommandError(pos.error);
+    return realMToPaper(page, pos.xM, pos.yM);
+  });
+}
+
+function nonNegative(v: unknown, name: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new CommandError(`${name} must be a number of 0 or more.`);
+  return v;
+}
+
+/** A cable spec checked against the plan and the project: ends, reference, laying. */
+function cablePatchFromSpec(page: FloorplanPage, spec: Partial<FloorplanCableSpec>, current?: FloorplanCable): Partial<Omit<FloorplanCable, "id">> {
+  const patch: Partial<Omit<FloorplanCable, "id">> = {};
+  const symbol = (id: unknown, name: string) => {
+    const s = page.symbols.find((x) => x.id === id);
+    if (!s) throw new CommandError(`${name} "${String(id)}" is not a symbol on floorplan "${page.id}". Call list_floorplans first.`);
+    return s;
+  };
+  const von = spec.fromSymbolId !== undefined ? symbol(spec.fromSymbolId, "fromSymbolId") : undefined;
+  const nach = spec.toSymbolId !== undefined ? symbol(spec.toSymbolId, "toSymbolId") : undefined;
+  if (spec.points !== undefined) patch.punkteMm = cablePoints(page, spec.points);
+  else if (!current && von && nach) patch.punkteMm = [{ ...von.positionMm }, { ...nach.positionMm }];
+  if (von) patch.von = { art: "symbol", symbolId: von.id };
+  else if (spec.fromText !== undefined) patch.von = spec.fromText.trim() ? { art: "verweis", text: spec.fromText.trim(), ...(spec.fromExtraM !== undefined ? { hoeheM: nonNegative(spec.fromExtraM, "fromExtraM") } : {}) } : undefined;
+  if (nach) patch.nach = { art: "symbol", symbolId: nach.id };
+  else if (spec.toText !== undefined) patch.nach = spec.toText.trim() ? { art: "verweis", text: spec.toText.trim(), ...(spec.toExtraM !== undefined ? { hoeheM: nonNegative(spec.toExtraM, "toExtraM") } : {}) } : undefined;
+  if (spec.laying !== undefined) {
+    if (!(spec.laying in LAYING)) throw new CommandError(`laying must be one of ${Object.keys(LAYING).join(", ")}.`);
+    patch.verlegung = LAYING[spec.laying];
+  }
+  if (spec.heightM !== undefined) patch.hoeheM = nonNegative(spec.heightM, "heightM");
+  if (spec.abgang !== undefined && spec.connectionId !== undefined) throw new CommandError("Give abgang or connectionId, not both — a cable is one thing in the project.");
+  if (spec.abgang !== undefined) {
+    const v = st().pages.find((p) => p.id === spec.abgang!.pageId && p.type === "verteiler") as VerteilerPage | undefined;
+    if (!v) throw new CommandError(`No Verteiler page "${spec.abgang.pageId}".`);
+    if (!alleAbgaenge(v).some((a) => a.abgang.id === spec.abgang!.abgangId)) throw new CommandError(`No outgoing cable "${spec.abgang.abgangId}" on Verteiler "${v.id}".`);
+    patch.bezug = { art: "abgang", pageId: v.id, abgangId: spec.abgang.abgangId };
+  }
+  if (spec.connectionId !== undefined) {
+    if (!st().edges.some((e) => e.id === spec.connectionId)) throw new CommandError(`No connection "${spec.connectionId}" in the schematic. Call get_schematic first.`);
+    patch.bezug = { art: "verbindung", edgeId: spec.connectionId };
+  }
+  if (spec.type !== undefined) patch.typ = spec.type.trim() || undefined;
+  if (spec.number !== undefined) patch.nummer = spec.number.trim() || undefined;
+  if (spec.extraM !== undefined) patch.zuschlagM = nonNegative(spec.extraM, "extraM") || undefined;
+  return patch;
+}
+
+function trassePatchFromSpec(page: FloorplanPage, spec: Partial<FloorplanCableSpec>): Partial<Omit<FloorplanTrasse, "id">> {
+  const patch: Partial<Omit<FloorplanTrasse, "id">> = {};
+  if (spec.kind === "duct" || spec.kind === "tray") patch.art = spec.kind === "duct" ? "kanal" : "buehne";
+  if (spec.points !== undefined) patch.punkteMm = cablePoints(page, spec.points);
+  if (spec.heightM !== undefined) patch.hoeheM = nonNegative(spec.heightM, "heightM");
+  if (spec.widthMm !== undefined) patch.breiteMm = nonNegative(spec.widthMm, "widthMm") || undefined;
+  if (spec.label !== undefined) patch.label = spec.label.trim() || undefined;
+  return patch;
 }
 
 /** A structure spec checked and converted to paper mm: kind, run, type, width, height, layer. */
@@ -2488,6 +2600,58 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (!(page.structures ?? []).some((s) => s.id === p.structureId)) throw new CommandError(`No structure "${p.structureId}" on floorplan "${page.id}".`);
     st().removeFloorplanStructure(page.id, p.structureId);
     return { removed: true, structureId: p.structureId };
+  },
+
+  add_floorplan_cables: (params) => {
+    const { pageId, cables } = (params ?? {}) as unknown as AddFloorplanCablesParams;
+    const page = requireFloorplan(pageId);
+    const outcome = runBatch<FloorplanCableSpec, { cableId: string; kind: string; lengthM: number }>(cables, MAX_BATCH_ITEMS, (spec) => {
+      const live = requireFloorplan(page.id);
+      const kind = spec.kind ?? "cable";
+      if (kind === "duct" || kind === "tray") {
+        const patch = trassePatchFromSpec(live, { ...spec, kind });
+        if (!patch.punkteMm) throw new CommandError("A duct or tray needs points.");
+        const id = st().addFloorplanTrasse(live.id, { art: patch.art!, punkteMm: patch.punkteMm, ...patch });
+        const made = requireFloorplan(page.id);
+        return { cableId: id, kind, lengthM: trasseLaengeM(made.trassen!.find((x) => x.id === id)!, made) };
+      }
+      if (kind !== "cable") throw new CommandError("kind must be cable, duct or tray.");
+      const patch = cablePatchFromSpec(live, spec);
+      if (!patch.punkteMm) throw new CommandError("A cable needs points, or fromSymbolId and toSymbolId for a straight line between two symbols.");
+      const id = st().addFloorplanCable(live.id, { verlegung: "decke", ...patch, punkteMm: patch.punkteMm });
+      const made = requireFloorplan(page.id);
+      return { cableId: id, kind, lengthM: kabelLaenge(made.cables!.find((c) => c.id === id)!, made, kabelKontextJetzt()).gesamtM };
+    });
+    if (!outcome.ok) throw new CommandError(outcome.error);
+    return { pageId: page.id, results: outcome.results, succeeded: outcome.succeeded, failed: outcome.failed };
+  },
+
+  update_floorplan_cable: (params) => {
+    const p = (params ?? {}) as unknown as UpdateFloorplanCableParams;
+    const page = requireFloorplan(p.pageId);
+    const trasse = (page.trassen ?? []).find((x) => x.id === p.cableId);
+    if (trasse) {
+      const patch = trassePatchFromSpec(page, p);
+      if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one property.");
+      st().updateFloorplanTrasse(page.id, trasse.id, patch);
+      return cableSummaries(requireFloorplan(page.id)).ducts.find((x) => x.cableId === trasse.id);
+    }
+    const current = (page.cables ?? []).find((c) => c.id === p.cableId);
+    if (!current) throw new CommandError(`No cable, duct or tray "${p.cableId}" on floorplan "${page.id}". Call list_floorplans first.`);
+    const patch = cablePatchFromSpec(page, p, current);
+    if (p.clearReference) patch.bezug = undefined;
+    if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one property.");
+    st().updateFloorplanCable(page.id, current.id, patch);
+    return cableSummaries(requireFloorplan(page.id)).cables.find((x) => x.cableId === current.id);
+  },
+
+  remove_floorplan_cable: (params) => {
+    const p = (params ?? {}) as unknown as RemoveFloorplanCableParams;
+    const page = requireFloorplan(p.pageId);
+    if ((page.trassen ?? []).some((x) => x.id === p.cableId)) st().removeFloorplanTrasse(page.id, p.cableId);
+    else if ((page.cables ?? []).some((c) => c.id === p.cableId)) st().removeFloorplanCable(page.id, p.cableId);
+    else throw new CommandError(`No cable, duct or tray "${p.cableId}" on floorplan "${page.id}".`);
+    return { removed: true, cableId: p.cableId };
   },
 
   add_floorplan_notes: (params) => {

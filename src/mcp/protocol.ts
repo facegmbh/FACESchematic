@@ -75,6 +75,9 @@ export type CommandType =
   | "add_floorplan_structures"
   | "update_floorplan_structure"
   | "remove_floorplan_structure"
+  | "add_floorplan_cables"
+  | "update_floorplan_cable"
+  | "remove_floorplan_cable"
   | "set_floorplan_masks"
   | "set_floorplan_coverage"
   | "remove_floorplan_coverage"
@@ -747,6 +750,54 @@ export interface UpdateFloorplanStructureParams extends FloorplanPageRef, Partia
 
 export interface RemoveFloorplanStructureParams extends FloorplanPageRef {
   structureId: string;
+}
+
+/** A cable drawn on a floor plan, or a duct / tray cables run along (SPEC-grundriss-kabel.md). */
+export interface FloorplanCableSpec {
+  /** "cable" (default), or "duct" / "tray" for a run cables lie in. */
+  kind?: "cable" | "duct" | "tray";
+  /** The course, real-world metres from the drawing area's top-left corner. May be left out
+   *  for a cable when both fromSymbolId and toSymbolId are given: a straight line then. */
+  points?: { xM: number; yM: number }[];
+  /** How a cable is laid: ceiling (default), wall, floor, duct, tray. */
+  laying?: "ceiling" | "wall" | "floor" | "duct" | "tray";
+  /** Height above the floor in metres: for duct and tray, and for a cable laid in one. */
+  heightM?: number;
+  /** Symbols the ends hang on; the end then sits on the symbol and follows it. */
+  fromSymbolId?: string;
+  toSymbolId?: string;
+  /** An end that leaves the plan ("UV EG", "→ OG") and the metres it still runs there. */
+  fromText?: string;
+  fromExtraM?: number;
+  toText?: string;
+  toExtraM?: number;
+  /** What the cable is: an outgoing cable of a Verteiler page … */
+  abgang?: { pageId: string; abgangId: string };
+  /** … or a connection of the schematic (edge id). Number, type and colour come from there. */
+  connectionId?: string;
+  /** Only without a reference: own type and number. */
+  type?: string;
+  number?: string;
+  /** Extra metres by hand (loop, spare). */
+  extraM?: number;
+  /** Duct / tray: real width in mm and a name. */
+  widthMm?: number;
+  label?: string;
+}
+
+export interface AddFloorplanCablesParams extends FloorplanPageRef {
+  cables: FloorplanCableSpec[];
+}
+
+export interface UpdateFloorplanCableParams extends FloorplanPageRef, Partial<FloorplanCableSpec> {
+  /** Id of a cable, duct or tray from list_floorplans / add_floorplan_cables. */
+  cableId: string;
+  /** true removes the reference (abgang / connectionId). */
+  clearReference?: boolean;
+}
+
+export interface RemoveFloorplanCableParams extends FloorplanPageRef {
+  cableId: string;
 }
 
 export interface AddFloorplanNotesParams extends FloorplanPageRef {
