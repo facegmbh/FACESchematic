@@ -1,6 +1,7 @@
 import React, { memo, useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { verbindungLaengen } from "../floorplanCables";
 import { kabelKontextJetzt, useKabelKontext } from "../floorplanCableContext";
+import { mitDosenAus } from "../catPanels";
 import { downloadBlob, exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
 import { computeNetworkReport, computeDhcpServerSummary, computePoeBudget, buildNetworkReportCsv, type NetworkReportRow } from "../networkReport";
@@ -127,11 +128,11 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
       exportCableScheduleCsv(rows, schematicName);
     } else if (tab === "patchPanel") {
       const s = useSchematicStore.getState();
-      const rows = computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
+      const rows = mitDosenAus(computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
         roomDistances: s.roomDistances,
         distanceSettings: s.distanceSettings,
         measuredM: verbindungLaengen(kabelKontextJetzt()),
-      });
+      }), kabelKontextJetzt());
       exportPatchPanelScheduleCsv(rows, schematicName);
     } else if (tab === "power") {
       const data = computePowerReport(nodes, edges);
@@ -359,11 +360,11 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
           getTableData={(layout) => {
             const s = useSchematicStore.getState();
             return getPatchPanelScheduleTableData(
-              computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
+              mitDosenAus(computePatchPanelSchedule(nodes, edges, s.cableNamingScheme, {
                 roomDistances: s.roomDistances,
                 distanceSettings: s.distanceSettings,
         measuredM: verbindungLaengen(kabelKontextJetzt()),
-              }),
+              }), kabelKontextJetzt()),
               layout,
               // The tab's filter box and "Hide empty" checkbox; the columns, sort and
               // grouping ride along in the layout above (#362).
@@ -2277,9 +2278,11 @@ function PatchPanelScheduleTabInline({ onViewChange }: { onViewChange: (v: Patch
   const [groupByKey, setGroupByKey] = useState<PatchPanelGroupBy>("panel");
   const [hideUnconnected, setHideUnconnected] = useState(false);
 
+  const kabelCtx = useKabelKontext();
   const rows = useMemo(
-    () => computePatchPanelSchedule(nodes, edges, cableNamingScheme, { roomDistances, distanceSettings }),
-    [nodes, edges, cableNamingScheme, roomDistances, distanceSettings],
+    // The data outlets of the floor plans stand on the rear side of their ports.
+    () => mitDosenAus(computePatchPanelSchedule(nodes, edges, cableNamingScheme, { roomDistances, distanceSettings }), kabelCtx),
+    [nodes, edges, cableNamingScheme, roomDistances, distanceSettings, kabelCtx],
   );
 
   const filtered = useMemo(

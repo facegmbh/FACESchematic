@@ -124,6 +124,8 @@ import { getTemplateById } from "../templateApi";
 import type { FloorplanTool } from "./FloorplanPage";
 import { useT } from "../i18n";
 import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "../verteiler/verbraucher";
+import { CAT_MAX_M, dosenSchild } from "../catVerkabelung";
+import { useDatenLaengen } from "../catContext";
 
 const IN_TO_MM = 25.4;
 const SCREEN_PPI = 96;
@@ -368,6 +370,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (!allPages.some((p) => p.type === "verteiler")) return null;
     return { index: stromkreisIndex(allPages), farben: stromkreisFarben(allPages) };
   }, [allPages]);
+  const datenLaengen = useDatenLaengen();
   const deviceDataMap = useMemo(() => {
     const m = new Map<string, DeviceData>();
     for (const n of nodes) if (n.type === "device") m.set(n.id, n.data as DeviceData);
@@ -1989,6 +1992,27 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                   )}
                   {/* Its circuit: a ring in the circuit's colour when the plan is coloured
                       by circuit, and the breaker's Kennzeichen under the symbol. */}
+                  {symbol.daten?.ports.length ? (() => {
+                    const l = datenLaengen.get(symbol.id);
+                    const zuLang = Boolean(l && l.m > CAT_MAX_M);
+                    return (
+                      <div
+                        className="absolute pointer-events-none whitespace-nowrap leading-none"
+                        data-testid="floorplan-daten-schild"
+                        data-zu-lang={zuLang ? "1" : "0"}
+                        style={{
+                          left: "50%", top: "100%", transform: "translateX(-50%)",
+                          marginTop: mmToPx(0.4 + (symbol.stromkreis && circuits && !page.hideStromkreise ? page.labelSizeMm * STROMKREIS_SCHILD_FAKTOR * 1.15 : 0)),
+                          fontSize: mmToPx(page.labelSizeMm * STROMKREIS_SCHILD_FAKTOR),
+                          color: zuLang ? "#b91c1c" : "#111",
+                          background: "rgba(255,255,255,0.8)",
+                        }}
+                      >
+                        {dosenSchild(symbol.daten.ports, (id) => deviceDataMap.get(id)?.label)}
+                        {zuLang ? ` ⚠ ${l!.geschaetzt ? "≈" : ""}${l!.m.toFixed(0)} m` : ""}
+                      </div>
+                    );
+                  })() : null}
                   {(() => {
                     if (!circuits) return null;
                     const key = symbol.stromkreis ? stromkreisKey(symbol.stromkreis) : "";

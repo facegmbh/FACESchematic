@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13e",
+    items: [
+      { area: "Grundriss", text: "Neu: Datendosen auf ein Patchpanel legen. In den Eigenschaften einer Datendose wählst du das Panel und klickst „Belegen“; die Auswahl bekommt die nächsten freien Nummern, durchlaufend je Panel (PP1.01, PP1.02 …). Die Nummer steht als Schild an der Dose. Im Schema entsteht dafür nichts." },
+      { area: "Grundriss", text: "Die Länge je Dose kommt vom gezeichneten Kabel, auch über einen gemeinsamen Strang. Ohne Kabel wird sie sofort bis zum Panel im selben Plan geschätzt; über 90 m wird das Schild rot." },
+      { area: "Berichte", text: "Die Patchpanel-Liste nennt je Port Dose, Plan und Länge. Die Kabelzugliste führt die Datenstrecken mit und liefert die Etiketten für Dosen und Panel als CSV." },
+    ],
+  },
+  {
     id: "2026-12-13d",
     items: [
       { area: "Verteiler", text: "Neu: Hinweise beim Planen. Ist nichts ausgewählt, nennt die rechte Leiste zu hohen Spannungsfall (über 3 %), zu kleinen Querschnitt für das Schutzorgan (nach DIN VDE 0298-4, je Verlegeart), überlastete FI, Steckdosen ohne FI, ungleiche Phasen und fehlende Angaben. Ein Häkchen heißt „geprüft, so gewollt“; Grenzwerte und Regeln stellst du je Verteiler ein. Hinweise sind kein Nachweis und sperren keinen Export." },

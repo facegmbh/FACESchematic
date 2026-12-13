@@ -30,6 +30,7 @@ import { getTemplateById } from "../templateApi";
 import { useSpeakerLookup } from "../useSplKey";
 import { fixedCoverageFields, fixedDetectionOf, fixesRange, matchesDetection } from "../coverageLock";
 import FloorplanStromkreisField from "./FloorplanStromkreisField";
+import FloorplanDatenField from "./FloorplanDatenField";
 import { CableProperties, KabelEbene, MontagehoeheField, TrasseProperties } from "./FloorplanCableProperties";
 import { toteVerweise } from "../verteiler/verbraucher";
 import FloorplanSymbolSvg from "./FloorplanSymbolSvg";
@@ -1475,6 +1476,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               <FloorplanStromkreisField page={page} symbols={selectedSymbols} />
+              <FloorplanDatenField page={page} symbols={selectedSymbols} />
               <MontagehoeheField page={page} symbols={selectedSymbols} />
 
               {selectedSymbols.some(numbersPerLine) && (

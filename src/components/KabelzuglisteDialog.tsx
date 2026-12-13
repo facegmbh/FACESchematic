@@ -6,6 +6,9 @@ import { useKabelKontext } from "../floorplanCableContext";
 import { kabelzugliste, kabelzuglisteCsv, summeText, zeichneKabelzugliste, type ZugGruppierung } from "../kabelzugliste";
 import { loadInterFont } from "../reportPdf";
 import type { FloorplanPage } from "../types";
+import { computePatchPanelSchedule } from "../patchPanelSchedule";
+import { streckenAus } from "../catPanels";
+import { beschriftungsCsv } from "../catVerkabelung";
 
 /** The cable pulling list over all floor plans: grouped, filtered, as PDF with tick boxes or CSV. */
 export default function KabelzuglisteDialog({ onClose }: { onClose: () => void }) {
@@ -18,8 +21,12 @@ export default function KabelzuglisteDialog({ onClose }: { onClose: () => void }
   const [planId, setPlanId] = useState("");
   const [typ, setTyp] = useState<string | null>(null);
   const plaene = pages.filter((p): p is FloorplanPage => p.type === "floorplan" && !p.simulationOf && (p.cables?.length ?? 0) > 0);
-  const alle = useMemo(() => kabelzugliste(ctx, t), [ctx, t]);
-  const liste = useMemo(() => kabelzugliste(ctx, t, { gruppierung, planId: planId || undefined, typ: typ ?? undefined }), [ctx, t, gruppierung, planId, typ]);
+  const nodes = useSchematicStore((s) => s.nodes);
+  const edges = useSchematicStore((s) => s.edges);
+  const daten = useMemo(() => streckenAus(computePatchPanelSchedule(nodes, edges), ctx), [nodes, edges, ctx]);
+  const alle = useMemo(() => kabelzugliste(ctx, t, { daten }), [ctx, t, daten]);
+  const liste = useMemo(() => kabelzugliste(ctx, t, { gruppierung, planId: planId || undefined, typ: typ ?? undefined, daten }), [ctx, t, gruppierung, planId, typ, daten]);
+  const etiketten = () => downloadBlob(new Blob([beschriftungsCsv(daten.strecken)], { type: "text/csv;charset=utf-8" }), exportFileName("Etiketten", "csv"));
 
   const csv = () => {
     const name = exportFileName(t("Cable pulling list"), "csv");
@@ -54,6 +61,11 @@ export default function KabelzuglisteDialog({ onClose }: { onClose: () => void }
           </select>
           <button className="px-3 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40" disabled={liste.kabel === 0} onClick={() => void pdf()} data-testid="kabelzugliste-pdf">PDF</button>
           <button className="px-3 py-1 rounded border border-[var(--color-border)] hover:bg-neutral-50 disabled:opacity-40" disabled={liste.kabel === 0} onClick={csv} data-testid="kabelzugliste-csv">CSV</button>
+          {daten.strecken.length > 0 && (
+            <button className="px-3 py-1 rounded border border-[var(--color-border)] hover:bg-neutral-50" onClick={etiketten} data-testid="kabelzugliste-etiketten" title={t("Labels for outlets and panel ports as CSV: one row per connector")}>
+              {t("Labels")}
+            </button>
+          )}
           <button className="px-2 text-neutral-500 hover:text-neutral-800" onClick={onClose} aria-label={t("Close")}>✕</button>
         </div>
         <div className="overflow-auto p-4 text-xs">

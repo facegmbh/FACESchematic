@@ -119,6 +119,7 @@ import {
 import { VIEWING_HEATMAP_OPACITY, VIEWING_HINT_COLOR, VIEWING_OK_COLOR, viewingHeatmap, viewingOnSheet, viewingRasterPng } from "./projectionViewing";
 import { displayBarMm, displayOnSymbol } from "./projection";
 import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "./verteiler/verbraucher";
+import { dosenSchild } from "./catVerkabelung";
 import { PROJECTION_IN_PICTURE_COLOR, PROJECTION_OK_COLOR, PROJECTION_WARN_COLOR, inPictureLabel, projectionCaption, projectionCaptionAnchorMm, sectionBoxMm, visibleProjections, type SectionRole } from "./projection";
 
 const MM_TO_PT = 72 / IN_TO_MM;
@@ -1300,6 +1301,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         // A picture that will not rotate is drawn unturned rather than dropped.
       }
     }
+    const panelLabel = new Map<string, string>();
+    for (const n of opts.nodes) if (n.type === "device") panelLabel.set(n.id, (n.data as DeviceData).label);
     const circuits = opts.pages.some((p) => p.type === "verteiler")
       ? { index: stromkreisIndex(opts.pages), farben: stromkreisFarben(opts.pages) }
       : null;
@@ -1369,6 +1372,15 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
 
       // Its circuit, as on screen: a ring when the plan is coloured by circuit, and the
       // breaker's Kennzeichen under the symbol.
+      if (symbol.daten?.ports.length) {
+        // The outlet's numbers on its patch panel; the length warning is for the screen only.
+        const size = page.labelSizeMm * STROMKREIS_SCHILD_FAKTOR;
+        const tiefer = symbol.stromkreis && circuits && !page.hideStromkreise ? size * 1.15 : 0;
+        doc.setFont("Inter", "normal");
+        doc.setFontSize(size * MM_TO_PT);
+        doc.setTextColor(17, 17, 17);
+        doc.text(dosenSchild(symbol.daten.ports, (id) => panelLabel.get(id)), symbol.positionMm.x, symbol.positionMm.y + page.symbolSizeMm / 2 + 0.4 + tiefer, { baseline: "top", align: "center" });
+      }
       if (circuits) {
         const key = symbol.stromkreis ? stromkreisKey(symbol.stromkreis) : "";
         const kreis = key ? circuits.index.get(key) : undefined;

@@ -670,6 +670,27 @@ export default function FloorplansPage() {
         (das Schriftfeld gibt den zusätzlichen Platz seinem Titelband, wie es Architektenschriftfelder tun).
       </p>
 
+      <h2>Datendosen und Patchpanel</h2>
+      <p>
+        Datendosen sind Symbole im Plan; im Schema entsteht dafür nichts. Gibt es im Schema ein
+        Patchpanel, steht in den Eigenschaften einer Datendose die Zeile <strong>Patchpanel</strong>:
+        Panel wählen, <strong>Belegen</strong>. Die Auswahl bekommt die nächsten freien Nummern,
+        durchlaufend je Panel (PP1.01, PP1.02 …), in der Reihenfolge des Plans oder der Auswahl.
+        Ist ein Panel voll, geht es im nächsten weiter; im Schema schon verbundene Ports bleiben frei.
+      </p>
+      <ul>
+        <li>Die Nummer steht als Schild an der Dose, auch im PDF.</li>
+        <li>
+          Die Länge kommt vom Kabel, das du zur Dose zeichnest; mehrere Dosen dürfen an einem
+          Strang hängen. Ohne Kabel wird sie bis zum Symbol des Panels im selben Plan geschätzt (≈).
+          Über 90 m wird das Schild rot.
+        </li>
+        <li>
+          Berichte: Die Patchpanel-Liste nennt je Port Dose, Plan und Länge. Die Kabelzugliste
+          führt je Anschluss eine Zeile und liefert die <strong>Etiketten</strong> als CSV.
+        </li>
+      </ul>
+
       <h2>Hinweise auf dem Plan</h2>
       <p>
         Freier Text lässt sich überall auf dem Blatt ablegen: das Werkzeug <strong>✎ Notiz</strong> wählen und klicken oder

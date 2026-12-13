@@ -8,6 +8,8 @@ import type { FloorplanPage, VerteilerPage } from "./types";
 import { bezugKey, kabelZeilen, meterText, VERLEGUNG_LABELS, type KabelKontext } from "./floorplanCables";
 import { kabelnummern, leitungText } from "./verteiler/listen";
 import { stromkreise, stromkreisKey, type Stromkreis } from "./verteiler/verbraucher";
+import { CAT_KABELTYP, type DatenStrecke } from "./catVerkabelung";
+import type { DatenLaenge } from "./catPanels";
 
 type T = (s: string, v?: Record<string, string | number>) => string;
 
@@ -31,6 +33,9 @@ export interface ZugZeile {
   start: string;
 }
 
+/** The data outlets on the patch panels (src/catPanels.ts): a row per connector. */
+export interface ZugDaten { strecken: DatenStrecke[]; laengen: Map<string, DatenLaenge> }
+
 export interface ZugSumme { typ: string; meter: number; kabel: number }
 export interface ZugGruppe { titel: string; zeilen: ZugZeile[]; summen: ZugSumme[] }
 export interface Kabelzugliste { gruppen: ZugGruppe[]; summen: ZugSumme[]; kabel: number }
@@ -40,8 +45,11 @@ const vonAbgang = (k: Stromkreis) => k.verteiler.label;
 const ersterTeil = (s: string) => s.split(" · ")[0] || s;
 
 /** Every row of the list, drawn cables first (plan by plan), then what is not drawn. */
-export function kabelzugZeilen(ctx: KabelKontext, t: T): ZugZeile[] {
+export function kabelzugZeilen(ctx: KabelKontext, t: T, daten?: ZugDaten): ZugZeile[] {
   const out: ZugZeile[] = [];
+  // A cable drawn to a data outlet is that outlet's runs: they stand in the list once per
+  // connector, under their numbers, not once more as a cable without a name.
+  const dosenIds = new Set((daten?.strecken ?? []).map((s) => s.symbolId));
   const kreise = new Map(stromkreise(ctx.pages).map((k) => [stromkreisKey(k.ref), k]));
   const gezeichnet = new Set<string>();
   for (const page of ctx.pages) {
@@ -51,6 +59,7 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T): ZugZeile[] {
     for (const c of plan.cables ?? []) {
       const z = zeilen.get(c.id);
       if (!z) continue;
+      if (!c.bezug && c.nach?.art === "symbol" && dosenIds.has(c.nach.symbolId)) continue;
       let von = z.von;
       let nach = z.nach;
       let start = z.von;
@@ -121,6 +130,21 @@ export function kabelzugZeilen(ctx: KabelKontext, t: T): ZugZeile[] {
       start: ersterTeil(v.von) || "—",
     });
   }
+  for (const s of daten?.strecken ?? []) {
+    const l = daten!.laengen.get(s.symbolId);
+    out.push({
+      nr: s.nummer,
+      typ: CAT_KABELTYP,
+      von: s.panel,
+      nach: s.dose,
+      verlegung: "",
+      laengeM: l?.m,
+      bemerkung: !l ? t("not on a plan") : l.geschaetzt ? t("estimated") : "",
+      plan: s.plan,
+      planId: s.planId,
+      start: s.panel,
+    });
+  }
   return out;
 }
 
@@ -141,11 +165,12 @@ export interface ZugOptionen {
   planId?: string;
   /** Only this cable type. */
   typ?: string;
+  daten?: ZugDaten;
 }
 
 /** The list grouped by where the cables start or by plan, with metres per type. */
-export function kabelzugliste(ctx: KabelKontext, t: T, { gruppierung = "start", planId, typ }: ZugOptionen = {}): Kabelzugliste {
-  const zeilen = kabelzugZeilen(ctx, t).filter((z) => (!planId || z.planId === planId) && (typ === undefined || z.typ === typ));
+export function kabelzugliste(ctx: KabelKontext, t: T, { gruppierung = "start", planId, typ, daten }: ZugOptionen = {}): Kabelzugliste {
+  const zeilen = kabelzugZeilen(ctx, t, daten).filter((z) => (!planId || z.planId === planId) && (typ === undefined || z.typ === typ));
   const gruppen = new Map<string, ZugZeile[]>();
   for (const z of zeilen) {
     const titel = gruppierung === "raum" ? z.plan || t("not on a plan") : z.start;

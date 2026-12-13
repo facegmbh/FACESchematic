@@ -1,0 +1,112 @@
+/**
+ * The bridge between the data outlets on the floor plans (src/catVerkabelung.ts) and the
+ * patch panels of the schematic: what a panel offers, the outlets written into the panel
+ * list, and the length of every run — measured along the drawn cable, or estimated to the
+ * panel's symbol on the same plan while nothing is drawn yet.
+ */
+import type { ConnectionEdge, FloorplanPage, SchematicNode } from "./types";
+import { DEFAULT_KABEL_EINSTELLUNGEN } from "./types";
+import { computePatchPanelSchedule, type PatchPanelScheduleRow } from "./patchPanelSchedule";
+import { wegeZuSymbolen, type KabelKontext } from "./floorplanCables";
+import { CAT_KABELTYP, datenStrecken, type DatenStrecke, type Panel } from "./catVerkabelung";
+
+const leer = (s: string | undefined) => !s || s === "—";
+
+/** The rows that carry a panel's running numbers: its passthrough ports, else every row. */
+function plaetze(rows: PatchPanelScheduleRow[]): Map<string, PatchPanelScheduleRow[]> {
+  const je = new Map<string, PatchPanelScheduleRow[]>();
+  for (const r of rows) je.set(r.panelId, [...(je.get(r.panelId) ?? []), r]);
+  for (const [id, list] of je) {
+    const durch = list.filter((r) => r.face === "Passthrough");
+    je.set(id, (durch.length ? durch : list).sort((a, b) => a._sortKey - b._sortKey));
+  }
+  return je;
+}
+
+/** The panels of the schematic as the outlets see them; a port wired at the rear is taken. */
+export function panelsAus(rows: PatchPanelScheduleRow[]): Panel[] {
+  return [...plaetze(rows)].map(([id, list]) => ({
+    id,
+    label: list[0].panel,
+    plaetze: list.length,
+    imSchema: new Set(list.flatMap((r, i) => (leer(r.face === "Passthrough" ? r.rearRemoteDevice : r.remoteDevice) ? [] : [i + 1]))),
+  }));
+}
+
+export function panelsVon(nodes: SchematicNode[], edges: ConnectionEdge[]): Panel[] {
+  return panelsAus(computePatchPanelSchedule(nodes, edges));
+}
+
+/** The panel list with the outlets on the rear side of their ports: outlet, plan, number,
+ *  cable type and length. A port wired in the schematic keeps what it says. */
+export function mitDosen(rows: PatchPanelScheduleRow[], strecken: DatenStrecke[]): PatchPanelScheduleRow[] {
+  if (strecken.length === 0) return rows;
+  const ziel = new Map<string, DatenStrecke>();
+  const je = plaetze(rows);
+  for (const s of strecken) {
+    const row = je.get(s.panelId)?.[s.nr - 1];
+    if (row && !ziel.has(row.rowId)) ziel.set(row.rowId, s);
+  }
+  return rows.map((r) => {
+    const s = ziel.get(r.rowId);
+    if (!s) return r;
+    const laenge = s.laengeM !== undefined ? `${s.laengeM.toFixed(1).replace(".", ",")} m` : "";
+    if (r.face === "Passthrough") {
+      return leer(r.rearRemoteDevice)
+        ? { ...r, rearRemoteDevice: s.dose, rearRemotePort: s.nummer, rearRemoteRoom: s.plan, rearCableId: s.nummer, rearCableType: CAT_KABELTYP, rearCableLength: laenge }
+        : r;
+    }
+    return leer(r.remoteDevice) ? { ...r, remoteDevice: s.dose, remotePort: s.nummer, remoteRoom: s.plan, cableId: s.nummer, cableType: CAT_KABELTYP, cableLength: laenge } : r;
+  });
+}
+
+export interface DatenLaenge {
+  m: number;
+  /** No cable drawn yet: the right-angled way to the panel's symbol on the same plan. */
+  geschaetzt: boolean;
+}
+
+/**
+ * The length of every outlet's run. Measured along the cable drawn to the outlet; without
+ * one, estimated at once from where the outlet stands — right-angled to the symbol of its
+ * panel on the same plan, with the project's extra — so that a run that will be too long
+ * shows when the outlet is placed, not when the cable is drawn.
+ */
+export function datenLaengen(ctx: KabelKontext): Map<string, DatenLaenge> {
+  const e = { ...DEFAULT_KABEL_EINSTELLUNGEN, ...(ctx.einstellungen ?? {}) };
+  const out = new Map<string, DatenLaenge>();
+  for (const page of ctx.pages) {
+    if (page.type !== "floorplan" || (page as FloorplanPage).simulationOf) continue;
+    const plan = page as FloorplanPage;
+    const dosen = plan.symbols.filter((s) => s.daten?.ports.length);
+    if (dosen.length === 0) continue;
+    const wege = wegeZuSymbolen(plan, ctx);
+    for (const d of dosen) {
+      const weg = wege.get(d.id);
+      if (weg !== undefined) {
+        out.set(d.id, { m: weg, geschaetzt: false });
+        continue;
+      }
+      const panel = plan.symbols.find((s) => s.deviceNodeId === d.daten!.ports[0].panelNodeId);
+      if (!panel) continue;
+      const mm = Math.abs(panel.positionMm.x - d.positionMm.x) + Math.abs(panel.positionMm.y - d.positionMm.y);
+      const m = ((mm * plan.scaleDenominator) / 1000) * (1 + e.zuschlagProzent / 100) + e.zuschlagEndeM;
+      out.set(d.id, { m: Math.round(m * 100) / 100, geschaetzt: true });
+    }
+  }
+  return out;
+}
+
+/** Plain metres per outlet, for the checks and lists of src/catVerkabelung.ts. */
+export const laengenM = (l: Map<string, DatenLaenge>) => new Map([...l].map(([id, v]) => [id, v.m]));
+
+/** Every run of the project with its length, from the panel rows already worked out. */
+export function streckenAus(rows: PatchPanelScheduleRow[], ctx: KabelKontext): { strecken: DatenStrecke[]; laengen: Map<string, DatenLaenge> } {
+  const laengen = datenLaengen(ctx);
+  return { strecken: datenStrecken(ctx.pages, panelsAus(rows), laengenM(laengen)), laengen };
+}
+
+/** The panel list as the reports show it: the outlets of the floor plans written in. */
+export function mitDosenAus(rows: PatchPanelScheduleRow[], ctx: KabelKontext): PatchPanelScheduleRow[] {
+  return mitDosen(rows, streckenAus(rows, ctx).strecken);
+}

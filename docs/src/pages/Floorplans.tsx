@@ -669,6 +669,27 @@ export default function FloorplansPage() {
         (the drawing block gives the extra room to its title band, the way architects&apos; blocks do).
       </p>
 
+      <h2>Data outlets and patch panels</h2>
+      <p>
+        Data outlets are symbols on the plan; nothing is created in the schematic for them. With a
+        patch panel in the schematic, a data outlet's properties show the row <strong>Patch
+        panel</strong>: pick the panel, <strong>Assign</strong>. The selection takes the next free
+        numbers, counted through per panel (PP1.01, PP1.02 …), in the order of the plan or of the
+        selection. A full panel hands over to the next; ports wired in the schematic stay free.
+      </p>
+      <ul>
+        <li>The number stands as a tag at the outlet, in the PDF too.</li>
+        <li>
+          The length comes from the cable drawn to the outlet; several outlets may share one
+          trunk. Without a cable it is estimated to the panel's symbol on the same plan (≈). Above
+          90 m the tag turns red.
+        </li>
+        <li>
+          Reports: the patch panel list names outlet, plan and length per port. The cable pulling
+          list carries a row per connector and offers the <strong>Labels</strong> as CSV.
+        </li>
+      </ul>
+
       <h2>Notes on the plan</h2>
       <p>
         Free text goes anywhere on the sheet: pick the <strong>✎ Note</strong> tool and click, or
