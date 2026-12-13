@@ -2584,6 +2584,9 @@ export interface VerteilerPage {
   /** Enclosure and rails for the Aufbauplan; undefined = not set up (the plan proposes
    *  STANDARD_AUFBAU from src/verteiler/aufbau.ts). */
   aufbau?: VerteilerAufbau;
+  /** Which lists follow the plan in the PDF (SPEC-verteiler-listen.md); a missing entry
+   *  counts as on. The lists themselves are derived, nothing of them is stored. */
+  listen?: { stromkreise?: boolean; klemmen?: boolean; kabel?: boolean; aktoren?: boolean };
 }
 
 export type SchematicPage = RackElevationPage | PrintSheetPage | PatchPanelViewPage | FloorplanPage | VerteilerPage;
