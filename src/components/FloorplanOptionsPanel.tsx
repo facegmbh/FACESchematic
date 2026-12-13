@@ -1445,7 +1445,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--color-text)] truncate">{many ? `${first.label} \u2026` : first.label}</div>
                   <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
-                    {device ? (device.data as DeviceData).label : t("no device linked")}
+                    {device ? (device.data as DeviceData).label : group?.symbolLibraryId?.startsWith("qet:") || first.stromkreis || first.daten ? (group?.label ?? "") : t("no device linked")}
                   </div>
                 </div>
               </div>
