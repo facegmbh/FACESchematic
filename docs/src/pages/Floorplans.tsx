@@ -690,6 +690,13 @@ export default function FloorplansPage() {
         </li>
       </ul>
 
+      <h2>Symbol palette</h2>
+      <p>
+        Standard symbols are dragged from the left panel onto the plan: under <strong>Symbols</strong> open the
+        group <strong>Electrical</strong>, open a chapter (sockets, switches, luminaires …) and drag the symbol
+        onto the sheet. Its layer and legend row come by themselves. The search on top finds symbols too. Every
+        section of the left panel folds away.
+      </p>
       <h2>Rooms</h2>
       <p>
         With the plan as a vector PDF or a DXF, <strong>Detect</strong> on the <strong>Rooms</strong> layer

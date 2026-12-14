@@ -52,6 +52,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Räume erkennen: Ist im Plan keine Ebene nach Wänden benannt, erscheint unter der Zeile „Räume“ die Auswahl „Wand-Ebene“. Der Plan merkt sich die Wahl. Claude kann die Ebene ebenfalls angeben." },
       { area: "Grundriss", text: "Werkzeug „Raum“: Ein Doppelklick zwischen Wänden füllt den Raum, den sie einschließen – bis an die Wandflächen, Türöffnungen bis 2 m bleiben zu." },
       { area: "Schaltplan", text: "Raum-Kästen aus dem Grundriss: Der Knopf „▭→“ an der Ebene „Räume“ legt im Schema für jeden Raum, in dem Geräte stehen, einen Kasten an und die Geräte hinein. Von Hand Einsortiertes bleibt, ein Schritt zurück nimmt alles zurück. Claude kann das ebenfalls." },
+      { area: "Grundriss", text: "Neu: Symbol-Palette in der linken Leiste. Unter „Symbole“ die Gruppe „Elektro“ aufklappen und ein Schaltzeichen in den Plan ziehen – Ebene und Legendenzeile entstehen von selbst. Die Suche findet Symbole mit. Alle Abschnitte der linken Leiste, auch „Auf dem Plan“, lassen sich einklappen." },
     ],
   },
   {

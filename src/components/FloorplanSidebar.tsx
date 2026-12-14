@@ -12,6 +12,7 @@ import HelpTip from "./HelpTip";
 import { PanelResizeHandle, usePanelWidth } from "./PanelResizeHandle";
 
 /** MIME type carrying a device node id from this sidebar to the sheet. */
+import { AbschnittKopf, FloorplanSymbolPalette, useKlappen } from "./FloorplanSymbolPalette";
 export const FLOORPLAN_DEVICE_MIME = "application/x-floorplan-device-id";
 
 /** MIME carrying a library template's id from this sidebar to the sheet, for a device the
@@ -42,6 +43,8 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
 
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState("");
+  // Every section of the panel folds away; which ones are folded is kept.
+  const [istZu, klappe] = useKlappen("faceschematic.floorplanSidebarZu");
 
   const groupById = useMemo(() => new Map(page.groups.map((g) => [g.id, g])), [page.groups]);
   const deviceLabelFor = useMemo(() => {
@@ -191,7 +194,7 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
           </svg>
           <input
             className="w-full pl-7 pr-2 py-1 rounded border border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
-            placeholder={t("Search plan and devices…")}
+            placeholder={t("Search plan, symbols and devices…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -201,12 +204,11 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
       {/* Up and down only: nothing in the list may push it sideways (reported 30.11.2026). */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
         {/* ── On the plan ────────────────────────────────────────────── */}
-        <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider" style={{ fontSize: 9 }}>
-          <span className="flex items-center gap-1">
-            {t("On the plan ({n})", { n: page.symbols.length })}
-            <HelpTip>{t("Drag a device from the list below onto the sheet, or use the Place tool.")}</HelpTip>
-          </span>
-        </div>
+        <AbschnittKopf first offen={!istZu("plan")} onToggle={() => klappe("plan")} testId="floorplan-sidebar-plan-toggle">
+          {t("On the plan ({n})", { n: page.symbols.length })}
+          <HelpTip>{t("Drag a device from the list below onto the sheet, or use the Place tool.")}</HelpTip>
+        </AbschnittKopf>
+        {!istZu("plan") && (<>
         {focus.length > 0 && (
           <div className="mx-1 mb-1.5 px-2 py-1.5 rounded border border-amber-400 bg-amber-500/10 flex items-center gap-1.5" data-coverage-focus-banner>
             <span className="flex-1 leading-snug text-[var(--color-text)]">
@@ -289,10 +291,16 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
           })}
         </div>
 
+        </>)}
+
+        {/* ── Symbols to drag in ─────────────────────────────────────── */}
+        <FloorplanSymbolPalette query={query} offen={!istZu("symbole")} onToggle={() => klappe("symbole")} />
+
         {/* ── Devices to place ───────────────────────────────────────── */}
-        <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider border-t border-[var(--color-border)]" style={{ fontSize: 9 }}>
+        <AbschnittKopf offen={!istZu("geraete")} onToggle={() => klappe("geraete")} testId="floorplan-sidebar-geraete-toggle">
           {t("Devices — drag onto the plan")}
-        </div>
+        </AbschnittKopf>
+        {!istZu("geraete") && (
         <div className="px-1 pb-4">
           {devices.length === 0 ? (
             <p className="px-1 text-[var(--color-text-muted)]">{t("No devices on the schematic yet.")}</p>
@@ -322,13 +330,14 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
           })}
         </div>
 
+        )}
+
         {/* ── Library: models the schematic does not have yet ─────────── */}
-        <div className="px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider border-t border-[var(--color-border)]" style={{ fontSize: 9 }}>
-          <span className="flex items-center gap-1">
-            {t("Library — search to place a new device")}
-            <HelpTip>{t("Type at least two letters above to search the device library. Dropping a model on the plan creates the device on the schematic too, in a room named after this plan.")}</HelpTip>
-          </span>
-        </div>
+        <AbschnittKopf offen={!istZu("bibliothek")} onToggle={() => klappe("bibliothek")} testId="floorplan-sidebar-bibliothek-toggle">
+          {t("Library — search to place a new device")}
+          <HelpTip>{t("Type at least two letters above to search the device library. Dropping a model on the plan creates the device on the schematic too, in a room named after this plan.")}</HelpTip>
+        </AbschnittKopf>
+        {!istZu("bibliothek") && (
         <div className="px-1 pb-4">
           {query.length < 2 ? (
             <p className="px-1 text-[var(--color-text-muted)] leading-snug">{t("Type at least two letters above.")}</p>
@@ -350,6 +359,7 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
             </div>
           ))}
         </div>
+        )}
       </div>
     </div>
   );

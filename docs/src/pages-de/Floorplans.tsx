@@ -621,6 +621,12 @@ export default function FloorplansPage() {
         mit dem Vermerk „nicht im Plan“ darin.
       </p>
       <p>
+        Schaltzeichen ziehst du aus der linken Leiste in den Plan: unter <strong>Symbole</strong> die Gruppe
+        <strong>Elektro</strong> aufklappen, das Kapitel öffnen (Steckdosen, Schalter, Leuchten …) und das Zeichen
+        auf das Blatt ziehen. Ebene und Legendenzeile entstehen dabei von selbst. Die Suche oben findet Symbole
+        ebenfalls. Alle Abschnitte der linken Leiste lassen sich einklappen.
+      </p>
+      <p>
         Ebenen mit elektrischem Namen wie „Steckdosen“, „Schalter“ oder „Leuchten“ bekommen beim Anlegen oder
         Umbenennen das Schaltzeichen nach EN 60617-11.
       </p>

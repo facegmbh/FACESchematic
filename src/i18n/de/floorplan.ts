@@ -115,6 +115,10 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Show what is on the plan and the devices to place":
     "Anzeigen, was auf dem Plan liegt und welche Geräte noch zu setzen sind",
   "Search plan and devices…": "Plan und Geräte durchsuchen…",
+  "Search plan, symbols and devices…": "Plan, Symbole und Geräte durchsuchen…",
+  "Symbols — drag onto the plan": "Symbole — in den Plan ziehen",
+  "Electrical": "Elektro",
+  "Security": "Sicherheitstechnik",
   "On the plan ({n})": "Auf dem Plan ({n})",
   "No symbol matches the search.": "Kein Symbol passt zur Suche.",
   "group switched off": "Gruppe ausgeschaltet",

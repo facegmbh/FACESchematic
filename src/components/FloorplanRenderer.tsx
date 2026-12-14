@@ -105,6 +105,8 @@ import { kabelLegendeZeilen, KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM 
 import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbolEnde, KABEL_TOLERANZ_MM, VERLEGUNG_LABELS } from "../floorplanCables";
 import { useKabelKontext } from "../floorplanCableContext";
 import { raumAusWaenden } from "../raeume";
+import { FLOORPLAN_SYMBOL_MIME } from "./FloorplanSymbolPalette";
+import { symbolLibraryName } from "../symbolLibrary";
 import { KABEL_VERLEGUNGEN, type FloorplanCable, type KabelVerlegung } from "../types";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
@@ -660,6 +662,19 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   }, [resolveGroupForDevice, clientToPaperMm, page, addFloorplanSymbol, addFloorplanCoverage, customTemplates, activeLine, setSelection]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
+    // A symbol out of the palette: it lands on the layer that already draws it, or on a new
+    // one named after it — the legend row comes with the layer.
+    const symbolId = e.dataTransfer.getData(FLOORPLAN_SYMBOL_MIME);
+    if (symbolId) {
+      e.preventDefault();
+      const groupId = page.groups.find((g) => g.symbolLibraryId === symbolId && !g.templateId && !g.symbolImageSrc)?.id
+        ?? addFloorplanGroup(page.id, { label: symbolLibraryName(symbolId), symbolLibraryId: symbolId });
+      onActiveGroupChange(groupId);
+      const pos = clampToSheet(clientToPaperMm(e.clientX, e.clientY), page);
+      const id = addFloorplanSymbol(page.id, { groupId, positionMm: { x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey) } });
+      setSelection({ kind: "symbols", ids: [id] });
+      return;
+    }
     const nodeId = e.dataTransfer.getData(FLOORPLAN_DEVICE_MIME);
     if (nodeId) {
       e.preventDefault();
@@ -682,7 +697,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (!createdId) return;
     const created = useSchematicStore.getState().nodes.find((n) => n.id === createdId);
     placeDeviceSymbol(createdId, created?.data as DeviceData | undefined, e);
-  }, [deviceDataMap, placeDeviceSymbol, customTemplates, addDeviceForFloorplan, page.label, addToast, t]);
+  }, [deviceDataMap, placeDeviceSymbol, customTemplates, addDeviceForFloorplan, page, addToast, t, addFloorplanGroup, addFloorplanSymbol, onActiveGroupChange, clientToPaperMm, setSelection]);
 
   // Which symbols are access points, for the band the heatmap shows. Recomputed when a
   // symbol moves or the band changes — a stale AP list would draw coverage from nowhere.
@@ -1567,7 +1582,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         // hier stehen, sonst laesst sich ein Bibliotheksmodell gar nicht erst fallen lassen.
         onDragOver={(e) => {
           const t = e.dataTransfer.types;
-          if (t.includes(FLOORPLAN_DEVICE_MIME) || t.includes(FLOORPLAN_TEMPLATE_MIME)) {
+          if (t.includes(FLOORPLAN_DEVICE_MIME) || t.includes(FLOORPLAN_TEMPLATE_MIME) || t.includes(FLOORPLAN_SYMBOL_MIME)) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
           }
