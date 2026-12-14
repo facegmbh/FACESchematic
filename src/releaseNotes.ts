@@ -53,6 +53,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Werkzeug „Raum“: Ein Doppelklick zwischen Wänden füllt den Raum, den sie einschließen – bis an die Wandflächen, Türöffnungen bis 2 m bleiben zu." },
       { area: "Schaltplan", text: "Raum-Kästen aus dem Grundriss: Der Knopf „▭→“ an der Ebene „Räume“ legt im Schema für jeden Raum, in dem Geräte stehen, einen Kasten an und die Geräte hinein. Von Hand Einsortiertes bleibt, ein Schritt zurück nimmt alles zurück. Claude kann das ebenfalls." },
       { area: "Grundriss", text: "Neu: Symbol-Palette in der linken Leiste. Unter „Symbole“ die Gruppe „Elektro“ aufklappen und ein Schaltzeichen in den Plan ziehen – Ebene und Legendenzeile entstehen von selbst. Die Suche findet Symbole mit. Alle Abschnitte der linken Leiste, auch „Auf dem Plan“, lassen sich einklappen." },
+      { area: "Grundriss", text: "Favoriten in der Symbol-Palette: Der Stern an einem Symbol stellt es oben unter „Favoriten“ bereit. Die Favoriten gehören zu deiner Anmeldung und sind an jedem Rechner da." },
     ],
   },
   {

@@ -26,7 +26,7 @@ test("floorplan: an electrical symbol is dragged out of the palette onto the pla
   await steckdosen.click();
   const symbol = page.getByTestId("floorplan-palette-symbol").first();
   await expect(symbol).toBeVisible();
-  const name = (await symbol.textContent())!.trim();
+  const name = (await symbol.textContent())!.replace(/[★☆]/g, "").trim();
   const id = await symbol.getAttribute("data-symbol-id");
 
   // Dragged onto the sheet twice: one layer named after the symbol, two symbols on it.
@@ -55,4 +55,37 @@ test("floorplan: an electrical symbol is dragged out of the palette onto the pla
   await page.getByTestId("floorplan-palette-toggle").click();
   await expect(elektro).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("floorplan: a symbol marked as a favourite stands on top of the palette, also after a reload", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  const oeffnen = async () => {
+    await page.goto("/");
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(async () => {
+      const { useSchematicStore } = await import("/src/store.ts" as string);
+      const st = () => useSchematicStore.getState();
+      st().setActivePage(st().pages.find((p) => p.type === "floorplan")?.id ?? st().addFloorplanPage("EG"));
+    });
+    await expect(page.getByTestId("floorplan-palette-gruppe-qet")).toBeVisible({ timeout: 15_000 });
+  };
+  await oeffnen();
+  await expect(page.getByTestId("floorplan-palette-gruppe-favoriten")).toHaveCount(0);
+  await page.getByTestId("floorplan-palette-gruppe-qet").click();
+  await page.getByTestId("floorplan-palette-kapitel").filter({ hasText: /Steckdosen/i }).first().click();
+  const zeile = page.getByTestId("floorplan-palette-symbol").first();
+  const name = (await zeile.textContent())!.replace(/[★☆]/g, "").trim();
+  await zeile.hover();
+  await zeile.getByTestId("floorplan-palette-favorit").click();
+
+  const favoriten = page.getByTestId("floorplan-palette-gruppe-favoriten");
+  await expect(favoriten).toContainText("1");
+  await expect(page.getByTestId("floorplan-palette-symbol").first()).toContainText(name);
+
+  await oeffnen();
+  await expect(page.getByTestId("floorplan-palette-gruppe-favoriten")).toContainText("1");
+  await page.screenshot({ path: "test-results/favoriten.png" });
+  // The star takes it away again.
+  await page.getByTestId("floorplan-palette-symbol").first().getByTestId("floorplan-palette-favorit").click();
+  await expect(page.getByTestId("floorplan-palette-gruppe-favoriten")).toHaveCount(0);
 });

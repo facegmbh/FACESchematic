@@ -26,13 +26,15 @@ export interface SessionRecord {
 interface Persisted {
   users: Record<string, UserRecord>;
   sessions: Record<string, SessionRecord>;
+  /** Small per-user settings of the app (favourites …), by uid and key. */
+  prefs: Record<string, Record<string, unknown>>;
 }
 
 export const hashId = (id: string) => crypto.createHash("sha256").update(id).digest("base64url");
 export const newId = (bytes = 32) => crypto.randomBytes(bytes).toString("base64url");
 
 export class Store {
-  private data: Persisted = { users: {}, sessions: {} };
+  private data: Persisted = { users: {}, sessions: {}, prefs: {} };
   private readonly file: string;
   private readonly key: Buffer;
 
@@ -98,6 +100,21 @@ export class Store {
 
   user(uid: number): UserRecord | undefined {
     return this.data.users[String(uid)];
+  }
+
+  // --- per-user settings -------------------------------------------------------
+
+  prefs(uid: number): Record<string, unknown> {
+    return this.data.prefs[String(uid)] ?? {};
+  }
+
+  /** Null takes the key away. */
+  setPref(uid: number, key: string, value: unknown): void {
+    const own = { ...(this.data.prefs[String(uid)] ?? {}) };
+    if (value === null || value === undefined) delete own[key];
+    else own[key] = value;
+    this.data.prefs[String(uid)] = own;
+    this.save();
   }
 
   // --- browser sessions --------------------------------------------------------

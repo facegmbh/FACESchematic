@@ -18,6 +18,7 @@ import { createFeedbackRouter } from "./feedback.js";
 import { Presence } from "./presence.js";
 import { Relay, createBridgeRouter } from "./relay.js";
 import { createServiceRouter } from "./service.js";
+import { createPrefsRouter } from "./prefs.js";
 
 const { version: VERSION } = createRequire(import.meta.url)("../../package.json") as { version: string };
 
@@ -47,6 +48,7 @@ export function createApp(config: Config, opts: AppOptions = {}): express.Expres
   app.use("/face/api", auth.requireUser, createDrawingsRouter(auth.odooFor, new Presence(opts.now)));
   app.use("/face/api", auth.requireUser, createLibraryRouter(auth.odooFor));
   app.use("/face/api", auth.requireUser, createFeedbackRouter(auth.odooFor, { teamId: config.feedbackTeamId }));
+  app.use("/face/api", auth.requireUser, createPrefsRouter(store));
 
   app.use("/face/bridge", auth.requireFaceHeader, auth.requireUser, createBridgeRouter(relay));
   app.use(

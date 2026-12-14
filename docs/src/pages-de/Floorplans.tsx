@@ -624,7 +624,7 @@ export default function FloorplansPage() {
         Schaltzeichen ziehst du aus der linken Leiste in den Plan: unter <strong>Symbole</strong> die Gruppe
         <strong>Elektro</strong> aufklappen, das Kapitel öffnen (Steckdosen, Schalter, Leuchten …) und das Zeichen
         auf das Blatt ziehen. Ebene und Legendenzeile entstehen dabei von selbst. Die Suche oben findet Symbole
-        ebenfalls. Alle Abschnitte der linken Leiste lassen sich einklappen.
+        ebenfalls. Der Stern an einem Symbol macht es zum Favoriten: Favoriten stehen oben in der Palette und gehören zu deiner Anmeldung, also auch an einem anderen Rechner. Alle Abschnitte der linken Leiste lassen sich einklappen.
       </p>
       <p>
         Ebenen mit elektrischem Namen wie „Steckdosen“, „Schalter“ oder „Leuchten“ bekommen beim Anlegen oder

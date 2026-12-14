@@ -694,7 +694,7 @@ export default function FloorplansPage() {
       <p>
         Standard symbols are dragged from the left panel onto the plan: under <strong>Symbols</strong> open the
         group <strong>Electrical</strong>, open a chapter (sockets, switches, luminaires …) and drag the symbol
-        onto the sheet. Its layer and legend row come by themselves. The search on top finds symbols too. Every
+        onto the sheet. Its layer and legend row come by themselves. The search on top finds symbols too. The star on a symbol makes it a favourite: favourites stand on top of the palette and belong to your sign-in, so they are there on another computer too. Every
         section of the left panel folds away.
       </p>
       <h2>Rooms</h2>
