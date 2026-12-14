@@ -228,4 +228,11 @@ export const DE_MENU: Record<string, string> = {
   // ─── FACE: Netzwerk (SPEC-netzwerk-vlan.md) ──────
   "Network (VLANs)...": "Netzwerk (VLANs)…",
   "The drawing's VLAN table, JAP operation and routing": "VLAN-Tabelle der Zeichnung, JAP-Betrieb und Routing",
+  "Project or quote": "Projekt oder Angebot",
+  "Project, quote or customer, e.g. FACE/26/10/560": "Projekt, Angebot oder Kunde, z. B. FACE/26/10/560",
+  "Quote": "Angebot",
+  "Choose a project or quote.": "Projekt oder Angebot wählen.",
+  "Quote: {project} — when the order is confirmed, Odoo moves the drawing to its project.": "Angebot: {project} – mit der Auftragsbestätigung hängt Odoo die Zeichnung an das Projekt.",
+  "Stored in Odoo on quote {project}": "In Odoo am Angebot {project} gespeichert",
+  "Quote {name}": "Angebot {name}",
 };

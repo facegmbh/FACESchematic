@@ -292,3 +292,29 @@ describe("review findings (Task 12)", () => {
     expect(calls().filter((c) => c === "PUT /face/api/drawings/501")).toHaveLength(1);
   });
 });
+
+describe("drawings on quotes (SPEC-netzwerk-vlan.md H)", () => {
+  it("search asks for projects and quotes; a quote's drawings come from its own route", async () => {
+    fetchMock.mockReturnValueOnce(respond(200, [{ id: 301, name: "S00301", customer: "SOCCERBEAT GmbH", model: "sale.order" }]));
+    const list = await fd.searchOdooProjects("soccer");
+    expect(calls()[0]).toBe("GET /face/api/targets?q=soccer");
+    expect(fd.ablageSchluessel(list[0])).toBe("sale.order:301");
+    expect(fd.ablageSchluessel({ id: 301 })).toBe("project.project:301");
+    fetchMock.mockReturnValueOnce(respond(200, []));
+    await fd.listOdooDrawings(301, "sale.order");
+    expect(calls()[1]).toBe("GET /face/api/orders/301/drawings");
+  });
+
+  it("saved on a quote, linked as such — and after the order is confirmed the next save follows it to the project", async () => {
+    fetchMock.mockReturnValueOnce(respond(201, { ...DRAWING, id: 778, name: "Netz", projectId: 301, model: "sale.order", projectName: "S00301 · SOCCERBEAT GmbH" }));
+    await fd.createOdooDrawing(301, "Netz", "sale.order");
+    expect(calls()[0]).toBe("POST /face/api/orders/301/drawings");
+    expect(store.getState().odooDrawing).toMatchObject({ drawingId: 778, projectId: 301, model: "sale.order", projectName: "S00301 · SOCCERBEAT GmbH" });
+
+    fetchMock.mockReturnValueOnce(respond(200, { ...DRAWING, id: 778, name: "Netz", projectId: 101, model: "project.project", projectName: "SOCCERBEAT GmbH - FACE/26/10/560", writeDate: "2026-12-15 08:00:00" }));
+    await fd.saveOdooDrawing();
+    const ref = store.getState().odooDrawing!;
+    expect(ref).toMatchObject({ drawingId: 778, projectId: 101, projectName: "SOCCERBEAT GmbH - FACE/26/10/560", baseWriteDate: "2026-12-15 08:00:00" });
+    expect(ref.model).toBeUndefined();
+  });
+});

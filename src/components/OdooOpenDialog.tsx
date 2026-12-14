@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import {
+  ablageSchluessel,
   isChangedSinceOdooSave,
   listOdooDrawings,
   openOdooDrawing,
@@ -30,7 +31,7 @@ export default function OdooOpenDialog({ onClose }: Props) {
   const titleId = useId();
   const current = useSchematicStore((s) => s.odooDrawing);
   const [project, setProject] = useState<ProjectSummary | null>(
-    current ? { id: current.projectId, name: current.projectName, customer: null } : null,
+    current ? { id: current.projectId, name: current.projectName, customer: null, ...(current.model ? { model: current.model } : {}) } : null,
   );
   const [drawings, setDrawings] = useState<DrawingListItem[] | null>(null);
   const [error, setError] = useState("");
@@ -49,7 +50,7 @@ export default function OdooOpenDialog({ onClose }: Props) {
     if (!project) return;
     let cancelled = false;
     setDrawings(null);
-    listOdooDrawings(project.id)
+    listOdooDrawings(project.id, project.model)
       .then((list) => !cancelled && (setDrawings(list), setError("")))
       .catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : t("Drawings could not be loaded.")));
     return () => {
@@ -96,7 +97,7 @@ export default function OdooOpenDialog({ onClose }: Props) {
           </h2>
         </div>
         <div className="px-5 py-4 space-y-3">
-          <OdooProjectPicker selectedId={project?.id ?? null} onSelect={setProject} />
+          <OdooProjectPicker selectedKey={project ? ablageSchluessel(project) : null} onSelect={setProject} />
           {project && (
             <div>
               <p className="text-xs font-medium mb-1">{t("Drawings on {project}", { project: project.name })}</p>

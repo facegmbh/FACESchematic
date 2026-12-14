@@ -62,7 +62,7 @@ test("project search matches project and customer name, newest first", async () 
   const all = await get(cookie, "/projects");
   assert.equal(all.status, 200);
   assert.deepEqual(all.body.map((p: { id: number }) => p.id), [102, 101]);
-  assert.deepEqual(all.body[0], { id: 102, name: "Pier 99", customer: "S.I.R. Betriebsgesellschaft mbH" });
+  assert.deepEqual(all.body[0], { id: 102, name: "Pier 99", customer: "S.I.R. Betriebsgesellschaft mbH", model: "project.project" });
 
   const byNumber = await get(cookie, "/projects?q=FACE/26/10/560");
   assert.deepEqual(byNumber.body.map((p: { id: number }) => p.id), [101]);
@@ -79,6 +79,7 @@ test("a project's drawing list holds only its FACESchematic attachments, with wh
     id: 501,
     name: "Beschallung EG",
     projectId: 101,
+    model: "project.project",
     writeDate: "2026-10-21 16:40:00",
     writtenBy: MOCK_USER.name,
     sizeBytes: 20,
@@ -368,4 +369,52 @@ test("when Odoo will not say whether the store exists, saving takes the direct w
   await post(jl, "/drawings/501/lock", { tabId: "jl-A" });
   const saved = await put(jl, "/drawings/501", { data: DATA, tabId: "jl-A", baseWriteDate: "2026-10-21 16:40:00" });
   assert.equal(saved.status, 200);
+});
+
+// --- SPEC-netzwerk-vlan.md H: drawings on quotes ---------------------------------------
+
+test("quotes are offered only once Odoo takes drawings there (face_schematic_library 19.0.1.3.0)", async () => {
+  await restartWith({ drawingStore: true });
+  const jl = await signIn(MOCK_USER);
+  const vorher = await get(jl, "/targets");
+  assert.equal(vorher.status, 200);
+  assert.deepEqual(vorher.body.map((t: { model: string }) => t.model), ["project.project", "project.project"]);
+  const refused = await post(jl, "/orders/301/drawings", { name: "Netz", data: DATA, tabId: "jl-A" });
+  assert.equal(refused.status, 400);
+  assert.match(refused.body.error, /19\.0\.1\.3\.0/);
+  assert.equal(odoo.attachments.filter((a) => a.res_model === "sale.order").length, 0);
+});
+
+test("a drawing on a quote: listed with the projects, saved, opened, and found again on its project", async () => {
+  await restartWith({ drawingStore: true, schematicLibraryVersion: "19.0.1.3.0" });
+  const jl = await signIn(MOCK_USER);
+  const targets = await get(jl, "/targets");
+  // Quotes only while they are quotes: S00302 is a confirmed order.
+  assert.deepEqual(targets.body.map((t: { model: string; id: number }) => `${t.model}:${t.id}`), ["sale.order:301", "project.project:102", "project.project:101"]);
+  assert.deepEqual(targets.body[0], { id: 301, name: "S00301", customer: "SOCCERBEAT GmbH", model: "sale.order" });
+  assert.deepEqual((await get(jl, "/targets?q=soccer")).body.map((t: { id: number }) => t.id), [301, 101]);
+
+  const created = await post(jl, "/orders/301/drawings", { name: "Netz", data: DATA, tabId: "jl-A" });
+  assert.equal(created.status, 201);
+  assert.deepEqual([created.body.model, created.body.projectId, created.body.projectName], ["sale.order", 301, "S00301 · SOCCERBEAT GmbH"]);
+  const att = odoo.attachments.find((a) => a.id === created.body.id)!;
+  assert.deepEqual([att.name, att.res_model, att.res_id], ["Netz.faceschematic.json", "sale.order", 301]);
+  assert.deepEqual((await get(jl, "/orders/301/drawings")).body.map((d: { id: number }) => d.id), [created.body.id]);
+  assert.deepEqual((await get(jl, "/projects/301/drawings")).body, [], "a project with the quote's id does not see it");
+  const loaded = await get(jl, `/drawings/${created.body.id}`);
+  assert.equal(loaded.status, 200);
+  assert.equal(loaded.body.projectName, "S00301 · SOCCERBEAT GmbH");
+
+  // Odoo confirms the quote and moves the same attachment to the project: the next save says where it is.
+  att.res_model = "project.project";
+  att.res_id = 101;
+  const saved = await put(jl, `/drawings/${created.body.id}`, { data: DATA, tabId: "jl-A", baseWriteDate: att.write_date });
+  assert.equal(saved.status, 200);
+  assert.deepEqual([saved.body.model, saved.body.projectId, saved.body.projectName], ["project.project", 101, "SOCCERBEAT GmbH - FACE/26/10/560"]);
+});
+
+test("the old project routes stay as they were", async () => {
+  await restartWith({ drawingStore: true, schematicLibraryVersion: "19.0.1.3.0" });
+  const jl = await signIn(MOCK_USER);
+  assert.deepEqual((await get(jl, "/projects")).body.map((p: { model: string }) => p.model), ["project.project", "project.project"]);
 });

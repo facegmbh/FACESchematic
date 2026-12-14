@@ -1001,9 +1001,11 @@ export default function MenuBar() {
             <span className="flex items-center gap-1.5 text-[10px] min-w-0 max-w-full">
               <span
                 className="text-[var(--color-text-muted)] truncate"
-                title={t("Stored in Odoo on project {project}", { project: odooDrawing.projectName })}
+                title={odooDrawing.model === "sale.order"
+                  ? t("Stored in Odoo on quote {project}", { project: odooDrawing.projectName })
+                  : t("Stored in Odoo on project {project}", { project: odooDrawing.projectName })}
               >
-                {odooDrawing.projectName}
+                {odooDrawing.model === "sale.order" ? t("Quote {name}", { name: odooDrawing.projectName }) : odooDrawing.projectName}
               </span>
               <OdooViewers />
             </span>

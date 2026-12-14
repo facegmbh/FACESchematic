@@ -20,6 +20,11 @@ export interface MockProject {
   write_date: string;
 }
 
+/** A sale order: a quote ("draft"/"sent") or a confirmed order ("sale"). */
+export interface MockOrder extends MockProject {
+  state: "draft" | "sent" | "sale";
+}
+
 export interface MockAttachment {
   id: number;
   name: string;
@@ -81,6 +86,9 @@ export interface MockOdooOptions {
   /** Users who may only read projects ("Projekt / Benutzer"): Odoo refuses them every direct
    *  create, write or unlink of an attachment on a project or on such an attachment. */
   projectReaders?: number[];
+  /** Installed version of face_schematic_library; from 19.0.1.3.0 the store also takes drawings
+   *  on quotes (sale.order). Defaults to 19.0.1.2.0 with the store, none without. */
+  schematicLibraryVersion?: string;
 }
 
 export interface MockOdoo {
@@ -88,6 +96,7 @@ export interface MockOdoo {
   /** Every authenticate call, in order — to prove the backend held back after a failure. */
   authCalls: { login: string; key: string }[];
   projects: MockProject[];
+  orders: MockOrder[];
   attachments: MockAttachment[];
   templates: MockTemplate[];
   products: MockProduct[];
@@ -119,6 +128,13 @@ export function seedProjects(): MockProject[] {
   return [
     { id: 101, name: "SOCCERBEAT GmbH - FACE/26/10/560", partner_id: [15812, "SOCCERBEAT GmbH"], write_date: "2026-10-20 09:00:00" },
     { id: 102, name: "Pier 99", partner_id: [16039, "S.I.R. Betriebsgesellschaft mbH"], write_date: "2026-10-21 09:00:00" },
+  ];
+}
+
+export function seedOrders(): MockOrder[] {
+  return [
+    { id: 301, name: "S00301", partner_id: [15812, "SOCCERBEAT GmbH"], state: "sent", write_date: "2026-10-22 09:00:00" },
+    { id: 302, name: "S00302", partner_id: [16039, "S.I.R. Betriebsgesellschaft mbH"], state: "sale", write_date: "2026-10-22 10:00:00" },
   ];
 }
 
@@ -200,7 +216,10 @@ export async function startMockOdoo(
 ): Promise<MockOdoo> {
   const authCalls: { login: string; key: string }[] = [];
   const projects = seedProjects();
+  const orders = seedOrders();
   const attachments = seedAttachments();
+  const libraryVersion = options.schematicLibraryVersion ?? (options.drawingStore ? "19.0.1.2.0" : undefined);
+  const drawingTargets = libraryVersion && libraryVersion >= "19.0.1.3.0" ? ["project.project", "sale.order"] : ["project.project"];
   const templates: MockTemplate[] = [];
   const products = seedProducts();
   const tickets: MockTicket[] = [];
@@ -262,10 +281,10 @@ export async function startMockOdoo(
     const kind = fileKind(name);
     const bad = () => new MockOdooError("odoo.exceptions.UserError", "Hier lassen sich nur Zeichnungen, Versionen und ihre Inhalte speichern.");
     if (!kind) throw bad();
-    if (kind === "drawing" && res_model !== "project.project") throw bad();
+    if (kind === "drawing" && !drawingTargets.includes(String(res_model))) throw bad();
     if (kind !== "drawing") {
       const parent = attachments.find((x) => x.id === Number(res_id));
-      if (res_model !== "ir.attachment" || !parent || fileKind(parent.name) !== "drawing" || parent.res_model !== "project.project") throw bad();
+      if (res_model !== "ir.attachment" || !parent || fileKind(parent.name) !== "drawing" || !drawingTargets.includes(String(parent.res_model))) throw bad();
     }
   };
   const versionMeta = (a: MockAttachment): { named?: boolean; blobs?: string[] } => {
@@ -385,6 +404,20 @@ export async function startMockOdoo(
     "project.project.read": (args, kw) => {
       const ids = args[0] as number[];
       return projects.filter((p) => ids.includes(p.id)).map((p) => pick(p, kw.fields as string[]));
+    },
+    "sale.order.search_read": (args, kw) =>
+      orders
+        .filter((o) => matchDomain(o as unknown as Record<string, unknown>, (args[0] ?? []) as Domain))
+        .sort((a, b) => b.write_date.localeCompare(a.write_date))
+        .slice(0, Number(kw.limit ?? 80))
+        .map((o) => pick(o, kw.fields as string[])),
+    "sale.order.read": (args, kw) => {
+      const ids = args[0] as number[];
+      return orders.filter((o) => ids.includes(o.id)).map((o) => pick(o, kw.fields as string[]));
+    },
+    "ir.module.module.search_read": (args, kw) => {
+      const mods = libraryVersion ? [{ id: 1, name: "face_schematic_library", state: "installed", latest_version: libraryVersion }] : [];
+      return mods.filter((m) => matchDomain(m, (args[0] ?? []) as Domain)).map((m) => pick(m, kw.fields as string[]));
     },
     "ir.attachment.search_read": (args, kw) =>
       attachments
@@ -512,6 +545,7 @@ export async function startMockOdoo(
     url: `http://[::1]:${port}`,
     authCalls,
     projects,
+    orders,
     attachments,
     templates,
     products,

@@ -21,16 +21,27 @@ import type { SchematicFile } from "./types";
 
 const HEARTBEAT_MS = 30_000;
 
+/** Where a drawing hangs in Odoo: a project, or a quote before its project exists (SPEC-netzwerk-vlan.md H). */
+export type OdooAblage = "project.project" | "sale.order";
+
 export interface ProjectSummary {
   id: number;
   name: string;
   customer: string | null;
+  /** Absent from an older backend: a project. */
+  model?: OdooAblage;
 }
+
+/** Project and quote ids overlap: compare both. */
+export const ablageSchluessel = (p: { id: number; model?: OdooAblage }) => `${p.model ?? "project.project"}:${p.id}`;
+
+const ablagePfad = (model: OdooAblage | undefined) => (model === "sale.order" ? "orders" : "projects");
 
 export interface DrawingListItem {
   id: number;
   name: string;
   projectId: number;
+  model?: OdooAblage;
   writeDate: string;
   writtenBy: string | null;
   sizeBytes: number;
@@ -42,6 +53,7 @@ interface DrawingSummary {
   id: number;
   name: string;
   projectId: number;
+  model?: OdooAblage;
   projectName?: string;
   writeDate: string;
   writtenBy: string | null;
@@ -230,17 +242,21 @@ export const editOdooDrawing = () => claim(false);
 
 // --- open, create, save ------------------------------------------------------------
 
+/** Projects and, where Odoo takes drawings there, quotes. */
 export const searchOdooProjects = (query: string) =>
-  faceApi<ProjectSummary[]>(`/face/api/projects?q=${encodeURIComponent(query)}`);
+  faceApi<ProjectSummary[]>(`/face/api/targets?q=${encodeURIComponent(query)}`);
 
-export const listOdooDrawings = (projectId: number) =>
-  faceApi<DrawingListItem[]>(`/face/api/projects/${projectId}/drawings`);
+export const listOdooDrawings = (projectId: number, model?: OdooAblage) =>
+  faceApi<DrawingListItem[]>(`/face/api/${ablagePfad(model)}/${projectId}/drawings`);
 
 /** Set the link without the watcher reacting — the caller handles the lock itself. */
 function link(d: DrawingSummary, projectName: string): void {
   relinking = true;
   try {
-    store().setOdooDrawing({ drawingId: d.id, projectId: d.projectId, projectName, name: d.name, baseWriteDate: d.writeDate });
+    store().setOdooDrawing({
+      drawingId: d.id, projectId: d.projectId, projectName, name: d.name, baseWriteDate: d.writeDate,
+      ...(d.model === "sale.order" ? { model: d.model } : {}),
+    });
   } finally {
     relinking = false;
   }
@@ -273,8 +289,8 @@ export async function openOdooDrawing(drawingId: number, opts: { beforeReplace?:
   await claim();
 }
 
-/** "Save to Odoo as…": store the current content as a new drawing on the project. */
-export async function createOdooDrawing(projectId: number, name: string): Promise<void> {
+/** "Save to Odoo as…": store the current content as a new drawing on the project (or quote). */
+export async function createOdooDrawing(projectId: number, name: string, model?: OdooAblage): Promise<void> {
   watchLink();
   const previousName = store().schematicName;
   store().setSchematicName(name.trim() || previousName);
@@ -282,7 +298,7 @@ export async function createOdooDrawing(projectId: number, name: string): Promis
   const data = mitStand(store().exportToJSON());
   let d: DrawingSummary & { projectName: string };
   try {
-    d = await faceApi(`/face/api/projects/${projectId}/drawings`, {
+    d = await faceApi(`/face/api/${ablagePfad(model)}/${projectId}/drawings`, {
       method: "POST",
       body: { name: name.trim(), data, tabId: getTabId() },
     });
@@ -331,7 +347,12 @@ async function putDrawing(force: boolean, mayReclaim: boolean): Promise<void> {
     // Saved — but the point in its history was not made (SPEC-zeichnung-versionen.md).
     if (d.versionError) store().addToast(t("Saved to Odoo, but no version point was created: {reason}", { reason: d.versionError }), "info");
     if (!unchanged(asked)) return; // saved; the editor has moved on to something else
-    store().setOdooDrawing({ ...ref, baseWriteDate: d.writeDate });
+    // Confirming the quote moves the drawing to the project: the header follows.
+    const moved = d.projectName !== undefined && (d.projectId !== ref.projectId || (d.model ?? "project.project") !== (ref.model ?? "project.project"));
+    if (moved) {
+      const { model: _m, ...rest } = ref;
+      store().setOdooDrawing({ ...rest, projectId: d.projectId, projectName: d.projectName!, baseWriteDate: d.writeDate, ...(d.model === "sale.order" ? { model: d.model } : {}) });
+    } else store().setOdooDrawing({ ...ref, baseWriteDate: d.writeDate });
     savedFingerprint = fingerprintOf(data);
   } catch (err) {
     if (!(err instanceof FaceApiError && err.status === 409)) throw err;

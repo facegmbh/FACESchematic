@@ -1,6 +1,7 @@
 /**
  * Drawings live in Odoo, as attachments on the project (`project.project`) they belong to
- * (SPEC-odoo-drawings.md). Every call runs with the signed-in user's own Odoo key, so Odoo's
+ * (SPEC-odoo-drawings.md) — or, before there is a project, on the quote (`sale.order`,
+ * SPEC-netzwerk-vlan.md H); Odoo moves them to the project when the order is confirmed. Every call runs with the signed-in user's own Odoo key, so Odoo's
  * access rules decide who sees which project — this backend adds none of its own. Writing goes
  * through drawingFiles.ts, so that reading a project is enough to save there.
  *
@@ -10,7 +11,7 @@
  */
 import express from "express";
 import { OdooError, type OdooClient } from "./odoo.js";
-import { createFile, writeFile } from "./drawingFiles.js";
+import { angeboteMoeglich, createFile, writeFile } from "./drawingFiles.js";
 import {
   BlobHashMismatchError,
   createVersion,
@@ -29,16 +30,23 @@ import type { Presence } from "./presence.js";
 
 export const DRAWING_SUFFIX = ".faceschematic.json";
 
+/** Where a drawing can hang: a project, or a quote before its project exists. */
+export type Ablage = "project.project" | "sale.order";
+const istAblage = (m: unknown): m is Ablage => m === "project.project" || m === "sale.order";
+
 export interface ProjectSummary {
   id: number;
   name: string;
   customer: string | null;
+  model: Ablage;
 }
 
 export interface DrawingSummary {
   id: number;
   name: string;
+  /** The record the drawing hangs on: a project, or a quote (`model`). */
   projectId: number;
+  model: Ablage;
   /** Odoo's write_date of the attachment ("YYYY-MM-DD HH:MM:SS", UTC). */
   writeDate: string;
   writtenBy: string | null;
@@ -68,6 +76,7 @@ function toSummary(row: AttachmentRow): DrawingSummary {
     id: row.id,
     name: drawingDisplayName(row.name),
     projectId: row.res_id,
+    model: istAblage(row.res_model) ? row.res_model : "project.project",
     writeDate: row.write_date,
     writtenBy: row.write_uid ? row.write_uid[1] : null,
     sizeBytes: row.file_size,
@@ -86,29 +95,63 @@ function assertSchematic(data: unknown): void {
   }
 }
 
-export async function listProjects(odoo: OdooClient, query = "", limit = 50): Promise<ProjectSummary[]> {
+type TargetRow = { id: number; name: string; partner_id: Many2one; write_date: string };
+
+async function searchTargets(odoo: OdooClient, model: Ablage, query: string, limit: number): Promise<TargetRow[]> {
   const q = query.trim();
-  const domain = q ? ["|", ["name", "ilike", q], ["partner_id.name", "ilike", q]] : [];
-  const rows = await odoo.call<{ id: number; name: string; partner_id: Many2one }[]>(
-    "project.project",
-    "search_read",
-    [domain],
-    { fields: ["name", "partner_id"], limit, order: "write_date desc" },
-  );
-  return rows.map((r) => ({ id: r.id, name: r.name, customer: r.partner_id ? r.partner_id[1] : null }));
+  const domain: unknown[] = q ? ["|", ["name", "ilike", q], ["partner_id.name", "ilike", q]] : [];
+  // Quotes only while they are quotes: a confirmed order's drawings belong on its project.
+  if (model === "sale.order") domain.push(["state", "in", ["draft", "sent"]]);
+  return odoo.call<TargetRow[]>(model, "search_read", [domain], {
+    fields: ["name", "partner_id", "write_date"],
+    limit,
+    order: "write_date desc",
+  });
 }
 
-async function projectName(odoo: OdooClient, projectId: number): Promise<string> {
-  const rows = await odoo.call<{ id: number; name: string }[]>("project.project", "read", [[projectId]], { fields: ["name"] });
-  if (!rows.length) throw new NotFoundError(`Projekt ${projectId} gibt es nicht oder es ist nicht sichtbar.`);
-  return rows[0].name;
+const toTarget = (model: Ablage) => (r: TargetRow): ProjectSummary => ({
+  id: r.id,
+  name: r.name,
+  customer: r.partner_id ? r.partner_id[1] : null,
+  model,
+});
+
+export async function listProjects(odoo: OdooClient, query = "", limit = 50): Promise<ProjectSummary[]> {
+  return (await searchTargets(odoo, "project.project", query, limit)).map(toTarget("project.project"));
 }
 
-export async function listDrawings(odoo: OdooClient, projectId: number): Promise<DrawingSummary[]> {
+/** Projects and — where Odoo takes drawings there — quotes, newest first. */
+export async function listTargets(odoo: OdooClient, query = "", limit = 50): Promise<ProjectSummary[]> {
+  const [projekte, angebote] = await Promise.all([
+    searchTargets(odoo, "project.project", query, limit),
+    angeboteMoeglich(odoo).then((ja) => (ja ? searchTargets(odoo, "sale.order", query, limit) : [])),
+  ]);
+  return [
+    ...projekte.map((r) => ({ r, t: toTarget("project.project")(r) })),
+    ...angebote.map((r) => ({ r, t: toTarget("sale.order")(r) })),
+  ]
+    .sort((a, b) => String(b.r.write_date ?? "").localeCompare(String(a.r.write_date ?? "")))
+    .slice(0, limit)
+    .map((x) => x.t);
+}
+
+/** The name the editor shows for where a drawing hangs: the project's, or "<quote> · <customer>". */
+async function projectName(odoo: OdooClient, projectId: number, model: Ablage = "project.project"): Promise<string> {
+  const rows = await odoo.call<{ id: number; name: string; partner_id?: Many2one }[]>(model, "read", [[projectId]], {
+    fields: model === "sale.order" ? ["name", "partner_id"] : ["name"],
+  });
+  if (!rows.length) {
+    throw new NotFoundError(`${model === "sale.order" ? "Angebot" : "Projekt"} ${projectId} gibt es nicht oder es ist nicht sichtbar.`);
+  }
+  const r = rows[0];
+  return model === "sale.order" && r.partner_id ? `${r.name} · ${r.partner_id[1]}` : r.name;
+}
+
+export async function listDrawings(odoo: OdooClient, projectId: number, model: Ablage = "project.project"): Promise<DrawingSummary[]> {
   const rows = await odoo.call<AttachmentRow[]>(
     "ir.attachment",
     "search_read",
-    [[["res_model", "=", "project.project"], ["res_id", "=", projectId], ["name", "=like", `%${DRAWING_SUFFIX}`]]],
+    [[["res_model", "=", model], ["res_id", "=", projectId], ["name", "=like", `%${DRAWING_SUFFIX}`]]],
     { fields: ATTACHMENT_FIELDS, order: "write_date desc" },
   );
   return rows.map(toSummary);
@@ -120,7 +163,7 @@ async function readDrawingRow(odoo: OdooClient, id: number, withData: boolean): 
     fields: withData ? [...ATTACHMENT_FIELDS, "datas"] : ATTACHMENT_FIELDS,
   });
   const row = rows[0];
-  if (!row || row.res_model !== "project.project" || !row.name.endsWith(DRAWING_SUFFIX)) {
+  if (!row || !istAblage(row.res_model) || !row.name.endsWith(DRAWING_SUFFIX)) {
     throw new NotFoundError("Diese Zeichnung gibt es nicht (mehr) an einem Odoo-Projekt.");
   }
   return row;
@@ -129,7 +172,8 @@ async function readDrawingRow(odoo: OdooClient, id: number, withData: boolean): 
 export async function loadDrawing(odoo: OdooClient, id: number) {
   const row = await readDrawingRow(odoo, id, true);
   const json = row.datas ? Buffer.from(row.datas, "base64").toString("utf8") : "null";
-  return { ...toSummary(row), projectName: await projectName(odoo, row.res_id), data: JSON.parse(json) as unknown };
+  const summary = toSummary(row);
+  return { ...summary, projectName: await projectName(odoo, row.res_id, summary.model), data: JSON.parse(json) as unknown };
 }
 
 /** A file name Odoo and every download accept, from whatever the user typed. */
@@ -154,18 +198,24 @@ export class ConflictError extends Error {
   }
 }
 
-export async function createDrawing(odoo: OdooClient, projectId: number, name: string, data: unknown) {
+export async function createDrawing(odoo: OdooClient, projectId: number, name: string, data: unknown, model: Ablage = "project.project") {
   assertSchematic(data);
-  const project = await projectName(odoo, projectId);
+  if (model === "sale.order" && !(await angeboteMoeglich(odoo))) {
+    throw new BadRequestError("Zeichnungen an Angeboten nimmt Odoo erst ab face_schematic_library 19.0.1.3.0 an. Bitte an einem Projekt speichern.");
+  }
+  const project = await projectName(odoo, projectId, model);
   const fileName = attachmentNameFor(name);
   const taken = await odoo.call<number>("ir.attachment", "search_count", [
-    [["res_model", "=", "project.project"], ["res_id", "=", projectId], ["name", "=", fileName]],
+    [["res_model", "=", model], ["res_id", "=", projectId], ["name", "=", fileName]],
   ]);
   if (taken) {
-    throw new ConflictError("Eine Zeichnung mit diesem Namen gibt es in diesem Projekt schon.", { reason: "exists" });
+    throw new ConflictError(
+      `Eine Zeichnung mit diesem Namen gibt es ${model === "sale.order" ? "an diesem Angebot" : "in diesem Projekt"} schon.`,
+      { reason: "exists" },
+    );
   }
   const id = await createFile(odoo, {
-    name: fileName, res_model: "project.project", res_id: projectId, mimetype: "application/json", datas: encode(data),
+    name: fileName, res_model: model, res_id: projectId, mimetype: "application/json", datas: encode(data),
   });
   return { ...toSummary(await readDrawingRow(odoo, id, false)), projectName: project };
 }
@@ -183,7 +233,9 @@ export async function saveDrawing(odoo: OdooClient, id: number, data: unknown, b
     });
   }
   await writeFile(odoo, [id], { datas: encode(data) });
-  return toSummary(await readDrawingRow(odoo, id, false));
+  // Where it hangs now, by name: confirming the quote may have moved it to the project.
+  const saved = toSummary(await readDrawingRow(odoo, id, false));
+  return { ...saved, projectName: await projectName(odoo, saved.projectId, saved.model) };
 }
 
 // ---------------------------------------------------------------------------
@@ -273,28 +325,37 @@ export function createDrawingsRouter(
     handle((req, res) => listProjects(odoo(res), String(req.query.q ?? ""))),
   );
 
+  /** Projects and quotes in one list (each with its `model`). */
   router.get(
-    "/projects/:id/drawings",
-    withId,
-    handle(async (req, res) =>
-      (await listDrawings(odoo(res), Number(req.params.id))).map((d) => {
-        const holder = presence.holder(d.id);
-        return { ...d, editedBy: holder?.name ?? null, editedSince: holder?.since ?? null };
-      }),
-    ),
+    "/targets",
+    handle((req, res) => listTargets(odoo(res), String(req.query.q ?? ""))),
   );
 
-  router.post(
-    "/projects/:id/drawings",
-    withId,
-    bigJson,
-    handle(async (req, res) => {
-      const tabId = tabIdOf(req);
-      const drawing = await createDrawing(odoo(res), Number(req.params.id), String(req.body?.name ?? ""), req.body?.data);
-      presence.lock(drawing.id, user(res).uid, user(res).name, tabId);
-      return drawing;
-    }, 201),
-  );
+  // The same two routes for projects and quotes; the path says which.
+  for (const [pfad, model] of [["projects", "project.project"], ["orders", "sale.order"]] as const) {
+    router.get(
+      `/${pfad}/:id/drawings`,
+      withId,
+      handle(async (req, res) =>
+        (await listDrawings(odoo(res), Number(req.params.id), model)).map((d) => {
+          const holder = presence.holder(d.id);
+          return { ...d, editedBy: holder?.name ?? null, editedSince: holder?.since ?? null };
+        }),
+      ),
+    );
+
+    router.post(
+      `/${pfad}/:id/drawings`,
+      withId,
+      bigJson,
+      handle(async (req, res) => {
+        const tabId = tabIdOf(req);
+        const drawing = await createDrawing(odoo(res), Number(req.params.id), String(req.body?.name ?? ""), req.body?.data, model);
+        presence.lock(drawing.id, user(res).uid, user(res).name, tabId);
+        return drawing;
+      }, 201),
+    );
+  }
 
   router.get(
     "/drawings/:id",
@@ -406,7 +467,7 @@ export function createDrawingsRouter(
       if (vid === null) throw new BadRequestError("Ungültige ID.");
       const row = await readDrawingRow(odoo(res), id, false);
       const version = await loadVersion(odoo(res), id, vid);
-      return createDrawing(odoo(res), row.res_id, String(req.body?.name ?? ""), version.data);
+      return createDrawing(odoo(res), row.res_id, String(req.body?.name ?? ""), version.data, istAblage(row.res_model) ? row.res_model : "project.project");
     }, 201),
   );
 

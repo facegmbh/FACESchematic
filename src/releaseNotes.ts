@@ -31,6 +31,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Schaltplan", text: "Räume haben ein Geschoss (Raumeigenschaften); Räume darin übernehmen es. Ältere Zeichnungen mit VLAN-Nummern bekommen beim Öffnen ihre VLAN-Tabelle." },
       { area: "Netzwerk", text: "Switches stellen ihre Ports jetzt selbst ein: Access im VLAN des Geräts, Trunks zwischen Switches mit allen VLANs, die dahinter gebraucht werden, Uplink zum Kern. Im Geräte-Editor des Switches siehst du die Tabelle; was du dort änderst, bleibt, „Automatik wiederherstellen“ gibt es zurück." },
       { area: "Netzwerk", text: "Netzwerk-Prüfung im Netzwerkbericht (und für Claude in check_layout): fehlende VLANs, Dante/JAP im falschen VLAN, VLAN fehlt am Uplink, Subnetze, IGMP-Querier, PoE-Reserve, JAP-Last und AMP-Switches – nach denselben Regeln wie Odoo." },
+      { area: "Odoo", text: "Zeichnungen lassen sich auch an einem Angebot speichern, solange es noch kein Projekt gibt – sobald Odoo das kann. Mit der Auftragsbestätigung wandert die Zeichnung ans Projekt. Beim Speichern schreibt die Zeichnung außerdem die Netzwerkdaten mit, aus denen Odoo die Netzwerkdokumente erzeugt." },
       { area: "Berichte", text: "PoE-Budget, Subnetz-Prüfung und DHCP-Abdeckung folgen dem Kabel bis zum Ende: Eine Kamera, die über Datendose und Patchfeld am Switch hängt, belastet jetzt dessen PoE-Budget." },
     ],
   },

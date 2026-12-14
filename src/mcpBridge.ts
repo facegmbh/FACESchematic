@@ -3509,6 +3509,8 @@ function editorStatus() {
           name: ref.name,
           projectId: ref.projectId,
           projectName: ref.projectName,
+          // On a quote until the order is confirmed (then Odoo moves it to the project).
+          ...(ref.model === "sale.order" ? { onQuote: true } : {}),
           access: presence.role === "editor" ? "edit" : presence.role === "viewer" ? "read" : "unknown",
           editedBy: presence.role === "viewer" && presence.holder ? (presence.holder.sameUser ? "du selbst, in einem anderen Tab" : presence.holder.name) : undefined,
           alsoOpenBy: presence.viewers.length ? presence.viewers : undefined,

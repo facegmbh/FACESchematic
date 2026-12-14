@@ -36,9 +36,52 @@ export async function hasDrawingStore(odoo: OdooClient, now = Date.now()): Promi
   return present;
 }
 
+/**
+ * Drawings on quotes (`sale.order`, SPEC-netzwerk-vlan.md H): Odoo's store takes them from
+ * face_schematic_library 19.0.1.3.0 on, which also moves them to the project on confirmation.
+ * Before that version a drawing on a quote would be refused, so quotes are offered only once
+ * the installed version says so — asked like the store above, a "no" again after a few minutes.
+ */
+export const ANGEBOTE_AB_VERSION = "19.0.1.3.0";
+const angeboteByUrl = new Map<string, { present: boolean; until: number }>();
+
+/** "19.0.1.3.0" ≥ "19.0.1.2.0"; a bare module version ("1.3.0") counts within series 19.0. */
+export function versionMindestens(version: string, mindestens: string): boolean {
+  const teile = (v: string) => {
+    const n = v.split(".").map((x) => Number.parseInt(x, 10) || 0);
+    return n.length <= 3 ? [19, 0, ...n] : n;
+  };
+  const a = teile(version);
+  const b = teile(mindestens);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  }
+  return true;
+}
+
+export async function angeboteMoeglich(odoo: OdooClient, now = Date.now()): Promise<boolean> {
+  const known = angeboteByUrl.get(odoo.url);
+  if (known && (known.present || now < known.until)) return known.present;
+  let present = false;
+  try {
+    const rows = await odoo.call<{ latest_version: string | false }[]>(
+      "ir.module.module",
+      "search_read",
+      [[["name", "=", "face_schematic_library"], ["state", "=", "installed"]]],
+      { fields: ["latest_version"], limit: 1 },
+    );
+    const version = rows[0]?.latest_version;
+    present = !!version && versionMindestens(version, ANGEBOTE_AB_VERSION) && (await hasDrawingStore(odoo, now));
+  } catch {
+    present = false;
+  }
+  angeboteByUrl.set(odoo.url, { present, until: now + RECHECK_MISSING_MS });
+  return present;
+}
+
 export interface NewFile {
   name: string;
-  res_model: "project.project" | "ir.attachment";
+  res_model: "project.project" | "sale.order" | "ir.attachment";
   res_id: number;
   datas: string;
   mimetype: string;

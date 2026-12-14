@@ -11,6 +11,7 @@ export default function ImportExportPage() {
       <ul>
         <li>Oben rechts <strong>Mit Odoo anmelden</strong>: Odoo-E-Mail und ein persönlicher Odoo-API-Schlüssel (nicht das Passwort — in Odoo unter Avatar → Mein Profil → Kontosicherheit → Neuer API-Schlüssel)</li>
         <li>Über <strong>Datei → In Odoo speichern unter…</strong> die Zeichnung an einem Odoo-Projekt ablegen; <strong>Datei → Aus Odoo öffnen…</strong> zeigt die Zeichnungen der Projekte. Ein Projekt kann mehrere Zeichnungen haben</li>
+        <li>Vor der Auftragsbestätigung gibt es noch kein Projekt: Dann lässt sich die Zeichnung auch an einem <strong>Angebot</strong> ablegen (in der Liste mit „Angebot“ markiert; Odoo ab face_schematic_library 19.0.1.3.0). Mit der Auftragsbestätigung hängt Odoo sie samt Versionen ans neue Projekt; beim nächsten Speichern zeigt die Kopfzeile das Projekt</li>
         <li>Danach speichert Ctrl+S zurück an das Projekt. Jedes Speichern legt zusätzlich eine Version an (siehe unten)</li>
         <li>Es gelten die eigenen Odoo-Rechte: Wer ein Projekt in Odoo nicht sieht, sieht auch dessen Zeichnungen nicht. Wer es sehen darf, darf dort auch Zeichnungen speichern — am Projekt selbst ändert sich dadurch nichts</li>
         <li>Wer eine Zeichnung zuerst öffnet, bearbeitet sie; alle anderen sehen sie so lange nur lesend. Eine Leiste zeigt, wer sie geöffnet hat. Die Sperre endet, wenn der Tab geschlossen wird</li>

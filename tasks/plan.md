@@ -596,6 +596,8 @@ Keine.
 - [x] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.
   - Prüfen: `netzExport.test.ts` (Abnahme „Mikulla nachgezeichnet“: Export gleich Port für Port der Fixture `mikulla_drawing()` aus face_netzplan, Summen 40 / 20·7·13 / PoE 13, offen 14 / Reserve 3 / ein Verteiler). · Dateien: `netzExport.ts`, `store.ts` (exportToJSON, Laden), `faceDrawings.ts`, `MenuBar.tsx`.
   - Feldnamen wie `face_netzplan/models/drawing_import.py` (prelive 14.12.): dazu `notiz` (Portnotiz), `geschoss` am Switch, `netzStatus` „fest“/„reserve“. Port im Block = Endgeräte-Netzwerkport mit VLAN oder Kabel. `stand` setzt erst das Speichern (`mitStand`), damit der Fingerabdruck „ungespeichert“ stabil bleibt; beim Laden wird der Block verworfen, der Editor hält ihn nie. Autosave ohne Block.
-- [ ] Task 114: H — Zeichnung am Angebot speichern/öffnen (`sale.order`).
+- [x] Task 114: H — Zeichnung am Angebot speichern/öffnen (`sale.order`).
+  - Prüfen: `mcp-server/src/cloud/drawings.test.ts` (Angebote erst ab Modulversion, Liste/Speichern/Öffnen am Angebot, nach AB folgt das Speichern dem Projekt), `faceDrawings.test.ts`. · Dateien: `mcp-server/src/cloud/drawings.ts`, `drawingFiles.ts`, `mockOdoo.ts`, `faceDrawings.ts`, `OdooProjectPicker.tsx`, `OdooSaveDialog.tsx`, `OdooOpenDialog.tsx`, `MenuBar.tsx`.
+  - Angebote bietet das Backend erst an, wenn `face_schematic_library` ≥ 19.0.1.3.0 installiert ist (ir.module.module `latest_version`; Production hatte am 14.12. 1.2.0, prelive 1.3.0) — vorher wäre jedes Speichern am Angebot ein Odoo-Fehler. Neue Routen `/targets`, `/orders/:id/drawings`; `/projects…` bleiben unverändert für offene Tabs mit altem Stand. Nur Angebote im Status Entwurf/versendet. Das Speichern meldet zurück, wo die Zeichnung jetzt hängt (Umhängen bei der AB).
 - [ ] Task 115–117: K (Vorgaben aus Odoo), L (MCP), J (Switch-Konfiguration PDF/CSV, UniFi) — sobald die Odoo-Seite steht.
 

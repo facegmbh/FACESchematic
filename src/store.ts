@@ -593,7 +593,9 @@ export type ReconnectOutcome = "reconnected" | "deleted" | "stub-label-end" | "n
 /** FACE: which Odoo drawing the open content is (SPEC-odoo-drawings.md). */
 export interface OdooDrawingRef {
   drawingId: number;
+  /** The record it hangs on: a project — or a quote, when `model` says so (SPEC-netzwerk-vlan.md H). */
   projectId: number;
+  model?: "sale.order";
   projectName: string;
   name: string;
   /** Odoo's write_date when this content was opened or last saved — the stale-save check. */
@@ -603,7 +605,10 @@ export interface OdooDrawingRef {
 function parseOdooDrawingRef(value: unknown): OdooDrawingRef | null {
   const v = value as Partial<OdooDrawingRef> | null | undefined;
   return v && typeof v.drawingId === "number" && typeof v.projectId === "number" && typeof v.baseWriteDate === "string"
-    ? { drawingId: v.drawingId, projectId: v.projectId, projectName: String(v.projectName ?? ""), name: String(v.name ?? ""), baseWriteDate: v.baseWriteDate }
+    ? {
+      drawingId: v.drawingId, projectId: v.projectId, projectName: String(v.projectName ?? ""), name: String(v.name ?? ""), baseWriteDate: v.baseWriteDate,
+      ...(v.model === "sale.order" ? { model: v.model } : {}),
+    }
     : null;
 }
 

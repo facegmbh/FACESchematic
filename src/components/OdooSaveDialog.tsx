@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { createOdooDrawing, type ProjectSummary } from "../faceDrawings";
+import { ablageSchluessel, createOdooDrawing, type ProjectSummary } from "../faceDrawings";
 import { useSchematicStore } from "../store";
 import { useT } from "../i18n";
 import OdooProjectPicker from "./OdooProjectPicker";
@@ -16,7 +16,7 @@ export default function OdooSaveDialog({ onClose }: Props) {
   const current = useSchematicStore((s) => s.odooDrawing);
   const schematicName = useSchematicStore((s) => s.schematicName);
   const [project, setProject] = useState<ProjectSummary | null>(
-    current ? { id: current.projectId, name: current.projectName, customer: null } : null,
+    current ? { id: current.projectId, name: current.projectName, customer: null, ...(current.model ? { model: current.model } : {}) } : null,
   );
   // The placeholder name of a fresh schematic is no name for a drawing on a project.
   const [name, setName] = useState(schematicName === "Untitled Schematic" ? "" : schematicName);
@@ -37,7 +37,7 @@ export default function OdooSaveDialog({ onClose }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!project) {
-      setError(t("Choose a project."));
+      setError(t("Choose a project or quote."));
       return;
     }
     if (!name.trim()) {
@@ -47,7 +47,7 @@ export default function OdooSaveDialog({ onClose }: Props) {
     setBusy(true);
     setError("");
     try {
-      await createOdooDrawing(project.id, name);
+      await createOdooDrawing(project.id, name, project.model);
       useSchematicStore.getState().addToast(t("Saved to Odoo: {project}", { project: project.name }), "success", 2500);
       onClose();
     } catch (err) {
@@ -74,10 +74,12 @@ export default function OdooSaveDialog({ onClose }: Props) {
           </h2>
         </div>
         <div className="px-5 py-4 space-y-3">
-          <OdooProjectPicker selectedId={project?.id ?? null} onSelect={setProject} />
+          <OdooProjectPicker selectedKey={project ? ablageSchluessel(project) : null} onSelect={setProject} />
           {project && (
             <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              {t("Project: {project}", { project: project.name })}
+              {project.model === "sale.order"
+                ? t("Quote: {project} — when the order is confirmed, Odoo moves the drawing to its project.", { project: project.name })
+                : t("Project: {project}", { project: project.name })}
             </p>
           )}
           <div>
