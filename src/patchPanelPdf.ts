@@ -13,8 +13,9 @@
 import { jsPDF } from "jspdf";
 import { exportFileName, savePdf } from "./exportFile";
 import { t } from "./i18n";
-import type { ConnectionEdge, DeviceData, SchematicNode } from "./types";
+import type { ConnectionEdge, DeviceData, SchematicNode, SchematicPage } from "./types";
 import { getPanelOccupancy, resolvePortDisplay } from "./patchCircuits";
+import { dosenAnPorts } from "./patchDosen";
 import { getPageDimensions, REPORT_MARGIN_MM } from "./reportLayout";
 
 const { widthMm: PAGE_W, heightMm: PAGE_H } = getPageDimensions("letter", "landscape");
@@ -28,6 +29,7 @@ export function exportPatchPanelStripsPdf(
   edges: ConnectionEdge[],
   cableIdMap: Record<string, string>,
   schematicName: string,
+  pages: SchematicPage[] = [],
 ): void {
   const panels = nodes
     .filter((n) => n.type === "device" && (n.data as DeviceData).deviceType === "patch-panel")
@@ -36,6 +38,7 @@ export function exportPatchPanelStripsPdf(
   if (panels.length === 0) return;
 
   const occupancy = getPanelOccupancy(nodes, edges);
+  const dosen = dosenAnPorts(nodes, pages);
   const baseIdFor = (edge: ConnectionEdge) =>
     cableIdMap[edge.id] ?? (edge.data?.cableId as string | undefined) ?? "—";
 
@@ -97,7 +100,7 @@ export function exportPatchPanelStripsPdf(
         const x = MARGIN + i * pitch;
         if (i > 0) doc.line(x, y, x, y + CELL_H);
 
-        const display = resolvePortDisplay(panel.id, port.id, occupancy, nodes, edges, baseIdFor);
+        const display = resolvePortDisplay(panel.id, port.id, occupancy, nodes, edges, baseIdFor, dosen.get(panel.id)?.get(port.id));
         const portNo = String(start + i + 1).padStart(2, "0");
 
         doc.setFont("helvetica", "normal");
@@ -115,8 +118,9 @@ export function exportPatchPanelStripsPdf(
         };
 
         if (display) {
-          const top = display.rear?.farLabel ?? "—";
-          const bottom = display.front?.farLabel ?? "—";
+          // An outlet's port carries the number that also stands at the outlet.
+          const top = display.dose?.nummer ?? display.rear?.farLabel ?? "—";
+          const bottom = display.front?.farLabel ?? display.dose?.raum ?? "—";
           doc.setFont("helvetica", "bold");
           doc.setFontSize(6.5);
           doc.text(clip(top, 6.5), x + pitch / 2, y + 6.4, { align: "center" });

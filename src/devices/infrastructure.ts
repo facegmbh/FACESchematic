@@ -468,6 +468,18 @@ export const templates: DeviceTemplate[] = [
     widthMm: 483,
     ports: patchPanelCircuits("Port ", 16, { signalType: "analog-audio", rearConnectorType: "xlr-3", frontConnectorType: "xlr-3", rearGender: "female", frontGender: "female" }),
   },
+  {
+    // A 19″ carrier for keystone modules: comes empty, each slot takes its own module
+    // (src/keystoneModule.ts), picked on the Patchfeld page.
+    id: "c0a80101-0334-4000-8000-000000000774",
+    deviceType: "patch-panel",
+    label: "Keystone-Modulträger 19″ 1 HE 24-fach",
+    searchTerms: ["keystone", "modulträger", "modultraeger", "leerpanel", "leer", "patch panel", "patchfeld", "19 zoll", "1 he", "1u", "24 port", "24-fach", "rj45", "hdmi", "bnc", "lwl"],
+    powerDrawW: 0,
+    heightMm: 44.45,
+    widthMm: 483,
+    ports: patchPanelCircuits("Platz ", 24, {}),
+  },
   // Wall Plates
   {
     id: "c0a80101-0240-4000-8000-000000000721",

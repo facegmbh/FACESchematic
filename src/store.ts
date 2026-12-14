@@ -181,6 +181,7 @@ import { chooseNewHandleSuffix, type SwapPlan, type NewPortRef } from "./deviceS
 import { getSignalColorOverrides, applySignalColors, loadSignalColors, saveSignalColors } from "./signalColors";
 import { computeCableSchedule } from "./cableSchedule";
 import { getPanelOccupancy, isPortAvailable } from "./patchCircuits";
+import { dosenAnPorts } from "./patchDosen";
 import { exclusiveConflictMessage, newExclusiveConflicts } from "./exclusivePorts";
 import { autoFillSheetForRack } from "./printSheetAutoFill";
 import { allocateEdgeId, maxEdgeCounterFromIds, newLinkedConnectionId, uniquifyEdgeIds } from "./idUtils";
@@ -1137,6 +1138,8 @@ interface SchematicState {
   addEdgePatchHop: (edgeId: string, hop: PatchHop) => boolean;
   /** Remove all hops + segment overrides from a connection. */
   clearEdgePatchHops: (edgeId: string) => void;
+  /** Take one panel port out of the connection that runs through it; the others stay. */
+  removePatchHop: (panelNodeId: string, portId: string) => void;
   /** Set/merge one segment's override. Empty strings clear the field. */
   setPatchSegmentOverride: (edgeId: string, segIndex: number, patch: PatchSegmentOverride) => void;
   /** Create an off-canvas patch panel device from a template. Returns the node id. */
@@ -7370,6 +7373,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     if (!edge?.data) return false;
     const occ = getPanelOccupancy(state.nodes, state.edges);
     if (!isPortAvailable(occ, hop.panelNodeId, hop.portId)) return false;
+    // A data outlet of the floor plan lies on its rear (src/patchDosen.ts).
+    if (dosenAnPorts(state.nodes, state.pages).get(hop.panelNodeId)?.has(hop.portId)) return false;
     const panel = state.nodes.find((n) => n.id === hop.panelNodeId);
     if (panel?.type !== "device") return false;
     // Occupancy (the availability source of truth) only tracks patch-panel devices —
@@ -7402,6 +7407,26 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         if (e.id !== edgeId || !e.data) return e;
         const data = { ...e.data };
         delete (data as Record<string, unknown>).patchHops;
+        delete (data as Record<string, unknown>).patchSegments;
+        return { ...e, data };
+      }),
+      undoSize: undoStack.length,
+      redoSize: 0,
+    });
+    get().saveToLocalStorage();
+  },
+
+  removePatchHop: (panelNodeId, portId) => {
+    const state = get();
+    const hit = (h: PatchHop) => h.panelNodeId === panelNodeId && h.portId === portId;
+    if (!state.edges.some((e) => e.data?.patchHops?.some(hit))) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({
+      edges: state.edges.map((e) => {
+        if (!e.data?.patchHops?.some(hit)) return e;
+        const data = { ...e.data, patchHops: e.data.patchHops.filter((h) => !hit(h)) };
+        if (data.patchHops.length === 0) delete (data as Record<string, unknown>).patchHops;
+        // Hop list changed → per-segment override indices are stale. Drop them.
         delete (data as Record<string, unknown>).patchSegments;
         return { ...e, data };
       }),

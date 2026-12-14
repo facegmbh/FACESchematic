@@ -19,6 +19,7 @@ import { transformLabelNow } from "./labelCaseUtils";
 import { areConnectorsCompatible } from "./connectorTypes";
 import { connectorLabel } from "./typeRegistry";
 import { t } from "./i18n";
+import type { DoseAmPort } from "./patchDosen";
 
 export interface PatchPointInfo {
   kind: "device" | "panel";
@@ -317,19 +318,27 @@ export interface PortFaceDisplay {
 }
 
 export interface PortDisplay {
-  kind: "hop" | "wired";
-  /** The hop edge, or the first wired edge, occupying this port. */
+  kind: "hop" | "wired" | "dose";
+  /** The hop edge, or the first wired edge, occupying this port; "" for an outlet alone. */
   edgeId: string;
   signalType?: string;
   /** Arriving / field side. */
   rear?: PortFaceDisplay;
   /** Departing / patch side. */
   front?: PortFaceDisplay;
+  /** The data outlet of the floor plan on this port's rear. */
+  dose?: DoseAmPort;
 }
 
-/** Resolve what to show for one panel port — hop-routed segments or physically wired
- *  remotes. Shared by the Patch Panels page renderer and the strips PDF so screen and
- *  paper never disagree. Returns null for spare ports. */
+/** The rear face of a port an outlet of the floor plan lies on: its number, the outlet, where. */
+export function doseFace(dose: DoseAmPort): PortFaceDisplay {
+  return { cableLabel: dose.nummer, farLabel: dose.dose, farPortLabel: dose.raum ?? dose.plan };
+}
+
+/** Resolve what to show for one panel port — hop-routed segments, physically wired
+ *  remotes, or the data outlet of the floor plan on its rear (src/patchDosen.ts). Shared
+ *  by the Patch Panels page renderer and the strips PDF so screen and paper never
+ *  disagree. Returns null for spare ports. */
 export function resolvePortDisplay(
   panelNodeId: string,
   portId: string,
@@ -337,9 +346,10 @@ export function resolvePortDisplay(
   nodes: SchematicNode[],
   edges: ConnectionEdge[],
   cableIdFor: (edge: ConnectionEdge) => string,
+  dose?: DoseAmPort,
 ): PortDisplay | null {
   const occupant = occ.get(panelNodeId)?.get(portId);
-  if (!occupant) return null;
+  if (!occupant) return dose ? { kind: "dose", edgeId: "", rear: doseFace(dose), dose } : null;
 
   if (occupant.kind === "hop") {
     const edge = edges.find((e) => e.id === occupant.edgeId);
@@ -360,6 +370,7 @@ export function resolvePortDisplay(
         cableLabel: outSeg.label, farLabel: outSeg.to.label, farPortLabel: outSeg.to.portLabel,
         segIndex: outSeg.index, overridden: outSeg.overridden,
       },
+      ...(dose ? { dose } : {}),
     };
   }
 
@@ -371,7 +382,7 @@ export function resolvePortDisplay(
     const p = devicePoint(nodes, isSource ? edge.target : edge.source, isSource ? edge.targetHandle : edge.sourceHandle);
     return { cableLabel: cableIdFor(edge), farLabel: p.label, farPortLabel: p.portLabel };
   };
-  const rear = wiredFace(occupant.rearEdgeId);
+  const rear = wiredFace(occupant.rearEdgeId) ?? (dose ? doseFace(dose) : undefined);
   const front = wiredFace(occupant.frontEdgeId);
   const firstEdgeId = occupant.rearEdgeId ?? occupant.frontEdgeId ?? "";
   const firstEdge = edges.find((e) => e.id === firstEdgeId);
@@ -381,6 +392,7 @@ export function resolvePortDisplay(
     signalType: firstEdge?.data?.signalType as string | undefined,
     rear,
     front,
+    ...(dose ? { dose } : {}),
   };
 }
 
@@ -425,4 +437,16 @@ export function patchBayPortText(
     connector: front ? connectorLabel(front) : "",
     tooltip: [label ? `${position} · ${label}` : position, faces].filter(Boolean).join("\n"),
   };
+}
+
+/** The connections that can run through a patch panel: one per cable (a stub's target leg
+ *  is the same cable as its source leg), none that plugs straight in, no power. */
+export function patchableConnections(edges: ConnectionEdge[], nodes: SchematicNode[]): ConnectionEdge[] {
+  const typeById = new Map(nodes.map((n) => [n.id, n.type]));
+  return edges.filter((e) => {
+    const sig = e.data?.signalType;
+    if (!sig || e.data?.directAttach || sig.startsWith("power")) return false;
+    if (e.data?.linkedConnectionId && typeById.get(e.source) === "stub-label") return false;
+    return true;
+  });
 }

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { ConnectionEdge, DeviceData, DeviceTemplate } from "../types";
 import { useSchematicStore } from "../store";
 import { getBundledTemplates, fetchTemplates } from "../templateApi";
-import { getPanelOccupancy, patchPanelPickerTemplates, segmentsForEdge } from "../patchCircuits";
+import { getPanelOccupancy, patchableConnections, patchPanelPickerTemplates, segmentsForEdge } from "../patchCircuits";
+import { dosenAnPorts } from "../patchDosen";
 import { scoreTemplate } from "../templateSearch";
 import { useT } from "../i18n";
 import { signalCssColor } from "../typeRegistry";
@@ -17,6 +18,7 @@ export default function PatchPanelSidebar() {
   useTypeRegistryVersion(); // community signal labels / colours resolve once registered
   const nodes = useSchematicStore((s) => s.nodes);
   const edges = useSchematicStore((s) => s.edges);
+  const pages = useSchematicStore((s) => s.pages);
   const cableIdMap = useSchematicStore((s) => s.cableIdMap);
   const customTemplates = useSchematicStore((s) => s.customTemplates);
   const patchAssignEdgeId = useSchematicStore((s) => s.patchAssignEdgeId);
@@ -30,6 +32,7 @@ export default function PatchPanelSidebar() {
   const updateDeviceLabel = useSchematicStore((s) => s.updateDeviceLabel);
 
   const [filter, setFilter] = useState<CableFilter>("all");
+  const [cableQuery, setCableQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQuery, setPickerQuery] = useState("");
   const [apiTemplates, setApiTemplates] = useState<DeviceTemplate[] | null>(null);
@@ -55,6 +58,7 @@ export default function PatchPanelSidebar() {
   );
 
   const occupancy = useMemo(() => getPanelOccupancy(nodes, edges), [nodes, edges]);
+  const dosen = useMemo(() => dosenAnPorts(nodes, pages), [nodes, pages]);
 
   const panelTemplates = useMemo(
     () => patchPanelPickerTemplates(customTemplates, apiTemplates ?? getBundledTemplates()),
@@ -71,17 +75,8 @@ export default function PatchPanelSidebar() {
       .map((r) => r.t);
   }, [panelTemplates, pickerQuery]);
 
-  // Logical connections: skip target-side stub legs (the source leg represents the cable).
-  const nodeTypeById = useMemo(() => new Map(nodes.map((n) => [n.id, n.type])), [nodes]);
-  const cables = useMemo(
-    () =>
-      edges.filter((e) => {
-        if (!e.data?.signalType || e.data?.directAttach) return false;
-        if (e.data?.linkedConnectionId && nodeTypeById.get(e.source) === "stub-label") return false;
-        return true;
-      }),
-    [edges, nodeTypeById],
-  );
+  // Logical connections: one per cable, none that plugs straight in, no power.
+  const cables = useMemo(() => patchableConnections(edges, nodes), [edges, nodes]);
 
   const panelLabelById = useMemo(() => {
     const m = new Map<string, string>();
@@ -89,12 +84,18 @@ export default function PatchPanelSidebar() {
     return m;
   }, [panels, t]);
 
+  const baseIdFor = (e: ConnectionEdge) => cableIdMap[e.id] ?? (e.data?.cableId as string | undefined) ?? "—";
+
+  const words = cableQuery.toLowerCase().split(/\s+/).filter(Boolean);
   const filteredCables = cables.filter((e) => {
     const patched = (e.data?.patchHops?.length ?? 0) > 0;
-    return filter === "all" ? true : filter === "patched" ? patched : !patched;
+    if (filter === "patched" ? !patched : filter === "direct" ? patched : false) return false;
+    if (words.length === 0) return true;
+    const segs = segmentsForEdge(e, nodes, edges, baseIdFor(e));
+    const text = [baseIdFor(e), ...segs.flatMap((s) => [s.from.label, s.from.portLabel, s.to.label, s.to.portLabel])].join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
   });
 
-  const baseIdFor = (e: ConnectionEdge) => cableIdMap[e.id] ?? (e.data?.cableId as string | undefined) ?? "—";
 
   const commitRename = () => {
     if (renamingId && renameValue.trim()) updateDeviceLabel(renamingId, renameValue.trim());
@@ -160,7 +161,7 @@ export default function PatchPanelSidebar() {
       {panels.map((p) => {
         const data = p.data as DeviceData;
         const passthroughCount = data.ports.filter((pt) => pt.direction === "passthrough").length;
-        const used = occupancy.get(p.id)?.size ?? 0;
+        const used = new Set([...(occupancy.get(p.id)?.keys() ?? []), ...(dosen.get(p.id)?.keys() ?? [])]).size;
         const offCanvas = !!data.offCanvas;
         const wired = edges.some((e) => e.source === p.id || e.target === p.id);
         return (
@@ -218,6 +219,15 @@ export default function PatchPanelSidebar() {
 
       {/* ── Cables ── */}
       <div className="px-3 pt-4 pb-1 text-[10px] uppercase tracking-wider text-neutral-400 font-semibold">{t("Cables")}</div>
+      <div className="px-3 pb-1.5">
+        <input
+          className="w-full border border-neutral-300 rounded px-2 py-1 outline-none focus:border-blue-400"
+          placeholder={t("Search connections…")}
+          value={cableQuery}
+          onChange={(e) => setCableQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape") setCableQuery(""); }}
+        />
+      </div>
       <div className="px-3 pb-2 flex gap-1">
         {(["all", "patched", "direct"] as const).map((f) => (
           <button

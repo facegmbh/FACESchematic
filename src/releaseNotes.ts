@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-14c",
+    items: [
+      { area: "Patchfeld", text: "Neu: Keystone-Modulträger 19″ 1 HE 24-fach. Er kommt leer; je Platz wählst du das Modul – RJ45, HDMI, BNC, LWL, USB, XLR …" },
+      { area: "Patchfeld", text: "Die Patchfeld-Seite ist neu: Die Front sieht aus wie das echte Feld, ab 24 Ports zweireihig. Klick auf einen Port zeigt, was hinten und vorn dranhängt; an einem freien Port suchst du die Verbindung, die durchlaufen soll – angeboten werden nur passende." },
+      { area: "Patchfeld", text: "Datendosen, die du im Grundriss auf ein Patchfeld gelegt hast, stehen jetzt am Port (PP1.07 · Dose · Raum) und auf den Beschriftungsstreifen. Ein solcher Port lässt sich nicht noch einmal vergeben." },
+    ],
+  },
+  {
     id: "2026-12-14b",
     items: [
       { area: "Netzwerk", text: "Neu: Die Zeichnung hat eine VLAN-Tabelle (Bearbeiten › Netzwerk (VLANs)…). „Standard-VLANs“ legt Steuerung, Dante, Kamera und Management an und ordnet alle Netzwerkports zu; danach bekommen neue Geräte ihr VLAN von selbst. Ändert sich die Nummer eines VLANs, folgen alle Ports." },

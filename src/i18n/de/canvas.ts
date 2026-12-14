@@ -76,7 +76,7 @@ export const DE_CANVAS: Record<string, string> = {
   "Reset Label Position": "Beschriftungsposition zurücksetzen",
   "Show Full Connection": "Volle Verbindung zeigen",
   "Stub Connection": "Als Stub darstellen",
-  "Patch via Panel (Add Hop)...": "Über Panel patchen (Hop hinzufügen)...",
+  "Patch via Panel (Add Hop)...": "Über Patchfeld führen…",
   "Patch via Panel...": "Über Panel patchen...",
   "Remove Patching": "Patching entfernen",
   "Bundle {n} Connections": "{n} Verbindungen bündeln",
