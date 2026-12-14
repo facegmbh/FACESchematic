@@ -2875,6 +2875,13 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     return { removed: true, roomId: p.roomId };
   },
 
+  floorplan_rooms_to_schematic: (params) => {
+    const page = requireFloorplan(((params ?? {}) as { pageId?: unknown }).pageId);
+    if (!(page.rooms ?? []).some((r) => !r.vorschlag)) throw new CommandError(`Floorplan "${page.id}" has no rooms yet. Detect them with detect_floorplan_rooms or make them with set_floorplan_room.`);
+    const r = st().raumKaestenAusPlan(page.id);
+    return { pageId: page.id, boxesMade: r.kaesten, devicesFiled: r.geraete };
+  },
+
   add_floorplan_notes: (params) => {
     const { pageId, notes } = (params ?? {}) as unknown as AddFloorplanNotesParams;
     const page = requireFloorplan(pageId);

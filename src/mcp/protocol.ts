@@ -84,6 +84,7 @@ export type CommandType =
   | "detect_floorplan_rooms"
   | "set_floorplan_room"
   | "remove_floorplan_room"
+  | "floorplan_rooms_to_schematic"
   | "set_floorplan_masks"
   | "set_floorplan_coverage"
   | "remove_floorplan_coverage"

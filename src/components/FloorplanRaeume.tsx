@@ -138,6 +138,7 @@ export function RaumEbene({ page, selectedId, onSelect }: { page: FloorplanPage;
   const t = useT();
   const updateFloorplanPage = useSchematicStore((s) => s.updateFloorplanPage);
   const addToast = useSchematicStore((s) => s.addToast);
+  const raumKaestenAusPlan = useSchematicStore((s) => s.raumKaestenAusPlan);
   const [offen, setOffen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
   // What the last detection found: its layers, and whether one of them gave the outlines.
@@ -188,6 +189,19 @@ export function RaumEbene({ page, selectedId, onSelect }: { page: FloorplanPage;
             <span className="text-[var(--color-text-muted)] shrink-0 tabular-nums" data-testid="floorplan-raeume-summe" title={t("Rooms · to check · offered without a label")}>
               {z.raeume}{z.pruefen ? ` · ⚠ ${z.pruefen}` : ""}{z.vorschlaege ? ` · +${z.vorschlaege}` : ""}
             </span>
+            <button
+              className="px-1 shrink-0 rounded text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              data-testid="floorplan-raeume-schema"
+              onClick={() => {
+                const r = raumKaestenAusPlan(page.id);
+                addToast(r.geraete
+                  ? [r.kaesten ? t("{n} boxes", { n: r.kaesten }) : "", t("{n} devices", { n: r.geraete })].filter(Boolean).join(" · ")
+                  : t("No device of the schematic stands in a room that is not filed already."), r.geraete ? "success" : "info", 4000);
+              }}
+              title={t("Make a box on the schematic for every room devices stand in, and file those devices in it. Devices already filed in a box of their own stay.")}
+            >
+              ▭→
+            </button>
             <button
               className={`px-1 shrink-0 rounded ${page.roomsInPdf ? "text-emerald-700 bg-emerald-500/15" : "text-[var(--color-text-muted)]"}`}
               aria-pressed={!!page.roomsInPdf}

@@ -181,3 +181,39 @@ test("floorplan: a double click between walls fills the room they close in", asy
   await expect(page.getByTestId("raum-flaeche")).toHaveText(/^3[67],\d+ m²$|^3[67]\.\d+ m²$/);
   expect(errors).toEqual([]);
 });
+
+test("floorplan: the rooms of a plan become boxes on the schematic, with their devices in them", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  await page.goto("/");
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const st = () => useSchematicStore.getState();
+    const dev = (id: string) => ({ id, type: "device", position: { x: 0, y: 0 }, data: { label: `Gerät ${id}`, deviceType: "other", ports: [] } });
+    useSchematicStore.setState({ nodes: [...st().nodes, dev("r1"), dev("r2"), dev("r3")] });
+    const plan = st().addFloorplanPage("EG");
+    const eck = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+    st().addFloorplanRoom(plan, { name: "Büro", nummer: "0.01", quelle: "hand", ortMm: { x: 140, y: 130 }, umrissMm: eck(100, 100, 80, 60) });
+    st().addFloorplanRoom(plan, { name: "Lager", quelle: "hand", ortMm: { x: 230, y: 130 }, umrissMm: eck(200, 100, 60, 60) });
+    const g = st().addFloorplanGroup(plan, { label: "Geräte" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 120, y: 120 }, deviceNodeId: "r1" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 150, y: 140 }, deviceNodeId: "r2" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 230, y: 130 }, deviceNodeId: "r3" });
+    st().setActivePage(plan);
+  });
+  await page.getByTestId("floorplan-raeume-schema").click();
+  const stand = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const st = useSchematicStore.getState();
+    const label = (id?: string) => (st.nodes.find((n) => n.id === id)?.data as { label?: string } | undefined)?.label;
+    return ["r1", "r2", "r3"].map((id) => label(st.nodes.find((n) => n.id === id)?.parentId));
+  });
+  expect(stand).toEqual(["0.01 Büro", "0.01 Büro", "Lager"]);
+  // On the schematic the boxes are there to be seen.
+  await page.getByText("Schematic", { exact: true }).click();
+  await expect(page.locator(".react-flow__node-room").filter({ hasText: /Büro|Lager/ })).toHaveCount(2);
+  await page.screenshot({ path: "test-results/raumkaesten.png" });
+  expect(errors).toEqual([]);
+});

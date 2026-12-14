@@ -172,7 +172,7 @@ import { acousticsBrandOf, speakerAcousticsFor } from "./speakerAcousticsData";
 import { namedLikeSpeaker, type SpeakerResolver } from "./speakerPlacement";
 import { stromkreisAusAuswahl, type StromkreisVorlage } from "./verteiler/verbraucher";
 import { alleSteigepunkte, geschossAusName, naechsterName, steigepunktOrte } from "./steigepunkte";
-import { naechsteRaumId } from "./raeume";
+import { naechsteRaumId, raumAn, raumTitel } from "./raeume";
 import { arrangementPatches, captureArrangement, isSimulationPage, newSimulationPage, simulationPagesOf, simulationSource, simulationSymbolPatch, symbolHomePageId } from "./simulationPlan";
 import { applySlotOverride, dropBakedCardPorts, splitSlotOverrides } from "./slotDefinitions";
 import { DEFAULT_BRIDGE_PORT } from "./mcp/protocol";
@@ -733,6 +733,10 @@ interface SchematicState {
    *  file it in a room of its own on the schematic so it is findable there. Returns the new
    *  node's id. */
   addDeviceForFloorplan: (template: DeviceTemplate, roomLabel: string) => string | undefined;
+  /** A box on the schematic for every room of the plan that devices stand in, with those
+   *  devices in it. Only devices that are in no box yet, or in the plan's collecting box,
+   *  are moved; a box of the same name is used again. One undo step. */
+  raumKaestenAusPlan: (pageId: string) => { kaesten: number; geraete: number };
   /** Create the device a plan symbol stands for and link the two. The other direction of
    *  addDeviceForFloorplan: there the schematic came first, here the drawing did. */
   addDeviceForPlanSymbol: (pageId: string, symbolId: string, position: { x: number; y: number }) => string | undefined;
@@ -5489,6 +5493,56 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     // Capture any existing devices that now fall inside the new room's bounds
     get().reparentAllDevices({ skipUndo: true });
     get().saveToLocalStorage();
+  },
+
+  raumKaestenAusPlan: (pageId) => {
+    const page = get().pages.find((p) => p.id === pageId) as FloorplanPage | undefined;
+    const out = { kaesten: 0, geraete: 0 };
+    if (!page || page.type !== "floorplan" || !page.rooms?.length) return out;
+    const labelOf = (n: SchematicNode | undefined) => (n?.data as { label?: string } | undefined)?.label;
+    // Which devices go where: by the plan room their symbol stands in.
+    const jeRaum = new Map<string, string[]>();
+    const gesehen = new Set<string>();
+    for (const s of page.symbols ?? []) {
+      if (!s.deviceNodeId || gesehen.has(s.deviceNodeId)) continue;
+      const node = get().nodes.find((n) => n.id === s.deviceNodeId);
+      const raum = raumAn(page, s.positionMm);
+      if (!node || node.type !== "device" || !raum) continue;
+      const titel = raumTitel(raum);
+      const eltern = node.parentId ? get().nodes.find((n) => n.id === node.parentId) : undefined;
+      // Filed somewhere by hand — a rack, a box of the user's own — stays there.
+      if (eltern && labelOf(eltern) !== page.label) continue;
+      gesehen.add(s.deviceNodeId);
+      jeRaum.set(titel, [...(jeRaum.get(titel) ?? []), s.deviceNodeId]);
+    }
+    if (jeRaum.size === 0) return out;
+    const COLS = 3, COL_W = 170, ROW_H = 120;
+    runAsSingleUndoStep(["raumkaesten"], () => {
+      const frei = get().nodes.filter((n) => !n.parentId);
+      const unten = frei.reduce((y, n) => Math.max(y, n.position.y + (Number(n.style?.height) || 200)), 0) + 120;
+      let x = frei.reduce((m, n) => Math.min(m, n.position.x), 0);
+      for (const [titel, ids] of jeRaum) {
+        const finde = () => get().nodes.find((n) => n.type === "room" && labelOf(n) === titel);
+        let kasten = finde();
+        const schon = kasten ? get().nodes.filter((n) => n.parentId === kasten!.id).length : 0;
+        const zeilen = Math.ceil((schon + ids.length) / COLS);
+        const breite = 40 + Math.min(COLS, schon + ids.length) * COL_W, hoehe = 60 + zeilen * ROW_H;
+        if (!kasten) {
+          get().addRoom(titel, { x, y: unten }, { width: breite, height: hoehe });
+          x += breite + 60;
+          out.kaesten += 1;
+          kasten = finde();
+        } else if ((Number(kasten.style?.width) || 0) < breite || (Number(kasten.style?.height) || 0) < hoehe) {
+          get().resizeRoom(kasten.id, { width: Math.max(Number(kasten.style?.width) || 0, breite), height: Math.max(Number(kasten.style?.height) || 0, hoehe) }, { skipUndo: true });
+        }
+        if (!kasten) continue;
+        ids.forEach((id, i) => {
+          const k = schon + i;
+          if (get().placeDeviceInRoom(id, kasten!.id, { x: 20 + (k % COLS) * COL_W, y: 40 + Math.floor(k / COLS) * ROW_H })) out.geraete += 1;
+        });
+      }
+    });
+    return out;
   },
 
   addDeviceForFloorplan: (template, roomLabel) => {

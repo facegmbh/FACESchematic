@@ -1358,6 +1358,42 @@ describe("storeys and riser points", () => {
   });
 });
 
+describe("room boxes on the schematic", () => {
+  const st = () => useSchematicStore.getState();
+  const labelOf = (id: string | undefined) => (st().nodes.find((n) => n.id === id)?.data as { label?: string } | undefined)?.label;
+
+  it("makes one box per room devices stand in, files them, leaves hand-filed ones, and undoes in one step", () => {
+    const { pageId } = handlers.create_floorplan({ scaleDenominator: 100 }) as Summary;
+    expect(() => handlers.floorplan_rooms_to_schematic({ pageId })).toThrow(/no rooms yet/);
+    handlers.set_floorplan_room({ pageId, number: "0.01", name: "Büro", outline: [{ xM: 1, yM: 1 }, { xM: 5, yM: 1 }, { xM: 5, yM: 4 }, { xM: 1, yM: 4 }] });
+    handlers.set_floorplan_room({ pageId, name: "Lager", outline: [{ xM: 6, yM: 1 }, { xM: 9, yM: 1 }, { xM: 9, yM: 4 }, { xM: 6, yM: 4 }] });
+    const page = () => floorplans().find((p) => p.id === pageId)!;
+    const [buero, lager] = page().rooms!;
+    // Four devices: two in the office, one in the store, one in the office but filed in a rack box.
+    st().addRoom("Rack", { x: 2000, y: 0 }, { width: 400, height: 300 });
+    const rack = st().nodes.find((n) => n.type === "room" && labelOf(n.id) === "Rack")!;
+    useSchematicStore.setState({ nodes: [...st().nodes, plainDevice("k1"), plainDevice("k2"), plainDevice("k3"), plainDevice("k4"), plainDevice("k5")] });
+    expect(st().placeDeviceInRoom("k4", rack.id)).toBe(true);
+    const g = st().addFloorplanGroup(pageId, { label: "Geräte" });
+    const setze = (deviceNodeId: string, at: { x: number; y: number }, dx = 0) => st().addFloorplanSymbol(pageId, { groupId: g, positionMm: { x: at.x + dx, y: at.y }, deviceNodeId });
+    setze("k1", buero.ortMm); setze("k2", buero.ortMm, 5); setze("k3", lager.ortMm); setze("k4", buero.ortMm, -5);
+    setze("k5", { x: 5000, y: 5000 }); // in no room
+
+    expect(handlers.floorplan_rooms_to_schematic({ pageId })).toMatchObject({ boxesMade: 2, devicesFiled: 3 });
+    const eltern = (id: string) => labelOf(st().nodes.find((n) => n.id === id)!.parentId);
+    expect([eltern("k1"), eltern("k2"), eltern("k3"), eltern("k4"), eltern("k5")]).toEqual(["0.01 Büro", "0.01 Büro", "Lager", "Rack", undefined]);
+
+    // Again: nothing left to file, no second box of the same name.
+    expect(handlers.floorplan_rooms_to_schematic({ pageId })).toMatchObject({ boxesMade: 0, devicesFiled: 0 });
+    expect(st().nodes.filter((n) => n.type === "room" && labelOf(n.id) === "0.01 Büro")).toHaveLength(1);
+
+    // One step back takes all of it back: both boxes, every device where it was.
+    st().undo();
+    expect(st().nodes.filter((n) => n.type === "room").map((n) => labelOf(n.id))).toEqual(["Rack"]);
+    expect([eltern("k1"), eltern("k2"), eltern("k3"), eltern("k4")]).toEqual([undefined, undefined, undefined, "Rack"]);
+  });
+});
+
 describe("rooms", () => {
   type Room = { roomId: string; number: string; name: string; heightM: number | null; areaM2: number; source: string; check: string | null; offered: boolean; symbolIds: string[] };
   const st = () => useSchematicStore.getState();

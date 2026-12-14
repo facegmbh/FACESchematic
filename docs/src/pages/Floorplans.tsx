@@ -711,6 +711,7 @@ export default function FloorplansPage() {
         <li>On a simulation plan the <strong>Volume</strong> field of the room reverberation offers the room the loudspeakers stand in (area × room height).</li>
         <li>The outline comes from the layer named after walls. Without one only the labels come in, and <strong>Wall layer</strong> appears below the row to choose it. It works best when that layer holds walls only.</li>
         <li>The parts list shows the plan&apos;s room in its <strong>Room</strong> column where the schematic names none.</li>
+        <li><strong>▭→</strong> on the layer makes a box on the schematic for every room devices stand in and files them in it. What already lies in a box of its own (a rack, an area) stays there.</li>
         <li>Rooms are left out of the PDF unless the <strong>PDF</strong> switch on the layer is on.</li>
         <li>
           The room is used for cable lengths (the drop from the room&apos;s height instead of

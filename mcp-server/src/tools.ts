@@ -1169,6 +1169,16 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "floorplan_rooms_to_schematic",
+    description: "Make a room box on the schematic for every room of a floorplan that devices stand in, named like the room, and file those devices in it. A box of that name is used again. Only devices that are in no box yet, or in the plan's collecting box, are moved — what was filed by hand (a rack, another box) stays. One undo step. Call it once the rooms and the symbols are on the plan.",
+    inputSchema: {
+      type: "object",
+      properties: { pageId: { type: "string" } },
+      required: ["pageId"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "set_floorplan_masks",
     description:
       "Replace the white covers laid over the architect's plan — the way to take its legend, revision table, notes or title block out of the print so ours stand alone. Rectangles are in PAPER millimetres from the sheet's top-left corner (the sheet has the plan's format; list_floorplans reports our legend's and drawing block's positions in the same units). Pass [] to remove all covers. Only use where the user wants parts of the original plan gone.",

@@ -712,6 +712,7 @@ export default function FloorplansPage() {
         <li>Im Simulationsplan bietet das Feld <strong>Volumen</strong> der Raumantwort den Raum an, in dem die Lautsprecher stehen (Fläche × Raumhöhe).</li>
         <li>Der Umriss kommt aus der Ebene, die nach Wänden benannt ist. Gibt es keine, kommen nur die Stempel, und unter der Zeile erscheint <strong>Wand-Ebene</strong> zum Auswählen. Am besten klappt es, wenn auf der Ebene nur Wände liegen.</li>
         <li>In der Stückliste steht der Raum aus dem Plan in der Spalte <strong>Raum</strong>, wenn das Schema keinen nennt.</li>
+        <li><strong>▭→</strong> an der Ebene legt im Schema für jeden Raum, in dem Geräte stehen, einen Kasten an und die Geräte hinein. Was schon in einem eigenen Kasten liegt (Rack, eigener Bereich), bleibt dort.</li>
         <li>Was du von Hand änderst, bleibt bei erneutem Erkennen stehen.</li>
         <li>Räume stehen nicht im PDF, solange der Schalter <strong>PDF</strong> an der Ebene aus ist.</li>
         <li>
