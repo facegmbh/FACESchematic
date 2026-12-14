@@ -282,6 +282,7 @@ export default function DeviceEditor() {
   const [serialNumber, setSerialNumber] = useState("");
   const [note, setNote] = useState("");
   const [isSpare, setIsSpare] = useState(false);
+  const [netzStatus, setNetzStatus] = useState<DeviceData["netzStatus"]>(undefined);
   const [procurementSource, setProcurementSource] = useState<DeviceData["procurementSource"]>(undefined);
 
   // Physical dimensions
@@ -403,6 +404,7 @@ export default function DeviceEditor() {
     setSerialNumber(init.serialNumber);
     setNote(init.note);
     setIsSpare(init.isSpare);
+    setNetzStatus(init.netzStatus);
     setProcurementSource(init.procurementSource);
     setHeightMm(init.heightMm);
     setWidthMm(init.widthMm);
@@ -447,6 +449,8 @@ export default function DeviceEditor() {
       directAttach: p.directAttach,
       notes: p.notes,
       poeDrawW: p.poeDrawW,
+      poeUnbekannt: p.poeUnbekannt,
+      danteNetz: p.danteNetz,
       usbcPowerSourceW: p.usbcPowerSourceW,
       usbcPowerDrawW: p.usbcPowerDrawW,
       linkSpeed: p.linkSpeed,
@@ -588,6 +592,7 @@ export default function DeviceEditor() {
       ...(serialNumber.trim() ? { serialNumber: serialNumber.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(isSpare ? { isSpare: true } : {}),
+      ...(netzStatus ? { netzStatus } : {}),
       ...(procurementSource ? { procurementSource } : {}),
       ...(heightMm != null ? { heightMm } : {}),
       ...(widthMm != null ? { widthMm } : {}),
@@ -609,7 +614,7 @@ export default function DeviceEditor() {
       ...(() => { const t = searchTermsRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20); return t.length > 0 ? { searchTerms: t } : {}; })(),
     };
     return overrides ? { ...data, ...overrides } : data;
-  }, [editingNodeId, ports, label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, planSymbolSpec, category, color, headerColor, node, showAllPorts, hiddenPorts, dhcpServer, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note, isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm, isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData, searchTermsRaw, knxAddress, daliAddress, busAddress, assetCode, odooLink, customTemplates]);
+  }, [editingNodeId, ports, label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber, referenceUrl, installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, verteilerSpec, planSymbolSpec, category, color, headerColor, node, showAllPorts, hiddenPorts, dhcpServer, powerDrawW, powerCapacityW, voltage, protectionClass, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note, isSpare, netzStatus, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm, isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData, searchTermsRaw, knxAddress, daliAddress, busAddress, assetCode, odooLink, customTemplates]);
 
   const handleSave = useCallback(() => {
     if (!editingNodeId) return;
@@ -965,6 +970,8 @@ export default function DeviceEditor() {
         directAttach: p.directAttach,
         notes: p.notes,
         poeDrawW: p.poeDrawW,
+        poeUnbekannt: p.poeUnbekannt,
+        danteNetz: p.danteNetz,
         usbcPowerSourceW: p.usbcPowerSourceW,
         usbcPowerDrawW: p.usbcPowerDrawW,
         linkSpeed: p.linkSpeed,
@@ -1045,6 +1052,8 @@ export default function DeviceEditor() {
       directAttach: p.directAttach,
       notes: p.notes,
       poeDrawW: p.poeDrawW,
+      poeUnbekannt: p.poeUnbekannt,
+      danteNetz: p.danteNetz,
       usbcPowerSourceW: p.usbcPowerSourceW,
       usbcPowerDrawW: p.usbcPowerDrawW,
       linkSpeed: p.linkSpeed,
@@ -1177,7 +1186,7 @@ export default function DeviceEditor() {
     label, shortName, useShortName, wrapLabel, hostname, deviceType, manufacturer, modelNumber,
     referenceUrl, category, color, headerColor, showAllPorts, dhcpServer, powerDrawW,
     powerCapacityW, voltage, thermalBtuh, poeBudgetW, poeDrawW, unitCost, serialNumber, note,
-    isSpare, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm,
+    isSpare, netzStatus, procurementSource, heightMm, widthMm, depthMm, weightKg, rackForm,
     isCableAccessory, integratedWithCable, isVenueProvided, adapterVisibility, auxiliaryData,
     searchTermsRaw,
     installCable, installNotes, speakerLoad, speakerAcoustics, ampLoad, planShape, planColor, planGlyph, planImage,
@@ -2278,6 +2287,14 @@ export default function DeviceEditor() {
                   onChange={(e) => setIsSpare(e.target.checked)}
                 />
                 {t("Cold spare")}
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-[var(--color-text)] cursor-pointer" title={t("Reserve: the model is still open. Odoo lists such devices apart in the network documents.")}>
+                <input
+                  type="checkbox"
+                  checked={netzStatus === "reserve"}
+                  onChange={(e) => setNetzStatus(e.target.checked ? "reserve" : undefined)}
+                />
+                {t("Network: reserve (model still open)")}
               </label>
               <div>
                 <label className="block text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] mb-0.5">
@@ -3779,6 +3796,11 @@ function PortRow({
               onPoeDrawChange={(v) => onUpdate({ poeDrawW: v })}
               linkSpeed={port.linkSpeed}
               onLinkSpeedChange={(v) => onUpdate({ linkSpeed: v })}
+              signalType={port.signalType}
+              danteNetz={port.danteNetz}
+              onDanteNetzChange={(v) => onUpdate({ danteNetz: v })}
+              poeUnbekannt={port.poeUnbekannt}
+              onPoeUnbekanntChange={(v) => onUpdate({ poeUnbekannt: v })}
             />
           )}
         </>
@@ -3836,6 +3858,11 @@ function PortNetworkSection({
   onPoeDrawChange,
   linkSpeed,
   onLinkSpeedChange,
+  signalType,
+  danteNetz,
+  onDanteNetzChange,
+  poeUnbekannt,
+  onPoeUnbekanntChange,
 }: {
   config?: PortNetworkConfig;
   onChange: (config: PortNetworkConfig) => void;
@@ -3844,11 +3871,18 @@ function PortNetworkSection({
   onPoeDrawChange: (v: number | undefined) => void;
   linkSpeed?: string;
   onLinkSpeedChange: (v: string | undefined) => void;
+  signalType: string;
+  danteNetz?: "primary" | "secondary";
+  onDanteNetzChange: (v: "primary" | "secondary" | undefined) => void;
+  poeUnbekannt?: boolean;
+  onPoeUnbekanntChange: (v: boolean | undefined) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const c = config ?? {};
-  const hasData = c.ip || c.subnetMask || c.gateway || c.vlan || c.dhcp;
+  const hasData = c.ip || c.subnetMask || c.gateway || c.vlan || c.vlanKey || c.dhcp;
+  const vlans = useSchematicStore((s) => s.netzwerk.vlans);
+  const vlanUnbekannt = !!c.vlanKey && !vlans.some((v) => v.key === c.vlanKey);
 
   // Duplicate IP detection
   const nodes = useSchematicStore((s) => s.nodes);
@@ -3913,17 +3947,28 @@ function PortNetworkSection({
             placeholder={t("Gateway")}
             disabled={c.dhcp}
           />
-          <input
-            className={`bg-[var(--color-surface)] border rounded px-1 py-0.5 text-[10px] outline-none ${
-              vlanInvalid ? "border-red-400" : "border-[var(--color-border)] focus:border-blue-500"
+          {/* A port names its VLAN by the table's key; the number follows the table (SPEC-netzwerk-vlan.md). */}
+          <select
+            className={`bg-[var(--color-surface)] border rounded px-1 py-0.5 text-[10px] outline-none cursor-pointer ${
+              vlanInvalid || vlanUnbekannt ? "border-red-400" : "border-[var(--color-border)] focus:border-blue-500"
             }`}
-            type="number"
-            value={c.vlan ?? ""}
-            onChange={(e) => onChange({ ...c, vlan: e.target.value ? Number(e.target.value) : undefined })}
-            placeholder={t("VLAN")}
-            title={vlanInvalid ? t("VLAN must be 1-4094") : undefined}
-            onKeyDown={(e) => e.stopPropagation()}
-          />
+            value={c.vlanKey ?? ""}
+            onChange={(e) => {
+              const key = e.target.value || undefined;
+              const nummer = vlans.find((v) => v.key === key)?.nummer;
+              const next: PortNetworkConfig = { ...c, vlanKey: key, vlan: nummer };
+              if (!key) delete next.vlanKey;
+              if (nummer === undefined) delete next.vlan;
+              onChange(next);
+            }}
+            title={vlanUnbekannt ? t("This VLAN is not in the drawing's VLAN table.") : t("VLAN (from Edit > Network...)")}
+          >
+            <option value="">{vlans.length > 0 ? t("VLAN —") : t("VLAN (no table yet)")}</option>
+            {vlans.map((v) => (
+              <option key={v.key} value={v.key}>{v.nummer !== undefined ? `${v.name} (${v.nummer})` : v.name}</option>
+            ))}
+            {vlanUnbekannt && <option value={c.vlanKey}>{c.vlanKey}?</option>}
+          </select>
           <select
             className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1 py-0.5 text-[10px] outline-none focus:border-blue-500 cursor-pointer"
             value={linkSpeed ?? ""}
@@ -3942,6 +3987,29 @@ function PortNetworkSection({
             min={0}
             onKeyDown={(e) => e.stopPropagation()}
           />
+          <label className="flex items-center gap-1 col-span-2 text-[9px] text-[var(--color-text-muted)]" title={t("The PoE draw depends on the model; Odoo lists it as an open point.")}>
+            <input
+              type="checkbox"
+              checked={poeUnbekannt ?? false}
+              onChange={(e) => onPoeUnbekanntChange(e.target.checked ? true : undefined)}
+              className="cursor-pointer"
+            />
+            {t("PoE draw depends on the model")}
+          </label>
+          {signalType === "dante" && (
+            <label className="flex items-center gap-1 col-span-2 text-[9px] text-[var(--color-text-muted)]">
+              {t("Dante network")}
+              <select
+                className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-1 py-0.5 text-[10px] outline-none focus:border-blue-500 cursor-pointer"
+                value={danteNetz ?? ""}
+                onChange={(e) => onDanteNetzChange((e.target.value || undefined) as "primary" | "secondary" | undefined)}
+              >
+                <option value="">—</option>
+                <option value="primary">{t("Primary")}</option>
+                <option value="secondary">{t("Secondary")}</option>
+              </select>
+            </label>
+          )}
         </div>
       )}
     </div>

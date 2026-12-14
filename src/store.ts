@@ -85,7 +85,8 @@ import type {
   AmpChannelSetting,
 } from "./types";
 import type { ReactFlowInstance } from "@xyflow/react";
-import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus } from "./types";
+import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus, NetzwerkEinstellungen, NetzwerkVlan } from "./types";
+import { leeresNetzwerk, netzwerkAktiv, standardVlansErgaenzen, vlanAendern, vlanAusProfil, vlanNummernAbgleichen, vorbelegen } from "./netzwerk";
 import { defaultStubPlacement, healStubPortAlignment, nearestStubHandleSide, reconcileStubPairs, stubTagEndOf, STUB_H_EST, STUB_W_EST } from "./stubPlacement";
 import { estimateDeviceHeight, getPortAbsolutePositions, parentOffsetFromMap, settleTagsAfterMove, tagHostId } from "./snapUtils";
 import { stampNewDevice } from "./deviceWidth";
@@ -962,6 +963,20 @@ interface SchematicState {
   /** Extras and installation zone for cables measured on floor plans; undefined = defaults. */
   kabelEinstellungen: KabelEinstellungen | undefined;
   setKabelEinstellungen: (partial: Partial<KabelEinstellungen>) => void;
+  /** FACE: the drawing's VLAN table and network settings (SPEC-netzwerk-vlan.md). */
+  netzwerk: NetzwerkEinstellungen;
+  /** Change the network settings (JAP operation, routing, Wi-Fi native VLAN). Not the VLAN list. */
+  setNetzwerkEinstellungen: (patch: Partial<Omit<NetzwerkEinstellungen, "vlans">>) => void;
+  /** Add a VLAN from a profile; returns its key. */
+  addNetzwerkVlan: (profil: string) => string;
+  /** Change a VLAN; the key stays. Values from the IT stay unless `auchItWerte`. */
+  updateNetzwerkVlan: (key: string, patch: Partial<Omit<NetzwerkVlan, "key">>, auchItWerte?: boolean) => void;
+  /** Remove a VLAN no port points at. Returns false (and changes nothing) while ports use it. */
+  removeNetzwerkVlan: (key: string) => boolean;
+  /** „Standard-VLANs“: add the standard VLANs the table lacks, then pre-assign every port without one. */
+  addStandardVlans: () => void;
+  /** Put ports into a VLAN by key (undefined clears). `ports` = "nodeId:portId". */
+  setPortVlan: (ports: string[], vlanKey: string | undefined) => void;
   setRoomDistance: (roomIdA: string, roomIdB: string, distance: number | undefined) => void;
   clearRoomDistance: (roomIdA: string, roomIdB: string) => void;
   setDistanceSettings: (partial: Partial<DistanceSettings>) => void;
@@ -1865,6 +1880,8 @@ interface Snapshot {
   pages: SchematicPage[];
   bundles: Record<string, BundleMeta>;
   autoRoute?: boolean;
+  /** The VLAN table travels with nodes: ports point into it by key. */
+  netzwerk?: NetzwerkEinstellungen;
 }
 const MAX_HISTORY = 50;
 const undoStack: Snapshot[] = [];
@@ -1946,7 +1963,7 @@ function pushUndo(partial: { nodes: SchematicNode[]; edges: ConnectionEdge[]; au
   const liveState = useSchematicStore?.getState?.();
   const pages = liveState?.pages ?? [];
   const bundles = liveState?.bundles ?? {};
-  const snapshot: Snapshot = { ...partial, pages, bundles };
+  const snapshot: Snapshot = { ...partial, pages, bundles, netzwerk: liveState?.netzwerk };
   undoStack.push(structuredClone(pendingUndoSnapshot ?? snapshot));
   pendingUndoSnapshot = null;
   if (undoStack.length > MAX_HISTORY) undoStack.shift();
@@ -3281,6 +3298,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   roomDistances: undefined,
   distanceSettings: undefined,
   kabelEinstellungen: undefined,
+  netzwerk: leeresNetzwerk(),
   titleBlock: { showName: "", venue: "", designer: "", engineer: "", date: "", drawingTitle: "", company: "", revision: "", logo: "", customFields: [] },
   titleBlockLayout: createDefaultLayout(),
   signalColors: undefined,
@@ -5964,7 +5982,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   setPendingUndoSnapshot: () => {
     const state = get();
-    pendingUndoSnapshot = structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles });
+    pendingUndoSnapshot = structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles, netzwerk: state.netzwerk });
   },
 
   clearPendingUndoSnapshot: () => {
@@ -5994,12 +6012,12 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const prev = undoStack.pop();
     if (!prev) return;
     const state = get();
-    redoStack.push(structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles, autoRoute: state.autoRoute }));
+    redoStack.push(structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles, autoRoute: state.autoRoute, netzwerk: state.netzwerk }));
     const edges = prev.edges.map(({ zIndex: _, selected: _s, ...rest }) => ({ ...rest, zIndex: 0 })) as typeof prev.edges;
     const restoreAutoRoute = prev.autoRoute !== undefined ? { autoRoute: prev.autoRoute } : {};
     // Staged port-edit conflicts describe cables in the state being replaced — acting on
     // them against the restored state would disconnect or flag valid cables (#306).
-    set({ nodes: prev.nodes, edges, pages: prev.pages ?? state.pages, bundles: prev.bundles ?? state.bundles, ...restoreAutoRoute, pendingPortEditConflicts: null, undoSize: undoStack.length, redoSize: redoStack.length });
+    set({ nodes: prev.nodes, edges, pages: prev.pages ?? state.pages, bundles: prev.bundles ?? state.bundles, netzwerk: prev.netzwerk ?? state.netzwerk, ...restoreAutoRoute, pendingPortEditConflicts: null, undoSize: undoStack.length, redoSize: redoStack.length });
     get().saveToLocalStorage();
   },
 
@@ -6007,13 +6025,13 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     const next = redoStack.pop();
     if (!next) return;
     const state = get();
-    undoStack.push(structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles, autoRoute: state.autoRoute }));
+    undoStack.push(structuredClone({ nodes: state.nodes, edges: state.edges, pages: state.pages, bundles: state.bundles, autoRoute: state.autoRoute, netzwerk: state.netzwerk }));
     const edges = next.edges.map(({ zIndex: _, selected: _s, ...rest }) => ({ ...rest, zIndex: 0 })) as typeof next.edges;
     const restoreAutoRoute = next.autoRoute !== undefined ? { autoRoute: next.autoRoute } : {};
     // Redoing a port edit re-applies it, so the conflicts undo cleared have to come
     // back with it — otherwise the invalid cables land with no dialog (#326).
     const conflicts = revalidateRestoredState(state.nodes, next.nodes, edges);
-    set({ nodes: next.nodes, edges, pages: next.pages ?? state.pages, bundles: next.bundles ?? state.bundles, ...restoreAutoRoute, pendingPortEditConflicts: conflicts.length > 0 ? conflicts : null, undoSize: undoStack.length, redoSize: redoStack.length });
+    set({ nodes: next.nodes, edges, pages: next.pages ?? state.pages, bundles: next.bundles ?? state.bundles, netzwerk: next.netzwerk ?? state.netzwerk, ...restoreAutoRoute, pendingPortEditConflicts: conflicts.length > 0 ? conflicts : null, undoSize: undoStack.length, redoSize: redoStack.length });
     get().saveToLocalStorage();
   },
 
@@ -6814,6 +6832,73 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       if (!Number.isFinite(merged[k]) || merged[k] < 0) merged[k] = DEFAULT_KABEL_EINSTELLUNGEN[k];
     }
     set({ kabelEinstellungen: merged });
+    get().saveToLocalStorage();
+  },
+  setNetzwerkEinstellungen: (patch) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const netzwerk: NetzwerkEinstellungen = { ...state.netzwerk, ...patch, vlans: state.netzwerk.vlans };
+    for (const k of Object.keys(netzwerk) as (keyof NetzwerkEinstellungen)[]) if (netzwerk[k] === undefined || netzwerk[k] === "") delete netzwerk[k];
+    set({ netzwerk });
+    get().saveToLocalStorage();
+  },
+  addNetzwerkVlan: (profil) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const vlan = vlanAusProfil(state.netzwerk, profil);
+    set({ netzwerk: { ...state.netzwerk, vlans: [...state.netzwerk.vlans, vlan] } });
+    get().saveToLocalStorage();
+    return vlan.key;
+  },
+  updateNetzwerkVlan: (key, patch, auchItWerte) => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ netzwerk: vlanAendern(state.netzwerk, key, patch, auchItWerte) });
+    get().saveToLocalStorage();
+  },
+  removeNetzwerkVlan: (key) => {
+    const state = get();
+    const benutzt = state.nodes.some((n) => n.type === "device" && (n.data as DeviceData).ports.some((p) => p.networkConfig?.vlanKey === key));
+    if (benutzt) return false;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const netzwerk = { ...state.netzwerk, vlans: state.netzwerk.vlans.filter((v) => v.key !== key) };
+    if (netzwerk.wlanNativIn === key) delete netzwerk.wlanNativIn;
+    set({ netzwerk });
+    get().saveToLocalStorage();
+    return true;
+  },
+  addStandardVlans: () => {
+    const state = get();
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const netz = standardVlansErgaenzen(state.netzwerk, state.nodes);
+    const r = vorbelegen(state.nodes, netz);
+    set({ netzwerk: r.netz, nodes: r.nodes });
+    get().saveToLocalStorage();
+  },
+  setPortVlan: (ports, vlanKey) => {
+    const state = get();
+    const wanted = new Set(ports);
+    const nummer = vlanKey ? state.netzwerk.vlans.find((v) => v.key === vlanKey)?.nummer : undefined;
+    let changed = false;
+    const nodes = state.nodes.map((n) => {
+      if (n.type !== "device") return n;
+      const data = n.data as DeviceData;
+      if (!data.ports.some((p) => wanted.has(`${n.id}:${p.id}`))) return n;
+      const nextPorts = data.ports.map((p) => {
+        if (!wanted.has(`${n.id}:${p.id}`) || p.networkConfig?.vlanKey === vlanKey) return p;
+        changed = true;
+        const nc = { ...p.networkConfig };
+        if (vlanKey) nc.vlanKey = vlanKey;
+        else delete nc.vlanKey;
+        if (nummer !== undefined) nc.vlan = nummer;
+        else delete nc.vlan;
+        return { ...p, networkConfig: nc };
+      });
+      return { ...n, data: { ...data, ports: nextPorts } } as DeviceNode;
+    });
+    if (!changed) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ nodes });
     get().saveToLocalStorage();
   },
   setTitleBlock: (tb) => { set({ titleBlock: tb }); get().saveToLocalStorage(); },
@@ -9631,6 +9716,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       roomDistances: state.roomDistances && Object.keys(state.roomDistances).length > 0 ? state.roomDistances : undefined,
       distanceSettings: state.distanceSettings,
       kabelEinstellungen: state.kabelEinstellungen,
+      netzwerk: state.netzwerk,
     };
     // Persist cloud identity alongside autosave (not part of SchematicFile export)
     const blob: Record<string, unknown> = { ...data };
@@ -9752,6 +9838,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
             roomDistances: data.roomDistances ?? undefined,
             distanceSettings: data.distanceSettings ?? undefined,
             kabelEinstellungen: data.kabelEinstellungen ?? undefined,
+            netzwerk: data.netzwerk ?? leeresNetzwerk(),
             loadSeq: get().loadSeq + 1,
           });
           // Same ordering as the main load path: arm autosave before the
@@ -9860,6 +9947,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         roomDistances: data.roomDistances ?? undefined,
         distanceSettings: data.distanceSettings ?? undefined,
         kabelEinstellungen: data.kabelEinstellungen ?? undefined,
+        netzwerk: data.netzwerk ?? leeresNetzwerk(),
         // Restore cloud identity from autosave (not part of SchematicFile)
         cloudSchematicId: parsed.cloudSchematicId ?? null,
         cloudSavedAt: parsed.cloudSavedAt ?? null,
@@ -9974,12 +10062,13 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       roomDistances: state.roomDistances && Object.keys(state.roomDistances).length > 0 ? state.roomDistances : undefined,
       distanceSettings: state.distanceSettings,
       kabelEinstellungen: state.kabelEinstellungen,
+      netzwerk: state.netzwerk,
     };
   },
 
   replaceContent: (data) => {
     const s = get();
-    const before: Snapshot = structuredClone({ nodes: s.nodes, edges: s.edges, pages: s.pages, bundles: s.bundles, autoRoute: s.autoRoute });
+    const before: Snapshot = structuredClone({ nodes: s.nodes, edges: s.edges, pages: s.pages, bundles: s.bundles, autoRoute: s.autoRoute, netzwerk: s.netzwerk });
     get().importFromJSON(data, {
       odooDrawing: s.odooDrawing,
       cloudSchematicId: s.cloudSchematicId,
@@ -10115,6 +10204,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       roomDistances: data.roomDistances ?? undefined,
       distanceSettings: data.distanceSettings ?? undefined,
       kabelEinstellungen: data.kabelEinstellungen ?? undefined,
+      netzwerk: data.netzwerk ?? leeresNetzwerk(),
       // File imports and shared schematics always start as local-only
       cloudSchematicId: null,
       cloudSavedAt: null,
@@ -10196,6 +10286,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         nodes: [],
         edges: [],
         bundles: {},
+        netzwerk: leeresNetzwerk(),
         schematicName: "Untitled Schematic",
         isDemo: false,
         ownedGear: [],
@@ -11399,6 +11490,75 @@ function followSchematicWiring(state: SchematicState) {
   });
   if (!changed) return;
   useSchematicStore.setState({ pages });
+  useSchematicStore.getState().saveToLocalStorage();
+}
+
+// ── FACE: VLAN pre-assignment and VLAN numbers (SPEC-netzwerk-vlan.md, B) ──────────────
+// A device placed or a port connected — by any path: canvas, floor plan, paste, Claude —
+// gets its VLAN while the table is in use and the port has none yet; and every port shows
+// the number of the VLAN its key names, whatever changed the table. Part of the action
+// itself, so it adds no undo step. A load (documentTypes replaced) is not a placement.
+useSchematicStore.subscribe((state, prev) => {
+  if (state.nodes === prev.nodes && state.edges === prev.edges && state.netzwerk === prev.netzwerk) return;
+  if (state.documentTypes !== prev.documentTypes || state.loadSeq !== prev.loadSeq) return;
+  try {
+    netzwerkNachfuehren(state, prev);
+  } catch (err) {
+    console.warn("[netzwerk] VLAN follow-up skipped:", err);
+  }
+});
+
+function geraeteDatenGeaendert(prev: SchematicNode[], next: SchematicNode[]): boolean {
+  if (prev === next) return false;
+  if (prev.length !== next.length) return true;
+  for (let i = 0; i < next.length; i++) if (next[i].data !== prev[i].data) return true;
+  return false;
+}
+
+function netzwerkNachfuehren(state: SchematicState, prev: SchematicState) {
+  let nodes = state.nodes;
+  let netz = state.netzwerk;
+  if (netzwerkAktiv(netz)) {
+    const nur = new Set<string>();
+    if (state.nodes !== prev.nodes && state.nodes.length > 0) {
+      const vorher = new Map(prev.nodes.map((n) => [n.id, n]));
+      for (const n of state.nodes) {
+        if (n.type !== "device") continue;
+        const alt = vorher.get(n.id);
+        if (!alt) nur.add(n.id);
+        else if (alt.data !== n.data && alt.type === "device") {
+          // Ports added to a device already placed (device editor, slot cards).
+          const altePorts = new Set((alt.data as DeviceData).ports.map((p) => p.id));
+          for (const p of (n.data as DeviceData).ports) if (!altePorts.has(p.id)) nur.add(`${n.id}:${p.id}`);
+        }
+      }
+    }
+    if (state.edges !== prev.edges) {
+      const vorher = new Set(prev.edges.map((e) => e.id));
+      const byId = new Map(state.nodes.map((n) => [n.id, n]));
+      for (const e of state.edges) {
+        if (vorher.has(e.id)) continue;
+        for (const [id, handle] of [[e.source, e.sourceHandle], [e.target, e.targetHandle]] as const) {
+          const n = byId.get(id);
+          if (n?.type !== "device" || !handle) continue;
+          const port = findPortByHandle(n.data as DeviceData, handle);
+          if (port) nur.add(`${id}:${port.id}`);
+        }
+      }
+    }
+    if (nur.size > 0) {
+      const r = vorbelegen(nodes, netz, nur);
+      nodes = r.nodes;
+      netz = r.netz;
+    }
+  }
+  if (netz !== prev.netzwerk || geraeteDatenGeaendert(prev.nodes, nodes)) {
+    const r = vlanNummernAbgleichen(nodes, netz);
+    nodes = r.nodes;
+    netz = r.netz;
+  }
+  if (nodes === state.nodes && netz === state.netzwerk) return;
+  useSchematicStore.setState({ nodes, netzwerk: netz });
   useSchematicStore.getState().saveToLocalStorage();
 }
 

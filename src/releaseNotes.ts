@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-14b",
+    items: [
+      { area: "Netzwerk", text: "Neu: Die Zeichnung hat eine VLAN-Tabelle (Bearbeiten › Netzwerk (VLANs)…). „Standard-VLANs“ legt Steuerung, Dante, Kamera und Management an und ordnet alle Netzwerkports zu; danach bekommen neue Geräte ihr VLAN von selbst. Ändert sich die Nummer eines VLANs, folgen alle Ports." },
+      { area: "Netzwerk", text: "Am Port wählst du das VLAN jetzt aus der Tabelle statt eine Nummer zu tippen. Dazu kommen „Dante-Netz“ (Primary/Secondary), „PoE-Bedarf hängt vom Modell ab“ und am Gerät „Netzwerk: Reserve“ – Odoo nutzt das für die Netzwerkdokumente." },
+      { area: "Schaltplan", text: "Räume haben ein Geschoss (Raumeigenschaften); Räume darin übernehmen es. Ältere Zeichnungen mit VLAN-Nummern bekommen beim Öffnen ihre VLAN-Tabelle." },
+    ],
+  },
+  {
     id: "2026-12-14",
     items: [
       { area: "Grundriss", text: "Räume erkennen geht jetzt auch aus einem DXF: Die Stempel kommen aus dem Text der Zeichnung, die Umrisse aus der Ebene, die nach Wänden benannt ist. Ohne solche Ebene kommen die Stempel allein." },

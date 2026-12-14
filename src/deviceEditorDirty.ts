@@ -50,6 +50,7 @@ export interface DeviceEditorFields {
   serialNumber: string;
   note: string;
   isSpare: boolean;
+  netzStatus: DeviceData["netzStatus"];
   procurementSource: DeviceData["procurementSource"];
   heightMm: number | undefined;
   widthMm: number | undefined;
@@ -136,6 +137,7 @@ export function deviceEditorFields(
     serialNumber: data.serialNumber ?? "",
     note: data.note ?? "",
     isSpare: data.isSpare ?? false,
+    netzStatus: data.netzStatus,
     procurementSource: data.procurementSource,
     heightMm: data.heightMm,
     widthMm: data.widthMm,

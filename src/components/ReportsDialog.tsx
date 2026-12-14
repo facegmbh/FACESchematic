@@ -61,6 +61,8 @@ import FillSeriesDialog from "../spreadsheet/FillSeriesDialog";
 import { computeBusSegments, BUS_DEVICE_LIMIT } from "../busValidation";
 import { t, useT } from "../i18n";
 import { deviceTypeDisplay } from "../typeRegistry";
+import NetzwerkDialog from "./NetzwerkDialog";
+import { portVlanAusEingabe } from "../netzwerk";
 
 export type ReportsTab = "network" | "devices" | "packList" | "cableSchedule" | "patchPanel" | "power" | "bus";
 
@@ -81,6 +83,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
   const [maximized, setMaximized] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showNetworkPreview, setShowNetworkPreview] = useState(false);
+  const [showNetzwerk, setShowNetzwerk] = useState(false);
   const [showCableSchedulePreview, setShowCableSchedulePreview] = useState(false);
   const [patchPanelMode, setPatchPanelMode] = useState<"table" | "diagram">("table");
   const [showPowerPreview, setShowPowerPreview] = useState(false);
@@ -229,6 +232,11 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
                 PDF
               </button>
             )}
+            {tab === "network" && (
+              <button onClick={() => setShowNetzwerk(true)} className={btnClass} title={t("The drawing's VLAN table, JAP operation and routing")}>
+                {t("VLANs...")}
+              </button>
+            )}
             {tab === "packList" && (
               <button onClick={() => setShowPreview(true)} className={btnClass}>
                 PDF
@@ -304,6 +312,7 @@ function ReportsDialog({ initialTab, onClose }: ReportsDialogProps) {
         </div>
       </div>
 
+      {showNetzwerk && <NetzwerkDialog onClose={() => setShowNetzwerk(false)} />}
       {showNetworkPreview && (
         <ReportPreviewDialog
           reportKey={NETWORK_LAYOUT_KEY}
@@ -557,6 +566,9 @@ function NetworkReportTab() {
         if (field === "notes") {
           return { ...p, notes: (value as string) || undefined };
         }
+        if (field === "vlan") {
+          return { ...p, networkConfig: portVlanAusEingabe(p.networkConfig, useSchematicStore.getState().netzwerk, value as string | number | undefined) };
+        }
         const nc = { ...p.networkConfig, [field]: value };
         if (field === "ip" && typeof value === "string" && isValidIpv4(value) && !p.networkConfig?.subnetMask) {
           nc.subnetMask = "255.255.255.0";
@@ -626,10 +638,10 @@ function NetworkReportTab() {
         const newPorts = data.ports.map((p) => {
           const portUpdates = updates.filter((u) => u.portId === p.id);
           if (portUpdates.length === 0) return p;
-          const nc = { ...p.networkConfig };
+          let nc = { ...p.networkConfig };
           for (const u of portUpdates) {
             if (u.field === "vlan") {
-              (nc as Record<string, unknown>)[u.field] = u.value ? Number(u.value) : undefined;
+              nc = portVlanAusEingabe(nc, useSchematicStore.getState().netzwerk, u.value);
             } else {
               (nc as Record<string, unknown>)[u.field] = u.value || undefined;
             }

@@ -602,7 +602,7 @@ export default function DevicesAndPortsPage() {
       </p>
       <ul>
         <li><strong>IP-Adresse</strong>, <strong>Subnetzmaske</strong> und <strong>Gateway</strong></li>
-        <li><strong>VLAN-ID</strong></li>
+        <li><strong>VLAN</strong> aus der VLAN-Tabelle der Zeichnung (siehe unten)</li>
         <li><strong>DHCP</strong> ein/aus</li>
         <li><strong>Verbindungsgeschwindigkeit</strong></li>
         <li><strong>PoE-Leistungsaufnahme</strong> (Watt)</li>
@@ -610,6 +610,36 @@ export default function DevicesAndPortsPage() {
       <p>
         Die Netzwerkkonfiguration wird im Geräte-Editor in den Einstellungen des jeweiligen Ports eingetragen. Diese Daten fließen
         in den <a href="/pack-list">Netzwerkbericht</a> ein.
+      </p>
+
+      <h3>VLANs der Zeichnung</h3>
+      <p>
+        Unter <strong>Bearbeiten › Netzwerk (VLANs)…</strong> (oder im Netzwerkbericht über <strong>VLANs…</strong>) steht
+        die VLAN-Tabelle der Zeichnung. Jedes VLAN hat einen festen <strong>Schlüssel</strong> (z.&nbsp;B. <code>steuerung</code>),
+        ein Profil (Steuerung, Dante Primary/Secondary, Kamera, JAP, JAP VLAN-Switching, Management) und die Werte, die die
+        IT des Kunden festlegt: Nummer, Subnetz, Gateway, DHCP, Bereich für feste IPs, DNS und NTP.
+      </p>
+      <p>
+        Ein Port zeigt über den Schlüssel auf sein VLAN, nie über die Nummer. Ändert sich die Nummer eines VLANs, zeigen alle
+        Ports die neue Nummer, ohne dass ein Port angefasst wird. Werte, die von der IT kommen, sind in der Tabelle gesperrt;
+        sie werden in Odoo geändert.
+      </p>
+      <p>
+        <strong>Standard-VLANs</strong> legt Steuerung, Dante Primary, Kamera und Management an (dazu JAP, wenn JAP-Geräte da
+        sind) und ordnet danach jeden Netzwerkport ohne VLAN zu. Ab dann bekommen neu platzierte oder verbundene Geräte ihr VLAN
+        von selbst: Dante-Ports kommen nach Dante Primary (Ports mit „Dante-Netz: Secondary“ nach Dante Secondary),
+        JAP-Geräte nach JAP, Kameras und Sprechstellen nach Kamera, alles andere nach Steuerung. Switches, Router und Patchfelder
+        bekommen kein VLAN. Ein VLAN, das noch fehlt, entsteht dabei aus seinem Profil.
+      </p>
+      <p>
+        Am Port lässt sich außerdem <strong>„PoE-Bedarf hängt vom Modell ab“</strong> anhaken, am Gerät
+        {" "}<strong>„Netzwerk: Reserve“</strong>; Odoo macht daraus den offenen Punkt „PoE klären“ bzw. führt das Gerät
+        getrennt. Das <strong>Geschoss</strong> eines Geräts kommt aus seinem Grundriss, sonst aus dem Raum im Schaltplan
+        (Raumeigenschaften › Geschoss; Räume darin übernehmen es).
+      </p>
+      <p>
+        Ältere Zeichnungen mit VLAN-Nummern an den Ports bekommen beim Öffnen eine VLAN-Tabelle: je Nummer ein Eintrag
+        {" "}<code>vlan&lt;Nr&gt;</code> im Profil Steuerung, als Vorschlag markiert.
       </p>
       <p>
         <strong>USB-C Power Delivery.</strong> Ports mit einem USB-C-Steckverbinder erhalten zwei Watt-Felder

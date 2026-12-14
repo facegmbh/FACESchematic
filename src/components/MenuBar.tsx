@@ -15,6 +15,7 @@ import ReportsDialog, { type ReportsTab } from "./ReportsDialog";
 import TitleBlockDialog from "./TitleBlockDialog";
 import AboutDialog from "./AboutDialog";
 import PreferencesDialog from "./PreferencesDialog";
+import NetzwerkDialog from "./NetzwerkDialog";
 import RoomDistancesDialog from "./RoomDistancesDialog";
 import KabelzuglisteDialog from "./KabelzuglisteDialog";
 import AlignmentMenu from "./AlignmentMenu";
@@ -163,6 +164,7 @@ export default function MenuBar() {
   const [showTitleBlockDialog, setShowTitleBlockDialog] = useState(false);
   const [showAboutDialog, setShowAboutDialog] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
+  const [showNetzwerk, setShowNetzwerk] = useState(false);
   const [showRoomDistances, setShowRoomDistances] = useState(false);
   const [showKabelzugliste, setShowKabelzugliste] = useState(false);
   const [showCsvImport, setShowCsvImport] = useState(false);
@@ -733,6 +735,8 @@ export default function MenuBar() {
       { type: "item", label: t("Select All"), shortcut: "Ctrl+A", onClick: () => useSchematicStore.getState().selectAll() },
       { type: "separator" },
       { type: "item", label: t("Reset All Routes"), title: t("Clear every manual route so the whole schematic re-auto-routes (undoable)"), onClick: () => useSchematicStore.getState().clearAllManualWaypoints() },
+      { type: "separator" },
+      { type: "item", label: t("Network (VLANs)..."), title: t("The drawing's VLAN table, JAP operation and routing"), onClick: () => setShowNetzwerk(true) },
     ],
     Insert: [
       { type: "item", label: t("Add Rectangle"), onClick: () => addAnnotation("rectangle") },
@@ -1208,6 +1212,7 @@ export default function MenuBar() {
       {showPreferences && (
         <PreferencesDialog onClose={() => setShowPreferences(false)} />
       )}
+      {showNetzwerk && <NetzwerkDialog onClose={() => setShowNetzwerk(false)} />}
       {showRoomDistances && (
         <RoomDistancesDialog onClose={() => setShowRoomDistances(false)} />
       )}

@@ -49,6 +49,8 @@ export interface PortDraft {
   directAttach?: boolean;
   notes?: string;
   poeDrawW?: number;
+  poeUnbekannt?: boolean;
+  danteNetz?: "primary" | "secondary";
   usbcPowerSourceW?: number;
   usbcPowerDrawW?: number;
   linkSpeed?: string;
@@ -66,7 +68,16 @@ export interface PortDraft {
 function finalizePorts(ports: PortDraft[], idPrefix: string): Port[] {
   return ports
     .filter((p) => p.label.trim())
-    .map((p, i) => ({ ...p, id: `${idPrefix}-${i}`, label: p.label.trim() }));
+    .map((p, i) => {
+      const port: Port = { ...p, id: `${idPrefix}-${i}`, label: p.label.trim() };
+      // A VLAN key names an entry of one drawing's table; a template carries none.
+      if (port.networkConfig?.vlanKey) {
+        const { vlanKey: _k, vlan: _v, ...rest } = port.networkConfig;
+        port.networkConfig = Object.keys(rest).length > 0 ? rest : undefined;
+        if (!port.networkConfig) delete port.networkConfig;
+      }
+      return port;
+    });
 }
 
 /** Everything the template builder reads out of the device editor's form. */

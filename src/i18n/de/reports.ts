@@ -280,4 +280,43 @@ export const DE_REPORTS: Record<string, string> = {
   // Print preview seeded from the tab
   "Columns, sort and grouping mirror the report tab. Changes here apply to this export; use the tab’s Columns menu to keep them.":
     "Spalten, Sortierung und Gruppierung folgen dem Berichts-Tab. Änderungen hier gelten nur für diesen Export; dauerhaft über das Menü „Spalten“ im Tab.",
+  // ─── FACE: Dialog Netzwerk (SPEC-netzwerk-vlan.md) ──────
+  "VLANs...": "VLANs…",
+  "Add VLAN": "VLAN hinzufügen",
+  "Standard VLANs": "Standard-VLANs",
+  "Adds Steuerung, Dante Primary, Kamera and Management (and JAP when the drawing has JAP devices), then puts every network port without a VLAN into its VLAN.":
+    "Legt Steuerung, Dante Primary, Kamera und Management an (und JAP, wenn die Zeichnung JAP-Geräte hat) und ordnet danach jeden Netzwerkport ohne VLAN seinem VLAN zu.",
+  "The VLANs of this drawing. Ports point at a VLAN by its key, never by its number: when the IT changes a number, every port and switch follows. Odoo reads this table and sends it to the customer's IT; what the IT answers comes back here, locked.":
+    "Die VLANs dieser Zeichnung. Ports zeigen über den Schlüssel auf ein VLAN, nie über die Nummer: Ändert die IT eine Nummer, folgen alle Ports und Switches. Odoo liest diese Tabelle und schickt sie an die IT des Kunden; was die IT antwortet, kommt hierher zurück und ist dann gesperrt.",
+  "No VLANs yet. Until there are, ports are not put into VLANs by themselves.":
+    "Noch keine VLANs. Solange die Tabelle leer ist, werden Ports nicht von selbst einem VLAN zugeordnet.",
+  "Profiles from Odoo, {date}": "Profile aus Odoo, {date}",
+  "Key": "Schlüssel",
+  "Fixed IPs": "Feste IPs",
+  "DNS": "DNS",
+  "NTP": "NTP",
+  "Internet": "Internet",
+  "Internet outbound": "Internet ausgehend",
+  "Existing": "Bestehend",
+  "No own VLAN: runs in the customer's existing network": "Kein eigenes VLAN: läuft im bestehenden Netz des Kunden",
+  "IT": "IT",
+  "Suggestion": "Vorschlag",
+  "From the IT, change it in Odoo": "von der IT, änderbar in Odoo",
+  "Ports still use this VLAN": "Ports nutzen dieses VLAN noch",
+  "Remove VLAN": "VLAN entfernen",
+  "Customer IT": "Kunden-IT",
+  "No DHCP": "Kein DHCP",
+  "Static": "Statisch",
+  "JAP operation": "JAP-Betrieb",
+  "Multicast (JAP VLAN on the network's switches)": "Multicast (JAP-VLAN auf den Switches im Netz)",
+  "VLAN switching (own JAP switches, AMP)": "VLAN-Switching (eigene JAP-Switches, AMP)",
+  "Routing between VLANs": "Routing zwischen den VLANs",
+  "Any to any": "Alle untereinander",
+  "Restricted": "Eingeschränkt",
+  "Note on routing": "Hinweis zum Routing",
+  "Wi-Fi of the control panels, native in": "WLAN der Bedienung nativ in",
+  "Steuerung (standard)": "Steuerung (Standard)",
+  "For the network documents. Rooms inside this one take it over; a device on a floor plan with a storey takes the plan's.":
+    "Für die Netzwerkdokumente. Räume darin übernehmen es; ein Gerät auf einem Grundriss mit Geschoss nimmt das des Plans.",
+  "— (from the enclosing room)": "— (vom umgebenden Raum)",
 };

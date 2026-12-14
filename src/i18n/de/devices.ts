@@ -656,4 +656,17 @@ export const DE_DEVICES: Record<string, string> = {
   "Nominal coverage angle: the full cone, -6 dB at its edge. For a ceiling speaker typically 90° to 180°.":
     "Nennabstrahlwinkel: der volle Kegel, −6 dB am Rand. Bei Deckenlautsprechern meist 90° bis 180°.",
   "Datasheet: {s} dB, {c}°": "Datenblatt: {s} dB, {c}°",
+  // ─── FACE: Netzwerk am Gerät und Port (SPEC-netzwerk-vlan.md) ──────
+  "Network: reserve (model still open)": "Netzwerk: Reserve (Modell noch offen)",
+  "Reserve: the model is still open. Odoo lists such devices apart in the network documents.":
+    "Reserve: Das Modell steht noch nicht fest. Odoo führt solche Geräte in den Netzwerkdokumenten getrennt.",
+  "PoE draw depends on the model": "PoE-Bedarf hängt vom Modell ab",
+  "The PoE draw depends on the model; Odoo lists it as an open point.": "Der PoE-Bedarf hängt vom Modell ab; Odoo führt ihn als offenen Punkt „PoE klären“.",
+  "Dante network": "Dante-Netz",
+  "Primary": "Primary",
+  "Secondary": "Secondary",
+  "VLAN —": "VLAN —",
+  "VLAN (no table yet)": "VLAN (noch keine Tabelle)",
+  "VLAN (from Edit > Network...)": "VLAN (aus Bearbeiten › Netzwerk…)",
+  "This VLAN is not in the drawing's VLAN table.": "Dieses VLAN steht nicht in der VLAN-Tabelle der Zeichnung.",
 };

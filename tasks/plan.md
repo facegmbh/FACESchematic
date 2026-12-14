@@ -580,3 +580,14 @@ Keine.
 - [ ] Task 107 (gebaut 13.12.: Raumhöhe am Kabelende, Zugliste „Nach Plan und Raum“, Etiketten mit Raum, Dosen „Raum für Raum“, Raum am Symbol; Volumen des Raums für die Raumantwort der Simulation gebaut 13.12.; Raum-Spalte der Stückliste aus dem Plan gebaut 14.12.): Raum nutzen: Raumhöhe und Volumen für die Beschallung, Raumhöhe in der Kabellänge, Kabelzugliste, Dosen nach Raum, Etiketten, Stückliste.
 - [x] Task 108: MCP (`detect_floorplan_rooms`, `set_floorplan_room`, `remove_floorplan_room`, `rooms` in `list_floorplans`), Handbuch, Neuigkeiten.
 
+**15h netzwerk-vlan** (`SPEC-netzwerk-vlan.md`, 14.12.; Gegenstück Odoo `face_netzplan` 2.0)
+- [x] Task 109: A + B + F — VLAN-Tabelle `netzwerk` (Schema v54, Migration), `vlanKey` je Port, Vorbelegung, `danteNetz`, `netzStatus`, `poeUnbekannt`, Geschoss am Raum; Dialog „Netzwerk“.
+  - Prüfen: `netzwerk.test.ts` (Abnahme „Alte Zeichnungen“, Schlüssel-Regel). · Dateien: `netzwerk.ts`, `migrations.ts`, `store.ts`, `NetzwerkDialog.tsx`, `DeviceEditor.tsx`, `RoomEditor.tsx`.
+  - Entscheidungen: Vorbelegung erst, wenn die Tabelle ein VLAN hat (Zeichnungen ohne Netzplanung bleiben unberührt); fehlt das VLAN eines Profils, entsteht es aus dem Profil. Vorbelegt werden neue Geräte, neue Ports und neu verbundene Ports (Store-Abonnent, deckt alle Wege ab, auch MCP). Ein von Hand geleerter Port bleibt leer. Eingebaute Profile = `face_netzplan/data/vlan_profiles.xml`, bis der Katalog aus Odoo geholt ist (K). VLAN-Tabelle liegt im Undo-Schnappschuss.
+- [ ] Task 110: E — Topologie-Helfer `angeschlossenerSwitchPort` durch Stubs, Patch-Hops und Patchfelder; PoE-Budget, Subnetz-Prüfung und DHCP-Erreichbarkeit darauf.
+- [ ] Task 111: C + D — Switch-Ports mit Automatik (`SwitchPortConfig`, `manuell`), `switchConfig`, Tabelle im Geräte-Editor des Switches.
+- [ ] Task 112: G — Prüfungen im Netzwerkbericht und in `check_layout`.
+- [ ] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.
+- [ ] Task 114: H — Zeichnung am Angebot speichern/öffnen (`sale.order`).
+- [ ] Task 115–117: K (Vorgaben aus Odoo), L (MCP), J (Switch-Konfiguration PDF/CSV, UniFi) — sobald die Odoo-Seite steht.
+

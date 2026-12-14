@@ -839,7 +839,7 @@ export default function DevicesAndPortsPage() {
       </p>
       <ul>
         <li><strong>IP address</strong>, <strong>subnet mask</strong>, and <strong>gateway</strong></li>
-        <li><strong>VLAN ID</strong></li>
+        <li><strong>VLAN</strong> from the drawing's VLAN table (see below)</li>
         <li><strong>DHCP</strong> enabled/disabled</li>
         <li><strong>Link speed</strong></li>
         <li><strong>PoE power draw</strong> (watts)</li>
@@ -847,6 +847,34 @@ export default function DevicesAndPortsPage() {
       <p>
         Network config is entered in the device editor under each port's settings. This data feeds
         into the <a href="/pack-list">Network Report</a>.
+      </p>
+
+      <h3>The drawing's VLANs</h3>
+      <p>
+        <strong>Edit › Network (VLANs)…</strong> (or <strong>VLANs…</strong> in the Network Report) holds the drawing's VLAN
+        table. Each VLAN has a fixed <strong>key</strong> (e.g. <code>steuerung</code>), a profile (control, Dante
+        primary/secondary, camera, JAP, JAP VLAN switching, management) and the values the customer's IT decides: number,
+        subnet, gateway, DHCP, fixed-IP range, DNS and NTP.
+      </p>
+      <p>
+        A port points at its VLAN by the key, never by the number. When a VLAN's number changes, every port shows the new
+        number without touching a port. Values that came from the IT are locked in the table; they are changed in Odoo.
+      </p>
+      <p>
+        <strong>Standard VLANs</strong> adds control, Dante primary, camera and management (and JAP when there are JAP
+        devices), then puts every network port without a VLAN into one. From then on, devices you place or connect get their
+        VLAN by themselves: Dante ports go to Dante primary (ports set to "Dante network: secondary" to Dante secondary), JAP
+        devices to JAP, cameras and intercom stations to camera, everything else to control. Switches, routers and patch
+        panels get none. A VLAN that is missing is created from its profile.
+      </p>
+      <p>
+        A port can also be marked <strong>"PoE draw depends on the model"</strong>, a device <strong>"Network: reserve"</strong>;
+        Odoo turns these into the open point "clarify PoE" and lists the device apart. A device's <strong>storey</strong>
+        comes from its floor plan, else from its schematic room (Room Properties › Storey; rooms inside inherit it).
+      </p>
+      <p>
+        Older drawings with VLAN numbers on ports get a VLAN table on opening: one entry <code>vlan&lt;No&gt;</code> per
+        number, in the control profile, marked as a suggestion.
       </p>
       <p>
         <strong>USB-C Power Delivery.</strong> Ports with a USB-C connector get two per-port wattage

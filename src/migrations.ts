@@ -19,8 +19,9 @@ import { adoptLegacyStrokeWidth } from "./lineWidth";
 import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
 import { liftLineSettings } from "./speakerLines";
+import { leeresNetzwerk, vlanNummernAbgleichen } from "./netzwerk";
 
-export const CURRENT_SCHEMA_VERSION = 53;
+export const CURRENT_SCHEMA_VERSION = 54;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -768,6 +769,23 @@ const migrations: Record<number, Migration> = {
     data.version = 53;
     return data;
   },
+  53: (data) => {
+    // v53 → v54: the drawing gets a VLAN table (netzwerk.vlans), and ports name their VLAN by
+    // the table entry's fixed key instead of its number (SPEC-netzwerk-vlan.md, decided
+    // 14.12.2026: network planning moves into the drawing, Odoo reads it). A port with a VLAN
+    // number gets the key of the VLAN with that number; a number the table lacks becomes an
+    // entry "vlan<Nr>" in profile Steuerung, marked as a suggestion.
+    const netz = data.netzwerk && Array.isArray(data.netzwerk.vlans) ? data.netzwerk : leeresNetzwerk();
+    if (Array.isArray(data.nodes)) {
+      const r = vlanNummernAbgleichen(data.nodes, netz);
+      data.nodes = r.nodes;
+      data.netzwerk = r.netz;
+    } else {
+      data.netzwerk = netz;
+    }
+    data.version = 54;
+    return data;
+  },
 };
 
 // ---------- v51 → v52 helpers ----------
@@ -1253,6 +1271,14 @@ export function migrateSchematic(data: any): any {
       return n;
     });
     if (changed) data = { ...data, nodes };
+  }
+
+  // Version-independent (FACE, SPEC-netzwerk-vlan.md): a port's VLAN number is only the
+  // display of the VLAN its key names — set it from the table on every load, so a number the
+  // IT changed in the table shows on every port.
+  if (data.netzwerk && Array.isArray(data.netzwerk.vlans) && Array.isArray(data.nodes)) {
+    const r = vlanNummernAbgleichen(data.nodes, data.netzwerk);
+    if (r.geaendert) data = { ...data, nodes: r.nodes, netzwerk: r.netz };
   }
 
   // Version-independent: adopt a hand-edited legacy connection width (top-level

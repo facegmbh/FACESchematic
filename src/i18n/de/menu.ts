@@ -225,4 +225,7 @@ export const DE_MENU: Record<string, string> = {
   "1 custom type": "1 eigener Typ",
   "{n} custom types": "{n} eigene Typen",
   "No custom device templates or custom types to export.": "Keine eigenen Gerätevorlagen oder eigenen Typen zum Exportieren vorhanden.",
+  // ─── FACE: Netzwerk (SPEC-netzwerk-vlan.md) ──────
+  "Network (VLANs)...": "Netzwerk (VLANs)…",
+  "The drawing's VLAN table, JAP operation and routing": "VLAN-Tabelle der Zeichnung, JAP-Betrieb und Routing",
 };

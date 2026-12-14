@@ -4,6 +4,7 @@ import { DEFAULT_DISTANCE_SETTINGS } from "../types";
 import type { DistanceSettings, RackElevationPage, RoomData, RoomNode, SchematicNode } from "../types";
 import { getTopLevelRoomId, isTopLevelRoom, listTopLevelRooms, pairKey } from "../roomDistance";
 import { useT } from "../i18n";
+import { geschossName } from "../steigepunkte";
 
 const BORDER_STYLES: { value: RoomData["borderStyle"]; label: string }[] = [
   { value: "dashed", label: "Dashed" },
@@ -42,6 +43,7 @@ export default function RoomEditor() {
   const [isEquipmentRack, setIsEquipmentRack] = useState(false);
   const [linkedRackPageId, setLinkedRackPageId] = useState<string>("");
   const [linkedRackId, setLinkedRackId] = useState<string>("");
+  const [geschoss, setGeschoss] = useState<string>("");
 
   // Key on editingNodeId, NOT node: toggleRoomLock replaces the node object, and keying
   // on `node` re-ran this effect on that mutation, wiping unsaved name/color edits made
@@ -59,6 +61,7 @@ export default function RoomEditor() {
     setIsEquipmentRack(node.data.isEquipmentRack ?? false);
     setLinkedRackPageId(node.data.linkedRackPageId ?? "");
     setLinkedRackId(node.data.linkedRackId ?? "");
+    setGeschoss(node.data.geschoss !== undefined ? String(node.data.geschoss) : "");
   }, [editingNodeId]);
   /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
@@ -76,10 +79,14 @@ export default function RoomEditor() {
       ...(labelSize !== 12 ? { labelSize } : {}),
       ...(isEquipmentRack ? { isEquipmentRack: true } : {}),
       ...(isEquipmentRack && linkedRackPageId && linkedRackId ? { linkedRackPageId, linkedRackId } : {}),
+      ...(geschoss.trim() !== "" && Number.isInteger(Number(geschoss)) ? { geschoss: Number(geschoss) } : {}),
+      // Not on this form: keep what the room has (margin for arrange, stacking order).
+      ...(node?.data.layoutMargin !== undefined ? { layoutMargin: node.data.layoutMargin } : {}),
+      ...(node?.data.stackOrder !== undefined ? { stackOrder: node.data.stackOrder } : {}),
     };
     updateRoom(editingNodeId, data);
     close();
-  }, [editingNodeId, label, color, borderColor, borderStyle, labelSize, isEquipmentRack, linkedRackPageId, linkedRackId, updateRoom, close]);
+  }, [editingNodeId, node, label, color, borderColor, borderStyle, labelSize, isEquipmentRack, linkedRackPageId, linkedRackId, geschoss, updateRoom, close]);
 
   if (!editingNodeId || !node) return null;
 
@@ -115,6 +122,24 @@ export default function RoomEditor() {
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") handleSave(); }}
               autoFocus
             />
+          </div>
+
+          {/* Storey (FACE, SPEC-netzwerk-vlan.md F) — rooms nested inside inherit it */}
+          <div>
+            <label className="block text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] mb-1">
+              {t("Storey")}
+            </label>
+            <select
+              className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded px-2 py-1.5 text-xs text-[var(--color-text-heading)] outline-none focus:border-blue-500 cursor-pointer"
+              value={geschoss}
+              onChange={(e) => setGeschoss(e.target.value)}
+              title={t("For the network documents. Rooms inside this one take it over; a device on a floor plan with a storey takes the plan's.")}
+            >
+              <option value="">{t("— (from the enclosing room)")}</option>
+              {[-2, -1, 0, 1, 2, 3, 4, 5].map((g) => (
+                <option key={g} value={String(g)}>{geschossName(g)}</option>
+              ))}
+            </select>
           </div>
 
           {/* Lock */}

@@ -35,8 +35,76 @@ export interface PortNetworkConfig {
   ip?: string;
   subnetMask?: string;
   gateway?: string;
+  /** Derived display only (schema v54): the number of the VLAN `vlanKey` names, set on load and
+   *  whenever the drawing's VLAN table changes. Never the source of truth (SPEC-netzwerk-vlan.md). */
   vlan?: number;
+  /** The VLAN this port lives in, by its fixed key in `SchematicFile.netzwerk.vlans`
+   *  (e.g. "steuerung"). Ports name a VLAN by key, never by number: when the IT changes
+   *  the number, one table entry changes and every port follows. */
+  vlanKey?: string;
   dhcp?: boolean;
+}
+
+/** FACE: one VLAN of the drawing (SPEC-netzwerk-vlan.md, A). Odoo's face_netzplan reads it. */
+export interface NetzwerkVlan {
+  /** Fixed and unique, e.g. "steuerung", "dante_primary". Never changes once ports point at it. */
+  key: string;
+  /** Profile code from Odoo: steuerung | dante_primary | dante_secondary | kamera | jap | jap_vlan | management | … */
+  profil: string;
+  /** Display name, e.g. "Steuerung". */
+  name: string;
+  /** 1–4094: the profile's suggestion, later the IT's value. */
+  nummer?: number;
+  /** "10.0.20.0/24" (jap_vlan: /16). */
+  subnetz?: string;
+  gateway?: string;
+  dhcp?: "kunde" | "face" | "keins" | "statisch";
+  /** Range kept free for fixed addresses, e.g. ".2–.49". */
+  festeIps?: string;
+  dns?: string;
+  ntp?: string;
+  /** Internet outbound. */
+  internet?: boolean;
+  /** No own VLAN: runs in the customer's existing network (not for Dante/JAP). */
+  bestehendesNetz?: boolean;
+  /** Where number and subnet come from. "it" locks the IT's fields in the app. */
+  quelle?: "vorschlag" | "it" | "face";
+  bestaetigtIt?: boolean;
+}
+
+/** FACE: a VLAN profile as Odoo's catalog knows it (face.netzplan.vlan_profiles()). */
+export interface OdooVlanProfil {
+  code: string;
+  name: string;
+  /** Suggested VLAN number. */
+  nummer?: number;
+  /** Example subnet; taken over only where `subnetzVorbelegen` is set. */
+  subnetz?: string;
+  subnetzVorbelegen?: boolean;
+  /** Prefix length the IT must use: 24, 16 for JAP VLAN-switching. */
+  praefix?: number;
+  technik?: "generic" | "dante" | "jap" | "video_cctv" | "management";
+  mtu?: "1500" | "jumbo";
+  igmp?: "off" | "optional" | "required";
+  /** No other devices allowed in it (JAP). */
+  exklusiv?: boolean;
+  /** Runs on its own switches only (JAP VLAN-switching). */
+  eigeneSwitches?: boolean;
+  dhcp?: NetzwerkVlan["dhcp"];
+  internet?: boolean;
+}
+
+/** FACE: the drawing's network block (schema v54). Odoo reads `vlans`, the settings and `export`. */
+export interface NetzwerkEinstellungen {
+  vlans: NetzwerkVlan[];
+  /** "vlan" = VLAN-switching on JAP's own AMP switches. Undefined counts as "multicast". */
+  japBetrieb?: "multicast" | "vlan";
+  routing?: "any_to_any" | "eingeschraenkt";
+  routingNotiz?: string;
+  /** vlanKey the Wi-Fi of the control iPads lives in natively. Undefined counts as "steuerung". */
+  wlanNativIn?: string;
+  /** Cache of Odoo's profile catalog (SPEC-netzwerk-vlan.md, K). */
+  odooProfile?: { abgerufen: string; profile: OdooVlanProfil[] };
 }
 
 export interface DhcpServerConfig {
@@ -218,6 +286,12 @@ export interface Port {
   notes?: string;
   /** PoE power draw in watts for this port (consumed when powered by switch) */
   poeDrawW?: number;
+  /** FACE: the PoE draw depends on the model chosen later; Odoo turns it into the open
+   *  point „PoE klären“ (SPEC-netzwerk-vlan.md, B). */
+  poeUnbekannt?: boolean;
+  /** FACE: which Dante network a port of a redundant Dante device serves. Set in the
+   *  template; "secondary" puts the port into Dante Secondary. */
+  danteNetz?: "primary" | "secondary";
   /** USB-C Power Delivery watts this port can DELIVER (source side — charger, dock, laptop).
    *  Per-port, not a shared device budget: unlike PoE, USB-C doesn't pool power across ports. */
   usbcPowerSourceW?: number;
@@ -392,6 +466,9 @@ export interface DeviceData {
   note?: string;
   /** Marks this device as a (cold) spare — flagged in reports, not part of the active signal path (#P2-014) */
   isSpare?: boolean;
+  /** FACE: fixed in the plan, or a reserve whose model is still open (e.g. a video bar
+   *  „je nach Modell“). Odoo lists reserve devices apart. Undefined counts as "fest". */
+  netzStatus?: "fest" | "reserve";
   /** Where this device is coming from — own stock, being procured, or another contractor (#P2-028) */
   procurementSource?: "stock" | "procuring" | "contractor";
   isVenueProvided?: boolean;
@@ -459,6 +536,9 @@ export interface RoomData {
   /** Place among the rooms where boxes overlap, higher in front (roomStacking.ts). Missing:
    *  by the room's place in the node list, as before anyone restacked. */
   stackOrder?: number;
+  /** FACE: storey of the room, 0 = ground floor, −1 = basement, 1 = first floor. Rooms
+   *  nested inside inherit it (SPEC-netzwerk-vlan.md, F). */
+  geschoss?: number;
 }
 
 export type RoomNode = Node<RoomData, "room">;
@@ -2870,6 +2950,8 @@ export interface SchematicFile {
   distanceSettings?: DistanceSettings;
   /** Extras and installation zone for cables measured on floor plans. */
   kabelEinstellungen?: KabelEinstellungen;
+  /** FACE: VLAN table and network settings (schema v54, SPEC-netzwerk-vlan.md). */
+  netzwerk?: NetzwerkEinstellungen;
   /** ISO 4217 currency code for cost display in reports (#158). Defaults to "USD". */
   currency?: string;
   /** Left-drag canvas behavior — select box (default) or pan viewport */
