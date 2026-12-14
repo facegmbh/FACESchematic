@@ -1,3 +1,4 @@
+import { Klappdreieck } from "./KategorieKopf";
 import { useState } from "react";
 import { useSchematicStore } from "../store";
 import { useT } from "../i18n";
@@ -171,7 +172,7 @@ export function RaumEbene({ page, selectedId, onSelect }: { page: FloorplanPage;
   return (
     <div className="mb-0.5 rounded border border-transparent hover:border-[var(--color-border)]" data-testid="floorplan-layer-raeume">
       <div className="flex items-center gap-1.5 px-1.5 py-0.5">
-        <button className="shrink-0 text-[var(--color-text-muted)] disabled:opacity-30" disabled={rooms.length === 0} onClick={() => setOffen(!offen)} data-testid="floorplan-raeume-liste-toggle" title={t("Rooms of this plan")}>{offen ? "▾" : "▸"}</button>
+        <button className="shrink-0 text-[var(--color-text-muted)] disabled:opacity-30" disabled={rooms.length === 0} onClick={() => setOffen(!offen)} data-testid="floorplan-raeume-liste-toggle" title={t("Rooms of this plan")}><Klappdreieck offen={offen} /></button>
         <span className={`flex-1 min-w-0 truncate py-0.5 ${page.hideRooms ? "text-[var(--color-text-muted)] line-through" : "text-[var(--color-text)]"}`}>{t("Rooms")}</span>
         {kann && (
           <button

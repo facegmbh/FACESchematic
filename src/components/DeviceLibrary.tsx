@@ -1,3 +1,4 @@
+import { Klappdreieck } from "./KategorieKopf";
 import { type DragEvent, type ChangeEvent, useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { getBundledTemplates, fetchTemplates, isLibraryDegraded } from "../templateApi";
 import type { DeviceTemplate, CustomTemplateGroup, OwnedGearFile, OwnedGearItem, SchematicNode, DeviceData } from "../types";
@@ -224,11 +225,7 @@ function CategorySection({
           onClick={() => setOpen(!open)}
           className={`flex items-center gap-1 w-full px-1 mb-0.5 cursor-pointer group/cat ${isDraggable ? "active:cursor-grabbing" : ""}`}
         >
-          <span
-            className={`text-[9px] text-[var(--color-text-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}
-          >
-            ▶
-          </span>
+          <Klappdreieck offen={isOpen} />
           <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] group-hover/cat:text-[var(--color-text)] transition-colors">
             {label}
           </span>
@@ -438,7 +435,7 @@ function GroupHeader({
   if (editing) {
     return (
       <div className="flex items-center gap-1 px-1 mb-0.5">
-        <span className="text-[9px] text-[var(--color-text-muted)]">▶</span>
+        <Klappdreieck offen={false} />
         <input
           ref={inputRef}
           value={editLabel}
@@ -504,7 +501,7 @@ function GroupHeader({
         }}
       >
         <button onClick={onToggle} className="flex items-center gap-1 flex-1 min-w-0 cursor-pointer">
-          <span className={`text-[9px] text-[var(--color-text-muted)] transition-transform ${!group.collapsed ? "rotate-90" : ""}`}>▶</span>
+          <Klappdreieck offen={!group.collapsed} />
           <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] group-hover/grp:text-[var(--color-text)] transition-colors truncate">
             {group.label}
           </span>
@@ -568,7 +565,7 @@ function UngroupedHeader({
         }
       }}
     >
-      <span className={`text-[9px] text-[var(--color-text-muted)] transition-transform ${open ? "rotate-90" : ""}`}>▶</span>
+      <Klappdreieck offen={open} />
       <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] group-hover/cat:text-[var(--color-text)] transition-colors">
         {t("Ungrouped")}
       </span>
@@ -693,7 +690,7 @@ function CustomTemplatesSection({
       {/* Section header */}
       <div className="flex items-center gap-1 px-1 mb-0.5 group/cat">
         <button onClick={() => setSectionOpen(!sectionOpen)} className="flex items-center gap-1 flex-1 min-w-0 cursor-pointer">
-          <span className={`text-[9px] text-[var(--color-text-muted)] transition-transform ${isOpen ? "rotate-90" : ""}`}>▶</span>
+          <Klappdreieck offen={isOpen} />
           <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-muted)] group-hover/cat:text-[var(--color-text)] transition-colors">
             {t("User Templates")}
           </span>
@@ -818,7 +815,7 @@ function CustomTemplatesSection({
           {/* New group inline input */}
           {creatingGroup && (
             <div className="flex items-center gap-1 px-1 mb-1">
-              <span className="text-[9px] text-[var(--color-text-muted)]">▶</span>
+              <Klappdreieck offen={false} />
               <input
                 ref={newGroupInputRef}
                 value={newGroupLabel}

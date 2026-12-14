@@ -13,6 +13,10 @@ import { PanelResizeHandle, usePanelWidth } from "./PanelResizeHandle";
 
 /** MIME type carrying a device node id from this sidebar to the sheet. */
 import { AbschnittKopf, FloorplanSymbolPalette, useKlappen } from "./FloorplanSymbolPalette";
+import { KategorieKopf } from "./KategorieKopf";
+import { inventarKategorien } from "../inventar";
+import { inReihenfolge, useSymbolFavoriten } from "../symbolFavoriten";
+import { loadSymbolLibrary, type SymbolLibraryCategory } from "../symbolLibrary";
 export const FLOORPLAN_DEVICE_MIME = "application/x-floorplan-device-id";
 
 /** MIME carrying a library template's id from this sidebar to the sheet, for a device the
@@ -116,6 +120,20 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
     return hits;
   }, [query, customTemplates, apiTemplates]);
 
+  // The inventory by category, in the user's own order.
+  const [bibliothek, setBibliothek] = useState<SymbolLibraryCategory[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void loadSymbolLibrary().then((c) => { if (alive) setBibliothek(c); });
+    return () => { alive = false; };
+  }, []);
+  const reihenfolge = useSymbolFavoriten((s) => s.reihenfolge);
+  const inventar = useMemo(
+    () => inReihenfolge(inventarKategorien(placed, page.groups, bibliothek), reihenfolge, (k) => k.id),
+    [placed, page.groups, bibliothek, reihenfolge],
+  );
+  const inventarIds = inventar.map((k) => k.id);
+
   const selectedIds = selection.kind === "symbols" ? selection.ids : [];
 
   // Which rows can spotlight their area, and which do right now. A focus on a symbol that
@@ -205,7 +223,7 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
       <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 break-words" data-allow-scroll>
         {/* ── On the plan ────────────────────────────────────────────── */}
         <AbschnittKopf first offen={!istZu("plan")} onToggle={() => klappe("plan")} testId="floorplan-sidebar-plan-toggle">
-          {t("On the plan ({n})", { n: page.symbols.length })}
+          {t("Inventory ({n})", { n: page.symbols.length })}
           <HelpTip>{t("Drag a device from the list below onto the sheet, or use the Place tool.")}</HelpTip>
         </AbschnittKopf>
         {!istZu("plan") && (<>
@@ -228,7 +246,12 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
             <p className="px-1 text-[var(--color-text-muted)] leading-snug">{t("Nothing placed yet.")}</p>
           ) : placed.length === 0 ? (
             <p className="px-1 text-[var(--color-text-muted)]">{t("No symbol matches the search.")}</p>
-          ) : placed.map((sym) => {
+          ) : inventar.map((kat) => (
+            <div key={kat.id} data-testid="floorplan-inventar-kategorie">
+            <KategorieKopf offen={!!query || !istZu(kat.id)} onToggle={() => klappe(kat.id)} count={kat.symbols.length} testId="floorplan-inventar-kopf" sortieren={query ? undefined : { liste: "inventar", id: kat.id, geschwister: inventarIds }}>
+              {kat.label}
+            </KategorieKopf>
+            {(!!query || !istZu(kat.id)) && kat.symbols.map((sym) => {
             const group = groupById.get(sym.groupId);
             const device = sym.deviceNodeId ? deviceLabelFor.get(sym.deviceNodeId) : undefined;
             const isSelected = selectedIds.includes(sym.id);
@@ -289,6 +312,8 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
               </div>
             );
           })}
+            </div>
+          ))}
         </div>
 
         </>)}

@@ -119,7 +119,7 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Symbols — drag onto the plan": "Symbole — in den Plan ziehen",
   "Electrical": "Elektro",
   "Security": "Sicherheitstechnik",
-  "On the plan ({n})": "Auf dem Plan ({n})",
+  "Inventory ({n})": "Inventar ({n})",
   "No symbol matches the search.": "Kein Symbol passt zur Suche.",
   "group switched off": "Gruppe ausgeschaltet",
   "Its group is switched off — not on the sheet, not in the export":

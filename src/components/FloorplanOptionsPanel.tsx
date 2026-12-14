@@ -1,3 +1,4 @@
+import { Klappdreieck } from "./KategorieKopf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -2602,7 +2603,7 @@ function LineCard({ row, channelOptions, active, onActivate, onRenumber, onChang
         </button>
         <StatusBadge status={status} title={detail ?? undefined} />
         <button className="px-1 rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => setOpen((v) => !v)} title={open ? t("Collapse") : t("Wiring, mode and load")}>
-          {open ? "▾" : "▸"}
+          <Klappdreieck offen={open} />
         </button>
       </div>
       <div className="px-1.5 pb-1 text-[var(--color-text)] truncate" style={{ fontSize: 10 }} title={detail ?? undefined}>

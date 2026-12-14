@@ -10,7 +10,7 @@ class MemStorage {
 }
 (globalThis as { localStorage?: unknown }).localStorage = new MemStorage();
 
-const { ladeSymbolFavoriten, toggleSymbolFavorit, useSymbolFavoriten } = await import("../symbolFavoriten");
+const { inReihenfolge, ladeSymbolFavoriten, toggleSymbolFavorit, useSymbolFavoriten, verschiebeKategorie } = await import("../symbolFavoriten");
 
 /** A stand-in for /face/api/prefs: one user's settings, and what was written to them. */
 function server(prefs: Record<string, unknown>) {
@@ -28,7 +28,7 @@ function server(prefs: Record<string, unknown>) {
 
 beforeEach(() => {
   (localStorage as unknown as MemStorage).clear();
-  useSymbolFavoriten.setState({ ids: [], uid: undefined });
+  useSymbolFavoriten.setState({ ids: [], reihenfolge: [], uid: undefined });
   vi.unstubAllGlobals();
 });
 
@@ -69,5 +69,23 @@ describe("symbol favourites", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     await ladeSymbolFavoriten(7, true);
     expect(useSymbolFavoriten.getState().ids).toEqual(["qet:a/dose"]);
+  });
+
+  it("keeps the order categories were dragged into, per list, and per user", async () => {
+    await ladeSymbolFavoriten(7, false);
+    const kapitel = ["architektur", "zaehler", "steckdosen", "schalter"];
+    const zeige = () => inReihenfolge(kapitel, useSymbolFavoriten.getState().reihenfolge, (x) => x);
+    expect(zeige()).toEqual(kapitel);
+    verschiebeKategorie("steckdosen", "architektur", zeige(), false);
+    expect(zeige()).toEqual(["steckdosen", "architektur", "zaehler", "schalter"]);
+    verschiebeKategorie("steckdosen", undefined, zeige(), false);
+    expect(zeige()).toEqual(["architektur", "zaehler", "schalter", "steckdosen"]);
+    // Another list keeps its own order next to it; a chapter that is new stands at the end.
+    verschiebeKategorie("lib:bhe", "lib:qet", ["lib:qet", "lib:bhe"], false);
+    expect(inReihenfolge(["lib:qet", "lib:bhe"], useSymbolFavoriten.getState().reihenfolge, (x) => x)).toEqual(["lib:bhe", "lib:qet"]);
+    expect(zeige()).toEqual(["architektur", "zaehler", "schalter", "steckdosen"]);
+    expect(inReihenfolge([...kapitel, "neu"], useSymbolFavoriten.getState().reihenfolge, (x) => x).at(-1)).toBe("neu");
+    await ladeSymbolFavoriten(8, false);
+    expect(zeige()).toEqual(kapitel);
   });
 });

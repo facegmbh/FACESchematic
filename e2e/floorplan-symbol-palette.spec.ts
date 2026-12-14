@@ -48,8 +48,17 @@ test("floorplan: an electrical symbol is dragged out of the palette onto the pla
   await expect(page.getByTestId("floorplan-palette-symbol").first()).toBeVisible();
   await page.getByPlaceholder(/Search plan, symbols and devices|Plan, Symbole und Geräte/).fill("");
 
-  // "On the plan" folds away and stays folded after a reload.
-  await expect(page.getByText(name, { exact: false }).first()).toBeVisible();
+  // The inventory lists them under the chapter they came from; the category folds.
+  const kategorie = page.getByTestId("floorplan-inventar-kategorie");
+  await expect(kategorie).toHaveCount(1);
+  await expect(kategorie.getByTestId("floorplan-inventar-kopf")).toContainText(/Steckdosen/i);
+  await expect(kategorie.getByText(name, { exact: false }).first()).toBeVisible();
+  await kategorie.getByTestId("floorplan-inventar-kopf").click();
+  await expect(kategorie.getByTestId("floorplan-inventar-kopf")).toHaveAttribute("aria-expanded", "false");
+  await expect(kategorie.getByText(name, { exact: false })).toHaveCount(0);
+  await kategorie.getByTestId("floorplan-inventar-kopf").click();
+
+  // The whole inventory folds away too.
   await page.getByTestId("floorplan-sidebar-plan-toggle").click();
   await expect(page.getByTestId("floorplan-sidebar-plan-toggle")).toHaveAttribute("aria-expanded", "false");
   await page.getByTestId("floorplan-palette-toggle").click();
@@ -88,4 +97,31 @@ test("floorplan: a symbol marked as a favourite stands on top of the palette, al
   // The star takes it away again.
   await page.getByTestId("floorplan-palette-symbol").first().getByTestId("floorplan-palette-favorit").click();
   await expect(page.getByTestId("floorplan-palette-gruppe-favoriten")).toHaveCount(0);
+});
+
+test("floorplan: the chapters of the palette are dragged into an order of one's own, kept after a reload", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  const oeffnen = async () => {
+    await page.goto("/");
+    await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(async () => {
+      const { useSchematicStore } = await import("/src/store.ts" as string);
+      const st = () => useSchematicStore.getState();
+      st().setActivePage(st().pages.find((p) => p.type === "floorplan")?.id ?? st().addFloorplanPage("EG"));
+    });
+    await expect(page.getByTestId("floorplan-palette-gruppe-qet")).toBeVisible({ timeout: 15_000 });
+  };
+  await oeffnen();
+  await page.getByTestId("floorplan-palette-gruppe-qet").click();
+  const kapitel = page.getByTestId("floorplan-palette-kapitel");
+  const vorher = await kapitel.allTextContents();
+  expect(vorher.length).toBeGreaterThan(2);
+
+  // The third chapter onto the upper half of the first: it now leads.
+  await kapitel.nth(2).dragTo(kapitel.nth(0), { targetPosition: { x: 40, y: 3 } });
+  const erwartet = [vorher[2], vorher[0], vorher[1], ...vorher.slice(3)];
+  await expect(kapitel).toHaveText(erwartet);
+
+  await oeffnen();
+  await expect(page.getByTestId("floorplan-palette-kapitel")).toHaveText(erwartet);
 });

@@ -167,7 +167,7 @@ export default function FloorplansPage() {
 
       <h2>The two panels</h2>
       <p>
-        The <strong>left panel</strong> is the plan&apos;s contents: <em>On the plan</em> lists every
+        The <strong>left panel</strong> is the plan&apos;s contents: <em>Inventory</em>, split into categories that fold and can be dragged into your own order, lists every
         placed symbol with its number, its picture and the device behind it — click a row to select
         that symbol on the sheet, shift-click to add to the selection. Below it sit the schematic&apos;s
         devices; drag one onto the sheet to place it. One search box filters both lists.

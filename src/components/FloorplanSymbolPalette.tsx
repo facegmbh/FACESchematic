@@ -10,7 +10,8 @@ import {
   type SymbolLibraryCategory,
 } from "../symbolLibrary";
 import { useFaceSession } from "../faceBackend";
-import { ladeSymbolFavoriten, toggleSymbolFavorit, useSymbolFavoriten } from "../symbolFavoriten";
+import { inReihenfolge, ladeSymbolFavoriten, toggleSymbolFavorit, useSymbolFavoriten } from "../symbolFavoriten";
+import { KategorieKopf, Klappdreieck } from "./KategorieKopf";
 
 /** Drag payload: the id of a library symbol (EN 60617-11, BHE) to put on the plan. */
 export const FLOORPLAN_SYMBOL_MIME = "application/x-floorplan-library-symbol";
@@ -32,12 +33,14 @@ export function useKlappen(storageKey: string): [(id: string) => boolean, (id: s
 /** Heading of a section of the left panel that folds away. */
 export function AbschnittKopf({ offen, onToggle, testId, first, children }: { offen: boolean; onToggle: () => void; testId?: string; first?: boolean; children: ReactNode }) {
   return (
-    <div className={`px-2 pt-2 pb-1 font-semibold text-[var(--color-text-muted)] uppercase tracking-wider flex items-center gap-1 ${first ? "" : "border-t border-[var(--color-border)]"}`} style={{ fontSize: 9 }}>
-      <button className="shrink-0 cursor-pointer hover:text-[var(--color-text)]" aria-expanded={offen} data-testid={testId} onClick={onToggle}>{offen ? "▾" : "▸"}</button>
+    <div className={`px-2 pt-2 pb-1.5 font-semibold text-[var(--color-text-heading)] uppercase tracking-wider flex items-center gap-1.5 ${first ? "" : "border-t border-[var(--color-border)]"}`} style={{ fontSize: 10 }}>
+      <button className="shrink-0 cursor-pointer flex items-center" aria-expanded={offen} data-testid={testId} onClick={onToggle}><Klappdreieck offen={offen} /></button>
       <span className="flex items-center gap-1 cursor-pointer" onClick={onToggle}>{children}</span>
     </div>
   );
 }
+
+const FAVORITEN = "favoriten";
 
 /** What a library is called as a group of the palette. */
 const GRUPPEN_NAME: Record<string, string> = { qet: "Electrical", bhe: "Security" };
@@ -94,6 +97,15 @@ export function FloorplanSymbolPalette({ query, offen: abschnittOffen, onToggle 
   const uid = useFaceSession((s) => s.user?.uid);
   useEffect(() => { void ladeSymbolFavoriten(uid); }, [uid]);
   const favoriten = useSymbolFavoriten((s) => s.ids);
+  const reihenfolge = useSymbolFavoriten((s) => s.reihenfolge);
+  // The groups of the palette: the user's favourites and one per library that has symbols.
+  const gruppen = useMemo(() => [
+    ...(favoriten.length > 0 ? [{ id: FAVORITEN, key: "", label: "", kapitel: [] as SymbolLibraryCategory[] }] : []),
+    ...SYMBOL_LIBRARIES
+      .map((lib) => ({ id: `lib:${lib.key}`, key: lib.key as string, label: lib.label, kapitel: categories.filter((c) => categoryLibrary(c) === lib.key) }))
+      .filter((g) => g.kapitel.length > 0),
+  ], [favoriten.length, categories]);
+  const gruppenIds = gruppen.map((g) => g.id);
   const hits = useMemo(() => (query.length >= 2 ? searchSymbolLibrary(query, categories, 40) : []), [query, categories]);
   if (categories.length === 0) return null;
   return (
@@ -106,50 +118,31 @@ export function FloorplanSymbolPalette({ query, offen: abschnittOffen, onToggle 
             ? <p className="px-1 text-[var(--color-text-muted)]">{t("No symbol matches the search.")}</p>
             : hits.map((h) => <Zeile key={h.id} id={h.id} name={h.name} />)
         ) : (<>
-        {favoriten.length > 0 && (
-          <div>
-            <button
-              className="w-full flex items-center gap-1 px-1 py-1 rounded text-left font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-              aria-expanded={!istOffen("favoriten-zu")}
-              data-testid="floorplan-palette-gruppe-favoriten"
-              onClick={() => umschalten("favoriten-zu")}
-            >
-              <span className="shrink-0 text-[var(--color-text-muted)]">{istOffen("favoriten-zu") ? "▸" : "▾"}</span>
-              <span className="flex-1 truncate">★ {t("Favorites")}</span>
-              <span className="shrink-0 text-[var(--color-text-muted)] font-normal tabular-nums" style={{ fontSize: 10 }}>{favoriten.length}</span>
-            </button>
-            {!istOffen("favoriten-zu") && favoriten.map((id) => <Zeile key={id} id={id} name={symbolLibraryName(id, categories)} />)}
-          </div>
-        )}
-        {SYMBOL_LIBRARIES.map((lib) => {
-          const kapitel = categories.filter((c) => categoryLibrary(c) === lib.key);
-          if (kapitel.length === 0) return null;
-          const gruppe = `lib:${lib.key}`;
+        {inReihenfolge(gruppen, reihenfolge, (g) => g.id).map((g) => {
+          const sortieren = { liste: "palette", id: g.id, geschwister: gruppenIds };
+          if (g.id === FAVORITEN) {
+            const offen = !istOffen("favoriten-zu");
+            return (
+              <div key={g.id}>
+                <KategorieKopf offen={offen} onToggle={() => umschalten("favoriten-zu")} count={favoriten.length} testId="floorplan-palette-gruppe-favoriten" sortieren={sortieren}>
+                  ★ {t("Favorites")}
+                </KategorieKopf>
+                {offen && favoriten.map((id) => <Zeile key={id} id={id} name={symbolLibraryName(id, categories)} />)}
+              </div>
+            );
+          }
+          const kapitel = inReihenfolge(g.kapitel, reihenfolge, (c) => c.id);
+          const kapitelIds = kapitel.map((c) => c.id);
           return (
-            <div key={lib.key}>
-              <button
-                className="w-full flex items-center gap-1 px-1 py-1 rounded text-left font-semibold text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-                aria-expanded={istOffen(gruppe)}
-                data-testid={`floorplan-palette-gruppe-${lib.key}`}
-                title={lib.label}
-                onClick={() => umschalten(gruppe)}
-              >
-                <span className="shrink-0 text-[var(--color-text-muted)]">{istOffen(gruppe) ? "▾" : "▸"}</span>
-                <span className="flex-1 truncate">{t(GRUPPEN_NAME[lib.key] ?? lib.label)}</span>
-                <span className="shrink-0 text-[var(--color-text-muted)] font-normal tabular-nums" style={{ fontSize: 10 }}>{kapitel.reduce((n, c) => n + c.symbols.length, 0)}</span>
-              </button>
-              {istOffen(gruppe) && kapitel.map((c) => (
+            <div key={g.id}>
+              <KategorieKopf offen={istOffen(g.id)} onToggle={() => umschalten(g.id)} count={kapitel.reduce((n, c) => n + c.symbols.length, 0)} testId={`floorplan-palette-gruppe-${g.key}`} title={g.label} sortieren={sortieren}>
+                {t(GRUPPEN_NAME[g.key] ?? g.label)}
+              </KategorieKopf>
+              {istOffen(g.id) && kapitel.map((c) => (
                 <div key={c.id} className="pl-3">
-                  <button
-                    className="w-full flex items-center gap-1 px-1 py-0.5 rounded text-left text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
-                    aria-expanded={istOffen(c.id)}
-                    data-testid="floorplan-palette-kapitel"
-                    onClick={() => umschalten(c.id)}
-                  >
-                    <span className="shrink-0 text-[var(--color-text-muted)]">{istOffen(c.id) ? "▾" : "▸"}</span>
-                    <span className="flex-1 truncate">{c.label}</span>
-                    <span className="shrink-0 text-[var(--color-text-muted)] tabular-nums" style={{ fontSize: 10 }}>{c.symbols.length}</span>
-                  </button>
+                  <KategorieKopf unter offen={istOffen(c.id)} onToggle={() => umschalten(c.id)} count={c.symbols.length} testId="floorplan-palette-kapitel" sortieren={{ liste: g.id, id: c.id, geschwister: kapitelIds }}>
+                    {c.label}
+                  </KategorieKopf>
                   {istOffen(c.id) && c.symbols.map((s) => <Zeile key={s.id} id={s.id} name={s.name} />)}
                 </div>
               ))}

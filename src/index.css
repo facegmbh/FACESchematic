@@ -422,3 +422,8 @@ html, body, #root {
     display: none !important;
   }
 }
+
+/* The triangle of every native fold: the same size as Klappdreieck, whatever the heading's type size. */
+summary::marker {
+  font-size: 12px;
+}

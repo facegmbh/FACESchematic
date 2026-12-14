@@ -1,3 +1,4 @@
+import { Klappdreieck } from "./KategorieKopf";
 import { useMemo, useState } from "react";
 import { useSchematicStore } from "../store";
 import { useT } from "../i18n";
@@ -323,7 +324,7 @@ export function CableProperties({ page, cable }: { page: FloorplanPage; cable: F
       </div>
 
       <button className="self-start text-[var(--color-text-muted)] hover:text-[var(--color-text)]" onClick={() => setMehr(!mehr)} data-testid="cable-einstellungen-toggle">
-        {mehr ? "▾" : "▸"} {t("Room height and extras")}
+        <Klappdreieck offen={mehr} className="mr-1" />{t("Room height and extras")}
       </button>
       {mehr && <KabelEinstellungenFelder page={page} />}
 
@@ -393,7 +394,7 @@ export function KabelEbene({ page, selectedId, onSelect }: { page: FloorplanPage
   return (
     <div className="mb-0.5 rounded border border-transparent hover:border-[var(--color-border)]" data-testid="floorplan-layer-kabel">
       <div className="flex items-center gap-1.5 px-1.5 py-0.5">
-        <button className="shrink-0 text-[var(--color-text-muted)]" onClick={() => setOffen(!offen)} data-testid="floorplan-kabel-liste-toggle" title={t("Cable list of this plan")}>{offen ? "▾" : "▸"}</button>
+        <button className="shrink-0 text-[var(--color-text-muted)]" onClick={() => setOffen(!offen)} data-testid="floorplan-kabel-liste-toggle" title={t("Cable list of this plan")}><Klappdreieck offen={offen} /></button>
         <span className={`flex-1 min-w-0 truncate py-0.5 ${page.hideCables ? "text-[var(--color-text-muted)] line-through" : "text-[var(--color-text)]"}`}>{t("Cables")}</span>
         {tote > 0 && <span className="shrink-0 text-red-700" title={t("{n} cables point at something that is no longer there — drawn red with a ? on the plan", { n: tote })}>⚠ {tote}</span>}
         <span className="text-[var(--color-text-muted)] shrink-0 tabular-nums" title={t("Cables on this plan and their metres with extras")} data-testid="floorplan-kabel-summe">

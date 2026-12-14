@@ -165,8 +165,10 @@ export default function FloorplansPage() {
 
       <h2>Die beiden Panels</h2>
       <p>
-        Das <strong>linke Panel</strong> ist der Inhalt des Plans: <em>Auf dem Plan</em> führt jedes
-        gesetzte Symbol mit seiner Nummer, seinem Bild und dem Gerät dahinter auf — ein Klick auf eine Zeile wählt
+        Das <strong>linke Panel</strong> ist der Inhalt des Plans: <em>Inventar</em> führt jedes
+        gesetzte Symbol mit seiner Nummer, seinem Bild und dem Gerät dahinter auf, nach Kategorien aufgeteilt
+        (jede einklappbar; am Kopf ziehen, um sie umzusortieren — die Reihenfolge gilt je Benutzer, ebenso in der
+        Symbol-Palette) — ein Klick auf eine Zeile wählt
         dieses Symbol auf dem Blatt aus, Shift-Klick fügt es der Auswahl hinzu. Darunter stehen die Geräte des
         Schaltplans; eines auf das Blatt ziehen, um es zu setzen. Ein Suchfeld filtert beide Listen.
       </p>
