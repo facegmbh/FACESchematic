@@ -104,6 +104,7 @@ import { RaumLayer } from "./FloorplanRaeume";
 import { kabelLegendeZeilen, KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM } from "../floorplanCables";
 import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbolEnde, KABEL_TOLERANZ_MM, VERLEGUNG_LABELS } from "../floorplanCables";
 import { useKabelKontext } from "../floorplanCableContext";
+import { raumAusWaenden } from "../raeume";
 import { KABEL_VERLEGUNGEN, type FloorplanCable, type KabelVerlegung } from "../types";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
@@ -806,9 +807,17 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   }, [kabelArt, kabelVerlegung, kabelCtx, page, addFloorplanCable, addFloorplanTrasse, updateFloorplanCable, showProperties]);
   /** The run tools share one draft: whichever is active finishes it. */
   /** Commit a room drawn by hand: its corners in the order clicked, named so it can be found and renamed. */
-  const finishRoom = useCallback((pointsMm: Vec2[]) => {
-    if (pointsMm.length < 3) return;
+  const finishRoom = useCallback((gezeichnet: Vec2[]) => {
     const st = useSchematicStore.getState();
+    let pointsMm = gezeichnet;
+    // One spot clicked twice: fill the area the plan's walls close in around it.
+    if (gezeichnet.length === 1) {
+      const plan = st.pages.find((p) => p.id === page.id) as FloorplanPage | undefined;
+      const umriss = plan ? raumAusWaenden(plan, gezeichnet[0]) : undefined;
+      if (!umriss) { st.addToast(t("No walls close this spot in — draw the room corner by corner."), "info", 4000); return; }
+      pointsMm = umriss;
+    }
+    if (pointsMm.length < 3) return;
     const n = ((st.pages.find((p) => p.id === page.id) as { rooms?: { vorschlag?: boolean }[] } | undefined)?.rooms ?? []).filter((r) => !r.vorschlag).length + 1;
     const ortMm = pointsMm.reduce((a, p) => ({ x: a.x + p.x / pointsMm.length, y: a.y + p.y / pointsMm.length }), { x: 0, y: 0 });
     const id = st.addFloorplanRoom(page.id, { name: `${t("Room")} ${n}`, umrissMm: pointsMm, ortMm, quelle: "hand" });
@@ -2922,7 +2931,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         <button
           className={`px-2 py-0.5 rounded cursor-pointer ${tool === "room" ? "bg-emerald-100 text-emerald-800" : "text-neutral-600 hover:bg-neutral-100"}`}
           onClick={() => { setWallDraft(null); onToolChange(tool === "room" ? "select" : "room"); }}
-          title={t("Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. On a PDF plan, Detect on the Rooms layer reads them off the drawing.")}
+          title={t("Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. A double click inside walls fills the room they close in. On a PDF or DXF plan, Detect on the Rooms layer reads the rooms off the drawing.")}
           data-testid="floorplan-tool-room"
         >
           ▱ {t("Room")}

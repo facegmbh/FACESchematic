@@ -1310,5 +1310,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Looked at it — it is right as it is": "Angesehen — passt so",
   "By plan and room": "Nach Plan und Raum",
   "room by room": "Raum für Raum",
-  "Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. On a PDF plan, Detect on the Rooms layer reads them off the drawing.": "Raum zeichnen: Ecken nacheinander anklicken, die letzte erneut anklicken oder Enter schließt, Esc bricht ab. Bei einem PDF-Plan liest „Erkennen“ in der Ebene „Räume“ sie aus der Zeichnung.",
+  "Draw a room: click its corners one after the other, click the last one again or press Enter to close it, Esc to abandon. A double click inside walls fills the room they close in. On a PDF or DXF plan, Detect on the Rooms layer reads the rooms off the drawing.": "Raum zeichnen: Ecken nacheinander anklicken, die letzte erneut anklicken oder Enter schließt, Esc bricht ab. Ein Doppelklick zwischen Wänden füllt den Raum, den sie einschließen. Auf einem PDF- oder DXF-Plan liest „Erkennen“ in der Ebene „Räume“ die Räume aus der Zeichnung.",
+  "No walls close this spot in — draw the room corner by corner.": "Hier schließen keine Wände einen Raum ein – Raum Ecke für Ecke zeichnen.",
 };

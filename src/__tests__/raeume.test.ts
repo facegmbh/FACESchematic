@@ -1,6 +1,6 @@
 /** Rooms on the sheet (SPEC-raeume.md, Task 106): area, what stands where, taking over a detection. */
 import { describe, expect, it } from "vitest";
-import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, planRaumJeGeraet, raumAn, raumFlaecheM2, raumFuerBeschallung, raumHoeheAn, raumTitel } from "../raeume";
+import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, planRaumJeGeraet, raumAn, raumAusWaenden, raumFlaecheM2, raumFuerBeschallung, raumHoeheAn, raumTitel } from "../raeume";
 import type { FloorplanCable, FloorplanPage, FloorplanRoom } from "../types";
 import { kabelLaenge, type KabelKontext } from "../floorplanCables";
 import { kabelzugliste } from "../kabelzugliste";
@@ -78,6 +78,31 @@ describe("rooms on the sheet", () => {
     expect(Math.abs(Math.min(...ys) - 50)).toBeLessThan(1);
     // Without a wall layer the stamp still makes a room, marked as without outline.
     expect(raeumeAusPlan(geometry, { underlay, scaleDenominator: 50 })[0]).toMatchObject({ name: "Büro", pruefen: "ohne-umriss" });
+  });
+});
+
+describe("the room around a point, from the plan's walls", () => {
+  // 1:100 — two rooms of 4 × 3 m and 5 × 3 m (axis to axis), 20 cm walls, a 1 m door between.
+  const wand = (id: string, ...pointsMm: { x: number; y: number }[]) => ({ id, pointsMm, material: "brick" as never, thicknessMm: 200 });
+  const page = { scaleDenominator: 100, walls: [
+    wand("a", { x: 100, y: 100 }, { x: 190, y: 100 }, { x: 190, y: 130 }, { x: 100, y: 130 }, { x: 100, y: 100 }),
+    wand("b", { x: 140, y: 100 }, { x: 140, y: 110 }),
+    wand("c", { x: 140, y: 120 }, { x: 140, y: 130 }),
+  ] };
+  it("fills one room up to the wall faces, and stops at the door", () => {
+    const umriss = raumAusWaenden(page, { x: 120, y: 115 })!;
+    // 3.8 × 2.8 m between the faces.
+    expect(raumFlaecheM2({ umrissMm: umriss }, 100)!).toBeGreaterThan(10.64 * 0.95);
+    expect(raumFlaecheM2({ umrissMm: umriss }, 100)!).toBeLessThan(10.64 * 1.05);
+    expect(Math.max(...umriss.map((p) => p.x))).toBeLessThan(141);
+    const rechts = raumAusWaenden(page, { x: 170, y: 115 })!;
+    expect(raumFlaecheM2({ umrissMm: rechts }, 100)!).toBeGreaterThan(13.44 * 0.95);
+    expect(raumFlaecheM2({ umrissMm: rechts }, 100)!).toBeLessThan(13.44 * 1.05);
+  });
+  it("fills nothing outside the walls or without walls", () => {
+    expect(raumAusWaenden(page, { x: 90, y: 90 })).toBeUndefined();
+    expect(raumAusWaenden(page, { x: 900, y: 900 })).toBeUndefined();
+    expect(raumAusWaenden({ scaleDenominator: 100, walls: [] }, { x: 120, y: 115 })).toBeUndefined();
   });
 });
 

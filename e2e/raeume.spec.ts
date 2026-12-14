@@ -150,3 +150,34 @@ test("simulation: the reverberant field takes its volume from the room the louds
   await expect(knopf).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("floorplan: a double click between walls fills the room they close in", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem("easyschematic-skip-landing", "1"));
+  await page.goto("/");
+  await expect(page.locator(".react-flow")).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const st = () => useSchematicStore.getState();
+    const plan = st().addFloorplanPage("EG");
+    st().setFloorplanScale(plan, 100);
+    // 8 × 5 m, axis to axis, in 20 cm walls; a symbol marks its middle on the screen.
+    st().addFloorplanWall(plan, { material: "concrete", thicknessMm: 200, pointsMm: [{ x: 150, y: 100 }, { x: 230, y: 100 }, { x: 230, y: 150 }, { x: 150, y: 150 }, { x: 150, y: 100 }] });
+    const g = st().addFloorplanGroup(plan, { label: "Steckdose" });
+    st().addFloorplanSymbol(plan, { groupId: g, positionMm: { x: 190, y: 125 } });
+    st().setActivePage(plan);
+  });
+  const symbol = page.locator("[data-floorplan-symbol]");
+  await expect(symbol).toHaveCount(1);
+  const box = (await symbol.boundingBox())!;
+  const m = { x: box.x + box.width / 2 + 30, y: box.y + box.height / 2 + 15 };
+
+  await page.getByTestId("floorplan-tool-room").click();
+  await page.mouse.click(m.x, m.y);
+  await page.mouse.click(m.x, m.y);
+  await expect(page.getByTestId("floorplan-raum")).toHaveCount(1, { timeout: 15_000 });
+  // 7.8 × 4.8 m between the wall faces.
+  await expect(page.getByTestId("raum-flaeche")).toHaveText(/^3[67],\d+ m²$|^3[67]\.\d+ m²$/);
+  expect(errors).toEqual([]);
+});

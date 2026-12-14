@@ -707,7 +707,7 @@ export default function FloorplansPage() {
         </li>
         <li>Closed areas without a label are offered dashed; a name makes them a room.</li>
         <li>What you change by hand stays when you detect again.</li>
-        <li>The <strong>Room</strong> tool draws a room by hand: click corner by corner, double-click or Enter to finish. The corners of a selected room can be dragged.</li>
+        <li>The <strong>Room</strong> tool draws a room by hand: click corner by corner, double-click or Enter to finish. A double click inside drawn walls fills the room they close in. The corners of a selected room can be dragged.</li>
         <li>On a simulation plan the <strong>Volume</strong> field of the room reverberation offers the room the loudspeakers stand in (area × room height).</li>
         <li>The outline comes from the layer named after walls. Without one only the labels come in, and <strong>Wall layer</strong> appears below the row to choose it. It works best when that layer holds walls only.</li>
         <li>The parts list shows the plan&apos;s room in its <strong>Room</strong> column where the schematic names none.</li>

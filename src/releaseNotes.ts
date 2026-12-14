@@ -42,6 +42,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "DXF-Import: Ältere Zeichnungen (vor AutoCAD 2007) zeigen Umlaute und „m²“ jetzt richtig, und eingepasste Texte stehen an ihrer Stelle statt nach rechts versetzt." },
       { area: "Berichte", text: "Die Stückliste nennt in der Spalte „Raum“ den Raum aus dem Grundriss, wenn das Schema für das Gerät keinen nennt." },
       { area: "Grundriss", text: "Räume erkennen: Ist im Plan keine Ebene nach Wänden benannt, erscheint unter der Zeile „Räume“ die Auswahl „Wand-Ebene“. Der Plan merkt sich die Wahl. Claude kann die Ebene ebenfalls angeben." },
+      { area: "Grundriss", text: "Werkzeug „Raum“: Ein Doppelklick zwischen Wänden füllt den Raum, den sie einschließen – bis an die Wandflächen, Türöffnungen bis 2 m bleiben zu." },
     ],
   },
   {

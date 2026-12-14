@@ -53,6 +53,42 @@ export function raumHoeheAn(page: Pick<FloorplanPage, "rooms" | "deckenhoeheM">,
   return raumAn(page, p)?.hoeheM ?? page.deckenhoeheM;
 }
 
+/**
+ * The room around a point, from the walls drawn on the plan: what the room tool fills on a
+ * double click. Undefined where the walls do not close the point in.
+ */
+export function raumAusWaenden(page: Pick<FloorplanPage, "walls" | "scaleDenominator">, p: Vec2): Vec2[] | undefined {
+  const walls = (page.walls ?? []).filter((w) => !w.hidden && w.pointsMm.length >= 2);
+  if (walls.length === 0) return undefined;
+  // Both faces of every wall, its ends and its axis: the room ends at the face, and the axis
+  // closes the notch the faces leave at an outer corner.
+  const strecken: { a: Vec2; b: Vec2 }[] = [];
+  for (const w of walls) {
+    const halb = w.thicknessMm / page.scaleDenominator / 2;
+    for (let i = 1; i < w.pointsMm.length; i++) {
+      const a = w.pointsMm[i - 1], b = w.pointsMm[i];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (l < 1e-6) continue;
+      const nx = (-(b.y - a.y) / l) * halb, ny = ((b.x - a.x) / l) * halb;
+      const a1 = { x: a.x + nx, y: a.y + ny }, a2 = { x: a.x - nx, y: a.y - ny };
+      const b1 = { x: b.x + nx, y: b.y + ny }, b2 = { x: b.x - nx, y: b.y - ny };
+      strecken.push({ a, b }, { a: a1, b: b1 }, { a: a2, b: b2 }, { a: a1, b: a2 }, { a: b1, b: b2 });
+    }
+  }
+  // Only as much of the sheet as the walls take, with air around them to tell inside from outside.
+  const rand = 3000 / page.scaleDenominator;
+  const xs = strecken.flatMap((s) => [s.a.x, s.b.x]), ys = strecken.flatMap((s) => [s.a.y, s.b.y]);
+  const x0 = Math.min(...xs) - rand, y0 = Math.min(...ys) - rand;
+  const breite = Math.max(...xs) + rand - x0, hoehe = Math.max(...ys) + rand - y0;
+  const q = { x: p.x - x0, y: p.y - y0 };
+  if (q.x < 0 || q.y < 0 || q.x > breite || q.y > hoehe) return undefined;
+  const rein = (v: Vec2): Vec2 => ({ x: v.x - x0, y: v.y - y0 });
+  const [raum] = raeumeErkennen([{ ort: q, name: "" }], strecken.map((s) => ({ a: rein(s.a), b: rein(s.b) })), {
+    mJeEinheit: page.scaleDenominator / 1000, breite, hoehe, ohneStempelAbM2: Infinity,
+  });
+  return raum?.umriss?.map((v) => ({ x: Math.round((v.x + x0) * 100) / 100, y: Math.round((v.y + y0) * 100) / 100 }));
+}
+
 /** Device node → the plan room its symbol stands in, over all floorplans. The first plan
  *  that places a device in a room names it. */
 export function planRaumJeGeraet(pages: readonly { type?: string }[]): Map<string, string> {
