@@ -5,6 +5,9 @@
  */
 import type { ConnectorType, Port, SignalType } from "./types";
 
+/** The bundled 19″ Keystone-Modulträger (src/devices/infrastructure.ts). */
+export const KEYSTONE_TRAEGER_ID = "c0a80101-0334-4000-8000-000000000774";
+
 export interface KeystoneModul {
   connector: ConnectorType;
   signal: SignalType;
@@ -44,9 +47,9 @@ export function mitModul(port: Port, connector: ConnectorType | ""): Port {
     : { ...rest, signalType: "custom", inheritsSignal: true, rearConnectorType: connector, frontConnectorType: connector };
 }
 
-/** Connectors drawn as a round hole on the panel face; all others sit in a keystone slot. */
-const RUND = /^(xlr|mini-xlr|combo|bnc|hd-bnc|trs|ts-|rca|speakon|powercon|opticalcon|din|mini-din|st$|ethercon)/;
+/** Connectors that come in a Neutrik D-size housing (Ø 24 mm hole, two screws). */
+const D_SERIE = /^(xlr|combo|ethercon|speakon|powercon|opticalcon)/;
 
-export function istRund(connector: string): boolean {
-  return RUND.test(connector);
+export function istDSerie(connector: string): boolean {
+  return D_SERIE.test(connector);
 }

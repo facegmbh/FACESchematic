@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import fixture from "../testSchematic/schematic.json";
 import { getBundledTemplates } from "../templateApi";
-import { KEYSTONE_MODULE, istRund, mitModul, modulVon } from "../keystoneModule";
+import { KEYSTONE_MODULE, istDSerie, mitModul, modulVon } from "../keystoneModule";
 import type { DeviceData, FloorplanPage, Port, SchematicFile } from "../types";
 
 class MemStorage {
@@ -61,11 +61,11 @@ describe("Keystone-Module", () => {
     expect(p).toMatchObject({ frontConnectorType: "lc", signalType: "fiber" });
   });
 
-  it("draws round connectors as holes and the rest in a slot", () => {
-    expect(istRund("xlr-3")).toBe(true);
-    expect(istRund("bnc")).toBe(true);
-    expect(istRund("rj45")).toBe(false);
-    expect(istRund("hdmi")).toBe(false);
+  it("knows the connectors that come in a D-size housing", () => {
+    expect(istDSerie("xlr-3")).toBe(true);
+    expect(istDSerie("ethercon")).toBe(true);
+    expect(istDSerie("rj45")).toBe(false);
+    expect(istDSerie("bnc")).toBe(false);
     expect(KEYSTONE_MODULE.every((m) => m.connector && m.signal)).toBe(true);
   });
 });

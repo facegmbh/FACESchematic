@@ -20,6 +20,7 @@ import { areConnectorsCompatible } from "./connectorTypes";
 import { connectorLabel } from "./typeRegistry";
 import { t } from "./i18n";
 import type { DoseAmPort } from "./patchDosen";
+import { KEYSTONE_TRAEGER_ID } from "./keystoneModule";
 
 export interface PatchPointInfo {
   kind: "device" | "panel";
@@ -269,8 +270,13 @@ export function patchPanelPickerTemplates(
   libraryTemplates: DeviceTemplate[],
 ): DeviceTemplate[] {
   const seen = new Set<string>();
-  return [...customTemplates, ...libraryTemplates].filter((t) => {
+  // FACE's own keystone carrier leads the library (src/devices/infrastructure.ts).
+  const library = [...libraryTemplates].sort((a, b) => Number(b.id === KEYSTONE_TRAEGER_ID) - Number(a.id === KEYSTONE_TRAEGER_ID));
+  return [...customTemplates, ...library].filter((t) => {
     if (t.deviceType !== "patch-panel") return false;
+    // Without a single circuit the Patch Bay has nothing to draw — the community library
+    // has panels modelled as loose ports.
+    if (!t.ports.some((p) => p.direction === "passthrough")) return false;
     const key = t.id ?? t.label;
     if (seen.has(key)) return false;
     seen.add(key);

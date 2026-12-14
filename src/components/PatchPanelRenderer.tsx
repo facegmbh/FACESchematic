@@ -12,48 +12,19 @@ import {
   type PortFaceDisplay,
 } from "../patchCircuits";
 import { dosenAnPorts, panelPlaetze } from "../patchDosen";
-import { KEYSTONE_MODULE, istRund, mitModul, modulVon } from "../keystoneModule";
+import { KEYSTONE_MODULE, mitModul, modulVon } from "../keystoneModule";
+import PatchPanelFace from "./PatchPanelFace";
 import { exportPatchPanelStripsPdf } from "../patchPanelPdf";
 import { useT } from "../i18n";
 import { connectorLabel, signalCssColor } from "../typeRegistry";
 import { useTypeRegistryVersion } from "../hooks/useTypeRegistryVersion";
 import { useDisplayLabel } from "../labelCaseUtils";
 
-// Face geometry (px): a 19″ panel at 2 px/mm, up to 24 ports a row in blocks of six.
-const FACE_W = 966;
-const EAR = 32;
-const PITCH = 34;
-const BLOCK_GAP = 10;
-const PER_ROW = 24;
-const ROW_H = 74;
-const TOP = 18;
-
-/** Short text inside a jack. */
-const KURZ: Record<string, string> = {
-  rj45: "RJ45", hdmi: "HDMI", displayport: "DP", "usb-a": "USB", "usb-c": "USB-C", "usb-b": "USB-B",
-  bnc: "BNC", "hd-bnc": "HDBNC", lc: "LC", sc: "SC", st: "ST", "xlr-3": "XLR", "xlr-5": "XLR5",
-  rca: "RCA", "trs-eighth": "3,5", "trs-quarter": "6,3", toslink: "OPT", ethercon: "eCon",
-};
-const kurz = (c: string) => KURZ[c] ?? connectorLabel(c).slice(0, 5);
-
-/** One designation-strip line: 8 characters fit under a jack at 6.5px mono. */
-const clampStrip = (s: string) => (s.length > 8 ? s.slice(0, 7) + "…" : s);
-
 /** Every word of the query somewhere in the text. */
 const trifft = (text: string, query: string) => {
   const s = text.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => s.includes(w));
 };
-
-/** Where port i sits on the face. */
-function jackPos(i: number, count: number): { cx: number; rowTop: number } {
-  const row = Math.floor(i / PER_ROW);
-  const inRow = Math.min(PER_ROW, count - row * PER_ROW);
-  const col = i % PER_ROW;
-  const rowW = inRow * PITCH + Math.floor((inRow - 1) / 6) * BLOCK_GAP;
-  const x0 = (FACE_W - rowW) / 2;
-  return { cx: x0 + col * PITCH + Math.floor(col / 6) * BLOCK_GAP + PITCH / 2, rowTop: TOP + row * ROW_H };
-}
 
 type Sel = { panelId: string; portId: string } | null;
 
@@ -239,7 +210,7 @@ export default function PatchPanelRenderer() {
           .filter((k) => trifft(k.text, query))
           .slice(0, 8);
     return (
-      <div className="mt-2 border border-blue-200 bg-white rounded shadow-sm p-3 text-xs" style={{ maxWidth: FACE_W }}>
+      <div className="mt-2 border border-blue-200 bg-white rounded shadow-sm p-3 text-xs">
         <div className="flex items-center gap-3 mb-2">
           <span className="font-bold text-neutral-800">{String(nr).padStart(2, "0")}</span>
           {port.label && <span className="text-neutral-500">{displayLabel(port.label)}</span>}
@@ -381,8 +352,6 @@ export default function PatchPanelRenderer() {
           }
 
           const displays = displaysByPanel.get(panel.id) ?? [];
-          const rows = Math.ceil(visiblePorts.length / PER_ROW);
-          const H = TOP + rows * ROW_H + 4;
           const selIdx = sel?.panelId === panel.id ? visiblePorts.findIndex((p) => p.id === sel.portId) : -1;
           const zeilen = visiblePorts.map((port, i) => ({ port, i })).filter(({ i }) => freieZeigen || displays[i] || i === selIdx);
 
@@ -396,85 +365,27 @@ export default function PatchPanelRenderer() {
                 </span>
               </div>
 
-              <div className="overflow-x-auto pb-1">
-                {/* Panel face */}
-                <svg width={FACE_W} height={H} viewBox={`0 0 ${FACE_W} ${H}`} role="img" aria-label={t("{name} panel face", { name: label })}>
-                  <rect x={0} y={0} width={FACE_W} height={H} rx={3} fill="#24262b" />
-                  {[0, FACE_W - EAR].map((x) => (
-                    <g key={x}>
-                      <rect x={x} y={0} width={EAR} height={H} rx={3} fill="#2d3036" />
-                      {Array.from({ length: rows }, (_, r) => (
-                        <rect key={r} x={x + EAR / 2 - 7} y={TOP + r * ROW_H + ROW_H / 2 - 9} width={14} height={8} rx={4} fill="#15171b" stroke="#55595f" />
-                      ))}
-                    </g>
-                  ))}
-                  <text x={EAR + 8} y={13} fill="#b9bcc4" fontSize={9.5} fontWeight={700} letterSpacing={1}>
-                    {label.toUpperCase()}
-                  </text>
-                  {visiblePorts.map((port, i) => {
-                    const { cx, rowTop } = jackPos(i, visiblePorts.length);
-                    const cy = rowTop + 30;
-                    const display = displays[i];
-                    const open = !display;
-                    const traced = !!display?.edgeId && patchTracedEdgeId === display.edgeId;
-                    const selected = selIdx === i;
-                    const connector = modulVon(port);
-                    const stroke = traced ? "#f59e0b" : selected ? "#60a5fa" : assigning && open && connector ? "#3b82f6" : "#6b6f78";
-                    const sw = traced || selected || (assigning && open && connector) ? 2.5 : 1.2;
-                    const strip = display?.dose?.nummer ?? display?.rear?.cableLabel ?? display?.front?.cableLabel;
-                    return (
-                      <g
-                        key={port.id}
-                        className="cursor-pointer"
-                        onClick={() => clickPort(panel.id, port, display)}
-                        onMouseEnter={() => { if (display?.edgeId) setPatchTracedEdge(display.edgeId); }}
-                        onMouseLeave={() => { if (display?.edgeId) setPatchTracedEdge(null); }}
-                      >
-                        <title>
-                          {[String(i + 1).padStart(2, "0") + (port.label ? ` · ${displayLabel(port.label)}` : ""), connector ? connectorLabel(connector) : t("blank")].join("\n")}
-                        </title>
-                        <rect x={cx - PITCH / 2} y={rowTop} width={PITCH} height={ROW_H} fill="transparent" />
-                        <text x={cx} y={rowTop + 10} textAnchor="middle" fill="#8b8f98" fontSize={8} fontWeight={600} fontFamily="ui-monospace, monospace">
-                          {String(i + 1).padStart(2, "0")}
-                        </text>
-                        {!connector ? (
-                          <rect x={cx - 12} y={cy - 14} width={24} height={28} rx={2} fill="#33363d" stroke={stroke} strokeWidth={sw} />
-                        ) : istRund(connector) ? (
-                          <>
-                            <circle cx={cx} cy={cy} r={13} fill="#15171b" stroke={stroke} strokeWidth={sw} />
-                            <text x={cx} y={cy + 2.5} textAnchor="middle" fill="#9ca3af" fontSize={6.5} fontWeight={600}>{kurz(connector)}</text>
-                          </>
-                        ) : (
-                          <>
-                            <rect x={cx - 12} y={cy - 14} width={24} height={28} rx={2} fill="#15171b" stroke={stroke} strokeWidth={sw} />
-                            {connector === "rj45" ? (
-                              <path d={`M${cx - 7} ${cy - 5} h14 v8 h-4 v3 h-6 v-3 h-4 z`} fill="#050506" stroke="#4b4f57" strokeWidth={0.8} />
-                            ) : (
-                              <text x={cx} y={cy + 2.5} textAnchor="middle" fill="#9ca3af" fontSize={6.5} fontWeight={600}>{kurz(connector)}</text>
-                            )}
-                          </>
-                        )}
-                        {display && (
-                          <circle cx={cx + 10} cy={cy - 12} r={2.2} fill={display.signalType ? signalCssColor(display.signalType) : "#22c55e"} />
-                        )}
-                        {strip && (
-                          <>
-                            <rect x={cx - PITCH / 2 + 1.5} y={rowTop + 49} width={PITCH - 3} height={13} rx={1.5} fill="#fff" opacity={0.92} />
-                            <text x={cx} y={rowTop + 58.5} textAnchor="middle" fontSize={6.5} fill="#111" fontFamily="ui-monospace, monospace">
-                              {clampStrip(strip)}
-                            </text>
-                          </>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+              <PatchPanelFace
+                data={data}
+                ports={visiblePorts}
+                displays={displays}
+                selectedIdx={selIdx}
+                tracedEdgeId={patchTracedEdgeId}
+                assigning={assigning}
+                ariaLabel={t("{name} panel face", { name: label })}
+                tooltip={(i) => {
+                  const port = visiblePorts[i];
+                  const c = modulVon(port);
+                  return [String(i + 1).padStart(2, "0") + (port.label ? ` · ${displayLabel(port.label)}` : ""), c ? connectorLabel(c) : t("blank")].join("\n");
+                }}
+                onPort={(i) => clickPort(panel.id, visiblePorts[i], displays[i])}
+                onHover={setPatchTracedEdge}
+              />
 
               {selIdx >= 0 && detail(panel, visiblePorts[selIdx], selIdx + 1, displays[selIdx])}
 
               {/* Every port */}
-              {zeilen.length > 0 && <table className="mt-2 text-xs bg-white border border-neutral-200 rounded" style={{ width: FACE_W, tableLayout: "fixed" }}>
+              {zeilen.length > 0 && <table className="mt-2 w-full text-xs bg-white border border-neutral-200 rounded" style={{ tableLayout: "fixed" }}>
                 <colgroup>
                   <col style={{ width: 40 }} />
                   <col style={{ width: 84 }} />

@@ -164,6 +164,16 @@ describe("a panel saved from the device editor reaches the Patch Bay (#424)", ()
     expect(offered.every((t) => t.deviceType === "patch-panel")).toBe(true);
   });
 
+  it("leaves out panels without a single circuit and puts the keystone carrier first", () => {
+    // As the community library has them: patch panels modelled as loose ports.
+    const lose = (label: string) => ({ label, deviceType: "patch-panel", ports: [{ id: "a", label: "1", signalType: "ethernet", direction: "bidirectional" }] }) as unknown as DeviceTemplate;
+    const offered = patchPanelPickerTemplates([], [lose("Legrand WP24RM Patch Panel"), ...getBundledTemplates(), lose("ICC 24-Port Blank Keystone Patch Panel")]);
+    expect(offered.map((t) => t.label)).not.toContain("Legrand WP24RM Patch Panel");
+    expect(offered.map((t) => t.label)).not.toContain("ICC 24-Port Blank Keystone Patch Panel");
+    expect(offered.every((t) => t.ports.some((p) => p.direction === "passthrough"))).toBe(true);
+    expect(offered[0].label).toBe("Keystone-Modulträger 19″ 1 HE 24-fach");
+  });
+
   it("is not offered when saved with another device type", () => {
     const drafts = buildBulkPorts(XLR_SPEC, (i) => `draft-${i}`);
     const tpl = buildDeviceTemplate({ ...panelForm(drafts), deviceType: "custom" }, { id: "custom-not-a-panel" });
