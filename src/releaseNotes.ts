@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-14",
+    items: [
+      { area: "Grundriss", text: "Räume erkennen geht jetzt auch aus einem DXF: Die Stempel kommen aus dem Text der Zeichnung, die Umrisse aus der Ebene, die nach Wänden benannt ist. Ohne solche Ebene kommen die Stempel allein." },
+      { area: "Grundriss", text: "DXF-Import: Ältere Zeichnungen (vor AutoCAD 2007) zeigen Umlaute und „m²“ jetzt richtig, und eingepasste Texte stehen an ihrer Stelle statt nach rechts versetzt." },
+      { area: "Berichte", text: "Die Stückliste nennt in der Spalte „Raum“ den Raum aus dem Grundriss, wenn das Schema für das Gerät keinen nennt." },
+    ],
+  },
+  {
     id: "2026-12-13h",
     items: [
       { area: "Grundriss", text: "Räume von Hand: Das Werkzeug „Raum“ zeichnet einen Raum Ecke für Ecke, Doppelklick oder Enter schließt ab. Am gewählten Raum lassen sich die Ecken ziehen – auch bei erkannten Räumen." },

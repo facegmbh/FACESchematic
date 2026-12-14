@@ -29,6 +29,9 @@ export interface StempelText {
   h: number;
   w?: number;
   rotationDeg?: number;
+  /** Exact middle of the piece, where the source anchors it there (DXF): lets centred
+   *  lines of different length stand as one stamp. */
+  cx?: number;
 }
 
 export interface RaumStempel {
@@ -40,10 +43,10 @@ export interface RaumStempel {
   hoeheM?: number;
 }
 
-interface Zeile { x: number; y: number; h: number; text: string; rechts: number }
+interface Zeile { x: number; y: number; h: number; text: string; rechts: number; cx?: number }
 
 const FLAECHE = /^(?:F|A|NGF|NF|BF|GF|Fl(?:äche|\.)?)\s*[:=]\s*(\d{1,5}(?:[.,]\d{1,2})?)\s*(?:m\s*[²2]?|qm)\b/i;
-const FLAECHE_FREI = /^(\d{1,5}[.,]\d{1,2})\s*(?:m\s*[²2]|qm)$/i;
+const FLAECHE_FREI = /^(\d{1,5}[.,]\d{1,2})\s*(?:m\s*[²2]|qm)(?:\s*(NGF|NF|GF|BGF|NRF|BF))?$/i;
 const HOEHE = /^(?:(?:RH|LH|LRH|lichte\s+(?:Raum)?h(?:öhe|\.)?|Raumh(?:öhe|\.)?)\s*[:=]\s*(?:(\d{1,2}[.,]\d{1,2})\s*m\b)?|H\s*[:=]\s*(\d{1,2}[.,]\d{1,2})\s*m\b)/i;
 const NUMMER = /^(?:R(?:aum)?\.?\s*)?[A-Z]{0,2}[.\-]?\d{1,3}(?:[.\-]\d{1,3}){0,2}[a-z]?$/;
 /** A level mark or a dimension is no room name. */
@@ -63,7 +66,7 @@ function zeilenAus(texte: readonly StempelText[]): Zeile[] {
   }
   return zeilen.map((l) => {
     const teile = l.teile.slice().sort((a, b) => a.x - b.x);
-    return { x: teile[0].x, y: l.y, h: l.h, text: teile.map((t) => t.str.trim()).join(" "), rechts: Math.max(...teile.map((t) => t.x + (t.w ?? 0))) };
+    return { x: teile[0].x, y: l.y, h: l.h, text: teile.map((t) => t.str.trim()).join(" "), rechts: Math.max(...teile.map((t) => t.x + (t.w ?? 0))), ...(teile.length === 1 && teile[0].cx !== undefined ? { cx: teile[0].cx } : {}) };
   });
 }
 
@@ -80,9 +83,11 @@ export function raumStempel(texte: readonly StempelText[]): RaumStempel[] {
     if (!frei.has(start)) continue;
     const block = [start];
     frei.delete(start);
+    // A room number on top is often set a size smaller than the name below it.
+    const groesse = (NUMMER.test(start.text) ? 0.3 : 0.15) * start.h;
     for (;;) {
       const letzte = block[block.length - 1];
-      const naechste = [...frei].filter((z) => Math.abs(z.x - start.x) < 0.5 * start.h && Math.abs(z.h - start.h) < 0.15 * start.h && z.y > letzte.y && z.y - letzte.y < 2.6 * start.h)
+      const naechste = [...frei].filter((z) => (Math.abs(z.x - start.x) < 0.75 * start.h || (z.cx !== undefined && start.cx !== undefined && Math.abs(z.cx - start.cx) < 0.5 * start.h)) && Math.abs(z.h - start.h) < groesse && z.y > letzte.y && z.y - letzte.y < 2.6 * start.h)
         .sort((a, b) => a.y - b.y)[0];
       if (!naechste) break;
       block.push(naechste);
@@ -101,7 +106,8 @@ export function raumStempel(texte: readonly StempelText[]): RaumStempel[] {
     for (const z of block) {
       const f = FLAECHE.exec(z.text) ?? FLAECHE_FREI.exec(z.text);
       const h = HOEHE.exec(z.text);
-      if (f) { flaecheM2 = zahl(f[1]); kennzeile = true; }
+      // Several areas in one stamp: the net one is what the walls enclose, else the first.
+      if (f) { if (flaecheM2 === undefined || /^(?:NGF|NF|NRF)$/i.test(f[2] ?? "")) flaecheM2 = zahl(f[1]); kennzeile = true; }
       else if (h) { if (h[1] ?? h[2]) hoeheM = zahl(h[1] ?? h[2]); kennzeile = true; }
       else if (nummer === undefined && namen.length === 0 && NUMMER.test(z.text)) nummer = z.text;
       else if (!KEIN_NAME.test(z.text) && !kennzeile) namen.push(z.text);

@@ -2814,7 +2814,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const r = await raeumeErkennenImPlan(page.id);
     if (!r.ok) {
       throw new CommandError(
-        r.grund === "kein-pdf" ? "Rooms can only be detected on a plan imported as a vector PDF. Draw them with set_floorplan_room instead."
+        r.grund === "kein-pdf" ? "Rooms can only be detected on a plan imported as a vector PDF or a DXF. Draw them with set_floorplan_room instead."
         : r.grund === "keine-quelle" ? "The plan's source PDF is not on this computer any more — the user has to re-import the plan. Or draw the rooms with set_floorplan_room."
         : r.grund === "nichts" ? "No room labels and no closed areas found in this plan. Draw the rooms with set_floorplan_room."
         : "Could not read the geometry of this PDF.",

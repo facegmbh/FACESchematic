@@ -145,3 +145,46 @@ test("floorplan: a DXF that does not state its unit says so, and can be told", a
 
   expect(errors).toEqual([]);
 });
+
+/** Two rooms in mm — 4 × 3 m and 5 × 3 m with a door between — and their stamps as text. */
+function zweiRaeume(): string {
+  const linie = (x1: number, y1: number, x2: number, y2: number): [number | string, string | number][] =>
+    [[0, "LINE"], [8, "Wand"], [10, x1], [20, y1], [11, x2], [21, y2]];
+  const text = (x: number, y: number, s: string): [number | string, string | number][] =>
+    [[0, "TEXT"], [8, "Text"], [10, x], [20, y], [40, 125], [1, s]];
+  return dxf(
+    [0, "SECTION"], [2, "HEADER"], [9, "$INSUNITS"], [70, 4], [0, "ENDSEC"],
+    [0, "SECTION"], [2, "TABLES"], [0, "TABLE"], [2, "LAYER"],
+    [0, "LAYER"], [2, "Wand"], [70, 0], [62, 7],
+    [0, "LAYER"], [2, "Text"], [70, 0], [62, 3],
+    [0, "ENDTAB"], [0, "ENDSEC"],
+    [0, "SECTION"], [2, "ENTITIES"],
+    ...linie(0, 0, 9000, 0), ...linie(9000, 0, 9000, 3000), ...linie(9000, 3000, 0, 3000), ...linie(0, 3000, 0, 0),
+    ...linie(4000, 0, 4000, 1000), ...linie(4000, 2000, 4000, 3000),
+    ...text(1000, 2000, "Lager"), ...text(1000, 1800, "12.00 m²"),
+    ...text(6000, 2000, "Gastraum"), ...text(6000, 1800, "15.00 m²"),
+    [0, "ENDSEC"], [0, "EOF"],
+  );
+}
+
+test("floorplan: rooms are read off a DXF — stamps from its text, outlines from its wall layer", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await openPlanWith(page, writeDrawing("Räume.dxf", zweiRaeume()));
+  await expect(page.getByText(/no calibration needed/)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("floorplan-raeume-erkennen").click();
+  await expect(page.locator('[data-testid="floorplan-raum"][data-vorschlag="0"]')).toHaveCount(2, { timeout: 30_000 });
+  const rooms = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const st = useSchematicStore.getState();
+    const plan = st.pages.find((p) => p.id === st.activePage) as unknown as { rooms: { name: string; flaecheStempelM2?: number; umrissMm?: unknown[]; pruefen?: string }[] };
+    return plan.rooms.map((r) => ({ name: r.name, f: r.flaecheStempelM2, umriss: Boolean(r.umrissMm?.length), pruefen: r.pruefen ?? "" }));
+  });
+  expect(rooms.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+    { name: "Gastraum", f: 15, umriss: true, pruefen: "" },
+    { name: "Lager", f: 12, umriss: true, pruefen: "" },
+  ]);
+  expect(errors).toEqual([]);
+});

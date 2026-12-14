@@ -167,4 +167,4 @@ Verfahren, wie gebaut (`src/raumErkennung.ts`):
 5. Was übrig bleibt, ab 2 m², geschlossen und nicht nach außen offen, wird ohne Namen vorgeschlagen.
 
 Die Ebene „Fenster – Türen – Tore“ als zusätzliche Grenze wurde probiert und verworfen
-(Türblätter zerschneiden die Räume). DXF-Text ist noch nicht angebunden.
+(Türblätter zerschneiden die Räume). DXF ist angebunden (14.12.): Texte und Wand-Ebene aus der Zeichnung; an drei Bestandsplänen lokal geprüft (Stempel 16/16, 6/6, 3/3; Umrisse nur, wo eine Wand-Ebene benannt ist).

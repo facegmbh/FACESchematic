@@ -6,6 +6,7 @@ import type {
   SignalType,
   SchematicPage,
 } from "./types";
+import { planRaumJeGeraet } from "./raeume";
 import { downloadBlob, exportFileName } from "./exportFile";
 import { t } from "./i18n";
 import { RACK_TYPE_LABELS } from "./types";
@@ -273,12 +274,14 @@ export function computePackList(
   const deviceMap = new Map<string, PackListDevice>();
   const accessoryMap = new Map<string, PackListAccessory>();
   const adapterMap = new Map<string, PackListAdapter>();
+  // Where the schematic names no room, the room the device stands in on a floorplan does.
+  const planRaum = planRaumJeGeraet(pages);
   for (const n of nodes) {
     if (n.type !== "device") continue;
     const data = n.data as DeviceData;
     if (data.isVenueProvided) continue;
     const model = transformLabelNow(data.model ?? data.baseLabel ?? data.label);
-    const room = getRoomLabel(nodes, n.parentId);
+    const room = getRoomLabel(nodes, n.parentId) || planRaum.get(n.id) || "";
 
     if (data.isCableAccessory) {
       const key = `${model}|${room}`;

@@ -53,6 +53,23 @@ export function raumHoeheAn(page: Pick<FloorplanPage, "rooms" | "deckenhoeheM">,
   return raumAn(page, p)?.hoeheM ?? page.deckenhoeheM;
 }
 
+/** Device node → the plan room its symbol stands in, over all floorplans. The first plan
+ *  that places a device in a room names it. */
+export function planRaumJeGeraet(pages: readonly { type?: string }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const p of pages) {
+    if (p.type !== "floorplan") continue;
+    const page = p as FloorplanPage;
+    if (!page.rooms?.length) continue;
+    for (const s of page.symbols ?? []) {
+      if (!s.deviceNodeId || out.has(s.deviceNodeId)) continue;
+      const r = raumAn(page, s.positionMm);
+      if (r) out.set(s.deviceNodeId, raumTitel(r));
+    }
+  }
+  return out;
+}
+
 /** The room a sound system plays in: the one most of the given points (the loudspeakers)
  *  stand in, with what the reverberant field needs of it. No volume without a height. */
 export function raumFuerBeschallung(

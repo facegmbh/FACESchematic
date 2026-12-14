@@ -587,8 +587,8 @@ export async function importUnderlayFile(file: File, opts: ImportUnderlayOptions
   }
   if (ext === "dxf") {
     // Loaded on demand like pdfjs: nobody who never opens a DXF should carry the parser.
-    const { importDxf } = await import("./dxfImport");
-    const dxf = await importDxf(await file.text(), {
+    const [{ importDxf }, { dxfText }] = await Promise.all([import("./dxfImport"), import("./dxfImport/decode")]);
+    const dxf = await importDxf(await dxfText(file), {
       layers: opts.layers,
       unit: opts.dxfUnit,
       maxInlineSvgBytes: opts.maxInlineSvgBytes,

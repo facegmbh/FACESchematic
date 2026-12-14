@@ -1,9 +1,10 @@
 /** Rooms on the sheet (SPEC-raeume.md, Task 106): area, what stands where, taking over a detection. */
 import { describe, expect, it } from "vitest";
-import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, raumAn, raumFlaecheM2, raumFuerBeschallung, raumHoeheAn, raumTitel } from "../raeume";
+import { raeumeAusPlan, raeumeUebernehmen, raeumeZaehler, planRaumJeGeraet, raumAn, raumFlaecheM2, raumFuerBeschallung, raumHoeheAn, raumTitel } from "../raeume";
 import type { FloorplanCable, FloorplanPage, FloorplanRoom } from "../types";
 import { kabelLaenge, type KabelKontext } from "../floorplanCables";
 import { kabelzugliste } from "../kabelzugliste";
+import { computePackList } from "../packList";
 import { datenStrecken, sortiert } from "../catVerkabelung";
 
 const eck = (x: number, y: number, w: number, h: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
@@ -77,6 +78,32 @@ describe("rooms on the sheet", () => {
     expect(Math.abs(Math.min(...ys) - 50)).toBeLessThan(1);
     // Without a wall layer the stamp still makes a room, marked as without outline.
     expect(raeumeAusPlan(geometry, { underlay, scaleDenominator: 50 })[0]).toMatchObject({ name: "Büro", pruefen: "ohne-umriss" });
+  });
+});
+
+describe("the room column of the parts list", () => {
+  const geraet = (id: string, parentId?: string) => ({ id, type: "device", position: { x: 0, y: 0 }, parentId, data: { label: id, model: "Box", deviceType: "speaker", ports: [] } });
+  const plan = {
+    id: "fp", type: "floorplan", label: "EG", scaleDenominator: 50,
+    rooms: [raum("a", "Gastraum", eck(0, 0, 200, 100), { nummer: "0.01" })],
+    symbols: [
+      { id: "s1", groupId: "g", positionMm: { x: 50, y: 50 }, deviceNodeId: "d1" },
+      { id: "s2", groupId: "g", positionMm: { x: 500, y: 50 }, deviceNodeId: "d2" },
+      { id: "s3", groupId: "g", positionMm: { x: 60, y: 50 }, deviceNodeId: "d3" },
+    ],
+  };
+  it("names the plan room a device stands in", () => {
+    const m = planRaumJeGeraet([plan, { type: "schematic" }]);
+    expect(m.get("d1")).toBe("0.01 Gastraum");
+    expect(m.has("d2")).toBe(false);
+  });
+  it("fills the column where the schematic names no room, and leaves the schematic's room alone", () => {
+    const nodes = [
+      { id: "r", type: "room", position: { x: 0, y: 0 }, data: { label: "Regie" } },
+      geraet("d1"), geraet("d2"), geraet("d3", "r"),
+    ];
+    const pack = computePackList(nodes as never, [], [plan] as never);
+    expect(pack.devices.map((d) => [d.room, d.count]).sort()).toEqual([["", 1], ["0.01 Gastraum", 1], ["Regie", 1]]);
   });
 });
 

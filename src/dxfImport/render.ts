@@ -29,11 +29,13 @@ export type DxfSeg = { to: Pt } | DxfArcSeg;
 
 export const isArcSeg = (seg: DxfSeg | undefined): seg is DxfArcSeg => Boolean(seg) && "arc" in seg!;
 
+/** `layer` is the layer the shape ends up on — a block's layer 0 already resolved. */
 export type DxfShape =
-  | { kind: "path"; start: Pt; segs: DxfSeg[]; closed: boolean }
-  | { kind: "fill"; points: Pt[] }
+  | { kind: "path"; start: Pt; segs: DxfSeg[]; closed: boolean; layer?: string }
+  | { kind: "fill"; points: Pt[]; layer?: string }
   | {
     kind: "text";
+    layer?: string;
     at: Pt;
     lines: string[];
     height: number;
@@ -77,7 +79,10 @@ function walk(entities: IEntity[], ctx: Ctx, t: DxfTransform, inheritedLayer: st
     // DXF's own rule: inside a block, layer 0 means "whatever layer the block is placed on".
     const layer = (!e.layer || e.layer === "0") && inheritedLayer ? inheritedLayer : e.layer || "0";
     if (ctx.hidden.has(layer)) continue;
+    const from = ctx.shapes.length;
     drawEntity(e, ctx, t, layer, depth);
+    // What a nested block drew has its layer already.
+    for (let i = from; i < ctx.shapes.length; i++) ctx.shapes[i].layer ??= layer;
   }
 }
 
@@ -350,8 +355,10 @@ function pushText(ctx: Ctx, at: Pt, lines: string[], height: number, rotation: n
 function text(ctx: Ctx, f: Record<string, unknown>, t: DxfTransform): void {
   const halign = (f.halign as number | undefined) ?? 0;
   const valign = (f.valign as number | undefined) ?? 0;
-  // Any alignment other than plain left/baseline is measured from the second point.
-  const aligned = (halign !== 0 || valign !== 0) && valid(f.endPoint as IPoint | undefined);
+  // Any alignment other than plain left/baseline is measured from the second point —
+  // except "aligned" (3) and "fit" (5), which run from the first point to the second.
+  const spanned = halign === 3 || halign === 5;
+  const aligned = !spanned && (halign !== 0 || valign !== 0) && valid(f.endPoint as IPoint | undefined);
   const at = (aligned ? f.endPoint : f.startPoint) as IPoint | undefined;
   if (!valid(at) || typeof f.text !== "string") return;
   pushText(ctx, at, [decodePercentCodes(f.text)], f.textHeight as number, (f.rotation as number) ?? 0, t,
