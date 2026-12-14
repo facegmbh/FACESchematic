@@ -905,6 +905,11 @@ export default function DevicesAndPortsPage() {
         for AMP. Clicking a finding selects the device.
       </p>
       <p>
+        On save (file, Odoo) FACESchematic also writes a derived block for Odoo: for every network port of an end device
+        its room, storey, VLAN, PoE, status and the switch port it ends at (with the patch panels in between), and for every
+        switch its port table. Odoo's network planning (<em>face_netzplan</em>) reads only this block and the VLAN table.
+      </p>
+      <p>
         <strong>USB-C Power Delivery.</strong> Ports with a USB-C connector get two per-port wattage
         fields — how much the port <em>delivers</em> (a charger, dock, or laptop port) and how much it
         <em>draws</em> (a bus-powered device). Unlike PoE, USB-C doesn't share one budget across ports,

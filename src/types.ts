@@ -145,6 +145,76 @@ export interface NetzwerkEinstellungen {
   freiePorts?: "aus" | "steuerung";
   /** Cache of Odoo's profile catalog (SPEC-netzwerk-vlan.md, K). */
   odooProfile?: { abgerufen: string; profile: OdooVlanProfil[] };
+  /** Derived for Odoo with every save (SPEC-netzwerk-vlan.md, I); never held in the editor. */
+  export?: NetzwerkExport;
+}
+
+/** FACE: one end-device network port, as Odoo's face_netzplan turns it into a port line. */
+export interface NetzwerkExportPort {
+  nodeId: string;
+  portId: string;
+  port: string;
+  geraet: string;
+  hersteller?: string;
+  modell?: string;
+  deviceType: string;
+  templateId?: string;
+  assetCode?: string;
+  /** Room path in the schematic. */
+  raum?: string;
+  /** Room from the floor plan. */
+  planRaum?: string;
+  geschoss?: number;
+  vlanKey?: string;
+  tagged?: string[];
+  danteNetz?: "primary" | "secondary";
+  poeW: number;
+  poeUnbekannt?: boolean;
+  netzStatus: "fest" | "reserve";
+  ip?: string;
+  switchNodeId?: string;
+  switchPortId?: string;
+  /** Patch panels / wall plates the run passes, node ids from the device to the switch. */
+  ueberPatchfeld: string[];
+  notiz?: string;
+}
+
+/** FACE: one switch (or router with switch ports), as Odoo's face_netzplan makes a Verteiler of it. */
+export interface NetzwerkExportSwitch {
+  nodeId: string;
+  name: string;
+  deviceType: string;
+  hersteller?: string;
+  modell?: string;
+  templateId?: string;
+  raum?: string;
+  rack?: string;
+  geschoss?: number;
+  poeBudgetW?: number;
+  /** linkSpeed of the uplink port, e.g. "10G". */
+  uplinkSpeed?: string;
+  switchConfig?: SwitchGeraetConfig;
+  ports: {
+    portId: string;
+    label: string;
+    gegenstelle?: string;
+    modus: SwitchPortConfig["modus"];
+    untagged?: string;
+    tagged?: string[] | "alle";
+    poe?: SwitchPortConfig["poe"];
+    uplink?: boolean;
+    lag?: string;
+    beschreibung?: string;
+    manuell?: boolean;
+    speed?: string;
+  }[];
+}
+
+export interface NetzwerkExport {
+  /** Save time, ISO. */
+  stand?: string;
+  ports: NetzwerkExportPort[];
+  switches: NetzwerkExportSwitch[];
 }
 
 export interface DhcpServerConfig {

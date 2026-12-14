@@ -12,6 +12,7 @@
  * (same `loadSeq`, same drawing); otherwise it would tie unrelated content to a drawing, and
  * the next Ctrl+S would overwrite that drawing with it.
  */
+import { mitStand } from "./netzExport";
 import { create } from "zustand";
 import { faceApi, FaceApiError } from "./faceBackend";
 import { useSchematicStore } from "./store";
@@ -278,7 +279,7 @@ export async function createOdooDrawing(projectId: number, name: string): Promis
   const previousName = store().schematicName;
   store().setSchematicName(name.trim() || previousName);
   const asked = snapshot();
-  const data = store().exportToJSON();
+  const data = mitStand(store().exportToJSON());
   let d: DrawingSummary & { projectName: string };
   try {
     d = await faceApi(`/face/api/projects/${projectId}/drawings`, {
@@ -321,7 +322,7 @@ async function putDrawing(force: boolean, mayReclaim: boolean): Promise<void> {
   const ref = store().odooDrawing;
   if (!ref) throw new Error("Diese Zeichnung ist nicht mit Odoo verbunden.");
   const asked = snapshot();
-  const data = store().exportToJSON();
+  const data = mitStand(store().exportToJSON());
   try {
     const d = await faceApi<DrawingSummary & { versionError?: string }>(`/face/api/drawings/${ref.drawingId}`, {
       method: "PUT",

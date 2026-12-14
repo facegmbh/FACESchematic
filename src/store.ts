@@ -88,6 +88,7 @@ import type { ReactFlowInstance } from "@xyflow/react";
 import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus, NetzwerkEinstellungen, NetzwerkVlan } from "./types";
 import { leeresNetzwerk, netzwerkAktiv, standardVlansErgaenzen, vlanAendern, vlanAusProfil, vlanNummernAbgleichen, vorbelegen } from "./netzwerk";
 import { switchPortsAbleiten } from "./switchPorts";
+import { mitStand, netzwerkExport, ohneExport } from "./netzExport";
 import type { SwitchGeraetConfig, SwitchPortConfig } from "./types";
 import { defaultStubPlacement, healStubPortAlignment, nearestStubHandleSide, reconcileStubPairs, stubTagEndOf, STUB_H_EST, STUB_W_EST } from "./stubPlacement";
 import { estimateDeviceHeight, getPortAbsolutePositions, parentOffsetFromMap, settleTagsAfterMove, tagHostId } from "./snapUtils";
@@ -9893,7 +9894,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
             roomDistances: data.roomDistances ?? undefined,
             distanceSettings: data.distanceSettings ?? undefined,
             kabelEinstellungen: data.kabelEinstellungen ?? undefined,
-            netzwerk: data.netzwerk ?? leeresNetzwerk(),
+            netzwerk: ohneExport(data.netzwerk) ?? leeresNetzwerk(),
             loadSeq: get().loadSeq + 1,
           });
           // Same ordering as the main load path: arm autosave before the
@@ -10002,7 +10003,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         roomDistances: data.roomDistances ?? undefined,
         distanceSettings: data.distanceSettings ?? undefined,
         kabelEinstellungen: data.kabelEinstellungen ?? undefined,
-        netzwerk: data.netzwerk ?? leeresNetzwerk(),
+        netzwerk: ohneExport(data.netzwerk) ?? leeresNetzwerk(),
         // Restore cloud identity from autosave (not part of SchematicFile)
         cloudSchematicId: parsed.cloudSchematicId ?? null,
         cloudSavedAt: parsed.cloudSavedAt ?? null,
@@ -10035,7 +10036,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
   },
 
   exportToJSONWithSources: async () => {
-    const data = get().exportToJSON();
+    const data = mitStand(get().exportToJSON());
     const keys = get().pages.flatMap((p) => (p.type === "floorplan" && p.underlay?.sourceKey ? [p.underlay.sourceKey] : []));
     if (keys.length === 0) return data;
     return { ...data, underlaySources: await collectUnderlaySources(keys) };
@@ -10117,7 +10118,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       roomDistances: state.roomDistances && Object.keys(state.roomDistances).length > 0 ? state.roomDistances : undefined,
       distanceSettings: state.distanceSettings,
       kabelEinstellungen: state.kabelEinstellungen,
-      netzwerk: state.netzwerk,
+      netzwerk: mitExport(state),
     };
   },
 
@@ -10259,7 +10260,7 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
       roomDistances: data.roomDistances ?? undefined,
       distanceSettings: data.distanceSettings ?? undefined,
       kabelEinstellungen: data.kabelEinstellungen ?? undefined,
-      netzwerk: data.netzwerk ?? leeresNetzwerk(),
+      netzwerk: ohneExport(data.netzwerk) ?? leeresNetzwerk(),
       // File imports and shared schematics always start as local-only
       cloudSchematicId: null,
       cloudSavedAt: null,
@@ -11562,6 +11563,12 @@ useSchematicStore.subscribe((state, prev) => {
     console.warn("[netzwerk] VLAN follow-up skipped:", err);
   }
 });
+
+/** The network block of a saved file: the editor's, plus the export for Odoo (SPEC I). */
+function mitExport(state: Pick<SchematicState, "nodes" | "edges" | "pages" | "netzwerk">): NetzwerkEinstellungen {
+  const ex = netzwerkExport(state.nodes, state.edges, state.pages, state.netzwerk);
+  return ex ? { ...state.netzwerk, export: ex } : state.netzwerk;
+}
 
 /** What of the edges the switch automatic depends on — not waypoints, which change on every drag. */
 let letzteKantenSignatur = "";

@@ -593,7 +593,9 @@ Keine.
 - [x] Task 112: G — Prüfungen im Netzwerkbericht und in `check_layout`.
   - Prüfen: `switchPorts.test.ts` (Abnahme „JAP-VLAN-Switching“, je Regel ein Fall). · Dateien: `netzPruefung.ts`, `ReportsDialog.tsx`, `mcpBridge.ts`, `mcp-server/src/tools.ts`.
   - Wie Odoo: 101 Encoder, JAP-Gerät nur an AMP-Switch und Familien nur im VLAN-Switching; Encoder/Decoder am Typ, bei „av-over-ip“ am Modell (rx/tx); JAP-Last je Switch = eigene Encoder + bei Decodern alle anderen; Uplink-Tempo vom Uplink-Port (`linkSpeed`, sonst 1 G). Nur mit VLAN-Tabelle; `check_layout` liefert sie als `network` (nur ohne `roomId`).
-- [ ] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.
+- [x] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.
+  - Prüfen: `netzExport.test.ts` (Abnahme „Mikulla nachgezeichnet“: Export gleich Port für Port der Fixture `mikulla_drawing()` aus face_netzplan, Summen 40 / 20·7·13 / PoE 13, offen 14 / Reserve 3 / ein Verteiler). · Dateien: `netzExport.ts`, `store.ts` (exportToJSON, Laden), `faceDrawings.ts`, `MenuBar.tsx`.
+  - Feldnamen wie `face_netzplan/models/drawing_import.py` (prelive 14.12.): dazu `notiz` (Portnotiz), `geschoss` am Switch, `netzStatus` „fest“/„reserve“. Port im Block = Endgeräte-Netzwerkport mit VLAN oder Kabel. `stand` setzt erst das Speichern (`mitStand`), damit der Fingerabdruck „ungespeichert“ stabil bleibt; beim Laden wird der Block verworfen, der Editor hält ihn nie. Autosave ohne Block.
 - [ ] Task 114: H — Zeichnung am Angebot speichern/öffnen (`sale.order`).
 - [ ] Task 115–117: K (Vorgaben aus Odoo), L (MCP), J (Switch-Konfiguration PDF/CSV, UniFi) — sobald die Odoo-Seite steht.
 

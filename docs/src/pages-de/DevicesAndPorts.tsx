@@ -671,6 +671,12 @@ export default function DevicesAndPortsPage() {
         nicht AMP-freigegeben. Ein Klick auf einen Befund wählt das Gerät aus.
       </p>
       <p>
+        Beim Speichern (Datei, Odoo) schreibt FACESchematic zusätzlich einen abgeleiteten Block für Odoo mit: je
+        Netzwerkport eines Endgeräts Raum, Geschoss, VLAN, PoE, Status und den Switch-Port, an dem er endet (samt
+        Patchfeldern dazwischen), je Switch seine Port-Tabelle. Die Netzwerkplanung in Odoo (<em>face_netzplan</em>) liest
+        nur diesen Block und die VLAN-Tabelle.
+      </p>
+      <p>
         <strong>USB-C Power Delivery.</strong> Ports mit einem USB-C-Steckverbinder erhalten zwei Watt-Felder
         pro Port — wie viel der Port <em>liefert</em> (ein Netzteil, ein Dock oder ein Laptop-Port) und wie viel er
         {" "}<em>aufnimmt</em> (ein busgespeistes Gerät). Anders als bei PoE teilen sich die Ports bei USB-C kein gemeinsames Budget,

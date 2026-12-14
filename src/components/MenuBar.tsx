@@ -1,3 +1,4 @@
+import { mitStand } from "../netzExport";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { safeFilePart, withExportFeedback } from "../exportFile";
 import { useReactFlow } from "@xyflow/react";
@@ -307,7 +308,7 @@ export default function MenuBar() {
     if (store.cloudSchematicId && store.isOnline) {
       checkSession().then((session) => {
         if (!session) return;
-        const data = store.exportToJSON();
+        const data = mitStand(store.exportToJSON());
         updateSchematicInCloud(store.cloudSchematicId!, data)
           .then((result) => {
             store.setCloudSavedAt(result.updated_at);
