@@ -17,6 +17,7 @@
  * Odoo connector, with nothing installed. Both ways run commands through `runCommand`.
  */
 import { kabelInTrasse, kabelLaenge, kabelPunkte, kabelZeilen, trasseLaengeM } from "./floorplanCables";
+import { netzPruefung } from "./netzPruefung";
 import { kabelKontextJetzt } from "./floorplanCableContext";
 import { alleSteigepunkte, geschossAusName, steigepunktBereich } from "./steigepunkte";
 import { raumAn, raumFlaecheM2 } from "./raeume";
@@ -3390,13 +3391,18 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const findings = checkLayout(s.nodes, s.edges, s.routedEdges, { roomId });
     const summary: Record<string, number> = {};
     for (const f of findings) summary[f.kind] = (summary[f.kind] ?? 0) + 1;
+    // FACE: the network checks (SPEC-netzwerk-vlan.md, G), for the whole drawing.
+    const network = roomId === undefined ? netzPruefung(s.nodes, s.edges, s.netzwerk) : [];
     return {
       clean: findings.length === 0,
       summary,
       findings,
+      ...(network.length ? { network } : {}),
       hint: findings.length
         ? "Fix overlap/outside/room_overlap first (arrange_room, fit_room, arrange_rooms), then route_connections, then check again."
-        : undefined,
+        : network.some((b) => b.stufe === "fehler")
+          ? "The layout is clean, but the network has errors (network): fix VLANs or switch ports in the drawing."
+          : undefined,
     };
   },
 

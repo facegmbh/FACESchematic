@@ -5,6 +5,7 @@ import { mitDosenAus } from "../catPanels";
 import { downloadBlob, exportFileName } from "../exportFile";
 import { useSchematicStore } from "../store";
 import { computeNetworkReport, computeDhcpServerSummary, computePoeBudget, buildNetworkReportCsv, type NetworkReportRow } from "../networkReport";
+import { netzPruefung, type NetzBefund } from "../netzPruefung";
 import { isValidIpv4, isValidSubnetMask, isValidVlan, findDuplicateIps, computeDhcpWarnings, computeSubnetConflicts, type DhcpWarning } from "../networkValidation";
 import {
   computePackList,
@@ -477,6 +478,37 @@ const COLUMN_LABELS: Record<string, string> = {
   notes: "Notes",
 };
 
+/** FACE: the network checks (SPEC-netzwerk-vlan.md, G); a click selects the device it names. */
+function NetzBefunde({ befunde }: { befunde: NetzBefund[] }) {
+  const t = useT();
+  if (befunde.length === 0) return null;
+  const fehler = befunde.filter((b) => b.stufe === "fehler").length;
+  const zeigen = (b: NetzBefund) => {
+    if (!b.nodeId) return;
+    useSchematicStore.setState((st) => ({ nodes: st.nodes.map((n) => (n.selected === (n.id === b.nodeId) ? n : { ...n, selected: n.id === b.nodeId })) }));
+  };
+  return (
+    <div className="mb-4 border border-[var(--color-border)] rounded overflow-hidden" data-testid="netz-befunde">
+      <div className="px-3 py-1.5 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+          {t("Network checks: {errors} errors, {warnings} warnings", { errors: fehler, warnings: befunde.length - fehler })}
+        </span>
+      </div>
+      <ul className="px-3 py-1 space-y-0.5">
+        {befunde.map((b, i) => (
+          <li
+            key={i}
+            className={`text-[11px] ${b.stufe === "fehler" ? "text-red-600" : "text-amber-700"} ${b.nodeId ? "cursor-pointer hover:underline" : ""}`}
+            onClick={() => zeigen(b)}
+          >
+            <b>{b.stufe === "fehler" ? t("Error") : t("Warning")}:</b> {b.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function NetworkReportTab() {
   const t = useT();
   const nodes = useSchematicStore((s) => s.nodes);
@@ -491,6 +523,8 @@ function NetworkReportTab() {
   const duplicateIps = useMemo(() => findDuplicateIps(nodes), [nodes]);
   const dhcpServers = useMemo(() => computeDhcpServerSummary(nodes), [nodes]);
   const poeBudgets = useMemo(() => computePoeBudget(nodes, edges), [nodes, edges]);
+  const netzwerk = useSchematicStore((s) => s.netzwerk);
+  const befunde = useMemo(() => netzPruefung(nodes, edges, netzwerk), [nodes, edges, netzwerk]);
   const dhcpWarnings = useMemo(() => {
     const warnings: DhcpWarning[] = [
       ...computeDhcpWarnings(rows, nodes, edges),
@@ -701,6 +735,7 @@ function NetworkReportTab() {
 
   return (
     <>
+      <NetzBefunde befunde={befunde} />
       {/* DHCP Servers summary */}
       {dhcpServers.length > 0 && (
         <div className="mb-4 border border-[var(--color-border)] rounded overflow-hidden">

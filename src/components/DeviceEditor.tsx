@@ -39,6 +39,7 @@ import { DEFAULT_SYMBOL_OUTLINE, FLOORPLAN_SYMBOL_SHAPE_LABELS } from "../floorp
 import { importSymbolImage } from "../floorplanUnderlay";
 import type { AmplifierLoadSpec, SpeakerAcousticSpec, SpeakerLoadSpec, FloorplanSymbolShape, PlanSymbolSpec, VerteilerGeraetSpec } from "../types";
 import VerteilerGeraetFields from "./VerteilerGeraetFields";
+import SwitchAbschnitt from "./SwitchAbschnitt";
 import type { FacePlateLayout, OdooDeviceLink, ProtectionClass } from "../types";
 import { AUX_FIELD_GROUPS, normalizeAuxRows, resolveAuxiliaryLine, trimTrailingEmpty } from "../auxiliaryData";
 import { deriveThermalBtuh } from "../thermal";
@@ -524,11 +525,15 @@ export default function DeviceEditor() {
     // Build old→new ID map for draft ports. Unnamed ports are auto-named (not
     // dropped) so a row you added never silently vanishes on Apply.
     const idMap = new Map<string, string>();
+    // A switch port's setting is edited live in the switch table, not in the port drafts:
+    // take it from the device as it is now (SPEC-netzwerk-vlan.md, C).
+    const switchPortJetzt = new Map((node?.data.ports ?? []).flatMap((p) => (p.switchPort ? [[p.id, p.switchPort] as const] : [])));
     const finalPorts: Port[] = autoNamePorts(ports)
       .map((p, i) => {
         const newId = p.id.startsWith("draft-") ? `p${Date.now()}-${i}` : p.id;
         if (newId !== p.id) idMap.set(p.id, newId);
-        return { ...p, id: newId, label: p.label.trim() };
+        const sp = switchPortJetzt.get(p.id);
+        return { ...p, id: newId, label: p.label.trim(), ...(sp ? { switchPort: sp } : {}) };
       });
 
     // Remap and prune stale IDs from hiddenPorts
@@ -607,6 +612,8 @@ export default function DeviceEditor() {
       ...(existing?.slots ? { slots: existing.slots } : {}),
       // Width mode isn't on the form; keep whatever the device has (#418).
       ...(existing?.fitWidth ? { fitWidth: true } : {}),
+      // Switch-wide settings are edited live in the switch section (SPEC-netzwerk-vlan.md, D).
+      ...(existing?.switchConfig ? { switchConfig: existing.switchConfig } : {}),
       ...((() => {
         const trimmed = trimTrailingEmpty(auxiliaryData);
         return trimmed.some((r) => r.text.trim()) ? { auxiliaryData: trimmed } : {};
@@ -2099,6 +2106,8 @@ export default function DeviceEditor() {
               </div>
             </>
           )}
+
+          {node && (deviceType === "network-switch" || deviceType === "network-router") && <SwitchAbschnitt nodeId={node.id} />}
 
           {/* Expansion Slots */}
           {(() => {
@@ -3880,7 +3889,7 @@ function PortNetworkSection({
   const t = useT();
   const [open, setOpen] = useState(false);
   const c = config ?? {};
-  const hasData = c.ip || c.subnetMask || c.gateway || c.vlan || c.vlanKey || c.dhcp;
+  const hasData = c.ip || c.subnetMask || c.gateway || c.vlan || c.vlanKey || c.tagged?.length || c.dhcp;
   const vlans = useSchematicStore((s) => s.netzwerk.vlans);
   const vlanUnbekannt = !!c.vlanKey && !vlans.some((v) => v.key === c.vlanKey);
 
@@ -3996,6 +4005,31 @@ function PortNetworkSection({
             />
             {t("PoE draw depends on the model")}
           </label>
+          {vlans.length > 0 && (
+            <details className="col-span-2 text-[9px] text-[var(--color-text-muted)]" title={t("VLANs this port also carries tagged (access point, hypervisor, PC with tagging). The switch port becomes a trunk.")}>
+              <summary className="cursor-pointer">
+                {t("Also tagged")}: {(c.tagged ?? []).length ? (c.tagged ?? []).map((k) => vlans.find((v) => v.key === k)?.name ?? `${k}?`).join(", ") : "—"}
+              </summary>
+              <div className="flex flex-wrap gap-x-2">
+                {vlans.filter((v) => v.key !== c.vlanKey).map((v) => (
+                  <label key={v.key} className="flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(c.tagged ?? []).includes(v.key)}
+                      onChange={(e) => {
+                        const alt = c.tagged ?? [];
+                        const tagged = e.target.checked ? [...alt, v.key] : alt.filter((k) => k !== v.key);
+                        const next: PortNetworkConfig = { ...c, tagged };
+                        if (tagged.length === 0) delete next.tagged;
+                        onChange(next);
+                      }}
+                    />
+                    {v.name}
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
           {signalType === "dante" && (
             <label className="flex items-center gap-1 col-span-2 text-[9px] text-[var(--color-text-muted)]">
               {t("Dante network")}

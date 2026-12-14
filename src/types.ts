@@ -42,7 +42,44 @@ export interface PortNetworkConfig {
    *  (e.g. "steuerung"). Ports name a VLAN by key, never by number: when the IT changes
    *  the number, one table entry changes and every port follows. */
   vlanKey?: string;
+  /** VLANs (keys) this end device carries tagged on the port as well — an access point's SSIDs,
+   *  a hypervisor, a remote-access PC with VLAN tagging. Makes its switch port a trunk. */
+  tagged?: string[];
   dhcp?: boolean;
+}
+
+/** FACE: how a switch port is set (SPEC-netzwerk-vlan.md, C). VLANs by key, never by number. */
+export interface SwitchPortConfig {
+  modus: "access" | "trunk" | "aus";
+  /** vlanKey: the access VLAN, or the native VLAN on a trunk. */
+  untagged?: string;
+  /** vlanKeys tagged on a trunk; "alle" = every VLAN. */
+  tagged?: string[] | "alle";
+  poe?: "auto" | "an" | "aus";
+  /** Towards the core / the customer's switch. */
+  uplink?: boolean;
+  /** Same id = one link aggregation. */
+  lag?: string;
+  /** Port name on the switch; the automatic writes "Gerät · Raum". */
+  beschreibung?: string;
+  /** Set by hand: the automatic leaves this port alone. */
+  manuell?: boolean;
+}
+
+/** FACE: a switch as a whole (SPEC-netzwerk-vlan.md, D). */
+export interface SwitchGeraetConfig {
+  /** A customer's switch: FACE only supplies the settings. Undefined counts as "face". */
+  betreutVon?: "face" | "kunde";
+  /** vlanKey. */
+  managementVlan?: string;
+  managementIp?: string;
+  /** vlanKeys this switch is the IGMP querier for (exactly one per VLAN). */
+  igmpQuerierFuer?: string[];
+  /** Jumbo frames on the switch (required where JAP multicast runs through it). */
+  jumbo?: boolean;
+  /** JAP's own switch, configured by AMP (JAP operation "vlan"). */
+  japAmp?: boolean;
+  japFamilie?: "luxul" | "netgear" | "tplink" | "cisco" | "ruckus" | "andere";
 }
 
 /** FACE: one VLAN of the drawing (SPEC-netzwerk-vlan.md, A). Odoo's face_netzplan reads it. */
@@ -103,6 +140,9 @@ export interface NetzwerkEinstellungen {
   routingNotiz?: string;
   /** vlanKey the Wi-Fi of the control iPads lives in natively. Undefined counts as "steuerung". */
   wlanNativIn?: string;
+  /** What the automatic does with a switch port nothing is plugged into: off, or access in
+   *  Steuerung as a reserve. Undefined counts as "aus". */
+  freiePorts?: "aus" | "steuerung";
   /** Cache of Odoo's profile catalog (SPEC-netzwerk-vlan.md, K). */
   odooProfile?: { abgerufen: string; profile: OdooVlanProfil[] };
 }
@@ -292,6 +332,8 @@ export interface Port {
   /** FACE: which Dante network a port of a redundant Dante device serves. Set in the
    *  template; "secondary" puts the port into Dante Secondary. */
   danteNetz?: "primary" | "secondary";
+  /** FACE: on a switch's port — mode, VLANs, PoE, uplink (SPEC-netzwerk-vlan.md, C). */
+  switchPort?: SwitchPortConfig;
   /** USB-C Power Delivery watts this port can DELIVER (source side — charger, dock, laptop).
    *  Per-port, not a shared device budget: unlike PoE, USB-C doesn't pool power across ports. */
   usbcPowerSourceW?: number;
@@ -469,6 +511,8 @@ export interface DeviceData {
   /** FACE: fixed in the plan, or a reserve whose model is still open (e.g. a video bar
    *  „je nach Modell“). Odoo lists reserve devices apart. Undefined counts as "fest". */
   netzStatus?: "fest" | "reserve";
+  /** FACE: switch-wide settings (SPEC-netzwerk-vlan.md, D). */
+  switchConfig?: SwitchGeraetConfig;
   /** Where this device is coming from — own stock, being procured, or another contractor (#P2-028) */
   procurementSource?: "stock" | "procuring" | "contractor";
   isVenueProvided?: boolean;

@@ -587,8 +587,12 @@ Keine.
 - [x] Task 110: E — Topologie-Helfer `angeschlossenerSwitchPort` durch Stubs, Patch-Hops und Patchfelder; PoE-Budget, Subnetz-Prüfung und DHCP-Erreichbarkeit darauf.
   - Prüfen: `netzTopologie.test.ts` (Abnahme „PoE über Patchfeld“), bestehende PoE-/DHCP-Tests unverändert grün. · Dateien: `netzTopologie.ts`, `networkReport.ts`, `networkValidation.ts`.
   - Durchgang = Port mit Richtung `passthrough` (Patchfeld, Dose), nicht der Gerätetyp. Netzwerk-Lauf = ein Endport ist ein Netzwerkport; der Kanten-Signaltyp zählt nur, wo kein Endport etwas sagt. DHCP trennt VLANs nach Schlüssel, ohne Schlüssel nach Nummer.
-- [ ] Task 111: C + D — Switch-Ports mit Automatik (`SwitchPortConfig`, `manuell`), `switchConfig`, Tabelle im Geräte-Editor des Switches.
-- [ ] Task 112: G — Prüfungen im Netzwerkbericht und in `check_layout`.
+- [x] Task 111: C + D — Switch-Ports mit Automatik (`SwitchPortConfig`, `manuell`), `switchConfig`, Tabelle im Geräte-Editor des Switches.
+  - Prüfen: `switchPorts.test.ts` (Abnahmen „Uplinks“, „Nummer der IT“, Automatik/manuell/zurück im Store). · Dateien: `switchPorts.ts`, `SwitchAbschnitt.tsx`, `store.ts`, `DeviceEditor.tsx`, `NetzwerkDialog.tsx`.
+  - Entscheidungen: Kern = Router, sonst `betreutVon: kunde`, sonst meiste Switch-Links, sonst Reihenfolge. Link-Trunk trägt alles hinter dem Link (vom Kern weg), nativ Management; ein Querlink zwischen zwei Ästen trägt beide Seiten. Endgerät mit `tagged` → Trunk nativ in seinem eigenen VLAN (Spec sagt Management; das eigene VLAN des Ports ist aber genau sein untagged-VLAN). AMP-Switch: keine Ableitung, für den Rest ein Gerät in Steuerung; `nurEigene`-VLANs (JAP VLAN-Switching) stehen auf keinem Trunk. Die Automatik läuft im Store-Abonnenten bei Änderung von Kanten, VLAN-Tabelle oder Geräten.
+- [x] Task 112: G — Prüfungen im Netzwerkbericht und in `check_layout`.
+  - Prüfen: `switchPorts.test.ts` (Abnahme „JAP-VLAN-Switching“, je Regel ein Fall). · Dateien: `netzPruefung.ts`, `ReportsDialog.tsx`, `mcpBridge.ts`, `mcp-server/src/tools.ts`.
+  - Wie Odoo: 101 Encoder, JAP-Gerät nur an AMP-Switch und Familien nur im VLAN-Switching; Encoder/Decoder am Typ, bei „av-over-ip“ am Modell (rx/tx); JAP-Last je Switch = eigene Encoder + bei Decodern alle anderen; Uplink-Tempo vom Uplink-Port (`linkSpeed`, sonst 1 G). Nur mit VLAN-Tabelle; `check_layout` liefert sie als `network` (nur ohne `roomId`).
 - [ ] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.
 - [ ] Task 114: H — Zeichnung am Angebot speichern/öffnen (`sale.order`).
 - [ ] Task 115–117: K (Vorgaben aus Odoo), L (MCP), J (Switch-Konfiguration PDF/CSV, UniFi) — sobald die Odoo-Seite steht.

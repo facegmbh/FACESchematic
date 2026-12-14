@@ -876,6 +876,34 @@ export default function DevicesAndPortsPage() {
         Older drawings with VLAN numbers on ports get a VLAN table on opening: one entry <code>vlan&lt;No&gt;</code> per
         number, in the control profile, marked as a suggestion.
       </p>
+      <h3>Switch ports</h3>
+      <p>
+        Once the drawing has VLANs, the automatic sets every switch port from the cabling (through patch panels and wall
+        plates too): an end device gives an <strong>access</strong> port in its VLAN, PoE on where it draws PoE. An access
+        point, or a port with <strong>"Also tagged"</strong>, gives a <strong>trunk</strong>. Between two switches it sets a
+        trunk carrying every VLAN needed behind the link, native in the management VLAN, marked <strong>uplink</strong> on
+        the side towards the core. The core is the router, else the customer's switch, else the switch with the most links.
+        Unused ports are off or, as set in the VLAN dialog, a reserve in Steuerung.
+      </p>
+      <p>
+        In a switch's device editor, <strong>Switch configuration</strong> shows the table port · far end · mode · untagged ·
+        tagged · PoE · uplink · LAG. What you change there counts as <em>set by hand</em> (marked yellow) and stays;
+        {" "}<strong>Restore automatic</strong> gives the port back. Above it are the switch's own settings: looked after by
+        FACE or the customer, management VLAN and IP, which VLANs it is IGMP querier for, jumbo frames and
+        {" "}<strong>JAP switch (AMP)</strong> with its family. AMP sets up an AMP switch; it has no port table and counts
+        as one device in Steuerung to the rest of the network.
+      </p>
+      <h3>Network checks</h3>
+      <p>
+        The Network Report and <code>check_layout</code> check continuously, by the same rules as Odoo.
+        {" "}<strong>Errors:</strong> network port without a VLAN, JAP device outside the JAP VLAN, other device in the JAP
+        VLAN, Dante port outside the Dante VLAN, duplicate VLAN number, subnet not a /24 (JAP VLAN-switching: /16) or
+        overlapping, a VLAN missing on an uplink trunk towards the core, in VLAN-switching JAP devices at a switch without AMP,
+        JAP switches of different families, more than 101 encoders. <strong>Warnings:</strong> PoE plus 20&nbsp;% reserve over
+        budget, JAP load over 70&nbsp;% of an uplink (MaxColor 950, Omega/Ultra 500&nbsp;Mbit/s per encoder), no or more than
+        one IGMP querier for a Dante or JAP multicast VLAN, fixed IP outside the "fixed IPs" range, JAP switch not approved
+        for AMP. Clicking a finding selects the device.
+      </p>
       <p>
         <strong>USB-C Power Delivery.</strong> Ports with a USB-C connector get two per-port wattage
         fields — how much the port <em>delivers</em> (a charger, dock, or laptop port) and how much it

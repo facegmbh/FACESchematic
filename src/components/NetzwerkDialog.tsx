@@ -181,6 +181,13 @@ export default function NetzwerkDialog({ onClose }: { onClose: () => void }) {
                 {netz.vlans.map((v) => <option key={v.key} value={v.key}>{v.name}</option>)}
               </select>
             </div>
+            <div>
+              <label className={label}>{t("Unused switch ports")}</label>
+              <select className={input} value={netz.freiePorts ?? "aus"} onChange={(e) => setSettings({ freiePorts: e.target.value === "steuerung" ? "steuerung" : undefined })}>
+                <option value="aus">{t("Off")}</option>
+                <option value="steuerung">{t("Reserve in Steuerung")}</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>

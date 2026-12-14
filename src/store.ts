@@ -87,6 +87,8 @@ import type {
 import type { ReactFlowInstance } from "@xyflow/react";
 import type { SignalType, ConnectorType, ScrollConfig, LineStyle, LabelCaseMode, DistanceSettings, PanMode, StubLabelPageMode, DefaultConnectionType, ProjectStatus, NetzwerkEinstellungen, NetzwerkVlan } from "./types";
 import { leeresNetzwerk, netzwerkAktiv, standardVlansErgaenzen, vlanAendern, vlanAusProfil, vlanNummernAbgleichen, vorbelegen } from "./netzwerk";
+import { switchPortsAbleiten } from "./switchPorts";
+import type { SwitchGeraetConfig, SwitchPortConfig } from "./types";
 import { defaultStubPlacement, healStubPortAlignment, nearestStubHandleSide, reconcileStubPairs, stubTagEndOf, STUB_H_EST, STUB_W_EST } from "./stubPlacement";
 import { estimateDeviceHeight, getPortAbsolutePositions, parentOffsetFromMap, settleTagsAfterMove, tagHostId } from "./snapUtils";
 import { stampNewDevice } from "./deviceWidth";
@@ -977,6 +979,12 @@ interface SchematicState {
   addStandardVlans: () => void;
   /** Put ports into a VLAN by key (undefined clears). `ports` = "nodeId:portId". */
   setPortVlan: (ports: string[], vlanKey: string | undefined) => void;
+  /** Set a switch port by hand (SPEC C): merges into its setting and marks it `manuell`. */
+  setSwitchPort: (nodeId: string, portId: string, patch: Partial<SwitchPortConfig>) => void;
+  /** „Automatik wiederherstellen“: the automatic takes these ports (all of the switch when omitted) back. */
+  resetSwitchPorts: (nodeId: string, portIds?: string[]) => void;
+  /** Switch-wide settings (SPEC D). Keys set to undefined are removed. */
+  setSwitchConfig: (nodeId: string, patch: Partial<SwitchGeraetConfig>) => void;
   setRoomDistance: (roomIdA: string, roomIdB: string, distance: number | undefined) => void;
   clearRoomDistance: (roomIdA: string, roomIdB: string) => void;
   setDistanceSettings: (partial: Partial<DistanceSettings>) => void;
@@ -6875,6 +6883,53 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     set({ netzwerk: r.netz, nodes: r.nodes });
     get().saveToLocalStorage();
   },
+  setSwitchPort: (nodeId, portId, patch) => {
+    const state = get();
+    const node = state.nodes.find((n) => n.id === nodeId && n.type === "device");
+    if (!node) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const ports = (node.data as DeviceData).ports.map((p) => {
+      if (p.id !== portId) return p;
+      const cfg: SwitchPortConfig = { ...(p.switchPort ?? { modus: "aus" }), ...patch, manuell: true };
+      for (const k of Object.keys(cfg) as (keyof SwitchPortConfig)[]) if (cfg[k] === undefined || cfg[k] === "") delete cfg[k];
+      return { ...p, switchPort: cfg };
+    });
+    set({ nodes: state.nodes.map((n) => (n.id === nodeId ? ({ ...n, data: { ...n.data, ports } } as DeviceNode) : n)) });
+    get().saveToLocalStorage();
+  },
+  resetSwitchPorts: (nodeId, portIds) => {
+    const state = get();
+    const node = state.nodes.find((n) => n.id === nodeId && n.type === "device");
+    if (!node) return;
+    const want = portIds ? new Set(portIds) : undefined;
+    let changed = false;
+    const ports = (node.data as DeviceData).ports.map((p) => {
+      if ((want && !want.has(p.id)) || !p.switchPort?.manuell) return p;
+      changed = true;
+      const { switchPort: _sp, ...rest } = p;
+      return rest;
+    });
+    if (!changed) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    set({ nodes: state.nodes.map((n) => (n.id === nodeId ? ({ ...n, data: { ...n.data, ports } } as DeviceNode) : n)) });
+    get().saveToLocalStorage();
+  },
+  setSwitchConfig: (nodeId, patch) => {
+    const state = get();
+    const node = state.nodes.find((n) => n.id === nodeId && n.type === "device");
+    if (!node) return;
+    pushUndo({ nodes: state.nodes, edges: state.edges });
+    const cfg: SwitchGeraetConfig = { ...((node.data as DeviceData).switchConfig ?? {}), ...patch };
+    for (const k of Object.keys(cfg) as (keyof SwitchGeraetConfig)[]) {
+      const v = cfg[k];
+      if (v === undefined || v === "" || v === false || (Array.isArray(v) && v.length === 0)) delete cfg[k];
+    }
+    const data = { ...(node.data as DeviceData) };
+    if (Object.keys(cfg).length > 0) data.switchConfig = cfg;
+    else delete data.switchConfig;
+    set({ nodes: state.nodes.map((n) => (n.id === nodeId ? ({ ...n, data } as DeviceNode) : n)) });
+    get().saveToLocalStorage();
+  },
   setPortVlan: (ports, vlanKey) => {
     const state = get();
     const wanted = new Set(ports);
@@ -11508,6 +11563,12 @@ useSchematicStore.subscribe((state, prev) => {
   }
 });
 
+/** What of the edges the switch automatic depends on — not waypoints, which change on every drag. */
+let letzteKantenSignatur = "";
+function kantenSignatur(edges: ConnectionEdge[]): string {
+  return edges.map((e) => `${e.id}|${e.source}|${e.sourceHandle ?? ""}|${e.target}|${e.targetHandle ?? ""}|${e.data?.linkedConnectionId ?? ""}|${(e.data?.patchHops ?? []).map((h) => `${h.panelNodeId}:${h.portId}`).join(",")}`).join(";");
+}
+
 function geraeteDatenGeaendert(prev: SchematicNode[], next: SchematicNode[]): boolean {
   if (prev === next) return false;
   if (prev.length !== next.length) return true;
@@ -11552,14 +11613,23 @@ function netzwerkNachfuehren(state: SchematicState, prev: SchematicState) {
       netz = r.netz;
     }
   }
-  if (netz !== prev.netzwerk || geraeteDatenGeaendert(prev.nodes, nodes)) {
+  const datenGeaendert = geraeteDatenGeaendert(prev.nodes, nodes);
+  if (netz !== prev.netzwerk || datenGeaendert) {
     const r = vlanNummernAbgleichen(nodes, netz);
     nodes = r.nodes;
     netz = r.netz;
   }
+  // Switch ports follow the cabling and the VLANs (SPEC-netzwerk-vlan.md, C).
+  const signatur = state.edges === prev.edges ? letzteKantenSignatur : kantenSignatur(state.edges);
+  if (signatur !== letzteKantenSignatur || netz !== prev.netzwerk || datenGeaendert || nodes !== state.nodes) {
+    letzteKantenSignatur = signatur;
+    nodes = switchPortsAbleiten(nodes, state.edges, netz).nodes;
+  }
   if (nodes === state.nodes && netz === state.netzwerk) return;
+  // No save of its own: this runs inside the set() of the action that caused it, and that
+  // action saves afterwards — with these changes in. Saving here would also write half-done
+  // states of callers that set several things in a row.
   useSchematicStore.setState({ nodes, netzwerk: netz });
-  useSchematicStore.getState().saveToLocalStorage();
 }
 
 /** Re-read the custom device library (templates + groups/order) from localStorage. */
