@@ -2699,6 +2699,8 @@ export interface FloorplanPage {
   rooms?: FloorplanRoom[];
   /** Rooms are not drawn on the sheet. */
   hideRooms?: boolean;
+  /** The layer of the plan's source the room outlines are taken from, when chosen by hand. */
+  raumWandEbene?: string;
   /** Rooms are drawn into the PDF too. Off by default: the architect has labelled them already. */
   roomsInPdf?: boolean;
   /** The storey this plan shows: 0 = ground floor, 1 = first floor, −1 = basement. Undefined =

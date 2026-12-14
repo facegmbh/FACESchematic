@@ -10,7 +10,13 @@ import { useSchematicStore } from "./store";
 import { getUnderlaySource } from "./underlaySource";
 
 export type RaumErkennenErgebnis =
-  | { ok: true; raeume: number; pruefen: number; vorschlaege: number; waende: number }
+  | {
+    ok: true; raeume: number; pruefen: number; vorschlaege: number; waende: number;
+    /** The layer the outlines were taken from; none = labels only. */
+    wandEbene?: string;
+    /** The plan's layers that carry strokes, most first — to choose the wall layer from. */
+    ebenen: { id: string; name: string; count: number }[];
+  }
   | { ok: false; grund: "keine-quelle" | "kein-pdf" | "nicht-lesbar" | "nichts" };
 
 /** Whether the plan lies on something rooms can be read from. */
@@ -24,7 +30,26 @@ export function dxfWandEbene(layers: readonly { id: string; name: string; count:
   return (kandidaten.filter((l) => !/schraff|hatch|f[üu]ll/i.test(l.name)).sort((a, b) => b.count - a.count)[0] ?? kandidaten[0])?.id;
 }
 
-export async function raeumeErkennenImPlan(pageId: string): Promise<RaumErkennenErgebnis> {
+/** The wall layer to read: the one asked for (by id or name) when the plan has it, else the
+ *  one its name gives away. */
+export function wandEbeneWaehlen(
+  layers: readonly { id: string; name: string; count: number }[],
+  art: "pdf" | "dxf",
+  gewuenscht?: string,
+): string | undefined {
+  const g = gewuenscht?.trim();
+  if (g) {
+    const treffer = layers.find((l) => l.id === g) ?? layers.find((l) => l.name.toLowerCase() === g.toLowerCase());
+    if (treffer) return treffer.id;
+  }
+  return art === "dxf" ? dxfWandEbene(layers) : guessWallLayer(layers);
+}
+
+/**
+ * @param wandEbene The layer the walls are on, when its name does not say so. Kept with the
+ *   plan, so the next detection uses it again.
+ */
+export async function raeumeErkennenImPlan(pageId: string, wandEbene?: string): Promise<RaumErkennenErgebnis> {
   const st = () => useSchematicStore.getState();
   const page = st().pages.find((p) => p.id === pageId) as FloorplanPage | undefined;
   const underlay = page?.underlay;
@@ -38,7 +63,6 @@ export async function raeumeErkennenImPlan(pageId: string): Promise<RaumErkennen
       // Loaded on demand, like the import itself. All layers count, shown or not.
       const [{ parseDxf }, { dxfGeometry }, { dxfText }] = await Promise.all([import("./dxfImport/parse"), import("./dxfImport/geometry"), import("./dxfImport/decode")]);
       geometry = dxfGeometry(await parseDxf(await dxfText(file)));
-      layer = dxfWandEbene(geometry.layers);
     } else {
       const handle = await openPdfPage(file, underlay.pageNumber ?? 1);
       try {
@@ -46,8 +70,8 @@ export async function raeumeErkennenImPlan(pageId: string): Promise<RaumErkennen
       } finally {
         await handle.close();
       }
-      layer = guessWallLayer(geometry.layers);
     }
+    layer = wandEbeneWaehlen(geometry.layers, underlay.kind, wandEbene ?? page.raumWandEbene);
   } catch {
     return { ok: false, grund: "nicht-lesbar" };
   }
@@ -56,6 +80,7 @@ export async function raeumeErkennenImPlan(pageId: string): Promise<RaumErkennen
   if (neu.length === 0) return { ok: false, grund: "nichts" };
   const rooms = raeumeUebernehmen(page.rooms ?? [], neu);
   st().setFloorplanRooms(page.id, rooms);
+  if (wandEbene !== undefined && layer && layer !== page.raumWandEbene) st().updateFloorplanPage(page.id, { raumWandEbene: layer });
   // The walls come along when the plan has none yet: heatmap, loudspeakers and coverage need them.
   let waende = 0;
   if (layerIds && (page.walls ?? []).length === 0) {
@@ -64,5 +89,6 @@ export async function raeumeErkennenImPlan(pageId: string): Promise<RaumErkennen
     const walls = toFloorplanWalls(kandidaten.walls, DEFAULT_WALL_MATERIAL, dicke);
     if (walls.length) { st().addFloorplanWalls(page.id, walls); waende = walls.length; }
   }
-  return { ok: true, ...raeumeZaehler(rooms), waende };
+  const ebenen = geometry.layers.filter((l) => l.count > 0).map((l) => ({ id: l.id, name: l.name, count: l.count })).sort((a, b) => b.count - a.count);
+  return { ok: true, ...raeumeZaehler(rooms), waende, ...(layer ? { wandEbene: layer } : {}), ebenen };
 }

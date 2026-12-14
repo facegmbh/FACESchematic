@@ -709,7 +709,7 @@ export default function FloorplansPage() {
         <li>What you change by hand stays when you detect again.</li>
         <li>The <strong>Room</strong> tool draws a room by hand: click corner by corner, double-click or Enter to finish. The corners of a selected room can be dragged.</li>
         <li>On a simulation plan the <strong>Volume</strong> field of the room reverberation offers the room the loudspeakers stand in (area × room height).</li>
-        <li>In a DXF the outline needs a layer named after walls; without one only the labels come in.</li>
+        <li>The outline comes from the layer named after walls. Without one only the labels come in, and <strong>Wall layer</strong> appears below the row to choose it. It works best when that layer holds walls only.</li>
         <li>The parts list shows the plan&apos;s room in its <strong>Room</strong> column where the schematic names none.</li>
         <li>Rooms are left out of the PDF unless the <strong>PDF</strong> switch on the layer is on.</li>
         <li>

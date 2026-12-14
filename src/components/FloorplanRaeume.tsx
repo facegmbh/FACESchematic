@@ -140,15 +140,18 @@ export function RaumEbene({ page, selectedId, onSelect }: { page: FloorplanPage;
   const addToast = useSchematicStore((s) => s.addToast);
   const [offen, setOffen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
+  // What the last detection found: its layers, and whether one of them gave the outlines.
+  const [stand, setStand] = useState<{ pageId: string; wandEbene?: string; ebenen: { id: string; name: string; count: number }[] } | null>(null);
   const rooms = page.rooms ?? [];
   const kann = kannRaeumeErkennen(page);
   if (rooms.length === 0 && !kann) return null;
   const z = raeumeZaehler(rooms);
-  const erkennen = async () => {
+  const erkennen = async (wandEbene?: string) => {
     setLaeuft(true);
     try {
-      const r = await raeumeErkennenImPlan(page.id);
+      const r = await raeumeErkennenImPlan(page.id, wandEbene);
       if (r.ok) {
+        setStand({ pageId: page.id, wandEbene: r.wandEbene, ebenen: r.ebenen });
         addToast([
           t("{n} rooms", { n: r.raeume }),
           r.pruefen ? t("{n} to check", { n: r.pruefen }) : "",
@@ -206,6 +209,22 @@ export function RaumEbene({ page, selectedId, onSelect }: { page: FloorplanPage;
           </>
         )}
       </div>
+      {/* Only when it is needed: no layer is named after walls, or one was chosen by hand. */}
+      {stand && stand.pageId === page.id && stand.ebenen.length > 0 && (!stand.wandEbene || page.raumWandEbene) && (
+        <label className="flex items-center gap-1.5 px-1.5 pb-1" title={t("The layer of the drawing the walls are on. The room outlines are taken from it.")}>
+          <span className="shrink-0 text-[var(--color-text-muted)]">{t("Wall layer")}</span>
+          <select
+            className="flex-1 min-w-0 rounded border border-[var(--color-border)] bg-transparent"
+            data-testid="floorplan-raeume-wandebene"
+            disabled={laeuft}
+            value={stand.wandEbene ?? ""}
+            onChange={(e) => { if (e.target.value) void erkennen(e.target.value); }}
+          >
+            {!stand.wandEbene && <option value="">–</option>}
+            {stand.ebenen.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.count})</option>)}
+          </select>
+        </label>
+      )}
       {offen && rooms.length > 0 && (
         <table className="w-full text-left mx-1.5 mb-1.5" data-testid="floorplan-raeume-liste">
           <tbody>

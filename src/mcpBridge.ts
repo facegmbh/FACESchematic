@@ -2811,8 +2811,9 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
   },
 
   detect_floorplan_rooms: async (params) => {
-    const page = requireFloorplan((params ?? {} as { pageId?: unknown }).pageId);
-    const r = await raeumeErkennenImPlan(page.id);
+    const p = (params ?? {}) as { pageId?: unknown; wallLayer?: unknown };
+    const page = requireFloorplan(p.pageId);
+    const r = await raeumeErkennenImPlan(page.id, typeof p.wallLayer === "string" && p.wallLayer.trim() ? p.wallLayer : undefined);
     if (!r.ok) {
       throw new CommandError(
         r.grund === "kein-pdf" ? "Rooms can only be detected on a plan imported as a vector PDF or a DXF. Draw them with set_floorplan_room instead."
@@ -2821,7 +2822,12 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
         : "Could not read the geometry of this PDF.",
       );
     }
-    return { pageId: page.id, detected: r.raeume, toCheck: r.pruefen, offered: r.vorschlaege, wallsTaken: r.waende, rooms: roomSummaries(requireFloorplan(page.id)) };
+    return {
+      pageId: page.id, detected: r.raeume, toCheck: r.pruefen, offered: r.vorschlaege, wallsTaken: r.waende,
+      // Without a wall layer there are labels but no outlines: the layers are named to choose from.
+      ...(r.wandEbene ? { wallLayer: r.ebenen.find((l) => l.id === r.wandEbene)?.name ?? r.wandEbene } : { wallLayer: null, layers: r.ebenen.slice(0, 30).map((l) => ({ name: l.name, strokes: l.count })) }),
+      rooms: roomSummaries(requireFloorplan(page.id)),
+    };
   },
 
   set_floorplan_room: (params) => {

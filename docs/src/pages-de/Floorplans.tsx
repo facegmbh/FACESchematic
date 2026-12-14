@@ -710,7 +710,7 @@ export default function FloorplansPage() {
         <li>Geschlossene Flächen ohne Stempel werden gestrichelt vorgeschlagen; mit einem Namen werden sie zum Raum.</li>
         <li>Mit dem Werkzeug <strong>Raum</strong> zeichnest du einen Raum von Hand: Ecke für Ecke klicken, Doppelklick oder Enter schließt ab. Am gewählten Raum lassen sich die Ecken ziehen.</li>
         <li>Im Simulationsplan bietet das Feld <strong>Volumen</strong> der Raumantwort den Raum an, in dem die Lautsprecher stehen (Fläche × Raumhöhe).</li>
-        <li>Im DXF braucht der Umriss eine Ebene, die nach Wänden benannt ist; ohne sie kommen nur die Stempel.</li>
+        <li>Der Umriss kommt aus der Ebene, die nach Wänden benannt ist. Gibt es keine, kommen nur die Stempel, und unter der Zeile erscheint <strong>Wand-Ebene</strong> zum Auswählen. Am besten klappt es, wenn auf der Ebene nur Wände liegen.</li>
         <li>In der Stückliste steht der Raum aus dem Plan in der Spalte <strong>Raum</strong>, wenn das Schema keinen nennt.</li>
         <li>Was du von Hand änderst, bleibt bei erneutem Erkennen stehen.</li>
         <li>Räume stehen nicht im PDF, solange der Schalter <strong>PDF</strong> an der Ebene aus ist.</li>

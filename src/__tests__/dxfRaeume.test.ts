@@ -8,7 +8,7 @@ import { dxfText } from "../dxfImport/decode";
 import { dxfGeometry } from "../dxfImport/geometry";
 import { MM_PER_DXF_UNIT, parseDxf } from "../dxfImport/parse";
 import { flattenDxf } from "../dxfImport/render";
-import { dxfWandEbene } from "../raumErkennenAktion";
+import { dxfWandEbene, wandEbeneWaehlen } from "../raumErkennenAktion";
 import { raeumeErkennen, raumStempel } from "../raumErkennung";
 
 const dxf = (...pairs: [number | string, string | number][]) => pairs.map(([code, value]) => `${code}\n${value}`).join("\n") + "\n";
@@ -81,6 +81,15 @@ describe("rooms out of a DXF", () => {
     expect(dxfWandEbene([{ id: "a", name: "Wand-Schraffur", count: 900 }, { id: "b", name: "Wand", count: 40 }])).toBe("b");
     expect(dxfWandEbene([{ id: "a", name: "allgemeiner Layer", count: 900 }])).toBeUndefined();
     expect(dxfWandEbene([{ id: "a", name: "Wände", count: 0 }])).toBeUndefined();
+  });
+
+  it("takes the layer chosen by hand, by id or by name, and falls back to the guess", () => {
+    const layers = [{ id: "L1", name: "allgemeiner Layer", count: 900 }, { id: "L2", name: "Wand", count: 40 }];
+    expect(wandEbeneWaehlen(layers, "dxf", "L1")).toBe("L1");
+    expect(wandEbeneWaehlen(layers, "dxf", "Allgemeiner layer")).toBe("L1");
+    expect(wandEbeneWaehlen(layers, "dxf", "gibt es nicht")).toBe("L2");
+    expect(wandEbeneWaehlen(layers, "dxf")).toBe("L2");
+    expect(wandEbeneWaehlen([layers[0]], "pdf")).toBeUndefined();
   });
 
   it("reads a drawing older than AutoCAD 2007 in its Windows code page", async () => {

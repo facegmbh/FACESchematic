@@ -1131,7 +1131,7 @@ export const TOOLS: ToolDef[] = [
     description: "Read the rooms off a floorplan whose underlay is a vector PDF or a DXF: the architect's room labels (number, name, area, room height) and each room's outline from the wall layer. Takes the plan's walls along when it has none yet. Returns the rooms: check \"area\" means outline and stated area disagree by more than 5 %, \"double\" two labels in one outline, \"no-outline\" the walls do not close the room in; offered: true is a closed area without a label — name it with set_floorplan_room to make it a room, or remove it. Rooms changed before stay as they are. Tell the user what is to check instead of correcting outlines by guessing. Fails on scanned plans and images — there the rooms are drawn with set_floorplan_room.",
     inputSchema: {
       type: "object",
-      properties: { pageId: { type: "string" } },
+      properties: { pageId: { type: "string" }, wallLayer: { type: "string", description: "Name of the layer the walls are on. Only needed when the result says wallLayer: null — then pick the wall layer from the layers it lists and call again." } },
       required: ["pageId"],
       additionalProperties: false,
     },

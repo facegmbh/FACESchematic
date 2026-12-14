@@ -147,15 +147,15 @@ test("floorplan: a DXF that does not state its unit says so, and can be told", a
 });
 
 /** Two rooms in mm — 4 × 3 m and 5 × 3 m with a door between — and their stamps as text. */
-function zweiRaeume(): string {
+function zweiRaeume(wand = "Wand"): string {
   const linie = (x1: number, y1: number, x2: number, y2: number): [number | string, string | number][] =>
-    [[0, "LINE"], [8, "Wand"], [10, x1], [20, y1], [11, x2], [21, y2]];
+    [[0, "LINE"], [8, wand], [10, x1], [20, y1], [11, x2], [21, y2]];
   const text = (x: number, y: number, s: string): [number | string, string | number][] =>
     [[0, "TEXT"], [8, "Text"], [10, x], [20, y], [40, 125], [1, s]];
   return dxf(
     [0, "SECTION"], [2, "HEADER"], [9, "$INSUNITS"], [70, 4], [0, "ENDSEC"],
     [0, "SECTION"], [2, "TABLES"], [0, "TABLE"], [2, "LAYER"],
-    [0, "LAYER"], [2, "Wand"], [70, 0], [62, 7],
+    [0, "LAYER"], [2, wand], [70, 0], [62, 7],
     [0, "LAYER"], [2, "Text"], [70, 0], [62, 3],
     [0, "ENDTAB"], [0, "ENDSEC"],
     [0, "SECTION"], [2, "ENTITIES"],
@@ -186,5 +186,34 @@ test("floorplan: rooms are read off a DXF — stamps from its text, outlines fro
     { name: "Gastraum", f: 15, umriss: true, pruefen: "" },
     { name: "Lager", f: 12, umriss: true, pruefen: "" },
   ]);
+  expect(errors).toEqual([]);
+});
+
+test("floorplan: a DXF whose wall layer has no telling name — the layer is chosen by hand", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await openPlanWith(page, writeDrawing("Bestand.dxf", zweiRaeume("allgemeiner Layer")));
+  await expect(page.getByText(/no calibration needed/)).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press("Escape");
+
+  // The labels come in, the outlines do not: nothing says where the walls are.
+  await page.getByTestId("floorplan-raeume-erkennen").click();
+  const raeume = page.locator('[data-testid="floorplan-raum"][data-vorschlag="0"]');
+  await expect(raeume).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator('[data-testid="floorplan-raum"][data-pruefen="ohne-umriss"]')).toHaveCount(2);
+
+  // Choosing the layer reads the plan again, now with outlines — and the plan keeps the choice.
+  const wahl = page.getByTestId("floorplan-raeume-wandebene");
+  await expect(wahl).toHaveValue("");
+  await wahl.selectOption("allgemeiner Layer");
+  await expect(page.locator('[data-testid="floorplan-raum"][data-pruefen=""]')).toHaveCount(2, { timeout: 30_000 });
+  await expect(wahl).toHaveValue("allgemeiner Layer");
+  const plan = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const st = useSchematicStore.getState();
+    const p = st.pages.find((x) => x.id === st.activePage) as unknown as { raumWandEbene?: string; rooms: { umrissMm?: unknown[] }[]; walls?: unknown[] };
+    return { ebene: p.raumWandEbene, umrisse: p.rooms.filter((r) => r.umrissMm?.length).length };
+  });
+  expect(plan).toEqual({ ebene: "allgemeiner Layer", umrisse: 2 });
   expect(errors).toEqual([]);
 });
