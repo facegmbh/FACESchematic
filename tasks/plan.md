@@ -584,7 +584,9 @@ Keine.
 - [x] Task 109: A + B + F — VLAN-Tabelle `netzwerk` (Schema v54, Migration), `vlanKey` je Port, Vorbelegung, `danteNetz`, `netzStatus`, `poeUnbekannt`, Geschoss am Raum; Dialog „Netzwerk“.
   - Prüfen: `netzwerk.test.ts` (Abnahme „Alte Zeichnungen“, Schlüssel-Regel). · Dateien: `netzwerk.ts`, `migrations.ts`, `store.ts`, `NetzwerkDialog.tsx`, `DeviceEditor.tsx`, `RoomEditor.tsx`.
   - Entscheidungen: Vorbelegung erst, wenn die Tabelle ein VLAN hat (Zeichnungen ohne Netzplanung bleiben unberührt); fehlt das VLAN eines Profils, entsteht es aus dem Profil. Vorbelegt werden neue Geräte, neue Ports und neu verbundene Ports (Store-Abonnent, deckt alle Wege ab, auch MCP). Ein von Hand geleerter Port bleibt leer. Eingebaute Profile = `face_netzplan/data/vlan_profiles.xml`, bis der Katalog aus Odoo geholt ist (K). VLAN-Tabelle liegt im Undo-Schnappschuss.
-- [ ] Task 110: E — Topologie-Helfer `angeschlossenerSwitchPort` durch Stubs, Patch-Hops und Patchfelder; PoE-Budget, Subnetz-Prüfung und DHCP-Erreichbarkeit darauf.
+- [x] Task 110: E — Topologie-Helfer `angeschlossenerSwitchPort` durch Stubs, Patch-Hops und Patchfelder; PoE-Budget, Subnetz-Prüfung und DHCP-Erreichbarkeit darauf.
+  - Prüfen: `netzTopologie.test.ts` (Abnahme „PoE über Patchfeld“), bestehende PoE-/DHCP-Tests unverändert grün. · Dateien: `netzTopologie.ts`, `networkReport.ts`, `networkValidation.ts`.
+  - Durchgang = Port mit Richtung `passthrough` (Patchfeld, Dose), nicht der Gerätetyp. Netzwerk-Lauf = ein Endport ist ein Netzwerkport; der Kanten-Signaltyp zählt nur, wo kein Endport etwas sagt. DHCP trennt VLANs nach Schlüssel, ohne Schlüssel nach Nummer.
 - [ ] Task 111: C + D — Switch-Ports mit Automatik (`SwitchPortConfig`, `manuell`), `switchConfig`, Tabelle im Geräte-Editor des Switches.
 - [ ] Task 112: G — Prüfungen im Netzwerkbericht und in `check_layout`.
 - [ ] Task 113: I — Export-Block `netzwerk.export` beim Speichern. Ab hier kann Odoo übernehmen.

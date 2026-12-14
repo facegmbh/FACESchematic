@@ -116,7 +116,9 @@ export default function PackListPage() {
       <h3>PoE-Budget</h3>
       <p>
         Jedes Gerät mit einem Budget als <strong>PoE-Quelle</strong> erhält eine Zeile in der Übersicht des PoE-Budgets,
-        mit seinem Budget, der daran angeschlossenen Last und dem verbleibenden Rest. Die Aufnahme eines versorgten Geräts
+        mit seinem Budget, der daran angeschlossenen Last und dem verbleibenden Rest. Gezählt wird am Ende des Kabels: Läuft
+        die Kamera über eine Datendose und ein Patchfeld zum Switch (gezeichnet, gestubbt oder als Patch-Hop), belastet sie
+        den Switch. Die Aufnahme eines versorgten Geräts
         kann an zwei Stellen eingetragen werden und wird dennoch immer nur einmal gezählt:
       </p>
       <ul>

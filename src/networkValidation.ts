@@ -1,7 +1,7 @@
 import type { SchematicNode, DeviceData, DhcpServerConfig, SignalType } from "./types";
 import type { ConnectionEdge } from "./types";
 import { NETWORK_SIGNAL_TYPES } from "./connectorTypes";
-import { findPortByHandle } from "./portHandles";
+import { netzIndex, type NetzVerbindung } from "./netzTopologie";
 
 /** Returns true if `ip` is a valid IPv4 address (4 octets, each 0-255). */
 export function isValidIpv4(ip: string): boolean {
@@ -150,12 +150,6 @@ export interface ReachableDhcpServer {
   config: DhcpServerConfig;
 }
 
-/** Resolve handleId to a Port on a device node. */
-function resolvePort(node: SchematicNode | undefined, handleId: string | null | undefined) {
-  if (!handleId || !node || node.type !== "device") return undefined;
-  return findPortByHandle(node.data as DeviceData, handleId);
-}
-
 /** A raw or reassembled connection with real device endpoints on both ends. */
 interface LogicalEdge {
   source: string;
@@ -219,12 +213,36 @@ export function collapseStubEdges(
   return logical;
 }
 
+/** The two end ports of a cable run, and whether it is a network run (read off the end
+ *  ports; the edge's signal only where neither port is a network port). */
+function laufPorts(nodeMap: Map<string, SchematicNode>, run: NetzVerbindung) {
+  const portAt = (nodeId: string, portId: string) => {
+    const n = nodeMap.get(nodeId);
+    return n?.type === "device" ? (n.data as DeviceData).ports?.find((p) => p.id === portId) : undefined;
+  };
+  const a = portAt(run.a.nodeId, run.a.portId);
+  const b = portAt(run.b.nodeId, run.b.portId);
+  const netz = [a, b].some((p) => p && NETWORK_SIGNAL_TYPES.has(p.signalType)) || NETWORK_SIGNAL_TYPES.has(run.signal);
+  return { a, b, netz };
+}
+
+/** Two ports in different VLANs: by key where both have one, else by number. */
+function andereVlans(a: { networkConfig?: { vlanKey?: string; vlan?: number } } | undefined, b: typeof a): boolean {
+  const ka = a?.networkConfig?.vlanKey;
+  const kb = b?.networkConfig?.vlanKey;
+  if (ka && kb) return ka !== kb;
+  const na = a?.networkConfig?.vlan;
+  const nb = b?.networkConfig?.vlan;
+  return na != null && nb != null && na !== nb;
+}
+
 /**
- * BFS from startNodeId across network-type edges only, collecting all reachable
- * device nodes that have dhcpServer.enabled === true.
+ * BFS from startNodeId across network cable runs only, collecting all reachable
+ * device nodes that have dhcpServer.enabled === true. Runs go end to end through patch
+ * panels and wall plates (SPEC-netzwerk-vlan.md, E).
  *
- * VLAN-aware: if both endpoint ports of an edge have VLANs set and they differ,
- * the edge is not traversed (different broadcast domains).
+ * VLAN-aware: if both endpoint ports of a run have VLANs set and they differ,
+ * the run is not traversed (different broadcast domains).
  */
 export function findReachableDhcpServers(
   startNodeId: string,
@@ -233,21 +251,17 @@ export function findReachableDhcpServers(
 ): ReachableDhcpServer[] {
   const nodeMap = new Map<string, SchematicNode>(nodes.map((n) => [n.id, n]));
 
-  // Build adjacency map from network-type edges, filtering by VLAN compatibility.
-  // Stub-leg edges are collapsed back to their real device endpoints first so
-  // reachability crosses stubbed connections (#220).
+  // Build adjacency map from network cable runs, filtering by VLAN compatibility.
+  // Stub legs are joined back (#220) and runs cross pass-through ports.
   const adj = new Map<string, Set<string>>();
-  for (const edge of collapseStubEdges(nodes, edges)) {
-    if (!NETWORK_SIGNAL_TYPES.has(edge.signalType)) continue;
-    const s = edge.source;
-    const t = edge.target;
+  for (const run of netzIndex(nodes, edges).verbindungen) {
+    const ports = laufPorts(nodeMap, run);
+    if (!ports.netz) continue;
+    const s = run.a.nodeId;
+    const t = run.b.nodeId;
 
     // Check VLAN compatibility: if both ports have VLANs and they differ, skip
-    const srcPort = resolvePort(nodeMap.get(s), edge.sourceHandle);
-    const tgtPort = resolvePort(nodeMap.get(t), edge.targetHandle);
-    const srcVlan = srcPort?.networkConfig?.vlan;
-    const tgtVlan = tgtPort?.networkConfig?.vlan;
-    if (srcVlan != null && tgtVlan != null && srcVlan !== tgtVlan) continue;
+    if (andereVlans(ports.a, ports.b)) continue;
 
     if (!adj.has(s)) adj.set(s, new Set());
     if (!adj.has(t)) adj.set(t, new Set());
@@ -361,12 +375,13 @@ export function computeSubnetConflicts(
   const conflicts: SubnetConflict[] = [];
   const seen = new Set<string>();
 
-  // Collapse stub legs so both endpoint ports resolve for stubbed connections (#220)
-  for (const edge of collapseStubEdges(nodes, edges)) {
-    if (!NETWORK_SIGNAL_TYPES.has(edge.signalType)) continue;
-
-    const srcPort = resolvePort(nodeMap.get(edge.source), edge.sourceHandle);
-    const tgtPort = resolvePort(nodeMap.get(edge.target), edge.targetHandle);
+  // End to end: stub legs joined (#220), through patch panels and wall plates (SPEC E).
+  for (const run of netzIndex(nodes, edges).verbindungen) {
+    const ports = laufPorts(nodeMap, run);
+    if (!ports.netz) continue;
+    const edge = { source: run.a.nodeId, target: run.b.nodeId };
+    const srcPort = ports.a;
+    const tgtPort = ports.b;
     if (!srcPort?.networkConfig || !tgtPort?.networkConfig) continue;
 
     const srcIp = srcPort.networkConfig.ip;

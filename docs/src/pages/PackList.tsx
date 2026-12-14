@@ -116,7 +116,9 @@ export default function PackListPage() {
       <h3>PoE budget</h3>
       <p>
         Any device with a <strong>PoE Source</strong> budget gets a row in the PoE budget summary,
-        showing its budget, the load connected to it, and what remains. A powered device's draw
+        showing its budget, the load connected to it, and what remains. Load is counted at the far
+        end of the cable: a camera running through a wall plate and a patch panel to the switch (drawn,
+        stubbed or as a patch hop) loads the switch. A powered device's draw
         can be entered in two places, and it is only ever counted once:
       </p>
       <ul>

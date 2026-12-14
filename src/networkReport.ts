@@ -4,6 +4,7 @@ import type { SchematicNode, DeviceData, ConnectionEdge } from "./types";
 import { SIGNAL_GROUPS } from "./types";
 import { NETWORK_SIGNAL_TYPES } from "./connectorTypes";
 import { collapseStubEdges, findReachableDhcpServers } from "./networkValidation";
+import { netzIndex } from "./netzTopologie";
 import { getRoomLabel, escapeCsv } from "./packList";
 import { findPortByHandle } from "./portHandles";
 import { transformLabelNow } from "./labelCaseUtils";
@@ -174,7 +175,8 @@ const POWER_SIGNALS = new Set<string>(SIGNAL_GROUPS.Power);
  *   whose DC barrel is wired to a PSU) — it isn't drawing from PoE.
  *
  * Stubbed connections are collapsed back to their real device endpoints first, so a
- * stubbed PoE run still lands on its switch.
+ * stubbed PoE run still lands on its switch; a run through patch panels and wall plates
+ * (drawn, or as patch hops) lands on the switch at its far end (SPEC-netzwerk-vlan.md, E).
  */
 export function computePoeBudget(nodes: SchematicNode[], edges: ConnectionEdge[]): PoeBudgetRow[] {
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
@@ -202,20 +204,26 @@ export function computePoeBudget(nodes: SchematicNode[], edges: ConnectionEdge[]
   // Candidate PoE sources (in connection order) for each device-level-powered device.
   const deviceDrawCandidates = new Map<string, string[]>();
 
-  for (const edge of logical) {
-    if (!NETWORK_SIGNAL_TYPES.has(edge.signalType)) continue;
+  // Each cable run end to end, through pass-through ports (SPEC-netzwerk-vlan.md, E). Whether
+  // it is a network run is read off its end ports, not the edge, whose signal follows the
+  // port it was drawn from.
+  const portOf = (id: string, portId: string) => deviceData(id)?.ports.find((p) => p.id === portId);
+  for (const run of netzIndex(nodes, edges).verbindungen) {
+    const net = [portOf(run.a.nodeId, run.a.portId), portOf(run.b.nodeId, run.b.portId)]
+      .some((p) => p && NETWORK_SIGNAL_TYPES.has(p.signalType)) || NETWORK_SIGNAL_TYPES.has(run.signal);
+    if (!net) continue;
     // Each end is a candidate powered device when the other end is a PoE source.
-    const ends: [string, string | null | undefined, string][] = [
-      [edge.target, edge.targetHandle, edge.source],
-      [edge.source, edge.sourceHandle, edge.target],
+    const ends: [string, string, string][] = [
+      [run.b.nodeId, run.b.portId, run.a.nodeId],
+      [run.a.nodeId, run.a.portId, run.b.nodeId],
     ];
-    for (const [poweredId, poweredHandle, sourceId] of ends) {
+    for (const [poweredId, poweredPortId, sourceId] of ends) {
       if (!isPoeSource(sourceId)) continue;
       const powered = deviceData(poweredId);
-      if (!powered || !poweredHandle) continue;
+      if (!powered) continue;
 
       if (powered.ports.some((p) => p.poeDrawW)) {
-        const port = findPortByHandle(powered, poweredHandle);
+        const port = portOf(poweredId, poweredPortId);
         if (port?.poeDrawW) addLoad(sourceId, port.poeDrawW);
       } else if (powered.poeDrawW && !mainsPowered.has(poweredId)) {
         const list = deviceDrawCandidates.get(poweredId) ?? [];
