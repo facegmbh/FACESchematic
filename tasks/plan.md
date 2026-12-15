@@ -628,6 +628,51 @@ Entscheidungen für diese Phase:
   - Akzeptanz: Switch → Kamera und Kamera → Switch ergeben dieselben Kabel (A am Switch, vorne). Ohne Switch an beiden Enden bleibt das Ergebnis wie heute. Eine Beschriftung an Kabel A bleibt nach dem Drehen an demselben physischen Kabel.
   - Prüfen: `patchCircuits.test.ts`, `cableSchedule`-Tests, `netzTopologie.test.ts`. · Dateien: `patchCircuits.ts`, `cableSchedule.ts`, `netzTopologie.ts`, `migrations.ts`. · Scope: M
   - Stand 15.12.: Seiten am Panel aus der Patchfeld-Sitzung (5ba9786, `panelSeiteZurQuelle`, `hopSeiten`). Dazu auf `feat/elektro-schema`: `vomZielGezaehlt`, die Buchstaben zählen vom Switch aus, und die Kabelliste zeigt eine zum Switch gezogene Linie von dort aus (A zuerst, Switch → Panel → Gerät). **Abweichung vom Plan:** keine Migration. Die Segment-Indizes und damit die Hand-Overrides bleiben in Linienrichtung, sie sitzen also schon am richtigen Kabel; nur die automatischen Buchstaben drehen sich. `netzIndex` führt jeden Lauf in beiden Richtungen, dort war nichts zu tun. Neuigkeiten 2026-12-15d (auch für 118/119).
+*Eingeschoben vor Task 121: plansymbole-je-symbol* (`SPEC-plansymbole-je-symbol.md`, freigegeben 15.12.). Muss vor den Schritten 2 und 4 stehen, weil Datendose und Verbraucher dann am Zeichen statt am Ebenennamen hängen.
+- [ ] Task 136: Datenmodell und Auflösung.
+  - Neues Feld `FloorplanSymbol.symbolLibraryId`.
+  - Neue Datei `src/planZeichen.ts` mit `zeichenVon(symbol, group)`.
+  - Flag `normzeichen` an beiden Bibliotheken, Funktion `istNormzeichen`.
+  - Migration 55 → 56: `tintSymbol` fällt weg, eine Füllung ungleich Weiß ebenso.
+  - Zeichnen nach dem wirksamen Zeichen: `FloorplanSymbolSvg`, `FloorplanRenderer`, PDF. Den PDF-Raster-Zwischenspeicher dafür je Zeichen, Füllung und Winkel statt je Ebene.
+  - Akzeptanz: Ein alter Plan sieht gleich aus. Ein Symbol mit eigenem Zeichen zeigt es auf dem Bildschirm und im PDF.
+  - Prüfen: `planZeichen.test.ts`, `migrations.test.ts`. · Dateien: `types.ts`, `migrations.ts`, `symbolLibrary.ts`, `planZeichen.ts`, `FloorplanSymbolSvg.tsx`, `FloorplanRenderer.tsx`, `floorplanPdf.ts`. · Scope: M
+- [ ] Task 137: Normzeichen gesperrt.
+  - Für Normzeichen zeigt der Ebenen-Editor nur „Weißer Hintergrund“.
+  - Normzeichen sind auf dem Bildschirm, im PDF und in der Legende immer schwarz.
+  - MCP lehnt Farbe und Füllung für Normzeichen mit Begründung ab.
+  - Akzeptanz: Bei einer BHE-Ebene und bei einer Elektro-Ebene fehlen die Gestaltungsfelder. Eine Ebene mit Form oder hochgeladenem Bild behält sie.
+  - Prüfen: Unit-Test, E2E. · Dateien: `FloorplanOptionsPanel.tsx`, `floorplanPdf.ts`, `mcpBridge.ts`. · Scope: S
+- [ ] Task 138: Ebene als Behälter.
+  - Ziehen aus der Palette:
+    - landet in der aktiven freien Ebene;
+    - sonst in der Ebene „Elektro“ oder „Sicherheitstechnik“, die bei Bedarf angelegt wird.
+  - „Zeichen…“ für die Auswahl, in den Eigenschaften und im Kontextmenü.
+  - Legende je Ebene und Zeichen, mit `zeichenTexte`.
+  - Inventar je Zeichen.
+  - Umbenennen einer Ebene setzt kein Zeichen mehr.
+  - Akzeptanz: Drei verschiedene Zeichen in „Elektro“ ergeben drei Legendenzeilen mit Anzahl. Eine Ebene mit einem Zeichen sieht aus wie heute.
+  - Prüfen: `floorplan`-Legendentest, E2E. · Dateien: `FloorplanRenderer.tsx` (handleDrop), `floorplan.ts` (`buildLegendRows`), `inventar.ts`, `FloorplanOptionsPanel.tsx`, `FloorplanSymbolContextMenu.tsx`, `store.ts`. · Scope: M
+- [ ] Task 139: Einordnung nach Zeichen.
+  - `symbolArt(symbol, group)`, für alte Pläne mit dem Namen als Rückfall.
+  - Eingesetzt in `istDatendose`/`portsAusName`/`FloorplanDatenField`, `verbraucherText`, `vorlageFuer`/`verbraucherVorschlag`/`FloorplanStromkreisField`, `hinweise.ts` und `SCHRANK_NAME`.
+  - Akzeptanz: In einer Ebene „Elektro“ erkennt die Prüfung eine Keystone-Duplex-Dose als Datendose mit 2 Ports und eine Steckdose als Steckdose. `verbraucherText` zählt nach Zeichen.
+  - Prüfen: Unit-Tests. · Dateien: `planZeichen.ts`, `catVerkabelung.ts`, `FloorplanDatenField.tsx`, `verteiler/verbraucher.ts`, `verteiler/hinweise.ts`, `FloorplanStromkreisField.tsx`, `floorplanCables.ts`. · Scope: M
+- [ ] Task 140: Drehen.
+  - ⟲/⟳ um 90° in den Symbol-Eigenschaften.
+  - `drehe(symbole, grad)`: jedes Symbol von seinem eigenen Winkel aus, normalisiert auf 0–359°; genutzt von Panel, Kontextmenü und Tastatur.
+  - Behebt den Fehler, dass alle ausgewählten Symbole den Winkel des ersten bekamen.
+  - Akzeptanz: Zwei Symbole bei 0° und 45° stehen nach ⟳ bei 90° und 135°.
+  - Prüfen: Unit-Test, E2E. · Dateien: `planZeichen.ts`, `FloorplanOptionsPanel.tsx`, `FloorplanSymbolContextMenu.tsx`, `FloorplanRenderer.tsx`. · Scope: S
+- [ ] Task 141: MCP, Handbuch, Neuigkeiten.
+  - MCP: `symbolLibraryId` bei `place_floorplan_symbols` und `update_floorplan_symbol`; `list_floorplans` je Symbol; `tintSymbol`/Füllfarbe aus der Ebenen-Spec.
+  - Akzeptanz: Claude legt in einer Ebene „Elektro“ Steckdose und Schalter mit eigenem Zeichen an.
+  - Prüfen: `mcpBridge`-Test, `cd mcp-server && npm test`. · Dateien: `mcpBridge.ts`, `mcp/protocol.ts`, `mcp-server/src/tools.ts`, `docs`, `releaseNotes.ts`. · Scope: S
+
+### Checkpoint S (Freigabe, Push)
+- [ ] `npx vitest run`, `npx tsc -b`, `npm run i18n:check` grün
+- [ ] Im Browser: Ebene „Elektro“ mit drei Zeichen, Legende, PDF, Drehen, alter Plan unverändert
+
 - [ ] Task 121 (teilweise auf master, 5ba9786: Sperre raus, Zuweisen an Dosen-Ports, `rearUeberStation`; offen: Prüfung „Dose nicht an letzter Station“): Dose und Station auf demselben Port.
   - Änderungen:
     - Die Sperre in `addEdgePatchHop` entfällt.
