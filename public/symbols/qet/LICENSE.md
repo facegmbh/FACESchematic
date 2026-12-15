@@ -34,3 +34,9 @@ Aus der Sammlung stammen dort nur noch Spulen, Öffner, Wechsler, Zeitschaltuhr 
 LS, FI, FI/LS, Schalter, Schütz- und Relaiskontakte, Sicherungen, Überspannungsschutz,
 Zähler, SLS, Einspeisungspfeil und Erde sind eigene Zeichnungen der FACE GmbH nach
 DIN EN 60617-7 im Stil von DIN 18015-1 Anhang C (tools/schaltzeichen-eigen/erzeugen.mjs).
+
+## Eigene Plansymbole
+
+„Fernmeldesteckdose, Keystone 1-fach (Simplex)“ und „… 2-fach (Duplex)“ in 11-13 sind
+eigene Zeichnungen der FACE GmbH: das Zeichen 11-13-09 aus der Sammlung mit einer bzw.
+zwei RJ45-Keystone-Öffnungen im Bügel (tools/plansymbole-eigen/).

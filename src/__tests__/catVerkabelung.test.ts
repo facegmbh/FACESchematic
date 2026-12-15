@@ -21,13 +21,15 @@ function plan(id: string, label: string, symbols: { id: string; x?: number; y?: 
 
 describe("Datendosen erkennen", () => {
   it("knows a data outlet by its group's name", () => {
-    for (const n of ["Datendose", "Netzwerkdose 2-fach", "LAN", "RJ45 Dose", "Cat 6A Dose", "Data outlet"]) expect(istDatendose(n), n).toBe(true);
+    for (const n of ["Datendose", "Netzwerkdose 2-fach", "LAN", "RJ45 Dose", "Cat 6A Dose", "Data outlet", "Fernmeldesteckdose, allgemein", "Fernmeldesteckdose, Keystone 2-fach (Duplex)"]) expect(istDatendose(n), n).toBe(true);
     for (const n of ["Steckdose", "Leuchte", "Lautsprecher", "Landschaft"]) expect(istDatendose(n), n).toBe(false);
   });
 
   it("reads the connectors off the name", () => {
     expect(portsAusName("Datendose")).toBe(1);
     expect(portsAusName("Datendose 2-fach")).toBe(2);
+    expect(portsAusName("Fernmeldesteckdose, Keystone 1-fach (Simplex)")).toBe(1);
+    expect(portsAusName("Fernmeldesteckdose, Keystone 2-fach (Duplex)")).toBe(2);
     expect(portsAusName("Doppeldose Daten")).toBe(2);
     expect(portsAusName("Netzwerkdose 3fach")).toBe(3);
     expect(portsAusName("Datendose dreifach")).toBe(3);

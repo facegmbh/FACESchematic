@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-15b",
+    items: [
+      { area: "Grundriss", text: "Neue Symbole unter Elektro › Steckdosen: Fernmeldesteckdose mit einem Keystone (Simplex) und mit zwei (Duplex). Sie gelten als Datendose mit 1 bzw. 2 Ports und lassen sich auf ein Patchfeld legen." },
+    ],
+  },
+  {
     id: "2026-12-15",
     items: [
       { area: "Patchfeld", text: "Am Patchfeld steckt der Switch jetzt immer vorne, Dose oder Gerät hinten – egal, in welche Richtung die Linie im Schema gezogen ist. Ohne Switch an der Verbindung gilt weiter die Linienrichtung." },

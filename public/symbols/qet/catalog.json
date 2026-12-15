@@ -675,6 +675,14 @@
         {
           "id": "qet:11-13-steckdosen/en-60617-11-13-09",
           "name": "Fernmeldesteckdose, allgemein"
+        },
+        {
+          "id": "qet:11-13-steckdosen/fernmeldesteckdose-keystone-1",
+          "name": "Fernmeldesteckdose, Keystone 1-fach (Simplex)"
+        },
+        {
+          "id": "qet:11-13-steckdosen/fernmeldesteckdose-keystone-2",
+          "name": "Fernmeldesteckdose, Keystone 2-fach (Duplex)"
         }
       ]
     },

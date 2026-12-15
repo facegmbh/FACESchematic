@@ -139,6 +139,23 @@ for (const scope of SCOPE) {
   if (category.symbols.length) categories.push(category);
 }
 
+// FACE's own plan symbols, drawn on top of a QElectroTech one (tools/plansymbole-eigen/):
+// the Fernmeldesteckdose 11-13-09 with one or two Keystone openings. Copied as they are.
+const EIGENE = [
+  { category: "11-13", file: "fernmeldesteckdose-keystone-1", name: "Fernmeldesteckdose, Keystone 1-fach (Simplex)" },
+  { category: "11-13", file: "fernmeldesteckdose-keystone-2", name: "Fernmeldesteckdose, Keystone 2-fach (Duplex)" },
+];
+for (const e of EIGENE) {
+  const category = categories.find((c) => c.no === e.category);
+  if (!category) throw new Error(`${e.file}: no category ${e.category}`);
+  const svg = readFileSync(join(ROOT, "tools", "plansymbole-eigen", `${e.file}.svg`), "utf8");
+  const catSlug = category.id.slice(ID_PREFIX.length);
+  writeFileSync(join(OUT_DIR, catSlug, `${e.file}.svg`), svg);
+  bytes += Buffer.byteLength(svg);
+  count++;
+  category.symbols.push({ id: `${category.id}/${e.file}`, name: e.name });
+}
+
 writeFileSync(
   join(OUT_DIR, "catalog.json"),
   `${JSON.stringify({ source: "qelectrotech-elements", commit, categories }, null, 2)}\n`,
@@ -182,6 +199,12 @@ Aus der Sammlung stammen dort nur noch Spulen, Öffner, Wechsler, Zeitschaltuhr 
 LS, FI, FI/LS, Schalter, Schütz- und Relaiskontakte, Sicherungen, Überspannungsschutz,
 Zähler, SLS, Einspeisungspfeil und Erde sind eigene Zeichnungen der FACE GmbH nach
 DIN EN 60617-7 im Stil von DIN 18015-1 Anhang C (tools/schaltzeichen-eigen/erzeugen.mjs).
+
+## Eigene Plansymbole
+
+„Fernmeldesteckdose, Keystone 1-fach (Simplex)“ und „… 2-fach (Duplex)“ in 11-13 sind
+eigene Zeichnungen der FACE GmbH: das Zeichen 11-13-09 aus der Sammlung mit einer bzw.
+zwei RJ45-Keystone-Öffnungen im Bügel (tools/plansymbole-eigen/).
 `,
 );
 

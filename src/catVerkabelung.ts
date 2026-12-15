@@ -16,7 +16,7 @@ const grundrisse = (pages: SchematicPage[]) => pages.filter((p): p is FloorplanP
 
 // ── What is a data outlet ─────────────────────────────────────────────────────────────
 
-const DATENDOSE = /daten|netzwerk|\blan\b|rj\s?-?45|\bcat\b|cat\.?\s?\d|\bdata\b|network/i;
+const DATENDOSE = /daten|netzwerk|fernmelde|keystone|\blan\b|rj\s?-?45|\bcat\b|cat\.?\s?\d|\bdata\b|network/i;
 
 /** Is a group of this name a group of data outlets? */
 export function istDatendose(gruppe: string): boolean {
