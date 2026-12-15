@@ -29,13 +29,17 @@ function plaetze(rows: PatchPanelScheduleRow[]): Map<string, PatchPanelScheduleR
 const hintenVerdrahtet = (r: PatchPanelScheduleRow) =>
   r.face === "Passthrough" ? !leer(r.rearRemoteDevice) && !r.rearUeberStation : !leer(r.remoteDevice);
 
-/** The panels of the schematic as the outlets see them; a port wired at the rear is taken. */
+/** The port a row stands for (`rowId` is `${panelId}:${portId}`). */
+const portVon = (r: PatchPanelScheduleRow) => r.rowId.slice(r.panelId.length + 1);
+
+/** The panels of the schematic as the outlets see them; a port wired at the rear is taken.
+ *  The order of the rows is `panelReihe` (src/catVerkabelung.ts). */
 export function panelsAus(rows: PatchPanelScheduleRow[]): Panel[] {
   return [...plaetze(rows)].map(([id, list]) => ({
     id,
     label: list[0].panel,
-    plaetze: list.length,
-    imSchema: new Set(list.flatMap((r, i) => (hintenVerdrahtet(r) ? [i + 1] : []))),
+    ports: list.map(portVon),
+    imSchema: new Set(list.flatMap((r) => (hintenVerdrahtet(r) ? [portVon(r)] : []))),
   }));
 }
 
@@ -48,10 +52,9 @@ export function panelsVon(nodes: SchematicNode[], edges: ConnectionEdge[]): Pane
 export function mitDosen(rows: PatchPanelScheduleRow[], strecken: DatenStrecke[]): PatchPanelScheduleRow[] {
   if (strecken.length === 0) return rows;
   const ziel = new Map<string, DatenStrecke>();
-  const je = plaetze(rows);
   for (const s of strecken) {
-    const row = je.get(s.panelId)?.[s.nr - 1];
-    if (row && !ziel.has(row.rowId)) ziel.set(row.rowId, s);
+    const rowId = `${s.panelId}:${s.portId}`;
+    if (!ziel.has(rowId)) ziel.set(rowId, s);
   }
   return rows.map((r) => {
     const s = ziel.get(r.rowId);

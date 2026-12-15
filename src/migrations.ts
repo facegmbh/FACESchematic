@@ -20,8 +20,9 @@ import type { SchematicNode } from "./types";
 import { defaultConnector } from "./typeRegistry";
 import { liftLineSettings } from "./speakerLines";
 import { leeresNetzwerk, vlanNummernAbgleichen } from "./netzwerk";
+import { panelReihe } from "./catVerkabelung";
 
-export const CURRENT_SCHEMA_VERSION = 54;
+export const CURRENT_SCHEMA_VERSION = 55;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -786,7 +787,41 @@ const migrations: Record<number, Migration> = {
     data.version = 54;
     return data;
   },
+  54: (data) => {
+    // v54 → v55: a data outlet names its patch-panel port, not a running number
+    // (SPEC-elektro-schema-verbindung.md 1a, 14.12.2026). Number n was the n-th port of
+    // `panelReihe` — hiding or reordering a port moved every outlet after it silently. The
+    // number becomes the port it stood for; one that found no port stays as `altNr` with an
+    // empty port, so the check names it instead of the outlet vanishing.
+    if (Array.isArray(data.pages)) data.pages = data.pages.map((p: unknown) => datenPortsAufPortId(p, data.nodes));
+    data.version = 55;
+    return data;
+  },
 };
+
+// ---------- v54 → v55 helpers ----------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed migration page */
+function datenPortsAufPortId(page: any, nodes: any): any {
+  if (page?.type !== "floorplan" || !Array.isArray(page.symbols)) return page;
+  if (!page.symbols.some((s: any) => Array.isArray(s?.daten?.ports))) return page;
+  const reihe = new Map<string, string[]>();
+  for (const n of Array.isArray(nodes) ? nodes : []) {
+    if (n?.type === "device" && Array.isArray(n.data?.ports)) reihe.set(n.id, panelReihe(n.data));
+  }
+  const symbols = page.symbols.map((s: any) => {
+    if (!Array.isArray(s?.daten?.ports)) return s;
+    const ports = s.daten.ports.map((p: any) => {
+      if (typeof p?.portId === "string" || typeof p?.nr !== "number") return p;
+      const { nr, ...rest } = p;
+      const portId = reihe.get(p.panelNodeId)?.[nr - 1];
+      return portId ? { ...rest, portId } : { ...rest, portId: "", altNr: nr };
+    });
+    return { ...s, daten: { ...s.daten, ports } };
+  });
+  return { ...page, symbols };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------- v51 → v52 helpers ----------
 

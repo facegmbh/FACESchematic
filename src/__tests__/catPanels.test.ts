@@ -34,9 +34,9 @@ function plan(cables: FloorplanCable[]): FloorplanPage {
     groups: [{ id: "g1", label: "Datendose 2-fach" }, { id: "g2", label: "Rack" }],
     symbols: [
       { id: "r", groupId: "g2", label: "R1", positionMm: { x: 0, y: 0 }, montagehoeheM: 1, deviceNodeId: "pp1" },
-      { id: "d1", groupId: "g1", label: "D1", positionMm: { x: 100, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 1 }, { panelNodeId: "pp1", nr: 2 }] } },
-      { id: "d2", groupId: "g1", label: "D2", positionMm: { x: 60, y: 40 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 4 }] } },
-      { id: "d3", groupId: "g1", label: "D3", positionMm: { x: 200, y: 100 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 5 }] } },
+      { id: "d1", groupId: "g1", label: "D1", positionMm: { x: 100, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p1" }, { panelNodeId: "pp1", portId: "p2" }] } },
+      { id: "d2", groupId: "g1", label: "D2", positionMm: { x: 60, y: 40 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p4" }] } },
+      { id: "d3", groupId: "g1", label: "D3", positionMm: { x: 200, y: 100 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p5" }] } },
     ],
     cables,
   } as unknown as FloorplanPage;
@@ -48,7 +48,7 @@ const t = (s: string) => s;
 describe("Panels aus dem Schema", () => {
   it("counts a panel's ports and marks the one wired at the rear", () => {
     const p = panelsAus(computePatchPanelSchedule(nodes, edges));
-    expect(p.map((x) => [x.id, x.label, x.plaetze, [...x.imSchema]])).toEqual([["pp1", "PP1", 24, [3]], ["pp2", "PP2", 12, []]]);
+    expect(p.map((x) => [x.id, x.label, x.ports.length, [...x.imSchema]])).toEqual([["pp1", "PP1", 24, ["p3"]], ["pp2", "PP2", 12, []]]);
   });
 });
 

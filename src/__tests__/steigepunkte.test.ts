@@ -181,7 +181,7 @@ describe("Kabel am Steigepunkt", () => {
 });
 
 describe("CAT über Geschosse", () => {
-  const dose = { id: "d", groupId: "g", label: "D1", positionMm: { x: 150, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 1 }] } };
+  const dose = { id: "d", groupId: "g", label: "D1", positionMm: { x: 150, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p1" }] } };
   const rack = { id: "r", groupId: "g2", label: "R1", positionMm: { x: 0, y: 0 }, montagehoeheM: 1, deviceNodeId: "pp1" };
   const gruppen = [{ id: "g", label: "Datendose" }, { id: "g2", label: "Rack" }];
   const ende = { art: "steigepunkt", id: "st1" } as const;

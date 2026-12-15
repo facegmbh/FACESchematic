@@ -616,9 +616,10 @@ Entscheidungen für diese Phase:
 - **Schema-Version:** Es gibt eine Migration 54 → 55 (`DatenPort.nr` → `portId`, Overrides drehen). Vor dem Bau prüfen, ob eine parallele Sitzung v55 schon vergeben hat.
 
 *Schritt 1: Dose als Station, Fehler beheben*
-- [ ] Task 118: `DatenPort { panelNodeId; portId }` statt `nr`, Migration 54 → 55. Ein Eintrag, der sich nicht auflösen lässt, bleibt mit `nr` als tote Belegung stehen. Die angezeigte Nummer wird aus der Lage des Ports berechnet.
+- [x] Task 118: `DatenPort { panelNodeId; portId }` statt `nr`, Migration 54 → 55. Ein Eintrag, der sich nicht auflösen lässt, bleibt mit `nr` als tote Belegung stehen. Die angezeigte Nummer wird aus der Lage des Ports berechnet.
   - Akzeptanz: Bestehende Fixture mit Dosen öffnen, alle Nummern bleiben gleich. Port 3 ausblenden: Die Dosen bleiben an ihren Ports, und die Prüfung meldet die Dose auf dem ausgeblendeten Port.
   - Prüfen: `migrations.test.ts`, `catVerkabelung.test.ts`, `patchDosen.test.ts`. · Dateien: `types.ts`, `migrations.ts`, `patchDosen.ts`, `catVerkabelung.ts`, `catPanels.ts`, `FloorplanDatenField.tsx`, `mcpBridge.ts` (falls Dosen dort gelesen werden). · Scope: M
+  - Stand 15.12.: gebaut auf Branch `feat/elektro-schema`. `panelReihe` (in `catVerkabelung.ts`) legt die Reihenfolge der Nummern fest, gleich wie die Panel-Liste; alte Panels ohne Durchgangs-Ports zählen hinten vor vorne. `Panel` trägt jetzt `ports` (IDs) statt `plaetze`, `imSchema` und `besetzt` arbeiten mit Port-IDs. Ein Port ohne Nummer zeigt am Schild „PP1.?“. Tote Einträge aus der Migration haben `portId: ""` und `altNr`. MCP liest keine Dosen, dort war nichts zu tun. Kein Eintrag in den Neuigkeiten, kommt gesammelt mit Task 123. Geprüft: vitest 275 Dateien grün, `tsc -b` grün, i18n vollständig; Fixture auf v55 neu erzeugt.
 - [ ] Task 119: Eine Panel-Liste. `panelsVon` und `dosenAnPorts` nutzen dieselbe Quelle, nur `deviceType "patch-panel"`. Alte Panels mit Ein- und Ausgang zählen ihre Plätze einfach.
   - Akzeptanz: Ein Wanddosen-Gerät erscheint nicht in der Panel-Auswahl der Dose. Ein altes 24er-Panel mit Ein- und Ausgang bietet 24 Plätze, nicht 48.
   - Prüfen: Unit-Tests. · Dateien: `catPanels.ts`, `patchDosen.ts`, `patchPanelSchedule.ts`. · Scope: S

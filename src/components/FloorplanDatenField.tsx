@@ -28,7 +28,7 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
   if (panels.length === 0 || dosen.length === 0) return null;
   const start = Math.max(0, panels.findIndex((p) => p.id === panelId));
   const jeDose = (s: FloorplanSymbol) => Number(ports) || s.daten?.ports.length || portsAusName(gruppen.get(s.groupId) ?? "");
-  const label = (id: string) => panels.find((p) => p.id === id)?.label;
+  const panelVon = (id: string) => panels.find((p) => p.id === id);
   const belegt = dosen.filter((s) => s.daten?.ports.length);
   const lang = dosen.map((s) => ({ s, l: laengen.get(s.id) })).filter((x) => x.l && x.l.m > CAT_MAX_M);
 
@@ -82,8 +82,8 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
         )}
       </div>
       {belegt.length > 0 && (
-        <div className="ml-[5.75rem] truncate text-[var(--color-text)]" data-testid="floorplan-daten-nummern" title={belegt.map((s) => dosenSchild(s.daten!.ports, label)).join(", ")}>
-          {belegt.length === 1 ? dosenSchild(belegt[0].daten!.ports, label) : t("{n} outlets assigned", { n: belegt.length })}
+        <div className="ml-[5.75rem] truncate text-[var(--color-text)]" data-testid="floorplan-daten-nummern" title={belegt.map((s) => dosenSchild(s.daten!.ports, panelVon)).join(", ")}>
+          {belegt.length === 1 ? dosenSchild(belegt[0].daten!.ports, panelVon) : t("{n} outlets assigned", { n: belegt.length })}
           {belegt.length === 1 && laengen.get(belegt[0].id) && (
             <span
               className={laengen.get(belegt[0].id)!.m > CAT_MAX_M ? "text-red-700" : "text-[var(--color-text-muted)]"}

@@ -1,10 +1,11 @@
 /**
  * Data outlets laid on a patch panel in the floor plan (src/catVerkabelung.ts), seen from the
- * panel: which port each running number is. Number n is the n-th visible passthrough port in
- * stored order — the same count the panel list makes (src/patchPanelSchedule.ts, catPanels).
+ * panel: the outlet on each port. The outlet names its port; the running number is where the
+ * port stands in `panelReihe` — the same count the panel list makes (src/patchPanelSchedule.ts,
+ * catPanels).
  */
 import type { DeviceData, Port, SchematicNode, SchematicPage } from "./types";
-import { dosen, dosenNummer } from "./catVerkabelung";
+import { dosen, dosenNummer, nrAm, panelReihe } from "./catVerkabelung";
 import { raumAn, raumTitel } from "./raeume";
 import { transformLabelNow } from "./labelCaseUtils";
 
@@ -28,25 +29,25 @@ export function panelPlaetze(data: DeviceData): Port[] {
 
 /** Panel id → port id → the outlet on it. */
 export function dosenAnPorts(nodes: SchematicNode[], pages: SchematicPage[]): Map<string, Map<string, DoseAmPort>> {
-  const panels = new Map<string, { label: string; plaetze: Port[] }>();
+  const panels = new Map<string, { label: string; ports: string[] }>();
   for (const n of nodes) {
     if (n.type !== "device") continue;
     const data = n.data as DeviceData;
     if (data.deviceType !== "patch-panel") continue;
-    panels.set(n.id, { label: transformLabelNow(data.label || "Unnamed Panel"), plaetze: panelPlaetze(data) });
+    panels.set(n.id, { label: transformLabelNow(data.label || "Unnamed Panel"), ports: panelReihe(data) });
   }
   const out = new Map<string, Map<string, DoseAmPort>>();
   for (const d of dosen(pages)) {
     const raum = raumAn(d.plan, d.symbol.positionMm);
     for (const p of d.ports) {
       const panel = panels.get(p.panelNodeId);
-      const port = panel?.plaetze[p.nr - 1];
-      if (!panel || !port) continue;
+      const nr = panel && nrAm(panel, p.portId);
+      if (!panel || nr === undefined) continue;
       let m = out.get(p.panelNodeId);
       if (!m) out.set(p.panelNodeId, (m = new Map()));
-      if (m.has(port.id)) continue; // given twice: the floor-plan check reports it
-      m.set(port.id, {
-        nummer: dosenNummer(panel.label, p.nr),
+      if (m.has(p.portId)) continue; // given twice: the floor-plan check reports it
+      m.set(p.portId, {
+        nummer: dosenNummer(panel.label, nr),
         dose: d.symbol.label || d.gruppe,
         plan: d.plan.label,
         planId: d.plan.id,

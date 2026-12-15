@@ -1588,10 +1588,16 @@ export interface FloorplanSymbolGroup {
 /** A symbol placed on the plan. Positions are paper mm — real-world distances follow
  *  from the page's scale — and `deviceNodeId` shares the device by reference with the
  *  schematic, exactly like a rack placement. */
-/** One connector of a data outlet: the patch panel and the running number on it (1-based). */
+/** One connector of a data outlet: the patch panel and the port on it. The running number
+ *  ("PP1.07") is not stored — it follows from where the port stands on the panel
+ *  (src/patchDosen.ts `panelReihe`), so the outlet stays on its port when ports are hidden
+ *  or reordered (SPEC-elektro-schema-verbindung.md 1a). */
 export interface DatenPort {
   panelNodeId: string;
-  nr: number;
+  /** "" only for an entry from before v55 whose number found no port. */
+  portId: string;
+  /** The number of such an entry, so the check can name it. */
+  altNr?: number;
 }
 
 export interface FloorplanSymbol {

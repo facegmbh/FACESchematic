@@ -341,3 +341,38 @@ describe("v51→v52: a model's mounting note moves to its legend row", () => {
     expect(out.legend.notes).toEqual(["Hinweis: Decke abgehängt", "Ohne Doppelpunkt"]);
   });
 });
+
+describe("v54→v55: a data outlet names its panel port, not a running number", () => {
+  const port = (id: string, direction = "passthrough") => ({ id, label: id, signalType: "custom", direction });
+  const nodes = [
+    // Port p2 is hidden: number 2 was p3, number 3 was p4 — as the panel list counted.
+    { id: "pp1", type: "device", position: { x: 0, y: 0 }, data: { label: "PP1", deviceType: "patch-panel", ports: [port("p1"), port("p2"), port("p3"), port("p4")], hiddenPorts: ["p2"] } },
+    // A legacy panel without passthrough ports: rear (input) before front (output).
+    { id: "alt", type: "device", position: { x: 0, y: 0 }, data: { label: "ALT", deviceType: "patch-panel", ports: [port("o1", "output"), port("i1", "input")] } },
+  ];
+  const page = {
+    id: "fp1", type: "floorplan", groups: [], cables: [],
+    symbols: [
+      { id: "d1", groupId: "g", positionMm: { x: 0, y: 0 }, daten: { ports: [{ panelNodeId: "pp1", nr: 1 }, { panelNodeId: "pp1", nr: 2 }] } },
+      { id: "d2", groupId: "g", positionMm: { x: 0, y: 0 }, daten: { ports: [{ panelNodeId: "pp1", nr: 9 }, { panelNodeId: "weg", nr: 1 }] } },
+      { id: "d3", groupId: "g", positionMm: { x: 0, y: 0 }, daten: { ports: [{ panelNodeId: "alt", nr: 1 }, { panelNodeId: "alt", nr: 2 }] } },
+      { id: "s", groupId: "g", positionMm: { x: 0, y: 0 } },
+    ],
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const run = () => migrateSchematic({ version: 54, nodes, edges: [], pages: [page] }) as any;
+
+  it("turns each number into the port that carried it, so the label stays the same", () => {
+    const out = run();
+    expect(out.version).toBe(CURRENT_SCHEMA_VERSION);
+    const [d1, , d3, s] = out.pages[0].symbols;
+    expect(d1.daten.ports).toEqual([{ panelNodeId: "pp1", portId: "p1" }, { panelNodeId: "pp1", portId: "p3" }]);
+    expect(d3.daten.ports).toEqual([{ panelNodeId: "alt", portId: "i1" }, { panelNodeId: "alt", portId: "o1" }]);
+    expect(s.daten).toBeUndefined();
+  });
+
+  it("keeps a number that found no port, for the check to name", () => {
+    const d2 = run().pages[0].symbols[1];
+    expect(d2.daten.ports).toEqual([{ panelNodeId: "pp1", portId: "", altNr: 9 }, { panelNodeId: "weg", portId: "", altNr: 1 }]);
+  });
+});

@@ -129,7 +129,7 @@ import { getTemplateById } from "../templateApi";
 import type { FloorplanTool } from "./FloorplanPage";
 import { useT } from "../i18n";
 import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "../verteiler/verbraucher";
-import { CAT_MAX_M, dosenSchild } from "../catVerkabelung";
+import { CAT_MAX_M, dosenSchild, panelReihe } from "../catVerkabelung";
 import { useDatenLaengen } from "../catContext";
 
 const IN_TO_MM = 25.4;
@@ -2091,7 +2091,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                           background: "rgba(255,255,255,0.8)",
                         }}
                       >
-                        {dosenSchild(symbol.daten.ports, (id) => deviceDataMap.get(id)?.label)}
+                        {dosenSchild(symbol.daten.ports, (id) => { const d = deviceDataMap.get(id); return d && { label: d.label, ports: panelReihe(d) }; })}
                         {zuLang ? ` ⚠ ${l!.geschaetzt ? "≈" : ""}${l!.m.toFixed(0)} m` : ""}
                       </div>
                     );
