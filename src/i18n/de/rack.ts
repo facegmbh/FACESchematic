@@ -189,6 +189,7 @@ export const DE_RACK: Record<string, string> = {
   "Take the connection out first": "Erst die Verbindung lösen",
   "Take out of this port": "Aus diesem Port lösen",
   "Open floor plan {plan}": "Grundriss {plan} öffnen",
+  "via outlet {dose}": "über Dose {dose}",
   "Pick a module first.": "Erst ein Modul wählen.",
   "Run a connection through this port…": "Verbindung durch diesen Port führen…",
   "No connection fits.": "Keine passende Verbindung.",

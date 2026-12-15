@@ -9,7 +9,7 @@ import { computeCableSchedule, type CableScheduleDistanceContext } from "./cable
 import { resolvePort, resolvePortLabel, getRoomLabel, escapeCsv, csvRow } from "./packList";
 import { PATCH_PANEL_SCHEDULE_COLUMNS } from "./patchPanelColumns";
 import { effectiveSignalType, resolvePortGender } from "./connectorTypes";
-import { getPanelOccupancy, segmentsForEdge } from "./patchCircuits";
+import { getPanelOccupancy, hopSeiten, segmentsForEdge } from "./patchCircuits";
 import { getCableType } from "./cableTypes";
 import type { SignalType } from "./types";
 import { transformLabelNow } from "./labelCaseUtils";
@@ -59,6 +59,8 @@ export interface PatchPanelScheduleRow {
   rearCableType?: string;
   rearCableLength?: string;
   rearComputedLength?: string;
+  /** The rear is a station on a schematic line, not a cable drawn to the rear handle. */
+  rearUeberStation?: boolean;
   /** Front-face connector label. */
   frontConnector?: string;
   /** Front-face gender. */
@@ -229,6 +231,7 @@ export function computePatchPanelSchedule(
         // this is how off-canvas panels and "route via panel" assignments surface here.
         const occ = hopOccupancy.get(node.id)?.get(port.id);
         let hopSignal: SignalType | undefined;
+        let rearUeberStation = false;
         if (occ?.kind === "hop" && (!rear.edgeId || !front.edgeId)) {
           const hopEdge = edges.find((e) => e.id === occ.edgeId);
           if (hopEdge) {
@@ -236,28 +239,20 @@ export function computePatchPanelSchedule(
             const baseRow = cableByEdge.get(hopEdge.id);
             const baseId = baseRow?.baseCableId ?? baseRow?.cableId
               ?? (hopEdge.data?.cableId as string | undefined) ?? "";
-            const segs = segmentsForEdge(hopEdge, nodes, edges, baseId);
             const sigRaw = (hopEdge.data?.signalType ?? "custom") as SignalType;
-            const inn = segs[occ.hopIndex];
-            const outSeg = segs[occ.hopIndex + 1];
-            if (!rear.edgeId && inn) {
-              rear = {
-                edgeId: hopEdge.id,
-                remoteDevice: inn.from.label, remotePort: inn.from.portLabel, remoteRoom: inn.from.room,
-                cableId: inn.label,
-                cableType: getCableType(inn.from.port, inn.to.port, sigRaw),
-                cableLength: inn.cableLength, computedLength: "",
-              };
+            const seiten = hopSeiten(segmentsForEdge(hopEdge, nodes, edges, baseId), occ.hopIndex);
+            const seite = (x: NonNullable<typeof seiten>["rear"]): SideInfo => ({
+              edgeId: hopEdge.id,
+              remoteDevice: x.far.label, remotePort: x.far.portLabel, remoteRoom: x.far.room,
+              cableId: x.seg.label,
+              cableType: getCableType(x.seg.from.port, x.seg.to.port, sigRaw),
+              cableLength: x.seg.cableLength, computedLength: "",
+            });
+            if (!rear.edgeId && seiten) {
+              rear = seite(seiten.rear);
+              rearUeberStation = true;
             }
-            if (!front.edgeId && outSeg) {
-              front = {
-                edgeId: hopEdge.id,
-                remoteDevice: outSeg.to.label, remotePort: outSeg.to.portLabel, remoteRoom: outSeg.to.room,
-                cableId: outSeg.label,
-                cableType: getCableType(outSeg.from.port, outSeg.to.port, sigRaw),
-                cableLength: outSeg.cableLength, computedLength: "",
-              };
-            }
+            if (!front.edgeId && seiten) front = seite(seiten.front);
           }
         }
 
@@ -310,6 +305,7 @@ export function computePatchPanelSchedule(
           rearCableType: rear.cableType,
           rearCableLength: rear.cableLength,
           rearComputedLength: rear.computedLength,
+          ...(rearUeberStation ? { rearUeberStation } : {}),
           frontConnector,
           frontGender,
           frontRemoteDevice: front.remoteDevice,

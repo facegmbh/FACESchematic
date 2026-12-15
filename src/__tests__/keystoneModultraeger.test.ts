@@ -1,7 +1,7 @@
 /**
  * The 19″ Keystone-Modulträger on the Patchfeld page: comes empty, each slot takes its own
  * module, a connection runs through a slot and comes out of it again, and a slot an outlet
- * of the floor plan lies on is never given to a connection as well.
+ * of the floor plan lies on takes the connection on its front.
  *
  * The store reads editor preferences from localStorage at import time, so a minimal
  * in-memory localStorage is installed before the store is imported.
@@ -110,7 +110,7 @@ describe("Keystone-Modulträger im Projekt", () => {
     expect(e.data?.patchHops).toEqual([{ panelNodeId: b, portId: port(b) }]);
   });
 
-  it("never gives a slot an outlet lies on to a connection", () => {
+  it("gives a slot an outlet lies on to a connection — the outlet stays on the rear", () => {
     const store = useSchematicStore.getState();
     const id = store.addOffCanvasPanel(traeger());
     const d = useSchematicStore.getState().nodes.find((n) => n.id === id)!.data as DeviceData;
@@ -122,7 +122,6 @@ describe("Keystone-Modulträger im Projekt", () => {
       cables: [],
     } as unknown as FloorplanPage;
     useSchematicStore.setState({ pages: [...useSchematicStore.getState().pages, plan] });
-    expect(useSchematicStore.getState().addEdgePatchHop("edge-7", { panelNodeId: id, portId: d.ports[1].id })).toBe(false);
-    expect(useSchematicStore.getState().addEdgePatchHop("edge-7", { panelNodeId: id, portId: d.ports[2].id })).toBe(true);
+    expect(useSchematicStore.getState().addEdgePatchHop("edge-7", { panelNodeId: id, portId: d.ports[1].id })).toBe(true);
   });
 });

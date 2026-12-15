@@ -181,7 +181,6 @@ import { chooseNewHandleSuffix, type SwapPlan, type NewPortRef } from "./deviceS
 import { getSignalColorOverrides, applySignalColors, loadSignalColors, saveSignalColors } from "./signalColors";
 import { computeCableSchedule } from "./cableSchedule";
 import { getPanelOccupancy, isPortAvailable } from "./patchCircuits";
-import { dosenAnPorts } from "./patchDosen";
 import { exclusiveConflictMessage, newExclusiveConflicts } from "./exclusivePorts";
 import { autoFillSheetForRack } from "./printSheetAutoFill";
 import { allocateEdgeId, maxEdgeCounterFromIds, newLinkedConnectionId, uniquifyEdgeIds } from "./idUtils";
@@ -7373,8 +7372,6 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     if (!edge?.data) return false;
     const occ = getPanelOccupancy(state.nodes, state.edges);
     if (!isPortAvailable(occ, hop.panelNodeId, hop.portId)) return false;
-    // A data outlet of the floor plan lies on its rear (src/patchDosen.ts).
-    if (dosenAnPorts(state.nodes, state.pages).get(hop.panelNodeId)?.has(hop.portId)) return false;
     const panel = state.nodes.find((n) => n.id === hop.panelNodeId);
     if (panel?.type !== "device") return false;
     // Occupancy (the availability source of truth) only tracks patch-panel devices —

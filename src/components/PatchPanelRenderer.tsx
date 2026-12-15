@@ -8,6 +8,7 @@ import {
   devicePoint,
   patchableConnections,
   segmentsForEdge,
+  nimmtVerbindung,
   type PortDisplay,
   type PortFaceDisplay,
 } from "../patchCircuits";
@@ -132,7 +133,7 @@ export default function PatchPanelRenderer() {
 
   const clickPort = (panelNodeId: string, port: Port, display: PortDisplay | null) => {
     if (assigning && assignEdge) {
-      if (!display) durchfuehren(assignEdge, panelNodeId, port.id);
+      if (nimmtVerbindung(display)) durchfuehren(assignEdge, panelNodeId, port.id);
       return;
     }
     setQuery("");
@@ -195,7 +196,7 @@ export default function PatchPanelRenderer() {
     const optionen = KEYSTONE_MODULE.map((m) => m.connector);
     if (modul && !optionen.includes(modul)) optionen.unshift(modul);
     const durch = display?.kind === "hop" || (display?.kind === "wired");
-    const kandidaten = display
+    const kandidaten = !nimmtVerbindung(display)
       ? []
       : connections
           .filter((e) => !(e.data?.patchHops ?? []).some((h) => h.panelNodeId === panel.id))
@@ -251,7 +252,7 @@ export default function PatchPanelRenderer() {
           {display?.kind === "wired" && <span className="text-neutral-400">{t("Wired on the schematic — edit there")}</span>}
         </div>
 
-        {!display && (
+        {nimmtVerbindung(display) && (
           modul === "" ? (
             <div className="text-neutral-400">{t("Pick a module first.")}</div>
           ) : (

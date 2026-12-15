@@ -75,6 +75,21 @@ describe("Patchfeld-Ansicht mit Dosen", () => {
     expect(d?.front).toMatchObject({ cableLabel: "N01", farLabel: "Switch" });
   });
 
+  it("puts a station's switch on the front and its device beyond the outlet on the rear", () => {
+    const cam = { id: "cam", type: "device", position: { x: 0, y: 0 }, data: { label: "Kamera", deviceType: "ip-camera", ports: [{ id: "lan", label: "LAN", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" }] } } as unknown as SchematicNode;
+    const ns = [...nodes, cam];
+    const edges = [{ id: "e1", source: "cam", sourceHandle: "lan", target: "sw", targetHandle: "lan5", data: { signalType: "ethernet", patchHops: [{ panelNodeId: "pp1", portId: "p1" }] } }] as unknown as ConnectionEdge[];
+    const o = getPanelOccupancy(ns, edges);
+    const d = resolvePortDisplay("pp1", "p1", o, ns, edges, () => "N01", dosen.get("pp1")?.get("p1"));
+    expect(d?.kind).toBe("hop");
+    expect(d?.front?.farLabel).toBe("Switch");
+    expect(d?.rear?.farLabel).toBe("Kamera");
+    expect(d?.rear?.farPortLabel).toContain("PP1.01");
+    // The panel list: the outlet holds the rear, the port is not "wired in the schematic".
+    const rows = computePatchPanelSchedule(ns, edges);
+    expect(panelsAus(rows)[0].imSchema.has(1)).toBe(false);
+  });
+
   it("leaves spare ports spare", () => {
     expect(resolvePortDisplay("pp1", "p3", occ, nodes, [], () => "—", dosen.get("pp1")?.get("p3"))).toBeNull();
   });

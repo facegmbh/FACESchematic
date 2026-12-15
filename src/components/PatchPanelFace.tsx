@@ -1,5 +1,5 @@
 import type { DeviceData, Port } from "../types";
-import type { PortDisplay } from "../patchCircuits";
+import { nimmtVerbindung, type PortDisplay } from "../patchCircuits";
 import { KEYSTONE_TRAEGER_ID, istDSerie, modulVon } from "../keystoneModule";
 import { inferRackHeightU } from "../rackUtils";
 import { connectorLabel, signalCssColor } from "../typeRegistry";
@@ -191,7 +191,7 @@ export default function PatchPanelFace(p: PatchPanelFaceProps) {
         const c = module[i];
         const traced = !!display?.edgeId && p.tracedEdgeId === display.edgeId;
         const selected = p.selectedIdx === i;
-        const frei = !display && !!c && p.assigning;
+        const frei = nimmtVerbindung(display) && !!c && p.assigning;
         const rand = traced ? { farbe: "#f59e0b", breite: 0.8 } : selected ? { farbe: "#2563eb", breite: 0.8 } : frei ? { farbe: "#3b82f6", breite: 0.6 } : undefined;
         const strip = display?.dose?.nummer ?? display?.rear?.cableLabel ?? display?.front?.cableLabel;
         const unten = dSerie ? cy + 17 : cy + KEYSTONE_H / 2 + 1.2;

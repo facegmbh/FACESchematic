@@ -21,6 +21,7 @@ import { connectorLabel } from "./typeRegistry";
 import { t } from "./i18n";
 import type { DoseAmPort } from "./patchDosen";
 import { KEYSTONE_TRAEGER_ID } from "./keystoneModule";
+import { istSwitch } from "./netzwerk";
 
 export interface PatchPointInfo {
   kind: "device" | "panel";
@@ -32,6 +33,8 @@ export interface PatchPointInfo {
   port?: Port;
   /** Room label ("Unknown" when unparented / off-canvas). */
   room: string;
+  /** Panel points only: the face of the port this end of the segment is plugged into. */
+  face?: "rear" | "front";
 }
 
 export interface PatchSegmentInfo {
@@ -71,9 +74,8 @@ export function devicePoint(
   };
 }
 
-/** Panel-side point. `face` picks the connector reported for cable typing:
- *  a segment ARRIVING at a panel lands on the rear (field) face; a segment
- *  LEAVING a panel departs from the front (patch) face. */
+/** Panel-side point. `face` picks the connector reported for cable typing — which face
+ *  a segment lands on comes from `panelSeiteZurQuelle`. */
 function panelPoint(
   nodes: SchematicNode[],
   hop: PatchHop,
@@ -96,7 +98,41 @@ function panelPoint(
     portLabel: transformLabelNow(port.label || port.id),
     port: faced,
     room: getRoomLabel(nodes, node.parentId),
+    face,
   };
+}
+
+/**
+ * The face of every panel on a connection that looks toward the connection's source.
+ * The switch is always patched on the front, the outlet or device always on the rear
+ * (Jean-Luc, 14.12.): a switch at the source turns the source side to the front. With no
+ * switch, or one at both ends, the line's direction decides — arriving rear, leaving front.
+ */
+export function panelSeiteZurQuelle(
+  nodes: SchematicNode[],
+  srcNodeId: string,
+  tgtNodeId: string,
+): "rear" | "front" {
+  const sw = (id: string) => {
+    const n = nodes.find((x) => x.id === id);
+    return n?.type === "device" && istSwitch(n.data as DeviceData);
+  };
+  return sw(srcNodeId) && !sw(tgtNodeId) ? "front" : "rear";
+}
+
+const andere = (f: "rear" | "front"): "rear" | "front" => (f === "rear" ? "front" : "rear");
+
+/** The two faces of a hopped port: the segment and far end plugged into its rear and front. */
+export function hopSeiten(
+  segs: PatchSegmentInfo[],
+  hopIndex: number,
+): { rear: { seg: PatchSegmentInfo; far: PatchPointInfo }; front: { seg: PatchSegmentInfo; far: PatchPointInfo } } | null {
+  const zurQuelle = segs[hopIndex];
+  const zumZiel = segs[hopIndex + 1];
+  if (!zurQuelle || !zumZiel) return null;
+  const q = { seg: zurQuelle, far: zurQuelle.from };
+  const z = { seg: zumZiel, far: zumZiel.to };
+  return zurQuelle.to.face === "front" ? { rear: z, front: q } : { rear: q, front: z };
 }
 
 /** Hops whose panel node + port still resolve. Stale hops (panel deleted while the file
@@ -136,9 +172,10 @@ export function getPatchSegments(
 
   const segs: PatchSegmentInfo[] = [];
   const segCount = hops.length + 1;
+  const zurQuelle = panelSeiteZurQuelle(nodes, srcPoint.nodeId, tgtPoint.nodeId);
   for (let i = 0; i < segCount; i++) {
-    const from = i === 0 ? srcPoint : panelPoint(nodes, hops[i - 1], "front")!;
-    const to = i === segCount - 1 ? tgtPoint : panelPoint(nodes, hops[i], "rear")!;
+    const from = i === 0 ? srcPoint : panelPoint(nodes, hops[i - 1], andere(zurQuelle))!;
+    const to = i === segCount - 1 ? tgtPoint : panelPoint(nodes, hops[i], zurQuelle)!;
     const suffix = SUFFIXES[i] ?? `Z${i}`;
     const autoLabel = `${baseCableId}-${suffix}`;
     const ov = overrides[i];
@@ -170,8 +207,8 @@ export interface HopConnectorMismatch {
  * A patch panel is signal-agnostic conduit — AES3 through an analog XLR panel is a real
  * thing people do — but BNC does not fit an RJ45 jack no matter the signal.
  *
- * Hops append to the end of the path, so the new panel's REAR face takes over arrival
- * from the previous point and its FRONT face feeds the remaining run to the target.
+ * Hops append to the end of the path, so the new panel's face toward the source takes
+ * over arrival from the previous point and the other face feeds the run to the target.
  * Returns null when compatible, or when either side's connector is unknown
  * (`areConnectorsCompatible` treats missing info as "no mismatch").
  */
@@ -182,18 +219,19 @@ export function checkHopConnectors(
   srcPoint: PatchPointInfo,
   tgtPoint: PatchPointInfo,
 ): HopConnectorMismatch | null {
-  const newRear = panelPoint(nodes, hop, "rear");
-  const newFront = panelPoint(nodes, hop, "front");
-  if (!newRear || !newFront) return null;
+  const zurQuelle = panelSeiteZurQuelle(nodes, srcPoint.nodeId, tgtPoint.nodeId);
+  const newIn = panelPoint(nodes, hop, zurQuelle);
+  const newOut = panelPoint(nodes, hop, andere(zurQuelle));
+  if (!newIn || !newOut) return null;
 
   const hops = resolvableHops(edge, nodes);
   const prev = hops.length === 0
     ? srcPoint
-    : panelPoint(nodes, hops[hops.length - 1], "front") ?? srcPoint;
+    : panelPoint(nodes, hops[hops.length - 1], andere(zurQuelle)) ?? srcPoint;
 
   const checks = [
-    { face: "rear" as const, panel: newRear, other: prev },
-    { face: "front" as const, panel: newFront, other: tgtPoint },
+    { face: zurQuelle, panel: newIn, other: prev },
+    { face: andere(zurQuelle), panel: newOut, other: tgtPoint },
   ];
   for (const c of checks) {
     const panelConnector = c.panel.port?.connectorType;
@@ -328,12 +366,17 @@ export interface PortDisplay {
   /** The hop edge, or the first wired edge, occupying this port; "" for an outlet alone. */
   edgeId: string;
   signalType?: string;
-  /** Arriving / field side. */
+  /** Field side: the outlet or device. */
   rear?: PortFaceDisplay;
-  /** Departing / patch side. */
+  /** Patch side: the switch. */
   front?: PortFaceDisplay;
   /** The data outlet of the floor plan on this port's rear. */
   dose?: DoseAmPort;
+}
+
+/** A port takes a connection on its front while nothing but an outlet lies on it. */
+export function nimmtVerbindung(display: PortDisplay | null | undefined): boolean {
+  return !display || display.kind === "dose";
 }
 
 /** The rear face of a port an outlet of the floor plan lies on: its number, the outlet, where. */
@@ -360,22 +403,22 @@ export function resolvePortDisplay(
   if (occupant.kind === "hop") {
     const edge = edges.find((e) => e.id === occupant.edgeId);
     if (!edge) return null;
-    const segs = segmentsForEdge(edge, nodes, edges, cableIdFor(edge));
-    const inn = segs[occupant.hopIndex];
-    const outSeg = segs[occupant.hopIndex + 1];
-    if (!inn || !outSeg) return null;
+    const seiten = hopSeiten(segmentsForEdge(edge, nodes, edges, cableIdFor(edge)), occupant.hopIndex);
+    if (!seiten) return null;
+    const face = ({ seg, far }: { seg: PatchSegmentInfo; far: PatchPointInfo }): PortFaceDisplay => ({
+      cableLabel: seg.label, farLabel: far.label, farPortLabel: far.portLabel,
+      segIndex: seg.index, overridden: seg.overridden,
+    });
+    // The outlet lies on the rear: its run is the rear cable, the device sits beyond it.
+    const rear = dose
+      ? { ...face(seiten.rear), farPortLabel: [seiten.rear.far.portLabel, t("via outlet {dose}", { dose: dose.nummer })].filter(Boolean).join(" · ") }
+      : face(seiten.rear);
     return {
       kind: "hop",
       edgeId: edge.id,
       signalType: edge.data?.signalType as string | undefined,
-      rear: {
-        cableLabel: inn.label, farLabel: inn.from.label, farPortLabel: inn.from.portLabel,
-        segIndex: inn.index, overridden: inn.overridden,
-      },
-      front: {
-        cableLabel: outSeg.label, farLabel: outSeg.to.label, farPortLabel: outSeg.to.portLabel,
-        segIndex: outSeg.index, overridden: outSeg.overridden,
-      },
+      rear,
+      front: face(seiten.front),
       ...(dose ? { dose } : {}),
     };
   }

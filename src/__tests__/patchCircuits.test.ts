@@ -6,6 +6,7 @@ import {
   devicePoint,
   resolvableHops,
   checkHopConnectors,
+  resolvePortDisplay,
 } from "../patchCircuits";
 import type { SchematicNode, ConnectionEdge } from "../types";
 
@@ -237,5 +238,47 @@ describe("checkHopConnectors", () => {
     expect(
       checkHopConnectors(e, noConn, { panelNodeId: "pp-1", portId: "pp-port-1" }, devicePoint(noConn, "plain", "p1-out"), sdiTgt),
     ).not.toBeNull(); // front face still clashes with the BNC target
+  });
+});
+
+describe("Seite am Panel: Switch vorne, Gerät hinten", () => {
+  const sw = {
+    id: "sw", type: "device", position: { x: 0, y: 0 },
+    data: { label: "Switch-OG", deviceType: "network-switch", ports: [
+      { id: "out1", label: "P3", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" },
+      { id: "in1", label: "P4", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" },
+    ] },
+  } as unknown as SchematicNode;
+  const cam = deviceNode("cam", "Kamera 2", [
+    { id: "out1", label: "LAN", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" },
+    { id: "in1", label: "LAN", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" },
+  ]);
+  const ns = [sw, cam, panelNode("pp-1", "PP1", 12)];
+  const hop = { panelNodeId: "pp-1", portId: "pp-port-7" };
+
+  for (const [name, von, nach] of [["Switch → Kamera", "sw", "cam"], ["Kamera → Switch", "cam", "sw"]] as const) {
+    it(name, () => {
+      const e = edge("e", von, nach, { patchHops: [hop] });
+      const occ = getPanelOccupancy(ns, [e]);
+      const d = resolvePortDisplay("pp-1", "pp-port-7", occ, ns, [e], () => "E001");
+      expect(d?.front?.farLabel).toBe("Switch-OG");
+      expect(d?.rear?.farLabel).toBe("Kamera 2");
+    });
+  }
+
+  it("cable typing lands the switch's segment on the front face", () => {
+    const e = edge("e", "sw", "cam", { patchHops: [hop] });
+    const segs = getPatchSegments(e, ns, "E001", devicePoint(ns, "sw", "out1-out"), devicePoint(ns, "cam", "in1-in"));
+    expect(segs[0].to.face).toBe("front");
+    expect(segs[1].from.face).toBe("rear");
+  });
+
+  it("without a switch the line's direction decides, as before", () => {
+    const e = edge("e", "dev-a", "dev-b", { patchHops: [hop] });
+    const all = [...nodes, sw, cam];
+    const occ = getPanelOccupancy(all, [e]);
+    const d = resolvePortDisplay("pp-1", "pp-port-7", occ, all, [e], () => "E001");
+    expect(d?.rear?.farLabel).toBe("Console");
+    expect(d?.front?.farLabel).toBe("Stage Box");
   });
 });

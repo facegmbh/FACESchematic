@@ -24,13 +24,18 @@ function plaetze(rows: PatchPanelScheduleRow[]): Map<string, PatchPanelScheduleR
   return je;
 }
 
+/** The rear of a row is a cable drawn in the schematic. A station on a line is not: its
+ *  rear runs to the outlet (the switch is on the front). */
+const hintenVerdrahtet = (r: PatchPanelScheduleRow) =>
+  r.face === "Passthrough" ? !leer(r.rearRemoteDevice) && !r.rearUeberStation : !leer(r.remoteDevice);
+
 /** The panels of the schematic as the outlets see them; a port wired at the rear is taken. */
 export function panelsAus(rows: PatchPanelScheduleRow[]): Panel[] {
   return [...plaetze(rows)].map(([id, list]) => ({
     id,
     label: list[0].panel,
     plaetze: list.length,
-    imSchema: new Set(list.flatMap((r, i) => (leer(r.face === "Passthrough" ? r.rearRemoteDevice : r.remoteDevice) ? [] : [i + 1]))),
+    imSchema: new Set(list.flatMap((r, i) => (hintenVerdrahtet(r) ? [i + 1] : []))),
   }));
 }
 
@@ -53,9 +58,10 @@ export function mitDosen(rows: PatchPanelScheduleRow[], strecken: DatenStrecke[]
     if (!s) return r;
     const laenge = s.laengeM !== undefined ? `${s.laengeM.toFixed(1).replace(".", ",")} m` : "";
     if (r.face === "Passthrough") {
-      return leer(r.rearRemoteDevice)
-        ? { ...r, rearRemoteDevice: s.dose, rearRemotePort: s.nummer, rearRemoteRoom: s.plan, rearCableId: s.nummer, rearCableType: CAT_KABELTYP, rearCableLength: laenge }
-        : r;
+      if (hintenVerdrahtet(r)) return r;
+      // A station's device sits beyond the outlet.
+      const geraet = leer(r.rearRemoteDevice) ? "" : ` → ${r.rearRemoteDevice}`;
+      return { ...r, rearRemoteDevice: s.dose + geraet, rearRemotePort: s.nummer, rearRemoteRoom: s.plan, rearCableId: s.nummer, rearCableType: CAT_KABELTYP, rearCableLength: laenge };
     }
     return leer(r.remoteDevice) ? { ...r, remoteDevice: s.dose, remotePort: s.nummer, remoteRoom: s.plan, cableId: s.nummer, cableType: CAT_KABELTYP, cableLength: laenge } : r;
   });

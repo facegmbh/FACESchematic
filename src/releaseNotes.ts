@@ -24,12 +24,19 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-15",
+    items: [
+      { area: "Patchfeld", text: "Am Patchfeld steckt der Switch jetzt immer vorne, Dose oder Gerät hinten – egal, in welche Richtung die Linie im Schema gezogen ist. Ohne Switch an der Verbindung gilt weiter die Linienrichtung." },
+      { area: "Patchfeld", text: "Ein Port mit Datendose aus dem Grundriss nimmt vorne die Verbindung vom Switch an. Hinten steht dann die Dose mit dem Gerät dahinter." },
+    ],
+  },
+  {
     id: "2026-12-14c",
     items: [
       { area: "Patchfeld", text: "Neu: Keystone-Modulträger 19″ 1 HE 24-fach. Er kommt leer; je Platz wählst du das Modul – RJ45, HDMI, BNC, LWL, USB, XLR …" },
       { area: "Patchfeld", text: "Die Patchfeld-Seite ist neu: Die Front ist maßstäblich nach 19″-Norm gezeichnet – weiß, zwei Schrauben je Seite und Höheneinheit, Keystone-Module und D-Gehäuse in echter Größe – und wächst mit dem Fenster. Ab 24 Ports zweireihig. Klick auf einen Port zeigt, was hinten und vorn dranhängt; an einem freien Port suchst du die Verbindung, die durchlaufen soll – angeboten werden nur passende." },
       { area: "Patchfeld", text: "„+ Panel hinzufügen“ bietet nur noch Vorlagen an, die sich patchen lassen – Vorlagen ohne durchgehende Ports aus der Community-Bibliothek fallen weg. Der Keystone-Modulträger steht oben." },
-      { area: "Patchfeld", text: "Datendosen, die du im Grundriss auf ein Patchfeld gelegt hast, stehen jetzt am Port (PP1.07 · Dose · Raum) und auf den Beschriftungsstreifen. Ein solcher Port lässt sich nicht noch einmal vergeben." },
+      { area: "Patchfeld", text: "Datendosen, die du im Grundriss auf ein Patchfeld gelegt hast, stehen jetzt am Port (PP1.07 · Dose · Raum) und auf den Beschriftungsstreifen." },
     ],
   },
   {
