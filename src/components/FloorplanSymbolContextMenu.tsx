@@ -1,4 +1,5 @@
 import { useSchematicStore } from "../store";
+import { zeichenVon } from "../planZeichen";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
@@ -91,7 +92,7 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
       data-floorplan-symbol-menu
     >
       <div className="px-3 py-1 flex items-center gap-1.5 text-[var(--color-text-muted)] border-b border-[var(--color-border)] mb-1">
-        {group && <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} symbolSizeMm={page.symbolSizeMm} rotationDeg={first.rotationDeg} className="shrink-0" />}
+        {group && <FloorplanSymbolSvg group={zeichenVon(first, group)} sizePx={12} paddingPx={1} symbolSizeMm={page.symbolSizeMm} rotationDeg={first.rotationDeg} className="shrink-0" />}
         <span className="truncate">{many ? t("{n} symbols", { n: symbols.length }) : first.label}</span>
       </div>
 

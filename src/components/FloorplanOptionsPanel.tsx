@@ -1,4 +1,5 @@
 import { Klappdreieck } from "./KategorieKopf";
+import { zeichenVon } from "../planZeichen";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -1446,7 +1447,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             <div className="px-2 pb-3 flex flex-col gap-1.5">
               {/* What it is */}
               <div className="flex items-center gap-2">
-                {group && <FloorplanSymbolSvg group={group} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
+                {group && <FloorplanSymbolSvg group={zeichenVon(first, group)} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--color-text)] truncate">{many ? `${first.label} \u2026` : first.label}</div>
                   <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>

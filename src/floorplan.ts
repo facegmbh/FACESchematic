@@ -11,6 +11,7 @@
  * This module is deliberately free of React and of the store so the math stays testable.
  */
 
+import { zeichenVon } from "./planZeichen";
 import { getPaperSize, PAGE_MARGIN_IN, PAPER_SIZES } from "./printConfig";
 import { getLocale, type Locale } from "./i18n";
 import { defaultSymbolLibraryIdFor } from "./symbolLibrary";
@@ -2461,7 +2462,7 @@ export function planSymbolsWithoutDevice(
       if (symbol.deviceNodeId && deviceIds.has(symbol.deviceNodeId)) continue;
       const group = page.groups.find((g) => g.id === symbol.groupId);
       if (!group) continue;
-      out.push({ pageId: page.id, pageLabel: page.label, symbolId: symbol.id, label: symbol.label, group });
+      out.push({ pageId: page.id, pageLabel: page.label, symbolId: symbol.id, label: symbol.label, group: zeichenVon(symbol, group) });
     }
   }
   return out;

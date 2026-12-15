@@ -377,3 +377,23 @@ describe("v54→v55: a data outlet names its panel port, not a running number", 
     expect(d2.daten.ports).toEqual([{ panelNodeId: "pp1", portId: "", altNr: 9 }, { panelNodeId: "weg", portId: "", altNr: 1 }]);
   });
 });
+
+describe("v55→v56: norm symbols lose tint and coloured fill, a white background stays", () => {
+  const page = {
+    id: "fp1", type: "floorplan", symbols: [], cables: [],
+    groups: [
+      { id: "a", label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome", tintSymbol: true, symbolFill: "#ff0000", color: "#00f" },
+      { id: "b", label: "Steckdosen", symbolLibraryId: "qet:11-13-steckdosen/x", symbolFill: "#FFFFFF" },
+      { id: "c", label: "Form", shape: "circle", color: "#0a0" },
+    ],
+  };
+  it("removes tint and every fill but white", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const out = migrateSchematic({ version: 55, nodes: [], edges: [], pages: [page] }) as any;
+    expect(out.version).toBe(CURRENT_SCHEMA_VERSION);
+    const [a, b, c] = out.pages[0].groups;
+    expect(a).toEqual({ id: "a", label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome", color: "#00f" });
+    expect(b).toEqual({ id: "b", label: "Steckdosen", symbolLibraryId: "qet:11-13-steckdosen/x", symbolFill: "#ffffff" });
+    expect(c).toBe(page.groups[2]);
+  });
+});

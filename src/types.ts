@@ -1631,6 +1631,11 @@ export interface FloorplanSymbol {
    *  projector, a display or a camera the way it actually faces on the plan. The number
    *  next to it stays upright — only the picture turns. */
   rotationDeg?: number;
+  /** The symbol's own library symbol (BHE or EN 60617 id). Wins over its layer's picture,
+   *  so one layer — "Elektro" — holds sockets, switches and luminaires side by side
+   *  (SPEC-plansymbole-je-symbol.md). Undefined: the layer's picture, as before. Read it
+   *  through `zeichenVon` (src/planZeichen.ts), never directly. */
+  symbolLibraryId?: string;
   /** Per-symbol note, surfaced in the floorplan schedule. */
   notes?: string;
   /** How this loudspeaker is mounted, for the level map. Undefined fields fall back to the

@@ -22,7 +22,7 @@ import { liftLineSettings } from "./speakerLines";
 import { leeresNetzwerk, vlanNummernAbgleichen } from "./netzwerk";
 import { panelReihe } from "./catVerkabelung";
 
-export const CURRENT_SCHEMA_VERSION = 55;
+export const CURRENT_SCHEMA_VERSION = 56;
 
 /** Stub-label nodes paint at this z-index so connection lines render UNDER their
  *  white box (matches waypoint/junction z — above edge z, below the 10000 edge labels). */
@@ -797,7 +797,32 @@ const migrations: Record<number, Migration> = {
     data.version = 55;
     return data;
   },
+  55: (data) => {
+    // v55 → v56: library symbols are norm symbols — black as defined, at most on a white
+    // background (SPEC-plansymbole-je-symbol.md, asked for 15.12.2026). A layer's tint goes,
+    // and a fill other than white; a white fill stays as the white background.
+    if (Array.isArray(data.pages)) data.pages = data.pages.map(normzeichenOhneFarbe);
+    data.version = 56;
+    return data;
+  },
 };
+
+// ---------- v55 → v56 helpers ----------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loosely-typed migration page */
+function normzeichenOhneFarbe(page: any): any {
+  if (page?.type !== "floorplan" || !Array.isArray(page.groups)) return page;
+  let changed = false;
+  const groups = page.groups.map((g: any) => {
+    if (!g || (g.tintSymbol === undefined && g.symbolFill === undefined)) return g;
+    const { tintSymbol: _t, symbolFill, ...rest } = g;
+    changed = true;
+    const weiss = typeof symbolFill === "string" && symbolFill.toLowerCase() === "#ffffff";
+    return weiss ? { ...rest, symbolFill: "#ffffff" } : rest;
+  });
+  return changed ? { ...page, groups } : page;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ---------- v54 → v55 helpers ----------
 

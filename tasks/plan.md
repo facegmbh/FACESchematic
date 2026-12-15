@@ -629,7 +629,7 @@ Entscheidungen für diese Phase:
   - Prüfen: `patchCircuits.test.ts`, `cableSchedule`-Tests, `netzTopologie.test.ts`. · Dateien: `patchCircuits.ts`, `cableSchedule.ts`, `netzTopologie.ts`, `migrations.ts`. · Scope: M
   - Stand 15.12.: Seiten am Panel aus der Patchfeld-Sitzung (5ba9786, `panelSeiteZurQuelle`, `hopSeiten`). Dazu auf `feat/elektro-schema`: `vomZielGezaehlt`, die Buchstaben zählen vom Switch aus, und die Kabelliste zeigt eine zum Switch gezogene Linie von dort aus (A zuerst, Switch → Panel → Gerät). **Abweichung vom Plan:** keine Migration. Die Segment-Indizes und damit die Hand-Overrides bleiben in Linienrichtung, sie sitzen also schon am richtigen Kabel; nur die automatischen Buchstaben drehen sich. `netzIndex` führt jeden Lauf in beiden Richtungen, dort war nichts zu tun. Neuigkeiten 2026-12-15d (auch für 118/119).
 *Eingeschoben vor Task 121: plansymbole-je-symbol* (`SPEC-plansymbole-je-symbol.md`, freigegeben 15.12.). Muss vor den Schritten 2 und 4 stehen, weil Datendose und Verbraucher dann am Zeichen statt am Ebenennamen hängen.
-- [ ] Task 136: Datenmodell und Auflösung.
+- [x] Task 136: Datenmodell und Auflösung.
   - Neues Feld `FloorplanSymbol.symbolLibraryId`.
   - Neue Datei `src/planZeichen.ts` mit `zeichenVon(symbol, group)`.
   - Flag `normzeichen` an beiden Bibliotheken, Funktion `istNormzeichen`.
@@ -637,6 +637,7 @@ Entscheidungen für diese Phase:
   - Zeichnen nach dem wirksamen Zeichen: `FloorplanSymbolSvg`, `FloorplanRenderer`, PDF. Den PDF-Raster-Zwischenspeicher dafür je Zeichen, Füllung und Winkel statt je Ebene.
   - Akzeptanz: Ein alter Plan sieht gleich aus. Ein Symbol mit eigenem Zeichen zeigt es auf dem Bildschirm und im PDF.
   - Prüfen: `planZeichen.test.ts`, `migrations.test.ts`. · Dateien: `types.ts`, `migrations.ts`, `symbolLibrary.ts`, `planZeichen.ts`, `FloorplanSymbolSvg.tsx`, `FloorplanRenderer.tsx`, `floorplanPdf.ts`. · Scope: M
+  - Stand 15.12.: gebaut auf `feat/elektro-schema`. `zeichenVon` gibt die Ebene selbst zurück, wenn das Symbol nichts Eigenes hat (Identität bleibt für Memos). Das eigene Zeichen gewinnt auch über ein hochgeladenes Bild der Ebene. Genutzt auf dem Plan, in der Seitenleiste, im Eigenschaften-Kopf, im Kontextmenü, in „Plansymbole ohne Gerät“ und im PDF. Das PDF rastert je `zeichenSchluessel` (Zeichen, Einfärben, Füllung); die Legende bleibt je Ebene bis Task 138. Ein eigenes Zeichen setzen geht erst mit Task 138 (Oberfläche) und 141 (MCP). Unit-getestet, nicht im Browser; das kommt am Prüfpunkt S. Fixture auf v56.
 - [ ] Task 137: Normzeichen gesperrt.
   - Für Normzeichen zeigt der Ebenen-Editor nur „Weißer Hintergrund“.
   - Normzeichen sind auf dem Bildschirm, im PDF und in der Legende immer schwarz.

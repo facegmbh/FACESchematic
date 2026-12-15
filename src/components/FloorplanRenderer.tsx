@@ -1,4 +1,5 @@
 import { coverageWallStops } from "../coverageLock";
+import { zeichenVon } from "../planZeichen";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup, beginGesture, endGesture } from "../store";
@@ -2047,7 +2048,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                         </div>
                       );
                     }
-                    if (!display) return <SymbolGlyph group={group} sizePx={sizePx} rotationDeg={symbol.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
+                    if (!display) return <SymbolGlyph group={zeichenVon(symbol, group)} sizePx={sizePx} rotationDeg={symbol.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
                     const mmPerM = 1000 / page.scaleDenominator;
                     const w = mmToPx(pictureSize(display.widthM, display.heightM, display.aspect).widthM * mmPerM);
                     const d = mmToPx(Math.max(DISPLAY_BAR_MIN_DEPTH_MM, DISPLAY_DEPTH_M * mmPerM));
