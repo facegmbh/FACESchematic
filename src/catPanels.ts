@@ -13,13 +13,16 @@ import { CAT_KABELTYP, datenStrecken, type DatenStrecke, type Panel } from "./ca
 
 const leer = (s: string | undefined) => !s || s === "—";
 
-/** The rows that carry a panel's running numbers: its passthrough ports, else every row. */
+/** The rows that carry a patch panel's running numbers, as `panelReihe` counts them: its
+ *  passthrough ports, else its rear ports (a legacy panel's front is the same places), else
+ *  every row. Wall plates and other devices with passthrough ports take no outlets. */
 function plaetze(rows: PatchPanelScheduleRow[]): Map<string, PatchPanelScheduleRow[]> {
   const je = new Map<string, PatchPanelScheduleRow[]>();
-  for (const r of rows) je.set(r.panelId, [...(je.get(r.panelId) ?? []), r]);
+  for (const r of rows) if (!r._keinPatchpanel) je.set(r.panelId, [...(je.get(r.panelId) ?? []), r]);
   for (const [id, list] of je) {
     const durch = list.filter((r) => r.face === "Passthrough");
-    je.set(id, (durch.length ? durch : list).sort((a, b) => a._sortKey - b._sortKey));
+    const hinten = list.filter((r) => r.face === "Rear");
+    je.set(id, (durch.length ? durch : hinten.length ? hinten : list).sort((a, b) => a._sortKey - b._sortKey));
   }
   return je;
 }

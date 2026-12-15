@@ -35,17 +35,17 @@ export function portsAusName(gruppe: string): number {
 // ── Panels and what is taken ──────────────────────────────────────────────────────────
 
 /**
- * The ports of a panel that carry its running numbers, number 1 first — the same rows the
- * panel list makes (src/patchPanelSchedule.ts): its visible passthrough ports in stored
- * order; a legacy panel without any, every visible port, rear before front.
+ * The ports of a panel that carry its running numbers, number 1 first, in stored order: its
+ * visible passthrough ports; a legacy panel without any, its rear (input) ports — the front
+ * ports are the same places, counting them too gave a 24-port panel 48 numbers; else every
+ * visible port. The panel list counts the same rows (src/catPanels.ts).
  */
 export function panelReihe(data: Pick<DeviceData, "ports" | "hiddenPorts">): string[] {
   const hidden = new Set(data.hiddenPorts ?? []);
   const sichtbar = data.ports.filter((p) => !hidden.has(p.id));
   const durch = sichtbar.filter((p) => p.direction === "passthrough");
-  if (durch.length) return durch.map((p) => p.id);
-  const rang = (d: string) => (d === "input" ? 0 : d === "output" ? 1 : 2);
-  return sichtbar.map((p, i) => ({ p, i })).sort((a, b) => rang(a.p.direction) - rang(b.p.direction) || a.i - b.i).map((x) => x.p.id);
+  const hinten = sichtbar.filter((p) => p.direction === "input");
+  return (durch.length ? durch : hinten.length ? hinten : sichtbar).map((p) => p.id);
 }
 
 export interface Panel {
@@ -211,7 +211,7 @@ export function datenPruefung(pages: SchematicPage[], panels: Panel[], laengenM:
     for (const p of d.ports) {
       const panel = byId.get(p.panelNodeId);
       if (!panel) {
-        melde("Das Patchpanel gibt es nicht mehr.");
+        melde("Kein Patchpanel: gelöscht oder ein anderes Gerät.");
         continue;
       }
       const nr = nrAm(panel, p.portId);

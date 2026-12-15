@@ -4,10 +4,10 @@
  * along a shared trunk or estimated before a cable is drawn, the rows of the pulling list.
  */
 import { describe, expect, it } from "vitest";
-import type { ConnectionEdge, FloorplanCable, FloorplanPage, SchematicNode } from "../types";
+import type { ConnectionEdge, DeviceData, FloorplanCable, FloorplanPage, SchematicNode } from "../types";
 import { computePatchPanelSchedule } from "../patchPanelSchedule";
 import { datenLaengen, laengenM, mitDosen, panelsAus, streckenAus } from "../catPanels";
-import { datenPruefung, datenStrecken } from "../catVerkabelung";
+import { datenPruefung, datenStrecken, panelReihe } from "../catVerkabelung";
 import { kabelLaenge, type KabelKontext } from "../floorplanCables";
 import { kabelzugZeilen } from "../kabelzugliste";
 
@@ -49,6 +49,23 @@ describe("Panels aus dem Schema", () => {
   it("counts a panel's ports and marks the one wired at the rear", () => {
     const p = panelsAus(computePatchPanelSchedule(nodes, edges));
     expect(p.map((x) => [x.id, x.label, x.ports.length, [...x.imSchema]])).toEqual([["pp1", "PP1", 24, ["p3"]], ["pp2", "PP2", 12, []]]);
+  });
+
+  it("offers patch panels only: a wall plate with passthrough ports takes no outlets", () => {
+    const dose = { ...panelNode("wp", "Wanddose", 2), data: { ...panelNode("wp", "Wanddose", 2).data, deviceType: "wall-plate" } } as SchematicNode;
+    expect(panelsAus(computePatchPanelSchedule([...nodes, dose], edges)).map((x) => x.id)).toEqual(["pp1", "pp2"]);
+  });
+
+  it("counts a legacy panel with rear and front ports once: 24 places, not 48", () => {
+    const port = (id: string, direction: string) => ({ id, label: id, signalType: "ethernet", direction, connectorType: "rj45" });
+    const alt = {
+      id: "alt", type: "device", position: { x: 0, y: 0 },
+      data: { label: "ALT", deviceType: "patch-panel", ports: [...Array.from({ length: 24 }, (_, i) => port(`i${i + 1}`, "input")), ...Array.from({ length: 24 }, (_, i) => port(`o${i + 1}`, "output"))] },
+    } as unknown as SchematicNode;
+    const p = panelsAus(computePatchPanelSchedule([alt], []))[0];
+    expect(p.ports).toEqual(Array.from({ length: 24 }, (_, i) => `i${i + 1}`));
+    // The plan and the Patchfeld page count the same way.
+    expect(panelReihe(alt.data as DeviceData)).toEqual(p.ports);
   });
 });
 

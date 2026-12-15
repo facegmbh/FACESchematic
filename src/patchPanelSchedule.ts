@@ -61,6 +61,9 @@ export interface PatchPanelScheduleRow {
   rearComputedLength?: string;
   /** The rear is a station on a schematic line, not a cable drawn to the rear handle. */
   rearUeberStation?: boolean;
+  /** The row's device has passthrough ports but is no patch panel (a wall plate): data
+   *  outlets of the floor plan are never laid on it (src/catPanels.ts). */
+  _keinPatchpanel?: true;
   /** Front-face connector label. */
   frontConnector?: string;
   /** Front-face gender. */
@@ -306,6 +309,7 @@ export function computePatchPanelSchedule(
           rearCableLength: rear.cableLength,
           rearComputedLength: rear.computedLength,
           ...(rearUeberStation ? { rearUeberStation } : {}),
+          ...(data.deviceType !== "patch-panel" ? { _keinPatchpanel: true as const } : {}),
           frontConnector,
           frontGender,
           frontRemoteDevice: front.remoteDevice,
@@ -387,6 +391,7 @@ export function computePatchPanelSchedule(
         panelRoom,
         face,
         _sortKey: facePri * 10000 + portIdx,
+        ...(data.deviceType !== "patch-panel" ? { _keinPatchpanel: true as const } : {}),
         position: transformLabelNow(port.label || `Port ${portIdx + 1}`),
         connector,
         gender,

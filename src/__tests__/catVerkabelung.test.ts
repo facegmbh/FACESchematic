@@ -137,7 +137,7 @@ describe("Bestand, Prüfung, Listen", () => {
       "D2: PP1.01 ist doppelt vergeben.",
       "D3: PP1.30 liegt über den 24 Ports des Panels.",
       "D4: PP1.05 ist im Schema schon verbunden.",
-      "D5: Das Patchpanel gibt es nicht mehr.",
+      "D5: Kein Patchpanel: gelöscht oder ein anderes Gerät.",
       "D6: 96,4 m, über 90 m Installationsstrecke.",
       "D7: PP1: Der Port der Dose ist ausgeblendet oder nicht mehr am Panel.",
     ]);
