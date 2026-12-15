@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-15c",
+    items: [
+      { area: "Grundriss", text: "Symbole, Notizen, Legende und Flächen lassen sich wieder flüssig ziehen, auch auf Plänen mit großer PDF-Unterlage. Eine Ziehbewegung ist jetzt ein einziger Rückgängig-Schritt." },
+    ],
+  },
+  {
     id: "2026-12-15b",
     items: [
       { area: "Grundriss", text: "Neue Symbole unter Elektro › Steckdosen: Fernmeldesteckdose mit einem Keystone (Simplex) und mit zwei (Duplex). Sie gelten als Datendose mit 1 bzw. 2 Ports und lassen sich auf ein Patchfeld legen." },

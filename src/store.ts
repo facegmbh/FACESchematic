@@ -1925,6 +1925,35 @@ let suppressedUndoPushes: { count: number } | null = null;
 let deferredSave: { pending: boolean } | null = null;
 
 /**
+ * A drag on a floor plan: every pointer move changes the plan, but the whole drag is one
+ * undo step and one save. Without this each move cloned every page for undo and wrote the
+ * whole project — underlay rasters of several MB included — which made moving a symbol lag
+ * (Jean-Luc, 15.12.). The first pushUndo of the gesture is taken, the rest are dropped;
+ * saves wait for its end. Any pointerup, pointercancel or blur ends it, so it cannot stay on.
+ */
+let geste: { undo: boolean; save: boolean } | null = null;
+export function beginGesture() {
+  if (geste) return;
+  geste = { undo: false, save: false };
+  if (typeof window !== "undefined") {
+    const ende = () => {
+      window.removeEventListener("pointerup", ende, true);
+      window.removeEventListener("pointercancel", ende, true);
+      window.removeEventListener("blur", ende);
+      endGesture();
+    };
+    window.addEventListener("pointerup", ende, true);
+    window.addEventListener("pointercancel", ende, true);
+    window.addEventListener("blur", ende);
+  }
+}
+export function endGesture() {
+  const g = geste;
+  geste = null;
+  if (g?.save) useSchematicStore.getState().saveToLocalStorage();
+}
+
+/**
  * Trailing-debounce autosave for the paths that fire every pointer-move frame —
  * node drags, marquee sweeps, NodeResizer gestures, print-sheet viewport drags.
  * Serializing the whole schematic on each frame thrashed RAM on ~100-object
@@ -1979,6 +2008,10 @@ function pushUndo(partial: { nodes: SchematicNode[]; edges: ConnectionEdge[]; au
   if (suppressedUndoPushes) {
     suppressedUndoPushes.count++;
     return;
+  }
+  if (geste) {
+    if (geste.undo) return;
+    geste.undo = true;
   }
   const liveState = useSchematicStore?.getState?.();
   const pages = liveState?.pages ?? [];
@@ -9774,6 +9807,10 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
     }
     if (deferredSave) {
       deferredSave.pending = true;
+      return;
+    }
+    if (geste) {
+      geste.save = true;
       return;
     }
     if (!hydrated) return;

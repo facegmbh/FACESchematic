@@ -1,7 +1,7 @@
 import { coverageWallStops } from "../coverageLock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
-import { useSchematicStore, loadSpecLookup } from "../store";
+import { useSchematicStore, loadSpecLookup, beginGesture, endGesture } from "../store";
 import { resolveDeviceLabel } from "../displayName";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines } from "../speakerLines";
 import {
@@ -1038,13 +1038,16 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
 
     if (dragging) {
       didMoveRef.current = true;
+      // One drag, one undo step and one save — not one per pointer move.
+      beginGesture();
       const free = e.altKey;
       if (dragging.kind === "symbols") {
         const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
+        const patches: Record<string, Partial<FloorplanSymbol>> = {};
         for (const [id, start] of Object.entries(dragging.starts)) {
-          const next = clampToSheet({ x: snap(start.x + d.x, free), y: snap(start.y + d.y, free) }, page);
-          updateFloorplanSymbol(page.id, id, { positionMm: next });
+          patches[id] = { positionMm: clampToSheet({ x: snap(start.x + d.x, free), y: snap(start.y + d.y, free) }, page) };
         }
+        patchFloorplanSymbols(page.id, patches);
       } else if (dragging.kind === "label") {
         const d = clientDeltaToMm(e.clientX - dragging.startClient.x, e.clientY - dragging.startClient.y);
         updateFloorplanSymbol(page.id, dragging.symbolId, {
@@ -1281,9 +1284,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
         setViewport(vpRef.current.zoom, { x: panning.startPan.x + dx, y: panning.startPan.y + dy });
       }
     }
-  }, [tool, calibPicks.length, measurePicks.length, measurePointAt, dragging, panning, page, clientToPaperMm, clientDeltaToMm, updateFloorplanSymbol, updateFloorplanUnderlay, updateFloorplanLegend, updateFloorplanDrawingBlock, updateFloorplanNote, updateFloorplanMask, updateFloorplanCoverage, updateFloorplanProjection, setViewport]);
+  }, [tool, calibPicks.length, measurePicks.length, measurePointAt, dragging, panning, page, clientToPaperMm, clientDeltaToMm, updateFloorplanSymbol, patchFloorplanSymbols, updateFloorplanUnderlay, updateFloorplanLegend, updateFloorplanDrawingBlock, updateFloorplanNote, updateFloorplanMask, updateFloorplanCoverage, updateFloorplanProjection, setViewport]);
 
   const handleMouseUp = useCallback(() => {
+    endGesture();
     if (dragging?.kind === "mask-draw") {
       const rect = rectFromDrag(dragging.start, dragging.current, page);
       if (rect.sizeMm.w >= MASK_MIN_SIZE_MM && rect.sizeMm.h >= MASK_MIN_SIZE_MM) {
