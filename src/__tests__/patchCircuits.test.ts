@@ -273,6 +273,21 @@ describe("Seite am Panel: Switch vorne, Gerät hinten", () => {
     expect(segs[1].from.face).toBe("rear");
   });
 
+  it("counts cable A from the switch, whichever way the line is drawn", () => {
+    const hin = getPatchSegments(edge("e", "sw", "cam", { patchHops: [hop] }), ns, "E001", devicePoint(ns, "sw", "out1-out"), devicePoint(ns, "cam", "in1-in"));
+    expect(hin.map((x) => [x.index, x.label, x.from.label])).toEqual([[0, "E001-A", "Switch-OG"], [1, "E001-B", "PP1"]]);
+    // Drawn from the camera: index 0 is still the camera's cable — it is B now, A stays at the switch.
+    const rueck = getPatchSegments(edge("e", "cam", "sw", { patchHops: [hop] }), ns, "E001", devicePoint(ns, "cam", "out1-out"), devicePoint(ns, "sw", "in1-in"));
+    expect(rueck.map((x) => [x.index, x.label, x.from.label])).toEqual([[0, "E001-B", "Kamera 2"], [1, "E001-A", "PP1"]]);
+  });
+
+  it("a hand-set label stays on its physical cable when the letters turn", () => {
+    const e = edge("e", "cam", "sw", { patchHops: [hop], patchSegments: [{ label: "K-CAM" }] });
+    const segs = getPatchSegments(e, ns, "E001", devicePoint(ns, "cam", "out1-out"), devicePoint(ns, "sw", "in1-in"));
+    expect(segs[0]).toMatchObject({ label: "K-CAM", overridden: true, from: { label: "Kamera 2" } });
+    expect(segs[1].label).toBe("E001-A");
+  });
+
   it("without a switch the line's direction decides, as before", () => {
     const e = edge("e", "dev-a", "dev-b", { patchHops: [hop] });
     const all = [...nodes, sw, cam];

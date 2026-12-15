@@ -24,6 +24,14 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-15d",
+    items: [
+      { area: "Kabelliste", text: "Läuft eine Verbindung über ein Patchfeld, ist Kabel A jetzt immer das Patchkabel am Switch – auch wenn die Linie vom Gerät zum Switch gezogen ist. Von Hand vergebene Kabelnamen bleiben am selben Kabel." },
+      { area: "Grundriss", text: "Eine Datendose bleibt an ihrem Port, wenn du am Patchfeld Ports ausblendest oder umsortierst; die Nummer wandert mit. Hat der Port keine Nummer mehr, steht „PP1.?“ an der Dose." },
+      { area: "Grundriss", text: "Datendosen lassen sich nur noch auf echte Patchfelder legen, nicht auf Wanddosen aus dem Schema. Alte Patchfelder mit getrennten Ein- und Ausgängen bieten ihre Plätze einmal an (24 statt 48)." },
+    ],
+  },
+  {
     id: "2026-12-15c",
     items: [
       { area: "Grundriss", text: "Symbole, Notizen, Legende und Flächen lassen sich wieder flüssig ziehen, auch auf Plänen mit großer PDF-Unterlage. Eine Ziehbewegung ist jetzt ein einziger Rückgängig-Schritt." },

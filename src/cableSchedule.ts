@@ -13,7 +13,7 @@ import { transformLabelNow, withRawLabels } from "./labelCaseUtils";
 import type { ReportLayout } from "./reportLayout";
 import type { ReportTableData } from "./reportPdf";
 import type { DeviceData } from "./types";
-import { getPatchSegments, resolvableHops, type PatchPointInfo } from "./patchCircuits";
+import { getPatchSegments, resolvableHops, vomZielGezaehlt, type PatchPointInfo } from "./patchCircuits";
 // Room-distance estimation moved behind this shared helper (#100) — it backs both the
 // schedule's computedLength column and the on-canvas cable-length badge.
 import { computeEdgeLengthEstimate } from "./cableLengthLabel";
@@ -274,21 +274,25 @@ function expandPatchedRows(
 
     const signalType = (edge.data?.signalType ?? "custom") as SignalType;
     const segs = getPatchSegments(edge, nodes, row.cableId, srcPoint, tgtPoint);
-    for (const seg of segs) {
+    // Drawn toward the switch: list from the switch, cable A first and each run switch-side first.
+    const umgekehrt = vomZielGezaehlt(nodes, srcPoint.nodeId, tgtPoint.nodeId);
+    for (const seg of umgekehrt ? [...segs].reverse() : segs) {
+      const from = umgekehrt ? seg.to : seg.from;
+      const to = umgekehrt ? seg.from : seg.to;
       out.push({
         ...row,
         segIndex: seg.index,
         baseCableId: row.cableId,
         cableId: seg.label,
-        sourceDevice: seg.from.label,
-        sourcePort: seg.from.portLabel,
-        sourceConnector: seg.from.port?.connectorType
-          ? connectorLabel(seg.from.port.connectorType) : "—",
-        targetDevice: seg.to.label,
-        targetPort: seg.to.portLabel,
-        targetConnector: seg.to.port?.connectorType
-          ? connectorLabel(seg.to.port.connectorType) : "—",
-        cableType: getCableType(seg.from.port, seg.to.port, signalType),
+        sourceDevice: from.label,
+        sourcePort: from.portLabel,
+        sourceConnector: from.port?.connectorType
+          ? connectorLabel(from.port.connectorType) : "—",
+        targetDevice: to.label,
+        targetPort: to.portLabel,
+        targetConnector: to.port?.connectorType
+          ? connectorLabel(to.port.connectorType) : "—",
+        cableType: getCableType(from.port, to.port, signalType),
         // The connection's whole-run length can't be attributed to any single physical
         // segment — lengths are per-segment overrides here. The edge-level value is
         // preserved on the connection and reappears if it's unpatched.
@@ -296,8 +300,8 @@ function expandPatchedRows(
         // Room-distance estimates are whole-run, endpoint-room based; panel-adjacent
         // segments can't reuse them — leave blank rather than mislead.
         computedLength: "",
-        sourceRoom: seg.from.room,
-        targetRoom: seg.to.room,
+        sourceRoom: from.room,
+        targetRoom: to.room,
       });
     }
   }

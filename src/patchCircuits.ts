@@ -113,11 +113,28 @@ export function panelSeiteZurQuelle(
   srcNodeId: string,
   tgtNodeId: string,
 ): "rear" | "front" {
+  return switchEnde(nodes, srcNodeId, tgtNodeId) === "quelle" ? "front" : "rear";
+}
+
+/** Which end of a connection is the switch: only one of the two counts. */
+function switchEnde(nodes: SchematicNode[], srcNodeId: string, tgtNodeId: string): "quelle" | "ziel" | null {
   const sw = (id: string) => {
     const n = nodes.find((x) => x.id === id);
     return n?.type === "device" && istSwitch(n.data as DeviceData);
   };
-  return sw(srcNodeId) && !sw(tgtNodeId) ? "front" : "rear";
+  const q = sw(srcNodeId), z = sw(tgtNodeId);
+  return q && !z ? "quelle" : z && !q ? "ziel" : null;
+}
+
+/**
+ * The segments of a connection are counted from the switch: cable A is always the patch
+ * cord at the switch (SPEC-elektro-schema-verbindung.md 1c). True when the line is drawn
+ * toward the switch, so the lists show its segments the other way round. Segment indices —
+ * and the hand-set labels stored against them — stay in the line's direction, so a label
+ * stays on its physical cable.
+ */
+export function vomZielGezaehlt(nodes: SchematicNode[], srcNodeId: string, tgtNodeId: string): boolean {
+  return switchEnde(nodes, srcNodeId, tgtNodeId) === "ziel";
 }
 
 const andere = (f: "rear" | "front"): "rear" | "front" => (f === "rear" ? "front" : "rear");
@@ -173,10 +190,12 @@ export function getPatchSegments(
   const segs: PatchSegmentInfo[] = [];
   const segCount = hops.length + 1;
   const zurQuelle = panelSeiteZurQuelle(nodes, srcPoint.nodeId, tgtPoint.nodeId);
+  const umgekehrt = vomZielGezaehlt(nodes, srcPoint.nodeId, tgtPoint.nodeId);
   for (let i = 0; i < segCount; i++) {
     const from = i === 0 ? srcPoint : panelPoint(nodes, hops[i - 1], andere(zurQuelle))!;
     const to = i === segCount - 1 ? tgtPoint : panelPoint(nodes, hops[i], zurQuelle)!;
-    const suffix = SUFFIXES[i] ?? `Z${i}`;
+    const n = umgekehrt ? segCount - 1 - i : i;
+    const suffix = SUFFIXES[n] ?? `Z${n}`;
     const autoLabel = `${baseCableId}-${suffix}`;
     const ov = overrides[i];
     segs.push({
