@@ -601,3 +601,147 @@ Keine.
   - Angebote bietet das Backend erst an, wenn `face_schematic_library` ≥ 19.0.1.3.0 installiert ist (ir.module.module `latest_version`; Production hatte am 14.12. 1.2.0, prelive 1.3.0) — vorher wäre jedes Speichern am Angebot ein Odoo-Fehler. Neue Routen `/targets`, `/orders/:id/drawings`; `/projects…` bleiben unverändert für offene Tabs mit altem Stand. Nur Angebote im Status Entwurf/versendet. Das Speichern meldet zurück, wo die Zeichnung jetzt hängt (Umhängen bei der AB).
 - [ ] Task 115–117: K (Vorgaben aus Odoo), L (MCP), J (Switch-Konfiguration PDF/CSV, UniFi) — sobald die Odoo-Seite steht.
 
+
+**15i elektro-schema-verbindung** (`SPEC-elektro-schema-verbindung.md`, freigegeben 14.12.)
+
+Entscheidungen für diese Phase:
+- **Seite am Panel nach Switch-Rolle:** Eine Hilfsfunktion `panelSeiten(edge)` in `patchCircuits.ts` entscheidet, welches Ende vorne liegt. `getPatchSegments`, `netzIndex` und die Patchfeld-Seite nutzen alle diese Funktion. Bisher hing die Seite an der Richtung der Linie, und jede Stelle rechnete sie selbst.
+- **Kabel-Overrides nach Bedeutung, nicht nach Position:**
+  - `patchSegments` bleiben nach Position gespeichert.
+  - Kommt das Kabel zur Dose dazu oder dreht sich die Seite, schreibt die Store-Aktion die Overrides einmal um. Beim Lesen wird nichts verschoben.
+  - Alte Dateien sind schon richtig, weil es dort noch kein Kabel zur Dose gibt.
+  - Dreht sich eine Seite, wandern die Overrides beim Laden in der Migration mit.
+- **Odoo-Export nur ergänzen:** `netzwerk.export.ueberPatchfeld` bleibt eine Liste von Panel-IDs, weil `face_netzplan` diese Form liest. Neu kommt `ueberPorts` dazu (Panel, Port, Nummer, Dose).
+- **Fähnchen berechnet, nicht gespeichert:** `src/stromkreisFahnen.ts` liefert je Gerät `{portId, text, title, herkunft, tot}`, zwischengespeichert wie `ampLoadBadgeString`. `DeviceNode` zeichnet nur.
+- **Schema-Version:** Es gibt eine Migration 54 → 55 (`DatenPort.nr` → `portId`, Overrides drehen). Vor dem Bau prüfen, ob eine parallele Sitzung v55 schon vergeben hat.
+
+*Schritt 1: Dose als Station, Fehler beheben*
+- [ ] Task 118: `DatenPort { panelNodeId; portId }` statt `nr`, Migration 54 → 55. Ein Eintrag, der sich nicht auflösen lässt, bleibt mit `nr` als tote Belegung stehen. Die angezeigte Nummer wird aus der Lage des Ports berechnet.
+  - Akzeptanz: Bestehende Fixture mit Dosen öffnen, alle Nummern bleiben gleich. Port 3 ausblenden: Die Dosen bleiben an ihren Ports, und die Prüfung meldet die Dose auf dem ausgeblendeten Port.
+  - Prüfen: `migrations.test.ts`, `catVerkabelung.test.ts`, `patchDosen.test.ts`. · Dateien: `types.ts`, `migrations.ts`, `patchDosen.ts`, `catVerkabelung.ts`, `catPanels.ts`, `FloorplanDatenField.tsx`, `mcpBridge.ts` (falls Dosen dort gelesen werden). · Scope: M
+- [ ] Task 119: Eine Panel-Liste. `panelsVon` und `dosenAnPorts` nutzen dieselbe Quelle, nur `deviceType "patch-panel"`. Alte Panels mit Ein- und Ausgang zählen ihre Plätze einfach.
+  - Akzeptanz: Ein Wanddosen-Gerät erscheint nicht in der Panel-Auswahl der Dose. Ein altes 24er-Panel mit Ein- und Ausgang bietet 24 Plätze, nicht 48.
+  - Prüfen: Unit-Tests. · Dateien: `catPanels.ts`, `patchDosen.ts`, `patchPanelSchedule.ts`. · Scope: S
+- [ ] Task 120: Seite am Panel nach Switch-Rolle: `panelSeiten`. `getPatchSegments` und `netzIndex` (Reihenfolge `ueber`) nutzen sie. Die Migration dreht die Overrides bestehender Linien, wenn sich die Seite ändert.
+  - Akzeptanz: Switch → Kamera und Kamera → Switch ergeben dieselben Kabel (A am Switch, vorne). Ohne Switch an beiden Enden bleibt das Ergebnis wie heute. Eine Beschriftung an Kabel A bleibt nach dem Drehen an demselben physischen Kabel.
+  - Prüfen: `patchCircuits.test.ts`, `cableSchedule`-Tests, `netzTopologie.test.ts`. · Dateien: `patchCircuits.ts`, `cableSchedule.ts`, `netzTopologie.ts`, `migrations.ts`. · Scope: M
+- [ ] Task 121: Dose und Station auf demselben Port.
+  - Änderungen:
+    - Die Sperre in `addEdgePatchHop` entfällt.
+    - `belegen` überspringt nur Ports, deren Rückseite verbunden ist.
+    - `resolvePortDisplay` zeigt vorne die Verbindung und hinten die Dose.
+    - Der Zuweisen-Modus der Patchfeld-Seite bietet die Vorderseite an.
+    - Die Prüfung meldet eine Dose, die nicht an der letzten Station liegt.
+  - Akzeptanz: Switch → Kamera mit Station PP1.07, auf deren Port eine Dose liegt, lässt sich anlegen. Die Patchfeld-Seite zeigt beides.
+  - Prüfen: Store-Test, `patchCircuits.test.ts`, E2E Patchfeld-Seite. · Dateien: `store.ts`, `catVerkabelung.ts`, `catPanels.ts`, `patchCircuits.ts`, `PatchPanelRenderer.tsx`. · Scope: M
+- [ ] Task 122: Netzwerk-Lauf bis zur Dose.
+  - Endet ein Lauf an der Vorderseite und liegt hinten nur eine Dose, entsteht ein Lauf bis zur Dose („Endgerät offen“).
+  - Bei einem gezeichneten Panel mit einer Linie hinten zum Gerät läuft die Verbindung über die Dose.
+  - Akzeptanz (heutiger Fehler): Switch → PP vorne gezeichnet, Dose hinten. Der Switch-Port steht nicht mehr auf „Reserve“ oder „aus“. PoE wird gezählt, sobald ein Endgerät bekannt ist.
+  - Prüfen: `netzTopologie.test.ts`, `switchPorts.test.ts`. · Dateien: `netzTopologie.ts`, `switchPorts.ts`, `patchDosen.ts`. · Scope: M
+- [ ] Task 123: Prüfung sichtbar: `datenPruefung` erscheint in der Prüfung des Grundrisses und auf der Patchfeld-Seite. Dazu ein Eintrag in den Neuigkeiten.
+  - Akzeptanz: Jeder Befund aus 1f erscheint mit Sprung zur Dose.
+  - Prüfen: E2E. · Dateien: `catVerkabelung.ts`, `FloorplanOptionsPanel.tsx` (Prüfung), `PatchPanelSidebar.tsx`, `releaseNotes.ts`. · Scope: S
+
+### Checkpoint R1 (Freigabe, Push)
+- [ ] `npx vitest run`, `npx tsc -b`, `npm run i18n:check` grün
+- [ ] Im Browser: altes Projekt mit Dosen öffnen, Nummern unverändert. Switch → PP vorne zeichnen, Switch-Port gilt als belegt.
+
+*Schritt 2: Verknüpfen und Anzeigen*
+- [ ] Task 124: Drei Kabel.
+  - Eine Station mit Dose ergibt drei Kabel: A Patchkabel, B Verlegekabel mit Typ und Länge aus `cat-verkabelung`, C Patchkabel.
+  - Beim Hinzufügen der Dose schreibt der Store die Overrides um.
+  - Die Kabelzugliste führt B nur einmal, als Zeile der Dose mit dem Endgerät in der Bemerkung.
+  - Akzeptanz: E001-A, E001-B, E001-C. B hat die gemessene Länge der Dose. Die Kabelzugliste hat keine doppelte Zeile.
+  - Prüfen: `cableSchedule`-Tests, `kabelzugliste.test.ts`. · Dateien: `patchCircuits.ts`, `cableSchedule.ts`, `kabelzugliste.ts`, `store.ts`. · Scope: M
+- [ ] Task 125: Schild an der Linie.
+  - `OffsetEdge` zeichnet am Ende auf der Dosen-Seite „PP1.07 · 0.03-2“, ohne Dose die letzte Station. Den Raum zeigt der Tooltip.
+  - Bei einem Stub-Paar steht das Schild am Stub des Endgeräts.
+  - Projekt-Einstellung: aus / Nummer / Nummer und Raum.
+  - Neue Projekte bekommen Ethernet gestrichelt (`signalLineStyles` im Standard-Projekt).
+  - Das Schild kommt auch ins DXF.
+  - Akzeptanz: Ein Schild pro Verbindung, keine Überdeckung mit der Kabel-ID (Abstand wie `sourceLabel`). Im PDF sichtbar.
+  - Prüfen: Unit-Test für den Text, E2E. · Dateien: `OffsetEdge.tsx`, neu `src/linienWeg.ts` (Text), `store.ts`, `defaultSchematic.json`, `dxfExport/`. · Scope: M
+- [ ] Task 126: Verknüpfen aus dem Schema. Im Kontextmenü der Linie gibt es „Über Dose …“ mit einer Liste der freien Dosen (Nummer, Raum, Dose; sortiert nach Raum). Die Wahl setzt die Station.
+  - Akzeptanz: Eine Kamera in drei Klicks an Dose 0.03-2. Belegte Dosen fehlen in der Liste.
+  - Prüfen: E2E. · Dateien: `EdgeContextMenu.tsx`, neu `DoseWahl.tsx`, `store.ts`. · Scope: S
+- [ ] Task 127: Verknüpfen aus dem Grundriss.
+  - In den Eigenschaften der Dose gibt es je Anschluss „Endgerät“: Ethernet-Linien, die noch über keine Dose laufen.
+  - Hat die Dose kein Panel, wird zuerst auf ein gewähltes Panel gelegt.
+  - Gespeichert wird dasselbe wie in Task 126.
+  - Akzeptanz: Anfangen im Grundriss oder im Schema ergibt dieselben Daten (Test vergleicht beide Wege).
+  - Prüfen: Store-Test, E2E. · Dateien: `FloorplanDatenField.tsx`, `store.ts`. · Scope: M
+- [ ] Task 128: Listen, Export, MCP.
+  - Patchfeld-Seite und Belegungsplan zeigen „Switch P3 → PP1.07 ← 0.03-2 → Kamera 2“.
+  - In der Switch-Tabelle steht unter Gegenstelle „Kamera 2 · PP1.07 · 0.03-2“.
+  - `netzwerk.export` bekommt `ueberPorts` dazu.
+  - MCP: eine Verbindung über die Dosennummer legen und lesen.
+  - Dazu Handbuch und Neuigkeiten.
+  - Akzeptanz: `netzExport.test.ts` (Mikulla) bleibt grün, `ueberPatchfeld` ist unverändert.
+  - Prüfen: Unit-Tests, `cd mcp-server && npm test`. · Dateien: `patchCircuits.ts`, `PatchPanelSidebar.tsx`, `patchPanelPdf.ts`, `switchPorts.ts`, `netzExport.ts`, `mcpBridge.ts`, `mcp-server/src/tools.ts`, `docs`, `releaseNotes.ts`. · Scope: M
+
+### Checkpoint R2 (Freigabe, Push)
+- [ ] Alle Tests und `npx tsc -b` grün
+- [ ] Im Browser: sechs Doppeldosen auf ein Panel legen. Die Kamera aus dem Schema an eine Dose hängen, ein zweites Gerät aus dem Grundriss. Schild, Kabelliste, Switch-Tabelle und PDF prüfen.
+
+*Schritt 3: Stromkreis-Fähnchen*
+- [ ] Task 129: Daten und Berechnung.
+  - Neues Feld `Port.stromkreis?: StromkreisRef`.
+  - Neue Datei `src/stromkreisFahnen.ts`:
+    - `istNetzEingang` (Signal power/L1–L3, Eingang, Stecker IEC/Schuko/powerCON/CEE 230 V, Bezeichnung ohne „DC“);
+    - `fahnenFuer(nodes, edges, pages)` mit Ableitung: zuerst eigener Eintrag, dann Grundriss-Symbol (`deviceNodeId` + `stromkreis`), dann Steckdosenleiste oder Distro über die Strom-Kette wie in `powerReport`;
+    - ein Befund, wenn eigener Eintrag und Ableitung voneinander abweichen.
+  - Akzeptanz:
+    - `istNetzEingang` gegen Vorlagen: IEC „AC Power“ ja, „12V DC In“ nein, powerCON ja, zwei Eingänge beide.
+    - Das Fähnchen zeigt nach einer Neunummerierung im Verteiler den neuen Kennzeichen-Text.
+    - Ein Gerät an einer Leiste auf -F1.3 zeigt „-F1.3“ als abgeleitet.
+  - Prüfen: `stromkreisFahnen.test.ts`. · Dateien: `types.ts`, neu `stromkreisFahnen.ts`, `verteiler/verbraucher.ts` (nur lesen). · Scope: M
+- [ ] Task 130: Anzeige.
+  - In `DeviceNode` sitzt das Fähnchen neben der Port-Bezeichnung. Abgeleitete Werte sind blasser. Ein toter Verweis zeigt ein rotes „?“.
+  - Tooltip: Verteiler, LS, Phase, Ziel, Herkunft.
+  - Ein Schalter in der Ansicht blendet die Fähnchen aus. Im DXF steht ein Text am Port.
+  - Akzeptanz: Die Fähnchen verändern die Gerätebreite nicht. Im PDF sichtbar.
+  - Prüfen: E2E, DXF-Test. · Dateien: `DeviceNode.tsx`, `store.ts` (Schalter), `dxfExport/nodes.ts`, i18n. · Scope: M
+- [ ] Task 131: Setzen.
+  - Im Port-Kontextmenü „Stromkreis …“ mit derselben Auswahl wie `FloorplanStromkreisField`, inklusive „+ neuer LS“.
+  - In den Geräte-Eigenschaften auch für die Mehrfachauswahl; der Kreis gilt dann für alle Netz-Eingänge.
+  - Weichen eigener Eintrag und Ableitung ab, steht ein Hinweis in der Prüfung.
+  - Akzeptanz: Fünf Geräte markieren, ein Kreis, fünf Fähnchen. Mit ⌘Z rückgängig.
+  - Prüfen: Store-Test, E2E. · Dateien: `PortContextMenu.tsx`, Geräte-Eigenschaften, neu `StromkreisWahl.tsx` (aus `FloorplanStromkreisField` herausgelöst), `store.ts`. · Scope: M
+- [ ] Task 132: MCP und Bericht.
+  - MCP: Stromkreis am Port setzen und lesen (`set_port_circuit`, Feld in `get_device`).
+  - `powerReport` bekommt eine Spalte „Stromkreis“.
+  - Dazu Handbuch und Neuigkeiten.
+  - Prüfen: `mcpBridge`-Test, `cd mcp-server && npm test`. · Dateien: `mcpBridge.ts`, `mcp/protocol.ts`, `mcp-server/src/tools.ts`, `powerReport.ts`, `docs`, `releaseNotes.ts`. · Scope: S
+
+### Checkpoint R3 (Freigabe, Push)
+- [ ] Alle Tests und `npx tsc -b` grün
+- [ ] Im Browser: Fähnchen setzen, im Verteiler neu nummerieren, das Fähnchen folgt. Ableitung über Grundriss und Leiste prüfen. PDF.
+
+*Schritt 4: Verteiler-Kürzel und Verbraucher*
+- [ ] Task 133: Kürzel.
+  - Neues Feld `VerteilerPage.kuerzel?` in den Verteiler-Eigenschaften.
+  - Ein gemeinsames Format „UV1 -F1.3“, nur wenn das Projekt mehr als einen Verteiler hat. Es gilt für das Fähnchen, das Grundriss-Schild (Bildschirm und PDF) und `stromkreisName`.
+  - Akzeptanz: Mit einem Verteiler ändert sich nichts. Mit zwei Verteilern zeigen alle drei Stellen dasselbe.
+  - Prüfen: Unit-Test für das Format, `floorplanPdf`-Test. · Dateien: `types.ts`, `verteiler/verbraucher.ts`, `VerteilerProperties.tsx`, `FloorplanRenderer.tsx`, `floorplanPdf.ts`, `stromkreisFahnen.ts`. · Scope: S
+- [ ] Task 134: Verbraucher aus dem Schema.
+  - `verbraucherJeAbgang` zählt Geräte mit eigenem oder abgeleitetem Kreis mit, ohne Doppelzählung über das Grundriss-Symbol.
+  - Das wirkt in `verbraucherText`, in der Spalte „Verbraucher“ der Stromkreisliste, in `verknuepfungsBefunde`, bei der Leistung für den Spannungsfall (`hinweisKontext`) und in `toteVerweise` (mit Ports).
+  - Ein Klick auf ein Gerät springt ins Schema.
+  - Akzeptanz: Ein Abgang mit 2 Steckdosen im Plan und einer Kamera im Schema ergibt „2 × Steckdose · Kamera 2“. Hängt die Kamera auch über ihr Symbol am Kreis, zählt sie einmal. ΔU nutzt `powerDrawW` der Kamera.
+  - Prüfen: `verbraucher.test.ts`, `hinweise.test.ts`, `listen.test.ts`. · Dateien: `verteiler/verbraucher.ts`, `verteiler/hinweise.ts`, `verteiler/listen.ts`, `VerteilerProperties.tsx`, `FloorplanOptionsPanel.tsx`. · Scope: M
+- [ ] Task 135: Abschluss: Handbuch-Kapitel „Grundriss, Schema und Verteiler verbinden“, Neuigkeiten, E2E über den ganzen Weg (Dose → Kamera → Stromkreis → Verteiler).
+  - Prüfen: E2E. · Dateien: `docs`, `releaseNotes.ts`, `e2e/`. · Scope: S
+
+### Checkpoint R4 (Freigabe, Push)
+- [ ] Alle Tests, `npx tsc -b`, `npm run i18n:check` grün
+- [ ] Im Browser mit zwei Verteilern: Kürzel überall gleich, Kamera unter „Verbraucher“, Sprung ins Schema
+
+Risiken 15i:
+| Risiko | Folge | Gegenmittel |
+|---|---|---|
+| Drehen der Seite (Task 120) ändert Kabel-IDs bestehender Projekte | Mittel | Migration dreht die Overrides mit; Test mit beschrifteter alter Linie |
+| Overrides rutschen beim Hinzufügen der Dose auf das falsche Kabel | Hoch | Umschreiben nur in der Store-Aktion, je Fall ein Test (Task 124) |
+| `face_netzplan` liest `ueberPatchfeld` | Hoch | Feld unverändert, neue Daten nur in `ueberPorts`; Mikulla-Test bleibt grün |
+| Parallele Sitzung belegt v55 oder ändert `patchCircuits.ts` | Mittel | Vor Task 118 `git log` prüfen, nur eigene Hunks stagen |
+| `istNetzEingang` verfehlt Vorlagen | Niedrig | Regel bestimmt nur das Angebot; ein gesetzter Kreis wird immer gezeigt |
