@@ -125,10 +125,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
   "Its group is switched off — not on the sheet, not in the export":
     "Seine Gruppe ist ausgeschaltet — weder auf dem Blatt noch im Export",
   "hidden": "ausgeblendet",
-  "filled": "gefüllt",
-  "Fill colour": "Füllfarbe",
-  "Fill the symbol inside its outline. The library symbols are line drawings, so the inside is found from the drawing; a symbol without a closed outline stays empty.":
-    "Das Symbol innerhalb seines Umrisses füllen. Die Bibliothekssymbole sind Strichzeichnungen, die Innenfläche wird deshalb aus der Zeichnung ermittelt; ein Symbol ohne geschlossenen Umriss bleibt leer.",
+  "White background": "Weißer Hintergrund",
+  "Layer colour — display bar and coverage, never the symbol": "Ebenenfarbe — Anzeigebalken und Abdeckung, nie das Zeichen",
   "Mounting note under this row in the legend": "Montagehinweis unter dieser Zeile in der Legende",
   // Spotlight on one device's coverage area, picked by its symbol in the plan list.
   "Only the area of {labels}": "Nur der Erfassungsbereich von {labels}",
@@ -698,9 +696,6 @@ export const DE_FLOORPLAN: Record<string, string> = {
   // ── Plansymbole (BHE, EN 60617-11) ──
   "Plan symbol": "Plansymbol",
   "Plan symbol…": "Plansymbol…",
-  "in colour": "farbig",
-  "Draw the library symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.":
-    "Das Bibliothekssymbol in der Farbe dieser Gruppe zeichnen statt in Schwarz. Ein abgegebener Plan wird in Schwarz gelesen — das hier ist für den Bildschirm und zum Auseinanderhalten der Gewerke.",
   "No library symbol — use the drawn shape": "Kein Bibliothekssymbol — gezeichnete Form verwenden",
   "Nothing matches that.": "Dazu passt nichts.",
   "Pick the plan symbol for this group — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.":

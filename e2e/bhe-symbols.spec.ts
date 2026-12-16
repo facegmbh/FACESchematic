@@ -46,7 +46,7 @@ test("floorplan: a BHE symbol can be picked for a group and is what gets drawn",
 
   // The picker sits in the group's own editor, behind the ▸ on the group row.
   // The e2e build runs in English; the German wording is covered by i18n-de.spec.
-  await page.getByTitle("Edit group").first().click();
+  await page.getByTitle(/double-click renames it/).first().click();
   await page.locator('button[title*="plan symbol"]').first().click();
   await expect(page.getByPlaceholder(/Search all \d+ symbols/)).toBeVisible();
 
@@ -68,19 +68,20 @@ test("floorplan: a BHE symbol can be picked for a group and is what gets drawn",
   // And the sheet draws it: the symbol on the plan references the same file.
   await expect(page.locator(`image[href="/symbols/bhe/${picked}.svg"]`).first()).toBeVisible();
 
-  // Switched to colour, the sheet draws a recoloured copy instead: the black ink carries
-  // the group's colour. (That the white knockouts survive is in symbolTint.test.ts — not
-  // every symbol has one, and this one does not.)
-  await page.getByText("in colour", { exact: true }).click();
-  const tinted = page.locator('image[href^="data:image/svg+xml"]').first();
-  await expect(tinted).toBeVisible();
-  const href = decodeURIComponent((await tinted.getAttribute("href"))!);
-  expect(href).toContain("#e11d1d");
-  expect(href).not.toContain("rgb(0%, 0%, 0%)");
-  // The legend explains the symbol on the sheet, so it has to be the same symbol. Every
-  // place that draws this group — sheet, legend row, the panel's own chips — switches
-  // together, so the count is "more than the one on the sheet" rather than a fixed number.
-  expect(await page.locator('image[href^="data:image/svg+xml"]').count()).toBeGreaterThan(1);
+  // A norm symbol stays black: the editor offers no colour, shape or outline for it, only
+  // a white background (SPEC-plansymbole-je-symbol.md §2).
+  await expect(page.getByText("in colour", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("group-outline")).toHaveCount(0);
+  await page.getByText("White background", { exact: true }).click();
+  const fill = await page.evaluate(async ({ pageId, groupId }) => {
+    const { useSchematicStore } = await import("/src/store.ts");
+    const p = useSchematicStore.getState().pages.find((pp) => pp.id === pageId) as { groups: { id: string; symbolFill?: string; tintSymbol?: boolean }[] };
+    const g = p.groups.find((gg) => gg.id === groupId);
+    return { fill: g?.symbolFill, tint: g?.tintSymbol };
+  }, { pageId, groupId });
+  expect(fill).toEqual({ fill: "#ffffff", tint: undefined });
+  // The sheet swaps to the filled copy; the plain file is no longer drawn.
+  await expect(page.locator('image[href^="data:image/"]').first()).toBeVisible();
   await expect(page.locator(`image[href="/symbols/bhe/${picked}.svg"]`)).toHaveCount(0);
 
   expect(errors).toEqual([]);

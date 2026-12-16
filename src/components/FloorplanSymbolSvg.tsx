@@ -6,6 +6,7 @@ import { tintSymbol, tintedSymbolCached } from "../symbolTint";
 import { fillSymbol, filledSymbolCached } from "../symbolFill";
 import { rasterizeLibrarySymbol } from "../floorplanUnderlay";
 import type { FloorplanSymbolGroup } from "../types";
+import { normiert } from "../planZeichen";
 
 interface Props {
   group: Pick<FloorplanSymbolGroup, "shape" | "color" | "glyph" | "symbolImageSrc" | "symbolLibraryId" | "tintSymbol" | "symbolFill" | "outlineColor" | "outlineWidthMm">;
@@ -26,7 +27,9 @@ interface Props {
 /** One floorplan symbol as SVG — an uploaded picture, or the shape (abstract or pictogram)
  *  plus the optional glyph inside. Shared by the sheet, the sidebar chips and the on-screen
  *  legend so they never drift apart; the PDF walks the same primitives in floorplanPdf.ts. */
-export default function FloorplanSymbolSvg({ group, sizePx, rotationDeg = 0, paddingPx = 0, symbolSizeMm, className, style }: Props) {
+export default function FloorplanSymbolSvg({ group: stil, sizePx, rotationDeg = 0, paddingPx = 0, symbolSizeMm, className, style }: Props) {
+  // A norm symbol is drawn black, with at most a white background.
+  const group = normiert(stil);
   const half = sizePx / 2;
   const contrast = glyphColorOn(group.color);
   const outlineW = symbolOutlineWidth(group, sizePx, symbolSizeMm);

@@ -638,12 +638,13 @@ Entscheidungen für diese Phase:
   - Akzeptanz: Ein alter Plan sieht gleich aus. Ein Symbol mit eigenem Zeichen zeigt es auf dem Bildschirm und im PDF.
   - Prüfen: `planZeichen.test.ts`, `migrations.test.ts`. · Dateien: `types.ts`, `migrations.ts`, `symbolLibrary.ts`, `planZeichen.ts`, `FloorplanSymbolSvg.tsx`, `FloorplanRenderer.tsx`, `floorplanPdf.ts`. · Scope: M
   - Stand 15.12.: gebaut auf `feat/elektro-schema`. `zeichenVon` gibt die Ebene selbst zurück, wenn das Symbol nichts Eigenes hat (Identität bleibt für Memos). Das eigene Zeichen gewinnt auch über ein hochgeladenes Bild der Ebene. Genutzt auf dem Plan, in der Seitenleiste, im Eigenschaften-Kopf, im Kontextmenü, in „Plansymbole ohne Gerät“ und im PDF. Das PDF rastert je `zeichenSchluessel` (Zeichen, Einfärben, Füllung); die Legende bleibt je Ebene bis Task 138. Ein eigenes Zeichen setzen geht erst mit Task 138 (Oberfläche) und 141 (MCP). Unit-getestet, nicht im Browser; das kommt am Prüfpunkt S. Fixture auf v56.
-- [ ] Task 137: Normzeichen gesperrt.
+- [x] Task 137: Normzeichen gesperrt.
   - Für Normzeichen zeigt der Ebenen-Editor nur „Weißer Hintergrund“.
   - Normzeichen sind auf dem Bildschirm, im PDF und in der Legende immer schwarz.
   - MCP lehnt Farbe und Füllung für Normzeichen mit Begründung ab.
   - Akzeptanz: Bei einer BHE-Ebene und bei einer Elektro-Ebene fehlen die Gestaltungsfelder. Eine Ebene mit Form oder hochgeladenem Bild behält sie.
   - Prüfen: Unit-Test, E2E. · Dateien: `FloorplanOptionsPanel.tsx`, `floorplanPdf.ts`, `mcpBridge.ts`. · Scope: S
+  - Stand 16.12.: `zeichenGesperrt`/`normiert` in `planZeichen.ts`; `FloorplanSymbolSvg` und PDF zeichnen nur noch normiert. Editor: Farbfeld bleibt als Ebenenfarbe (Anzeigebalken, Abdeckung), Form/Glyphe/Umriss/„farbig“/Füllfarbe weg, dafür „Weißer Hintergrund“. MCP lehnt `tintSymbol` und nicht-weiße `symbolFill` mit Grund ab, auch nach Vorlagen-Zeichen. E2E `plan-symbols-qet` (Zählung 213/11 nachgezogen) und `bhe-symbols` (veralteter Selektor) laufen.
 - [ ] Task 138: Ebene als Behälter.
   - Ziehen aus der Palette:
     - landet in der aktiven freien Ebene;

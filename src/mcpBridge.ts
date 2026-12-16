@@ -202,8 +202,10 @@ import {
   SYMBOL_LIBRARIES,
   symbolLibraryCategories,
   symbolLibraryInstalled,
+  symbolLibraryName,
   symbolLibraryOf,
 } from "./symbolLibrary";
+import { WEISSER_GRUND, zeichenGesperrt } from "./planZeichen";
 import { defaultDisplayFor, pictureSize, resizeSurface, resolveProjection } from "./projection";
 import { AUDIENCE_MIN_SIDE_M, DEFAULT_VIEWING, audienceInFront, viewingOnSheet } from "./projectionViewing";
 import {
@@ -572,7 +574,7 @@ function normalizeFacing(deg: number): number {
 
 /** Group patch from an MCP spec: validates colors/shapes, drops undefined keys so a
  *  partial update never blanks a field the caller did not mention. */
-function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omit<FloorplanSymbolGroup, "id">> {
+function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>, bisher?: Pick<FloorplanSymbolGroup, "symbolLibraryId" | "symbolImageSrc" | "symbolFill">): Partial<Omit<FloorplanSymbolGroup, "id">> {
   const patch: Partial<Omit<FloorplanSymbolGroup, "id">> = {};
   if (spec.label !== undefined) patch.label = requireText(spec.label, "label");
   if (spec.color !== undefined) {
@@ -622,10 +624,33 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>): Partial<Omi
     else {
       const c = validateHexColor(raw);
       if (!c.ok) throw new CommandError(c.error);
-      patch.symbolFill = c.color;
+      patch.symbolFill = c.color.toLowerCase();
     }
   }
+  pruefeNormzeichen(patch, bisher);
   return patch;
+}
+
+/** A norm symbol (BHE, EN 60617) stays black: no tint, no fill but white
+ *  (SPEC-plansymbole-je-symbol.md §2). Checked against the symbol the group ends up with. */
+function pruefeNormzeichen(patch: Partial<Omit<FloorplanSymbolGroup, "id">>, bisher?: Pick<FloorplanSymbolGroup, "symbolLibraryId" | "symbolImageSrc" | "symbolFill">): void {
+  const zeichen = "symbolLibraryId" in patch ? patch.symbolLibraryId : bisher?.symbolLibraryId;
+  const bild = "symbolImageSrc" in patch ? patch.symbolImageSrc : bisher?.symbolImageSrc;
+  if (zeichenGesperrt({ symbolLibraryId: zeichen, symbolImageSrc: bild })) {
+    const name = `"${symbolLibraryName(zeichen!)}"`;
+    if (patch.tintSymbol) {
+      throw new CommandError(`${name} is a norm symbol (BHE / EN 60617) and is always drawn black, so tintSymbol cannot be set. The only option is symbolFill "${WEISSER_GRUND}" (white background).`);
+    }
+    if (patch.symbolFill && patch.symbolFill !== WEISSER_GRUND) {
+      throw new CommandError(`${name} is a norm symbol (BHE / EN 60617) and is always drawn black; its only fill is "${WEISSER_GRUND}" (white background), not ${patch.symbolFill}. The group colour still marks the layer on screen.`);
+    }
+    // Whatever an older group carried is dropped with the new symbol.
+    if ("symbolLibraryId" in patch) {
+      patch.tintSymbol = undefined;
+      const fill = patch.symbolFill ?? bisher?.symbolFill;
+      if (fill && fill.toLowerCase() !== WEISSER_GRUND) patch.symbolFill = undefined;
+    }
+  }
 }
 
 /** A library symbol id that this tab can draw. The catalogues are loaded at startup; an id
@@ -2452,6 +2477,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       if (p.footprint === undefined && symbol.footprint) patch.footprint = symbol.footprint;
       if (symbol.view) patch.symbolView = symbol.view;
     }
+    if (template) pruefeNormzeichen(patch);
     const groupId = st().addFloorplanGroup(page.id, patch);
     const group = requireGroup(requireFloorplan(page.id), groupId);
     return { groupId, label: group.label, color: group.color, shape: group.shape, description: group.description, installNote: group.installNote ?? null, labelPrefix: group.labelPrefix, imageUrl: group.imageUrl, ...planSymbolSummary(group.symbolLibraryId) };
@@ -2462,7 +2488,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     const page = requireFloorplan(p.pageId);
     const group = requireGroup(page, p.groupId);
     const { pageId: _p, groupId: _g, turnPlacedSymbols, ...spec } = p;
-    const patch = groupPatchFromSpec(spec);
+    const patch = groupPatchFromSpec(spec, group);
     if (Object.keys(patch).length === 0 && !turnPlacedSymbols) throw new CommandError("Nothing to update — pass at least one group property.");
     if (Object.keys(patch).length > 0) st().updateFloorplanGroup(page.id, group.id, patch);
     // The group's direction is where new symbols face; asked to, the placed ones turn too.

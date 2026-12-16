@@ -23,7 +23,7 @@ test("floorplan: an EN 60617-11 symbol can be picked, drawn and rasterized for t
     const cats = (await loadSymbolLibrary()).filter((c) => c.library === "qet");
     return { categories: cats.length, symbols: cats.reduce((n, c) => n + c.symbols.length, 0) };
   });
-  expect(loaded).toEqual({ categories: 17, symbols: 211 });
+  expect(loaded).toEqual({ categories: 17, symbols: 213 });
 
   const { pageId, groupId } = await page.evaluate(async () => {
     const { useSchematicStore } = await import("/src/store.ts");
@@ -45,14 +45,14 @@ test("floorplan: an EN 60617-11 symbol can be picked, drawn and rasterized for t
   // only the one and no switch to press.
   const qetSwitch = picker.getByRole("button", { name: "EN 60617-11", exact: true });
   if (await qetSwitch.count()) await qetSwitch.click();
-  await expect(picker.getByPlaceholder(/Search (all )?211 symbols/)).toBeVisible();
+  await expect(picker.getByPlaceholder(/Search (all )?213 symbols/)).toBeVisible();
   // Chapters keep the standard's numbering. Opening one lists what is in it.
-  await picker.getByRole("button", { name: /^11-13\s*Steckdosen\s*9$/ }).click();
-  await expect(picker.locator('img[src^="/symbols/qet/11-13-steckdosen/"]')).toHaveCount(9);
+  await picker.getByRole("button", { name: /^11-13\s*Steckdosen\s*11$/ }).click();
+  await expect(picker.locator('img[src^="/symbols/qet/11-13-steckdosen/"]')).toHaveCount(11);
   // The source is named wherever its drawings are on show.
   await expect(picker.getByRole("link", { name: /QElectroTech, CC-BY 3\.0/ })).toHaveAttribute("href", "/symbols/qet/LICENSE.md");
 
-  await picker.getByPlaceholder(/Search (all )?211 symbols/).fill("Schutzkontakt");
+  await picker.getByPlaceholder(/Search (all )?213 symbols/).fill("Schutzkontakt");
   const firstHit = picker.locator('img[src^="/symbols/qet/"]').first();
   await expect(firstHit).toBeVisible();
   const src = await firstHit.getAttribute("src");
@@ -70,6 +70,12 @@ test("floorplan: an EN 60617-11 symbol can be picked, drawn and rasterized for t
   // The sheet draws it, and the group's button now names it.
   await expect(page.locator(`image[href="${src}"]`).first()).toBeVisible();
   await expect(page.locator('button[title*="plan symbol"]').first()).toHaveText(/Schutzkontaktsteckdose/);
+  // A norm symbol stays black: shape, glyph and outline are gone, only a white background
+  // is offered; the colour swatch is the layer's (SPEC-plansymbole-je-symbol.md §2).
+  await expect(page.getByTestId("group-outline")).toHaveCount(0);
+  await expect(page.getByTitle("Symbol shape — abstract or a top-view pictogram")).toHaveCount(0);
+  await expect(page.getByTestId("group-color")).toHaveAttribute("title", /never the symbol/);
+  await expect(page.getByText("White background", { exact: true })).toBeVisible();
 
   // What the PDF export does with a library symbol: rasterize it. Some ink must land.
   const inked = await page.evaluate(async (url) => {

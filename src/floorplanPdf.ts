@@ -6,7 +6,7 @@
  * mm the editor stores, and the underlay lands at exactly the size calibration solved for.
  */
 
-import { zeichenSchluessel, zeichenVon, type ZeichenStil } from "./planZeichen";
+import { normiert, zeichenSchluessel, zeichenVon, type ZeichenStil } from "./planZeichen";
 import { STEIGEPUNKT_RADIUS_MM,
   beschriftungsPlatz, kabelBeschriftung, kabelKontextAus, kabelLegendeZeilen, kabelPunkte, kabelSichtbar, kabelZeilen, trasseBeschriftung,
   KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM, TRASSE_FARBE, type KabelKontext, type KabelLegendeZeile,
@@ -1278,7 +1278,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     // picture (zeichenSchluessel), whatever it costs, because the same symbol repeats all
     // over the sheet. A symbol may carry its own picture, so the layer's is one of several.
     const zeichenBilder = new Map<string, string>();
-    const rastern = async (stil: ZeichenStil, groupId: string) => {
+    const rastern = async (roh: ZeichenStil, groupId: string) => {
+      const stil = normiert(roh);
       const key = zeichenSchluessel(stil, groupId);
       if (!key || stil.symbolImageSrc || !stil.symbolLibraryId || zeichenBilder.has(key)) return;
       try {

@@ -1,5 +1,5 @@
 import { Klappdreieck } from "./KategorieKopf";
-import { zeichenVon } from "../planZeichen";
+import { WEISSER_GRUND, zeichenGesperrt, zeichenVon } from "../planZeichen";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -1022,8 +1022,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       value={group.color}
                       onChange={(e) => updateFloorplanGroup(page.id, group.id, { color: e.target.value })}
                       className="w-7 h-6 shrink-0 border border-[var(--color-border)] rounded cursor-pointer"
-                      title={t("Symbol color")}
+                      title={zeichenGesperrt(group) ? t("Layer colour — display bar and coverage, never the symbol") : t("Symbol color")}
+                      data-testid="group-color"
                     />
+                    {!zeichenGesperrt(group) && (<>
                     <select
                       className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                       value={group.shape}
@@ -1041,8 +1043,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       onChange={(e) => updateFloorplanGroup(page.id, group.id, { glyph: e.target.value.trim() || undefined })}
                       title={group.symbolImageSrc ? t("An uploaded symbol carries no glyph — the picture is the symbol") : t("Up to two characters drawn inside the symbol")}
                     />
+                    </>)}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                  {!zeichenGesperrt(group) && (
+                  <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]" data-testid="group-outline">
                     <span className="shrink-0" style={{ fontSize: 10 }}>{t("Outline")}</span>
                     <input
                       type="color"
@@ -1073,6 +1077,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       </button>
                     )}
                   </div>
+                  )}
                   <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
                     <label className="flex items-center gap-1.5 min-w-0" title={t("Draws each symbol as the device's own outline at the plan's scale instead of a pictogram. A device without dimensions keeps the pictogram — enter them in the device editor.")}>
                       <input type="checkbox" checked={Boolean(group.trueSize)} data-testid="group-true-size"
@@ -1120,40 +1125,16 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     </button>
                     {group.symbolLibraryId && (
                       <>
-                        <label
-                          className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
-                          title={t("Draw the library symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.")}
-                        >
+                        {/* A norm symbol stays black; white inside is all it may get. */}
+                        <label className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={Boolean(group.tintSymbol)}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { tintSymbol: e.target.checked || undefined })}
-                          />
-                          <span style={{ fontSize: 10 }}>{t("in colour")}</span>
-                        </label>
-                        {/* Filled inside its outline — the colour is picked next to it. */}
-                        <label
-                          className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
-                          title={t("Fill the symbol inside its outline. The library symbols are line drawings, so the inside is found from the drawing; a symbol without a closed outline stays empty.")}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={Boolean(group.symbolFill)}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.checked ? group.color : undefined })}
+                            checked={group.symbolFill?.toLowerCase() === WEISSER_GRUND}
+                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.checked ? WEISSER_GRUND : undefined, tintSymbol: undefined })}
                             data-symbol-fill-toggle={group.id}
                           />
-                          <span style={{ fontSize: 10 }}>{t("filled")}</span>
+                          <span style={{ fontSize: 10 }}>{t("White background")}</span>
                         </label>
-                        {group.symbolFill && (
-                          <input
-                            type="color"
-                            className="w-6 h-5 p-0 border border-[var(--color-border)] rounded cursor-pointer"
-                            value={group.symbolFill}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.value })}
-                            title={t("Fill colour")}
-                            data-symbol-fill-color={group.id}
-                          />
-                        )}
                         <button
                           className="px-1 py-0.5 text-[var(--color-text-muted)] hover:text-red-600"
                           onClick={() => updateFloorplanGroup(page.id, group.id, { symbolLibraryId: undefined, tintSymbol: undefined, symbolFill: undefined })}

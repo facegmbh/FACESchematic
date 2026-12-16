@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-16",
+    items: [
+      { area: "Grundriss", text: "Normzeichen aus BHE und EN 60617 bleiben schwarz – auf dem Bildschirm, im PDF und in der Legende. Einstellbar ist nur noch „Weißer Hintergrund“; „farbig“, Füllfarbe, Form und Umriss fallen bei diesen Ebenen weg. Die Ebenenfarbe bleibt für Anzeigebalken und Abdeckung." },
+    ],
+  },
+  {
     id: "2026-12-15d",
     items: [
       { area: "Kabelliste", text: "Läuft eine Verbindung über ein Patchfeld, ist Kabel A jetzt immer das Patchkabel am Switch – auch wenn die Linie vom Gerät zum Switch gezogen ist. Von Hand vergebene Kabelnamen bleiben am selben Kabel." },

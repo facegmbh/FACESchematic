@@ -1014,14 +1014,38 @@ describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => 
 
   it("add_floorplan_group stores a symbol id and names it; list_floorplans shows it", () => {
     const pageId = newPage();
-    const res = handlers.add_floorplan_group({ pageId, label: "Steckdosen", symbolLibraryId: SOCKET, tintSymbol: true }) as GroupResult;
+    const res = handlers.add_floorplan_group({ pageId, label: "Steckdosen", symbolLibraryId: SOCKET, symbolFill: "#FFFFFF" }) as GroupResult;
     expect(res.symbolLibraryId).toBe(SOCKET);
     expect(res.symbolName).toBe("Schutzkontaktsteckdose");
     const group = floorplans()[0].groups[0];
     expect(group.symbolLibraryId).toBe(SOCKET);
-    expect(group.tintSymbol).toBe(true);
+    expect(group.symbolFill).toBe("#ffffff");
     const list = handlers.list_floorplans({}) as { pages: { groups: GroupResult[] }[] };
-    expect(list.pages[0].groups[0]).toMatchObject({ symbolLibraryId: SOCKET, symbolName: "Schutzkontaktsteckdose", tintSymbol: true });
+    expect(list.pages[0].groups[0]).toMatchObject({ symbolLibraryId: SOCKET, symbolName: "Schutzkontaktsteckdose", tintSymbol: false });
+  });
+
+  it("a norm symbol stays black: tint and a coloured fill are refused with the reason", () => {
+    const pageId = newPage();
+    expect(() => handlers.add_floorplan_group({ pageId, label: "Steckdosen", symbolLibraryId: SOCKET, tintSymbol: true }))
+      .toThrow(/"Schutzkontaktsteckdose" is a norm symbol .*always drawn black.*tintSymbol/);
+    expect(floorplans()[0].groups).toHaveLength(0);
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Steckdosen", symbolLibraryId: SOCKET }) as GroupResult;
+    expect(() => handlers.update_floorplan_group({ pageId, groupId, symbolFill: "#ffcc00" }))
+      .toThrow(/only fill is "#ffffff" \(white background\), not #ffcc00/);
+    expect(() => handlers.update_floorplan_group({ pageId, groupId, tintSymbol: true })).toThrow(/norm symbol/);
+    // The layer colour is not the symbol's — it still marks the layer on screen.
+    handlers.update_floorplan_group({ pageId, groupId, color: "#ff0000" });
+    const g = floorplans()[0].groups[0];
+    expect(g.color).toBe("#ff0000");
+    expect(g.tintSymbol).toBeUndefined();
+    expect(g.symbolFill).toBeUndefined();
+  });
+
+  it("a shape group's colouring is dropped when it gets a norm symbol", () => {
+    const pageId = newPage();
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras", symbolFill: "#ffcc00" }) as GroupResult;
+    handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: SOCKET });
+    expect(floorplans()[0].groups[0].symbolFill).toBeUndefined();
   });
 
   it("refuses an id that draws nothing, with the closest names", () => {
@@ -1040,13 +1064,14 @@ describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => 
 
   it("update_floorplan_group changes the symbol, and an empty id removes it with its colouring", () => {
     const pageId = newPage();
-    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome", tintSymbol: true }) as GroupResult;
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras", symbolLibraryId: "9-1-kameras/fix-dome", symbolFill: "#ffffff" }) as GroupResult;
     const changed = handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: "qet:11-14-schalter/en-60617-11-14-01" }) as GroupResult;
     expect(changed.symbolName).toBe("Schalter, allgemein");
     const removed = handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: "" }) as GroupResult;
     expect(removed.symbolLibraryId).toBeUndefined();
     expect(removed.tintSymbol).toBe(false);
     expect(floorplans()[0].groups[0].symbolLibraryId).toBeUndefined();
+    expect(floorplans()[0].groups[0].symbolFill).toBeUndefined();
   });
 });
 
