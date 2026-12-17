@@ -29,6 +29,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { area: "Grundriss", text: "Symbole aus der Palette landen in der aktiven Ebene oder in „Elektro“ bzw. „Sicherheitstechnik“ – nicht mehr in einer eigenen Ebene je Zeichen. Jedes Symbol behält sein Zeichen; die Legende hat eine Zeile je Zeichen mit Anzahl, den Text änderst du in der Ebene." },
       { area: "Grundriss", text: "„Zeichen…“ in den Eigenschaften und im Rechtsklick-Menü gibt ausgewählten Symbolen ein anderes Zeichen. Das Umbenennen einer Ebene ändert ihr Zeichen nicht mehr." },
       { area: "Grundriss", text: "Steckdosen, Datendosen, Leuchten und Verteiler werden am Zeichen erkannt, nicht mehr nur am Ebenennamen: Eine Keystone-Duplex-Dose in „Elektro“ belegt zwei Patchfeld-Ports, die Stromkreisliste zählt „3 × Schutzkontaktsteckdose, 1 × Leuchte“, die FI-Prüfung findet Steckdosen auch dort." },
+      { area: "Grundriss", text: "⟲ und ⟳ in den Symbol-Eigenschaften drehen um 90°; der feine Schritt bleibt auf R / Shift+R. Mehrere ausgewählte Symbole drehen jedes von seinem eigenen Winkel aus – vorher bekamen alle den Winkel des ersten." },
     ],
   },
   {

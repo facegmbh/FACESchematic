@@ -2083,12 +2083,7 @@ export function clampRotateStep(deg: number): number {
   return Math.min(MAX_ROTATE_STEP_DEG, Math.max(MIN_ROTATE_STEP_DEG, Math.round(deg * 10) / 10));
 }
 
-/** A rotation turned on by `by` degrees, kept in 0–360 so repeated presses never pile up
- *  to 3600°. */
-export function turnedBy(current: number | undefined, by: number): number {
-  const d = (((current ?? 0) + by) % 360 + 360) % 360;
-  return Math.round(d * 100) / 100;
-}
+export { turnedBy } from "./planZeichen";
 
 /** The key event shape both helpers read — a React or a DOM event fits. */
 export interface PlanKey {

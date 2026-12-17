@@ -1,5 +1,5 @@
 import { coverageWallStops } from "../coverageLock";
-import { eigenesZeichen, zeichenIdVon, zeichenPatches, zeichenVon, zielEbene } from "../planZeichen";
+import { drehe, eigenesZeichen, zeichenIdVon, zeichenPatches, zeichenVon, zielEbene } from "../planZeichen";
 import SymbolLibraryPicker from "./SymbolLibraryPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
@@ -1320,11 +1320,10 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const applyKeyMove = useCallback((turn: number | null, nudge: Vec2 | null): boolean => {
     const moved = (p: Vec2) => (nudge ? clampToSheet({ x: p.x + nudge.x, y: p.y + nudge.y }, page) : p);
     const symbolPatches = (ids: string[]) => {
-      const patches: Record<string, Partial<FloorplanSymbol>> = {};
-      for (const sym of page.symbols) {
-        if (!ids.includes(sym.id)) continue;
-        patches[sym.id] = turn !== null ? { rotationDeg: turnedBy(sym.rotationDeg, turn) } : { positionMm: moved(sym.positionMm) };
-      }
+      const gewaehlt = page.symbols.filter((sym) => ids.includes(sym.id));
+      const patches: Record<string, Partial<FloorplanSymbol>> = turn !== null
+        ? drehe(gewaehlt, turn)
+        : Object.fromEntries(gewaehlt.map((sym) => [sym.id, { positionMm: moved(sym.positionMm) }]));
       patchFloorplanSymbols(page.id, patches);
       return Object.keys(patches).length > 0;
     };

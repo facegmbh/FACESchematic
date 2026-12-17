@@ -1,5 +1,5 @@
 import { useSchematicStore } from "../store";
-import { istGeraetesymbol, zeichenVon } from "../planZeichen";
+import { DREH_SCHRITT, drehe, istGeraetesymbol, zeichenVon } from "../planZeichen";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
@@ -42,6 +42,7 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
   const t = useT();
   const { ref: menuRef, pos } = useContextMenuPosition(x, y);
   const updateFloorplanSymbols = useSchematicStore((s) => s.updateFloorplanSymbols);
+  const patchFloorplanSymbols = useSchematicStore((s) => s.patchFloorplanSymbols);
   const updateFloorplanGroup = useSchematicStore((s) => s.updateFloorplanGroup);
   const removeFloorplanSymbol = useSchematicStore((s) => s.removeFloorplanSymbol);
   const addFloorplanCoverage = useSchematicStore((s) => s.addFloorplanCoverage);
@@ -68,7 +69,8 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
   const kreise = [...alle.filter((k) => aufDemPlan.has(stromkreisKey(k.ref))), ...alle.filter((k) => !aufDemPlan.has(stromkreisKey(k.ref)))];
 
   const act = (run: () => void) => { run(); onClose(); };
-  const turn = (by: number) => act(() => updateFloorplanSymbols(page.id, ids, { rotationDeg: (first.rotationDeg ?? 0) + by }));
+  // Each from its own angle (drehe); all at the first one's angle was the old mistake.
+  const turn = (by: number) => act(() => patchFloorplanSymbols(page.id, drehe(symbols, by)));
 
   /** A copy of each selected symbol, set down beside the original and numbered onward.
    *  Everything that makes the symbol what it is comes along — group, turn, line, the
@@ -106,8 +108,8 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
         </>
       )}
       <Section>{t("Turn")}</Section>
-      <Item label={t("90° clockwise")} onClick={() => turn(90)} />
-      <Item label={t("90° counter-clockwise")} onClick={() => turn(-90)} />
+      <Item label={t("90° clockwise")} onClick={() => turn(DREH_SCHRITT)} />
+      <Item label={t("90° counter-clockwise")} onClick={() => turn(-DREH_SCHRITT)} />
       <Item label={t("Upright again")} onClick={() => act(() => updateFloorplanSymbols(page.id, ids, { rotationDeg: 0 }))} />
 
       <Divider />

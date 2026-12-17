@@ -661,7 +661,7 @@ Entscheidungen für diese Phase:
   - Eingesetzt in `istDatendose`/`portsAusName`/`FloorplanDatenField`, `verbraucherText`, `vorlageFuer`/`verbraucherVorschlag`/`FloorplanStromkreisField`, `hinweise.ts` und `SCHRANK_NAME`.
   - Akzeptanz: In einer Ebene „Elektro“ erkennt die Prüfung eine Keystone-Duplex-Dose als Datendose mit 2 Ports und eine Steckdose als Steckdose. `verbraucherText` zählt nach Zeichen.
   - Prüfen: Unit-Tests. · Dateien: `planZeichen.ts`, `catVerkabelung.ts`, `FloorplanDatenField.tsx`, `verteiler/verbraucher.ts`, `verteiler/hinweise.ts`, `FloorplanStromkreisField.tsx`, `floorplanCables.ts`. · Scope: M
-- [ ] Task 140: Drehen.
+- [x] Task 140: Drehen. (Stand: `drehe`/`turnedBy`/`DREH_SCHRITT` in `planZeichen.ts`; Panel, Kontextmenü, Tastatur; E2E `floorplan-turn.spec.ts`.)
   - ⟲/⟳ um 90° in den Symbol-Eigenschaften.
   - `drehe(symbole, grad)`: jedes Symbol von seinem eigenen Winkel aus, normalisiert auf 0–359°; genutzt von Panel, Kontextmenü und Tastatur.
   - Behebt den Fehler, dass alle ausgewählten Symbole den Winkel des ersten bekamen.

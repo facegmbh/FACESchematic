@@ -246,3 +246,22 @@ export function symbolBenennung(
 export function ebenenMitMehrerenZeichen(page: { groups: readonly FloorplanSymbolGroup[]; symbols: readonly FloorplanSymbol[] }): Set<string> {
   return new Set(page.groups.filter((g) => zeichenDerEbene(g, page.symbols).length > 1).map((g) => g.id));
 }
+
+// ── Turning (§5) ───────────────────────────────────────────────────────────────────────
+
+/** A rotation turned on by `by` degrees, kept in 0–360 so repeated presses never pile up
+ *  to 3600°. */
+export function turnedBy(current: number | undefined, by: number): number {
+  const d = (((current ?? 0) + by) % 360 + 360) % 360;
+  return Math.round(d * 100) / 100;
+}
+
+/** The step the turn buttons take. The fine step stays on R / Shift+R and in the field. */
+export const DREH_SCHRITT = 90;
+
+/** Turn every symbol by `grad` from its own angle — two at 0° and 45° stand at 90° and 135°
+ *  after one ⟳, never both at the first one's angle. One patch per symbol, for
+ *  `patchFloorplanSymbols`: panel, context menu and keyboard all turn through here. */
+export function drehe(symbole: readonly Pick<FloorplanSymbol, "id" | "rotationDeg">[], grad: number): Record<string, Pick<FloorplanSymbol, "rotationDeg">> {
+  return Object.fromEntries(symbole.map((s) => [s.id, { rotationDeg: turnedBy(s.rotationDeg, grad) }]));
+}

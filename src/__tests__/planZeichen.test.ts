@@ -1,7 +1,7 @@
 /** The picture a plan symbol is drawn with (SPEC-plansymbole-je-symbol.md, Task 136). */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FloorplanSymbolGroup } from "../types";
-import { dosenPorts, normiert, symbolArt, WEISSER_GRUND, zeichenDerEbene, zeichenGesperrt, zeichenPatches, zeichenSchluessel, zeichenVon, zielEbene } from "../planZeichen";
+import { dosenPorts, drehe, normiert, symbolArt, WEISSER_GRUND, zeichenDerEbene, zeichenGesperrt, zeichenPatches, zeichenSchluessel, zeichenVon, zielEbene } from "../planZeichen";
 import type { FloorplanSymbol } from "../types";
 import { __setSymbolLibraryForTests, istNormzeichen } from "../symbolLibrary";
 
@@ -159,5 +159,13 @@ describe("symbolArt (§4)", () => {
   it("a symbol's own picture wins over its layer's name", () => {
     expect(symbolArt({ symbolLibraryId: "qet:11-15/l" }, { label: "Steckdosen", symbolLibraryId: "qet:11-13/sd" })).toBe("leuchte");
     expect(dosenPorts({ symbolLibraryId: "qet:11-13/fm" }, { label: "Datendose 2-fach", symbolLibraryId: "qet:11-13/k2" })).toBe(1);
+  });
+});
+
+describe("drehe (§5)", () => {
+  it("turns every symbol from its own angle, within 0–359°", () => {
+    expect(drehe([{ id: "a" }, { id: "b", rotationDeg: 45 }], 90)).toEqual({ a: { rotationDeg: 90 }, b: { rotationDeg: 135 } });
+    expect(drehe([{ id: "a", rotationDeg: 300 }, { id: "b" }], 90)).toEqual({ a: { rotationDeg: 30 }, b: { rotationDeg: 90 } });
+    expect(drehe([{ id: "a" }], -90)).toEqual({ a: { rotationDeg: 270 } });
   });
 });

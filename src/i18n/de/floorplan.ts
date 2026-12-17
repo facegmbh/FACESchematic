@@ -203,6 +203,8 @@ export const DE_FLOORPLAN: Record<string, string> = {
     "Das Symbol drehen; die Nummer daneben bleibt aufrecht.",
   "Turn {deg}° counter-clockwise (Shift+R)": "{deg}° gegen den Uhrzeigersinn drehen (Shift+R)",
   "Turn {deg}° clockwise (R)": "{deg}° im Uhrzeigersinn drehen (R)",
+  "Turn {deg}° counter-clockwise": "{deg}° gegen den Uhrzeigersinn drehen",
+  "Turn {deg}° clockwise": "{deg}° im Uhrzeigersinn drehen",
   "Turn step": "Drehschritt",
   "R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.":
     "R dreht um diesen Schritt im Uhrzeigersinn, Shift+R dagegen, Alt+R um 1°. Die Pfeiltasten verschieben die Auswahl um 1 mm, mit Shift um 10 mm.",

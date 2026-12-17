@@ -1,5 +1,5 @@
 import { Klappdreieck } from "./KategorieKopf";
-import { istGeraetesymbol, WEISSER_GRUND, zeichenGesperrt, zeichenIdVon, zeichenPatches, zeichenText, zeichenVon, zeichenDerEbene } from "../planZeichen";
+import { DREH_SCHRITT, drehe, istGeraetesymbol, WEISSER_GRUND, zeichenGesperrt, zeichenIdVon, zeichenPatches, zeichenText, zeichenVon, zeichenDerEbene } from "../planZeichen";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -1525,7 +1525,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               {/* Which way it faces */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
                 <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - rotateStep })} title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}>⟲</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchFloorplanSymbols(page.id, drehe(selectedSymbols, -DREH_SCHRITT))} title={t("Turn {deg}° counter-clockwise", { deg: DREH_SCHRITT })} data-testid="symbol-turn-ccw">⟲</button>
                 <input
                   type="number"
                   step={rotateStep}
@@ -1534,9 +1534,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   onChange={(e) => patchAll({ rotationDeg: Number(e.target.value) || 0 })}
                   title={t("Symbol rotation in degrees clockwise")}
                 />
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + rotateStep })} title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}>⟳</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchFloorplanSymbols(page.id, drehe(selectedSymbols, DREH_SCHRITT))} title={t("Turn {deg}° clockwise", { deg: DREH_SCHRITT })} data-testid="symbol-turn-cw">⟳</button>
               </label>
-              {/* The step R, Shift+R and the buttons above turn by — per plan. */}
+              {/* The step R, Shift+R and the field above turn by — per plan. */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.")}>
                 <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn step")}</span>
                 <input
