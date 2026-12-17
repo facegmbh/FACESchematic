@@ -24,6 +24,13 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-17",
+    items: [
+      { area: "Grundriss", text: "Symbole aus der Palette landen in der aktiven Ebene oder in „Elektro“ bzw. „Sicherheitstechnik“ – nicht mehr in einer eigenen Ebene je Zeichen. Jedes Symbol behält sein Zeichen; die Legende hat eine Zeile je Zeichen mit Anzahl, den Text änderst du in der Ebene." },
+      { area: "Grundriss", text: "„Zeichen…“ in den Eigenschaften und im Rechtsklick-Menü gibt ausgewählten Symbolen ein anderes Zeichen. Das Umbenennen einer Ebene ändert ihr Zeichen nicht mehr." },
+    ],
+  },
+  {
     id: "2026-12-16",
     items: [
       { area: "Grundriss", text: "Normzeichen aus BHE und EN 60617 bleiben schwarz – auf dem Bildschirm, im PDF und in der Legende. Einstellbar ist nur noch „Weißer Hintergrund“; „farbig“, Füllfarbe, Form und Umriss fallen bei diesen Ebenen weg. Die Ebenenfarbe bleibt für Anzeigebalken und Abdeckung." },

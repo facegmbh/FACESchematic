@@ -1,5 +1,5 @@
 import { Klappdreieck } from "./KategorieKopf";
-import { WEISSER_GRUND, zeichenGesperrt, zeichenVon } from "../planZeichen";
+import { istGeraetesymbol, WEISSER_GRUND, zeichenGesperrt, zeichenIdVon, zeichenPatches, zeichenText, zeichenVon, zeichenDerEbene } from "../planZeichen";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -229,6 +229,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
   /** Group whose BHE symbol is being picked, or null while the dialog is closed. */
   const [libraryPickerGroupId, setLibraryPickerGroupId] = useState<string | null>(null);
+  /** The symbols "Zeichen…" is choosing a picture for. */
+  const [zeichenFuer, setZeichenFuer] = useState<string[] | null>(null);
+  const patchFloorplanSymbols = useSchematicStore((s) => s.patchFloorplanSymbols);
 
   const handleSymbolImagePicked = async (file: File | undefined) => {
     const groupId = symbolImageTargetRef.current;
@@ -1016,6 +1019,30 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     title={t("Mounting note under this row in the legend")}
                     onChange={(e) => updateFloorplanGroup(page.id, group.id, { installNote: e.target.value || undefined })}
                   />
+                  {/* Several pictures in the layer: one legend row each, its text editable here. */}
+                  {(() => {
+                    const zeichen = zeichenDerEbene(group, page.symbols)
+                      .map(({ key, count }) => ({ id: key || (group.symbolImageSrc ? undefined : group.symbolLibraryId), count }))
+                      .filter((z): z is { id: string; count: number } => Boolean(z.id));
+                    if (zeichenDerEbene(group, page.symbols).length < 2) return null;
+                    return zeichen.map(({ id, count }) => (
+                      <div key={id} className="flex items-center gap-1.5" data-zeichen-text={id}>
+                        <FloorplanSymbolSvg group={zeichenVon({ symbolLibraryId: id }, group)} sizePx={18} paddingPx={1} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />
+                        <input
+                          className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                          value={group.zeichenTexte?.[id] ?? ""}
+                          placeholder={zeichenText({}, id)}
+                          title={t("Legend text for this symbol")}
+                          onChange={(e) => {
+                            const texte = { ...group.zeichenTexte };
+                            if (e.target.value) texte[id] = e.target.value; else delete texte[id];
+                            updateFloorplanGroup(page.id, group.id, { zeichenTexte: Object.keys(texte).length > 0 ? texte : undefined });
+                          }}
+                        />
+                        <span className="shrink-0 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>{count}</span>
+                      </div>
+                    ));
+                  })()}
                   <div className="flex items-center gap-1.5">
                     <input
                       type="color"
@@ -1464,6 +1491,20 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   {page.groups.map((g) => <option key={g.id} value={g.id}>{g.label || t("(unnamed)")}</option>)}
                 </select>
               </label>
+
+              {/* Its own picture inside the layer — not for a device, whose picture is the model's. */}
+              {selectedSymbols.every((s) => !istGeraetesymbol(s, page.groups.find((g) => g.id === s.groupId))) && (
+                <div className="flex items-center gap-2 text-[var(--color-text-muted)]">
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Symbol sign")}</span>
+                  <button
+                    className="flex-1 min-w-0 truncate text-left px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
+                    data-testid="floorplan-symbol-zeichen"
+                    onClick={() => setZeichenFuer(ids)}
+                  >
+                    {(group && symbolLibraryName(zeichenIdVon(first, group))) || t("Plan symbol…")}
+                  </button>
+                </div>
+              )}
 
               <FloorplanStromkreisField page={page} symbols={selectedSymbols} />
               <FloorplanDatenField page={page} symbols={selectedSymbols} />
@@ -2529,6 +2570,17 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         onChange={(e) => { void handleSymbolImagePicked(e.target.files?.[0]); e.target.value = ""; }}
       />
 
+      {zeichenFuer && (
+        <SymbolLibraryPicker
+          selectedId={(() => {
+            const sym = page.symbols.find((x) => x.id === zeichenFuer[0]);
+            const g = sym && page.groups.find((x) => x.id === sym.groupId);
+            return sym && g ? zeichenIdVon(sym, g) : undefined;
+          })()}
+          onPick={(id) => patchFloorplanSymbols(page.id, zeichenPatches(page, zeichenFuer, id))}
+          onClose={() => setZeichenFuer(null)}
+        />
+      )}
       {libraryPickerGroupId && (
         <SymbolLibraryPicker
           selectedId={page.groups.find((g) => g.id === libraryPickerGroupId)?.symbolLibraryId}

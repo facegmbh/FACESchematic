@@ -696,6 +696,9 @@ export const DE_FLOORPLAN: Record<string, string> = {
   // ── Plansymbole (BHE, EN 60617-11) ──
   "Plan symbol": "Plansymbol",
   "Plan symbol…": "Plansymbol…",
+  "Symbol sign": "Zeichen",
+  "Symbol sign…": "Zeichen…",
+  "Legend text for this symbol": "Legendentext für dieses Zeichen",
   "No library symbol — use the drawn shape": "Kein Bibliothekssymbol — gezeichnete Form verwenden",
   "Nothing matches that.": "Dazu passt nichts.",
   "Pick the plan symbol for this group — BHE for security engineering, EN 60617-11 for electrical and telecom installation. An uploaded picture wins over it.":

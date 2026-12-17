@@ -41,6 +41,7 @@ import {
   dimensionLayout,
   coverageLabelOf,
   buildLegendRows,
+  legendRowKey,
   realMmToPaperMm,
   drawingAreaMm,
   coverageColor,
@@ -368,7 +369,7 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     const layout = legendRowLayout(row, page.legend, page.symbolSizeMm);
     const rowH = layout.heightMm;
     const centerY = y + rowH / 2;
-    const rowSymbol = librarySymbols.get(row.groupId);
+    const rowSymbol = librarySymbols.get(legendRowKey(row));
     if (row.symbolView) {
       // The maker's drawing, as on the plan, fitted into the symbol square.
       const [vr, vg, vb] = hexToRgb(symbolViewStroke(row.color));
@@ -1301,11 +1302,12 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
       const key = zeichenSchluessel(stil, groupId);
       return key ? zeichenBilder.get(key) : undefined;
     };
-    // The legend draws a layer's own picture, by layer id.
+    // The legend draws each row's picture — a layer's own, or one of the symbols in it —
+    // by row key. Every picture a symbol carries was rasterized above.
     const librarySymbols = new Map<string, string>();
-    for (const group of page.groups) {
-      const pic = group.symbolImageSrc ? undefined : symbolPicture(group, group.id);
-      if (pic) librarySymbols.set(group.id, pic);
+    for (const row of buildLegendRows(page)) {
+      const pic = row.symbolImageSrc ? undefined : symbolPicture(row, row.groupId);
+      if (pic) librarySymbols.set(legendRowKey(row), pic);
     }
     const turnedSymbolImages = new Map<string, string>();
     for (const symbol of page.symbols) {

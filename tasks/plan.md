@@ -645,7 +645,7 @@ Entscheidungen für diese Phase:
   - Akzeptanz: Bei einer BHE-Ebene und bei einer Elektro-Ebene fehlen die Gestaltungsfelder. Eine Ebene mit Form oder hochgeladenem Bild behält sie.
   - Prüfen: Unit-Test, E2E. · Dateien: `FloorplanOptionsPanel.tsx`, `floorplanPdf.ts`, `mcpBridge.ts`. · Scope: S
   - Stand 16.12.: `zeichenGesperrt`/`normiert` in `planZeichen.ts`; `FloorplanSymbolSvg` und PDF zeichnen nur noch normiert. Editor: Farbfeld bleibt als Ebenenfarbe (Anzeigebalken, Abdeckung), Form/Glyphe/Umriss/„farbig“/Füllfarbe weg, dafür „Weißer Hintergrund“. MCP lehnt `tintSymbol` und nicht-weiße `symbolFill` mit Grund ab, auch nach Vorlagen-Zeichen. E2E `plan-symbols-qet` (Zählung 213/11 nachgezogen) und `bhe-symbols` (veralteter Selektor) laufen.
-- [ ] Task 138: Ebene als Behälter.
+- [x] Task 138: Ebene als Behälter.
   - Ziehen aus der Palette:
     - landet in der aktiven freien Ebene;
     - sonst in der Ebene „Elektro“ oder „Sicherheitstechnik“, die bei Bedarf angelegt wird.
@@ -655,6 +655,7 @@ Entscheidungen für diese Phase:
   - Umbenennen einer Ebene setzt kein Zeichen mehr.
   - Akzeptanz: Drei verschiedene Zeichen in „Elektro“ ergeben drei Legendenzeilen mit Anzahl. Eine Ebene mit einem Zeichen sieht aus wie heute.
   - Prüfen: `floorplan`-Legendentest, E2E. · Dateien: `FloorplanRenderer.tsx` (handleDrop), `floorplan.ts` (`buildLegendRows`), `inventar.ts`, `FloorplanOptionsPanel.tsx`, `FloorplanSymbolContextMenu.tsx`, `store.ts`. · Scope: M
+  - Stand 17.12.: `zielEbene`, `eigenesZeichen`, `zeichenDerEbene`, `zeichenPatches`, `zeichenText` in `planZeichen.ts`. Die aktive freie Ebene nimmt nur Zeichen derselben Bibliothek auf, sonst „Elektro“/„Sicherheitstechnik“ (eine Kamera landet nicht in „Elektro“). Bei mehreren Zeichen tragen die Legendenzeilen keine Ebenen-Beschreibung, Montagehinweis oder Produktbild; Legendentexte je Zeichen im Ebenen-Editor. „Zeichen…“-Picker im Kontextmenü öffnet der Renderer. E2E `floorplan-symbol-palette` neu.
 - [ ] Task 139: Einordnung nach Zeichen.
   - `symbolArt(symbol, group)`, für alte Pläne mit dem Namen als Rückfall.
   - Eingesetzt in `istDatendose`/`portsAusName`/`FloorplanDatenField`, `verbraucherText`, `vorlageFuer`/`verbraucherVorschlag`/`FloorplanStromkreisField`, `hinweise.ts` und `SCHRANK_NAME`.

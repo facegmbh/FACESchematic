@@ -1549,6 +1549,9 @@ export interface FloorplanSymbolGroup {
    *  shape, the same way an uploaded picture is, but only the id travels in the project —
    *  the drawing is fetched from the build. An uploaded picture wins over it. */
   symbolLibraryId?: string;
+  /** The legend text per library symbol drawn in this layer, by symbol id. Without an entry
+   *  the library's name stands there (SPEC-plansymbole-je-symbol.md §3). */
+  zeichenTexte?: Record<string, string>;
   /** Draw that library symbol in this group's colour instead of black. Off by default: a
    *  BHE symbol is defined as a black drawing, and that is how a plan handed over is read.
    *  Colour is for the screen and for telling trades apart. */

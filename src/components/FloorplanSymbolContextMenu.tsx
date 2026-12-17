@@ -1,5 +1,5 @@
 import { useSchematicStore } from "../store";
-import { zeichenVon } from "../planZeichen";
+import { istGeraetesymbol, zeichenVon } from "../planZeichen";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useContextMenuPosition } from "../hooks/useContextMenuPosition";
 import { useDismissMenu } from "../hooks/useDismissMenu";
@@ -24,6 +24,8 @@ interface Props {
   onSelectCoverage?: (coverageId: string) => void;
   /** Hand the freshly made copies back, so they become the selection. */
   onSelectDuplicates?: (symbolIds: string[]) => void;
+  /** Open the symbol picker for these symbols' own picture ("Zeichen…"). */
+  onZeichen?: (symbolIds: string[]) => void;
   onClose: () => void;
 }
 
@@ -36,7 +38,7 @@ interface Props {
  * and out of the legend, while they stay in the project. Switching one back on happens in
  * the panel — a hidden symbol has nothing left to right-click.
  */
-export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCoverage, onSelectDuplicates, onClose }: Props) {
+export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCoverage, onSelectDuplicates, onZeichen, onClose }: Props) {
   const t = useT();
   const { ref: menuRef, pos } = useContextMenuPosition(x, y);
   const updateFloorplanSymbols = useSchematicStore((s) => s.updateFloorplanSymbols);
@@ -96,6 +98,13 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
         <span className="truncate">{many ? t("{n} symbols", { n: symbols.length }) : first.label}</span>
       </div>
 
+      {/* Its own picture inside the layer; a device's picture is the model's. */}
+      {onZeichen && symbols.every((s) => !istGeraetesymbol(s, page.groups.find((g) => g.id === s.groupId))) && (
+        <>
+          <Item label={t("Symbol sign…")} onClick={() => act(() => onZeichen(ids))} />
+          <Divider />
+        </>
+      )}
       <Section>{t("Turn")}</Section>
       <Item label={t("90° clockwise")} onClick={() => turn(90)} />
       <Item label={t("90° counter-clockwise")} onClick={() => turn(-90)} />

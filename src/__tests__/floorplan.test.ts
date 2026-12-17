@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildFloorplanSchedule,
   buildLegendRows,
+  legendRowKey,
   legendViewLinesMm,
   isGroupVisible,
   computeCalibration,
@@ -317,6 +318,34 @@ describe("legend", () => {
     expect(rows.map((r) => r.label)).toEqual(["LS Gastro", "Subwoofer"]); // g3 has no symbols
     expect(rows[0].count).toBe(2);
     expect(rows[1].count).toBe(1);
+  });
+
+  it("splits a layer into a row per picture, counted, named by zeichenTexte or the library (SPEC-plansymbole-je-symbol.md §3)", () => {
+    const elektro = { id: "e", label: "Elektro", color: "#000000", shape: "circle" as const, description: "UP", symbolLibraryId: "qet:11-13-steckdosen/a", zeichenTexte: { "qet:11-14-schalter/b": "Ausschalter" } };
+    const sy = [
+      makeSymbol({ id: "1", groupId: "e", label: "1" }),
+      makeSymbol({ id: "2", groupId: "e", label: "2", symbolLibraryId: "qet:11-14-schalter/b" }),
+      makeSymbol({ id: "3", groupId: "e", label: "3" }),
+      makeSymbol({ id: "4", groupId: "e", label: "4", symbolLibraryId: "qet:11-15-leuchten/c" }),
+      // The layer's own picture carried as its own: still the first row.
+      makeSymbol({ id: "5", groupId: "e", label: "5", symbolLibraryId: "qet:11-13-steckdosen/a" }),
+    ];
+    const rows = buildLegendRows(makePage({ groups: [elektro], symbols: sy }));
+    expect(rows.map((r) => [r.label, r.symbolLibraryId, r.count, r.zeichenId])).toEqual([
+      ["A", "qet:11-13-steckdosen/a", 3, undefined],
+      ["Ausschalter", "qet:11-14-schalter/b", 1, "qet:11-14-schalter/b"],
+      ["C", "qet:11-15-leuchten/c", 1, "qet:11-15-leuchten/c"],
+    ]);
+    // The layer's description belongs to no one symbol.
+    expect(rows.every((r) => r.description === undefined)).toBe(true);
+    expect(new Set(rows.map(legendRowKey)).size).toBe(3);
+  });
+
+  it("keeps a layer with one picture as one row with its name and description", () => {
+    const elektro = { id: "e", label: "Elektro", color: "#000000", shape: "circle" as const, description: "UP" };
+    const sy = [makeSymbol({ id: "1", groupId: "e", label: "1", symbolLibraryId: "qet:11-13-steckdosen/a" })];
+    const rows = buildLegendRows(makePage({ groups: [elektro], symbols: sy }));
+    expect(rows.map((r) => [r.label, r.description, r.symbolLibraryId, r.count])).toEqual([["Elektro", "UP", "qet:11-13-steckdosen/a", 1]]);
   });
 
   it("shows a model's CAD top view in its row when the plan draws it, fitted to the symbol", () => {

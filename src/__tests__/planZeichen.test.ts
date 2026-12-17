@@ -1,7 +1,8 @@
 /** The picture a plan symbol is drawn with (SPEC-plansymbole-je-symbol.md, Task 136). */
 import { describe, expect, it } from "vitest";
 import type { FloorplanSymbolGroup } from "../types";
-import { normiert, WEISSER_GRUND, zeichenGesperrt, zeichenSchluessel, zeichenVon } from "../planZeichen";
+import { normiert, WEISSER_GRUND, zeichenDerEbene, zeichenGesperrt, zeichenPatches, zeichenSchluessel, zeichenVon, zielEbene } from "../planZeichen";
+import type { FloorplanSymbol } from "../types";
 import { istNormzeichen } from "../symbolLibrary";
 
 const elektro = { id: "g", label: "Elektro", shape: "circle", color: "#0a0", symbolLibraryId: "qet:11-13-steckdosen/a" } as FloorplanSymbolGroup;
@@ -66,5 +67,49 @@ describe("Normzeichen gesperrt", () => {
 
   it("the PDF key ignores a tint it will not draw", () => {
     expect(zeichenSchluessel({ ...elektro, tintSymbol: true, symbolFill: "#ffcc00" }, "g")).toBe(zeichenSchluessel(elektro, "g"));
+  });
+});
+
+describe("Ebene als Behälter", () => {
+  const g = (id: string, rest: Partial<FloorplanSymbolGroup> = {}) => ({ id, label: id, shape: "circle", color: "#000", ...rest }) as FloorplanSymbolGroup;
+  const SOCKET = "qet:11-13-steckdosen/a";
+  const KAMERA = "9-1-kameras/fix-dome";
+
+  it("a palette symbol goes into the active free layer of the same library", () => {
+    const groups = [g("Elektro", { symbolLibraryId: SOCKET }), g("frei")];
+    expect(zielEbene(groups, "Elektro", "qet:11-14-schalter/b")).toEqual({ groupId: "Elektro" });
+    expect(zielEbene(groups, "frei", KAMERA)).toEqual({ groupId: "frei" });
+  });
+
+  it("else into Elektro or Sicherheitstechnik, made when missing — never a layer per symbol", () => {
+    const groups = [g("Elektro", { symbolLibraryId: SOCKET }), g("Geräte", { templateId: "tpl" })];
+    // A camera does not land in the active Elektro layer, nor in a device layer.
+    expect(zielEbene(groups, "Elektro", KAMERA)).toEqual({ neu: { label: "Sicherheitstechnik", symbolLibraryId: KAMERA } });
+    expect(zielEbene(groups, "Geräte", "qet:11-14-schalter/b")).toEqual({ groupId: "Elektro" });
+    expect(zielEbene([], undefined, SOCKET)).toEqual({ neu: { label: "Elektro", symbolLibraryId: SOCKET } });
+    expect(zielEbene([g("x", { label: "elektro" })], undefined, SOCKET)).toEqual({ groupId: "x" });
+  });
+
+  it("counts a layer's symbols per picture, its own first", () => {
+    const sy = [
+      { groupId: "e", symbolLibraryId: "qet:b" },
+      { groupId: "e" },
+      { groupId: "e", symbolLibraryId: SOCKET },
+      { groupId: "anders" },
+    ];
+    expect(zeichenDerEbene(g("e", { symbolLibraryId: SOCKET }), sy)).toEqual([{ key: "", count: 2 }, { key: "qet:b", count: 1 }]);
+  });
+
+  it("Zeichen… sets each symbol's own picture, none where the layer draws it, and leaves devices alone", () => {
+    const page = {
+      groups: [g("e", { symbolLibraryId: SOCKET }), g("d", { templateId: "tpl" })],
+      symbols: [
+        { id: "1", groupId: "e" }, { id: "2", groupId: "e", symbolLibraryId: "qet:b" },
+        { id: "3", groupId: "d" }, { id: "4", groupId: "e", deviceNodeId: "n" },
+      ] as FloorplanSymbol[],
+    };
+    expect(zeichenPatches(page, ["1", "2", "3", "4"], "qet:c")).toEqual({ "1": { symbolLibraryId: "qet:c" }, "2": { symbolLibraryId: "qet:c" } });
+    expect(zeichenPatches(page, ["1", "2"], SOCKET)).toEqual({ "1": { symbolLibraryId: undefined }, "2": { symbolLibraryId: undefined } });
+    expect(zeichenPatches(page, ["2"], undefined)).toEqual({ "2": { symbolLibraryId: undefined } });
   });
 });

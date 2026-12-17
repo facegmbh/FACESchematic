@@ -1,5 +1,6 @@
 import { coverageWallStops } from "../coverageLock";
-import { zeichenVon } from "../planZeichen";
+import { eigenesZeichen, zeichenIdVon, zeichenPatches, zeichenVon, zielEbene } from "../planZeichen";
+import SymbolLibraryPicker from "./SymbolLibraryPicker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup, beginGesture, endGesture } from "../store";
@@ -7,6 +8,7 @@ import { resolveDeviceLabel } from "../displayName";
 import { buildLegendLineRows, computeLineLoads, legendShowsLines } from "../speakerLines";
 import {
   buildLegendRows,
+  legendRowKey,
   clampToSheet,
   nudgeForKey,
   rotateStepOf,
@@ -107,7 +109,6 @@ import { bezugVorschlaege, kabelFang, kabelPunkte, naechsterPunktAufLinie, symbo
 import { useKabelKontext } from "../floorplanCableContext";
 import { raumAusWaenden } from "../raeume";
 import { FLOORPLAN_SYMBOL_MIME } from "./FloorplanSymbolPalette";
-import { symbolLibraryName } from "../symbolLibrary";
 import { KABEL_VERLEGUNGEN, type FloorplanCable, type KabelVerlegung } from "../types";
 import { buildLegendStructureRows, legendStructureDetail, legendStructureSwatch, LEGEND_STRUCTURE_DASH_MM, LEGEND_STRUCTURE_ROW_MM } from "../floorplanStructures";
 import FloorplanHeatmapLayer from "./FloorplanHeatmapLayer";
@@ -488,6 +489,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   const [dragging, setDragging] = useState<DragState | null>(null);
   const [hoverMaskId, setHoverMaskId] = useState<string | null>(null);
   const [symbolMenu, setSymbolMenu] = useState<{ x: number; y: number; ids: string[] } | null>(null);
+  /** The symbols "Zeichen…" from the right-click menu is choosing a picture for. */
+  const [zeichenFuer, setZeichenFuer] = useState<string[] | null>(null);
   const [maskMenu, setMaskMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [coverageMenu, setCoverageMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const [objectMenu, setObjectMenu] = useState<{ x: number; y: number; target: FloorplanMenuTarget } | null>(null);
@@ -663,16 +666,19 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
   }, [resolveGroupForDevice, clientToPaperMm, page, addFloorplanSymbol, addFloorplanCoverage, customTemplates, activeLine, setSelection]);
 
   const handleDrop = useCallback((e: React.DragEvent) => {
-    // A symbol out of the palette: it lands on the layer that already draws it, or on a new
-    // one named after it — the legend row comes with the layer.
+    // A symbol out of the palette: into the active free layer, else into "Elektro" or
+    // "Sicherheitstechnik" — the layer is the container, the symbol keeps its own picture
+    // (SPEC-plansymbole-je-symbol.md §3).
     const symbolId = e.dataTransfer.getData(FLOORPLAN_SYMBOL_MIME);
     if (symbolId) {
       e.preventDefault();
-      const groupId = page.groups.find((g) => g.symbolLibraryId === symbolId && !g.templateId && !g.symbolImageSrc)?.id
-        ?? addFloorplanGroup(page.id, { label: symbolLibraryName(symbolId), symbolLibraryId: symbolId });
+      const ziel = zielEbene(page.groups, activeGroupId ?? undefined, symbolId);
+      const groupId = "groupId" in ziel ? ziel.groupId : addFloorplanGroup(page.id, ziel.neu);
       onActiveGroupChange(groupId);
+      const group = useSchematicStore.getState().pages.find((p): p is FloorplanPage => p.id === page.id && p.type === "floorplan")?.groups.find((g) => g.id === groupId);
+      const eigenes = group ? eigenesZeichen(group, symbolId) : undefined;
       const pos = clampToSheet(clientToPaperMm(e.clientX, e.clientY), page);
-      const id = addFloorplanSymbol(page.id, { groupId, positionMm: { x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey) } });
+      const id = addFloorplanSymbol(page.id, { groupId, positionMm: { x: snap(pos.x, e.altKey), y: snap(pos.y, e.altKey) }, ...(eigenes ? { symbolLibraryId: eigenes } : {}) });
       setSelection({ kind: "symbols", ids: [id] });
       return;
     }
@@ -698,7 +704,7 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
     if (!createdId) return;
     const created = useSchematicStore.getState().nodes.find((n) => n.id === createdId);
     placeDeviceSymbol(createdId, created?.data as DeviceData | undefined, e);
-  }, [deviceDataMap, placeDeviceSymbol, customTemplates, addDeviceForFloorplan, page, addToast, t, addFloorplanGroup, addFloorplanSymbol, onActiveGroupChange, clientToPaperMm, setSelection]);
+  }, [deviceDataMap, placeDeviceSymbol, customTemplates, addDeviceForFloorplan, page, addToast, t, addFloorplanGroup, addFloorplanSymbol, onActiveGroupChange, activeGroupId, clientToPaperMm, setSelection]);
 
   // Which symbols are access points, for the band the heatmap shows. Recomputed when a
   // symbol moves or the band changes — a stale AP list would draw coverage from nowhere.
@@ -2357,7 +2363,8 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
                   });
                   return (
                   <div
-                    key={row.groupId}
+                    key={legendRowKey(row)}
+                    data-legend-row={legendRowKey(row)}
                     className="flex items-center"
                     style={{ height: mmToPx(layout.heightMm), gap: mmToPx(2) }}
                   >
@@ -2752,7 +2759,19 @@ export default function FloorplanRenderer({ page, tool, onToolChange, activeGrou
           ids={symbolMenu.ids}
           onSelectCoverage={selectCoverage}
           onSelectDuplicates={(ids) => setSelection({ kind: "symbols", ids })}
+          onZeichen={setZeichenFuer}
           onClose={() => setSymbolMenu(null)}
+        />
+      )}
+      {zeichenFuer && (
+        <SymbolLibraryPicker
+          selectedId={(() => {
+            const sym = page.symbols.find((x) => x.id === zeichenFuer[0]);
+            const g = sym && page.groups.find((x) => x.id === sym.groupId);
+            return sym && g ? zeichenIdVon(sym, g) : undefined;
+          })()}
+          onPick={(id) => patchFloorplanSymbols(page.id, zeichenPatches(page, zeichenFuer, id))}
+          onClose={() => setZeichenFuer(null)}
         />
       )}
 

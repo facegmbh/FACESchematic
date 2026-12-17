@@ -11,7 +11,7 @@
  * This module is deliberately free of React and of the store so the math stays testable.
  */
 
-import { zeichenVon } from "./planZeichen";
+import { zeichenDerEbene, zeichenText, zeichenVon } from "./planZeichen";
 import { getPaperSize, PAGE_MARGIN_IN, PAPER_SIZES } from "./printConfig";
 import { getLocale, type Locale } from "./i18n";
 import { defaultSymbolLibraryIdFor } from "./symbolLibrary";
@@ -606,6 +606,8 @@ export function renumberGroup(symbols: FloorplanSymbol[], startLabel: string): F
 
 export interface LegendRow {
   groupId: string;
+  /** The library symbol this row explains, when its layer holds more than its own picture. */
+  zeichenId?: string;
   label: string;
   color: string;
   shape: FloorplanSymbolGroup["shape"];
@@ -653,25 +655,50 @@ export function buildLegendRows(page: Pick<FloorplanPage, "groups" | "symbols" |
     .filter((g) => !g.hidden)
     .filter((g) => !g.hiddenInLegend)
     .filter((g) => !page.legend.onlyUsedGroups || (counts.get(g.id) ?? 0) > 0)
-    .map((g) => ({
-      groupId: g.id,
-      label: g.label,
-      color: g.color,
-      shape: g.shape,
-      description: g.description,
-      installNote: g.installNote?.trim() || undefined,
-      imageSrc: g.imageSrc,
-      imageUrl: g.imageUrl,
-      imageCaption: g.imageCaption,
-      glyph: g.glyph,
-      symbolImageSrc: g.symbolImageSrc,
-      symbolLibraryId: g.symbolLibraryId,
-      tintSymbol: g.tintSymbol,
-      symbolFill: g.symbolFill,
-      // The legend explains what the plan shows: the drawing only where the plan draws it.
-      symbolView: g.trueSize && g.symbolView ? g.symbolView : undefined,
-      count: counts.get(g.id) ?? 0,
-    }));
+    .flatMap((g): LegendRow[] => {
+      const row = (key: string, count: number): LegendRow => {
+        // The picture the plan draws for these symbols (SPEC-plansymbole-je-symbol.md §3).
+        const stil = key ? zeichenVon({ symbolLibraryId: key }, g) : g;
+        return {
+          groupId: g.id,
+          zeichenId: key || undefined,
+          label: g.label,
+          color: g.color,
+          shape: g.shape,
+          description: g.description,
+          installNote: g.installNote?.trim() || undefined,
+          imageSrc: g.imageSrc,
+          imageUrl: g.imageUrl,
+          imageCaption: g.imageCaption,
+          glyph: g.glyph,
+          symbolImageSrc: stil.symbolImageSrc,
+          symbolLibraryId: stil.symbolLibraryId,
+          tintSymbol: g.tintSymbol,
+          symbolFill: g.symbolFill,
+          // The legend explains what the plan shows: the drawing only where the plan draws it.
+          symbolView: g.trueSize && g.symbolView ? g.symbolView : undefined,
+          count,
+        };
+      };
+      const zeichen = zeichenDerEbene(g, page.symbols);
+      // One picture in the layer: one row, as every plan had it.
+      if (zeichen.length <= 1) return [row(zeichen[0]?.key ?? "", counts.get(g.id) ?? 0)];
+      // Several: a row per picture, named after the symbol — the layer is only the container.
+      return zeichen.map(({ key, count }) => {
+        const r = row(key, count);
+        const id = key || (g.symbolImageSrc ? undefined : g.symbolLibraryId);
+        return {
+          ...r,
+          label: id ? zeichenText(g, id) : g.label,
+          description: undefined, installNote: undefined, imageSrc: undefined, imageUrl: undefined, imageCaption: undefined,
+        };
+      });
+    });
+}
+
+/** One legend row's identity — a layer, or a layer and one of its pictures. */
+export function legendRowKey(row: Pick<LegendRow, "groupId" | "zeichenId">): string {
+  return row.zeichenId ? `${row.groupId}|${row.zeichenId}` : row.groupId;
 }
 
 /**
