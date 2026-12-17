@@ -205,7 +205,7 @@ import {
   symbolLibraryName,
   symbolLibraryOf,
 } from "./symbolLibrary";
-import { WEISSER_GRUND, zeichenGesperrt } from "./planZeichen";
+import { eigenesZeichen, istGeraetesymbol, WEISSER_GRUND, zeichenGesperrt } from "./planZeichen";
 import { defaultDisplayFor, pictureSize, resizeSurface, resolveProjection } from "./projection";
 import { AUDIENCE_MIN_SIDE_M, DEFAULT_VIEWING, audienceInFront, viewingOnSheet } from "./projectionViewing";
 import {
@@ -617,7 +617,9 @@ function groupPatchFromSpec(spec: Partial<AddFloorplanGroupParams>, bisher?: Pic
     patch.symbolLibraryId = id ? requirePlanSymbol(id) : undefined;
     if (!id) { patch.tintSymbol = undefined; patch.symbolFill = undefined; }
   }
-  if (spec.tintSymbol !== undefined) patch.tintSymbol = Boolean(spec.tintSymbol) || undefined;
+  // Gone from the tools (every library symbol is a norm symbol); an old caller is told why.
+  const tint = (spec as { tintSymbol?: unknown }).tintSymbol;
+  if (tint !== undefined) patch.tintSymbol = Boolean(tint) || undefined;
   if (spec.symbolFill !== undefined) {
     const raw = String(spec.symbolFill).trim();
     if (!raw) patch.symbolFill = undefined;
@@ -672,6 +674,23 @@ function requirePlanSymbol(id: string): string {
   const hint = near.length ? ` Closest: ${near.map((h) => `${h.id} (${h.name})`).join(", ")}.` : "";
   throw new CommandError(`No plan symbol "${id}". Find ids with search_plan_symbols.${hint}`);
 }
+
+/**
+ * What a symbol stores for its own plan symbol `raw` in `group` (SPEC-plansymbole-je-symbol.md
+ * §1): nothing when the group draws exactly that, or when `raw` is empty. A group with a
+ * templateId draws its model's symbol and takes none of its symbols' own.
+ */
+function eigenesZeichenAusSpec(group: FloorplanSymbolGroup, raw: unknown): string | undefined {
+  const id = raw === null || raw === undefined ? "" : String(raw).trim();
+  if (!id) return undefined;
+  if (istGeraetesymbol(group)) {
+    throw new CommandError(`Group "${group.label}" draws its device model's symbol (templateId), so its symbols cannot carry their own. Put the symbol in a group without a template, e.g. "Elektro", or change the group's symbolLibraryId.`);
+  }
+  return eigenesZeichen(group, requirePlanSymbol(id));
+}
+
+/** A symbol's own plan symbol for the tools' answers; nothing when it draws its group's. */
+const eigenesZeichenSummary = (sym: Pick<FloorplanSymbol, "symbolLibraryId">) => (sym.symbolLibraryId ? planSymbolSummary(sym.symbolLibraryId) : {});
 
 /** The symbol a group draws, by id and name, for the tools' answers. */
 function planSymbolSummary(id: string | undefined) {
@@ -743,7 +762,7 @@ function floorplanSummary(page: FloorplanPage) {
       groupId: g.id, label: g.label, color: g.color, shape: g.shape, description: g.description,
       labelPrefix: g.labelPrefix, numbering: g.numbering ?? "sequence", templateId: g.templateId, hiddenInLegend: g.hiddenInLegend ?? false,
       imageUrl: g.imageUrl, hasUploadedImage: Boolean(g.imageSrc), imageCaption: g.imageCaption, glyph: g.glyph,
-      hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), tintSymbol: g.tintSymbol ?? false, symbolFill: g.symbolFill ?? null,
+      hasUploadedSymbol: Boolean(g.symbolImageSrc), ...planSymbolSummary(g.symbolLibraryId), symbolFill: g.symbolFill ?? null,
       rotationDeg: g.rotationDeg, hidden: g.hidden ?? false,
       outlineColor: g.outlineColor, outlineWidthMm: g.outlineWidthMm,
       trueSize: g.trueSize ?? false, footprint: g.footprint ?? "depth",
@@ -756,6 +775,8 @@ function floorplanSummary(page: FloorplanPage) {
     symbols: page.symbols.map((sym) => ({
       symbolId: sym.id, groupId: sym.groupId, label: sym.label, lineNo: sym.lineNo, seq: sym.seq, deviceId: sym.deviceNodeId,
       deviceLabel: deviceLabel(sym.deviceNodeId), ...paperToRealM(page, sym.positionMm), notes: sym.notes,
+      /** Its own plan symbol, when it does not draw its group's. */
+      ...eigenesZeichenSummary(sym),
       labelRotationDeg: sym.labelRotationDeg ?? 0,
       /** Which way the symbol faces: clockwise degrees, 0 = to the right of the sheet. */
       rotationDeg: sym.rotationDeg ?? 0,
@@ -846,6 +867,7 @@ function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec, source:
   const label = spec.label !== undefined ? requireText(spec.label, "label") : undefined;
   if (spec.seq !== undefined && (!Number.isInteger(spec.seq) || spec.seq < 1)) throw new CommandError("seq must be a whole number ≥ 1.");
   const placement = spec.labelPosition !== undefined ? labelPlacementFor(validateLabelPosition(spec.labelPosition), live.symbolSizeMm, live.labelSizeMm) : {};
+  const symbolLibraryId = eigenesZeichenAusSpec(group, spec.symbolLibraryId);
   // Last, once everything else has been checked: a refused symbol must not leave a device behind.
   const device = deviceForSymbol(spec, group, source);
   const symbolId = st().addFloorplanSymbol(live.id, {
@@ -860,9 +882,10 @@ function placeSymbolCore(page: FloorplanPage, spec: FloorplanSymbolSpec, source:
     // Unset, the symbol faces the way its group is set up (store.addFloorplanSymbol).
     rotationDeg: spec.rotationDeg !== undefined ? validateFacing(spec.rotationDeg) : undefined,
     notes: spec.notes ? String(spec.notes) : undefined,
+    ...(symbolLibraryId ? { symbolLibraryId } : {}),
   });
   const placed = requireFloorplan(page.id).symbols.find((sym) => sym.id === symbolId);
-  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, deviceId: device.id, ...(device.created ? { deviceCreated: true } : {}), xM: pos.xM, yM: pos.yM, rotationDeg: placed?.rotationDeg ?? 0 };
+  return { symbolId, label: placed?.label ?? label, lineNo: placed?.lineNo, seq: placed?.seq, groupId: group.id, ...eigenesZeichenSummary({ symbolLibraryId }), deviceId: device.id, ...(device.created ? { deviceCreated: true } : {}), xM: pos.xM, yM: pos.yM, rotationDeg: placed?.rotationDeg ?? 0 };
 }
 
 function addNoteCore(page: FloorplanPage, spec: FloorplanNoteSpec) {
@@ -2499,7 +2522,7 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
       }
     }
     const updated = requireGroup(requireFloorplan(page.id), group.id);
-    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, installNote: updated.installNote ?? null, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), tintSymbol: updated.tintSymbol ?? false, symbolFill: updated.symbolFill ?? null };
+    return { groupId: updated.id, label: updated.label, color: updated.color, shape: updated.shape, description: updated.description, installNote: updated.installNote ?? null, labelPrefix: updated.labelPrefix, ...planSymbolSummary(updated.symbolLibraryId), symbolFill: updated.symbolFill ?? null };
   },
 
   search_plan_symbols: async (params) => {
@@ -2574,10 +2597,14 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     if (p.labelRotationDeg !== undefined) patch.labelRotationDeg = validateRotation(p.labelRotationDeg);
     if (p.rotationDeg !== undefined) patch.rotationDeg = validateFacing(p.rotationDeg);
     if (p.notes !== undefined) patch.notes = String(p.notes) || undefined;
+    const ziel = requireGroup(page, patch.groupId ?? symbol.groupId);
+    if (p.symbolLibraryId !== undefined) patch.symbolLibraryId = eigenesZeichenAusSpec(ziel, p.symbolLibraryId);
+    // Moved into a group that draws its model's symbol: its own one goes.
+    else if (patch.groupId && symbol.symbolLibraryId && istGeraetesymbol(ziel)) patch.symbolLibraryId = undefined;
     if (Object.keys(patch).length === 0) throw new CommandError("Nothing to update — pass at least one symbol property.");
     st().updateFloorplanSymbol(page.id, symbol.id, patch);
     const updated = requireSymbol(requireFloorplan(page.id), symbol.id);
-    return { symbolId: updated.id, groupId: updated.groupId, label: updated.label, lineNo: updated.lineNo, seq: updated.seq, deviceId: updated.deviceNodeId, rotationDeg: updated.rotationDeg ?? 0, ...paperToRealM(page, updated.positionMm) };
+    return { symbolId: updated.id, groupId: updated.groupId, label: updated.label, lineNo: updated.lineNo, seq: updated.seq, deviceId: updated.deviceNodeId, rotationDeg: updated.rotationDeg ?? 0, ...eigenesZeichenSummary(updated), ...paperToRealM(page, updated.positionMm) };
   },
 
   remove_floorplan_symbol: (params) => {

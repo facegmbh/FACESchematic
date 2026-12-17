@@ -101,7 +101,7 @@ export default function FloorplanSymbolContextMenu({ page, x, y, ids, onSelectCo
       </div>
 
       {/* Its own picture inside the layer; a device's picture is the model's. */}
-      {onZeichen && symbols.every((s) => !istGeraetesymbol(s, page.groups.find((g) => g.id === s.groupId))) && (
+      {onZeichen && symbols.every((s) => !istGeraetesymbol(page.groups.find((g) => g.id === s.groupId))) && (
         <>
           <Item label={t("Symbol sign…")} onClick={() => act(() => onZeichen(ids))} />
           <Divider />

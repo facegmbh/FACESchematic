@@ -100,7 +100,7 @@ describe("Ebene als Behälter", () => {
     expect(zeichenDerEbene(g("e", { symbolLibraryId: SOCKET }), sy)).toEqual([{ key: "", count: 2 }, { key: "qet:b", count: 1 }]);
   });
 
-  it("Zeichen… sets each symbol's own picture, none where the layer draws it, and leaves devices alone", () => {
+  it("Zeichen… sets each symbol's own picture, none where the layer draws it, and leaves a model's layer alone", () => {
     const page = {
       groups: [g("e", { symbolLibraryId: SOCKET }), g("d", { templateId: "tpl" })],
       symbols: [
@@ -108,7 +108,8 @@ describe("Ebene als Behälter", () => {
         { id: "3", groupId: "d" }, { id: "4", groupId: "e", deviceNodeId: "n" },
       ] as FloorplanSymbol[],
     };
-    expect(zeichenPatches(page, ["1", "2", "3", "4"], "qet:c")).toEqual({ "1": { symbolLibraryId: "qet:c" }, "2": { symbolLibraryId: "qet:c" } });
+    // "4" is linked to a device but lies in a free layer: its picture is the planner's.
+    expect(zeichenPatches(page, ["1", "2", "3", "4"], "qet:c")).toEqual({ "1": { symbolLibraryId: "qet:c" }, "2": { symbolLibraryId: "qet:c" }, "4": { symbolLibraryId: "qet:c" } });
     expect(zeichenPatches(page, ["1", "2"], SOCKET)).toEqual({ "1": { symbolLibraryId: undefined }, "2": { symbolLibraryId: undefined } });
     expect(zeichenPatches(page, ["2"], undefined)).toEqual({ "2": { symbolLibraryId: undefined } });
   });

@@ -258,8 +258,9 @@ export default function FloorplansPage() {
           switches and push-buttons, luminaires, telecom and antenna outlets, meters, door openers). The
           switch at the top shows <em>All</em>, <em>BHE</em> or <em>EN 60617-11</em>; chapters keep the
           standard&apos;s numbering (for example <em>11-13 Steckdosen</em>) and the search finds by name.
-          The standard symbol replaces the shape and the glyph and is drawn in black, the way a plan
-          handed over is read; <em>in colour</em> draws it in the group&apos;s color. Chosen on the device
+          The standard symbol replaces the shape and the glyph and, being a norm symbol, is always drawn in
+          black, the way a plan handed over is read; the only setting left is <em>White background</em>. The
+          layer colour only marks the layer on screen. Chosen on the device
           (device editor → <em>Plan symbol…</em>), every plan that uses the model gets it. New groups get
           their standard symbol by themselves where the device type is clear — cameras and detectors the
           BHE one; sockets, data outlets, light switches, push-buttons, luminaires, emergency lights,
@@ -277,8 +278,9 @@ export default function FloorplansPage() {
         </li>
         <li>
           <strong>Turn</strong> — a projector, a display or a camera faces a direction. Select
-          symbols on the sheet and use <em>Symbol ⟲ ⟳</em> to turn the picture; the number beside
-          it stays upright. <em>Apply to line / group</em> copies the turn to the rest, and a
+          symbols on the sheet and use <em>⟲ ⟳</em> to turn them by 90°, each from its own angle; the
+          fine step is on <kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd> and in the angle field. The number
+          beside it stays upright. <em>Apply to line / group</em> copies the turn to the rest, and a
           group&apos;s <em>Turn</em> field sets the direction new symbols start at.
         </li>
         <li>
@@ -694,7 +696,12 @@ export default function FloorplansPage() {
       <p>
         Standard symbols are dragged from the left panel onto the plan: under <strong>Symbols</strong> open the
         group <strong>Electrical</strong>, open a chapter (sockets, switches, luminaires …) and drag the symbol
-        onto the sheet. Its layer and legend row come by themselves. The search on top finds symbols too. The star on a symbol makes it a favourite: favourites stand on top of the palette and belong to your sign-in, so they are there on another computer too. Every
+        onto the sheet. It lands in the active layer, else in <em>Elektro</em> (BHE symbols in{" "}
+        <em>Sicherheitstechnik</em>), made when missing. A layer holds any number of symbols; its legend then
+        has one row per symbol with its count, the text set in the layer editor. <em>Symbol sign…</em> in the
+        properties and the right-click menu gives the selected symbols another one. Sockets, data outlets (a
+        Keystone duplex with two ports), luminaires and boards are known by their symbol — for circuits, the
+        RCD check and the patch panel. The search on top finds symbols too. The star on a symbol makes it a favourite: favourites stand on top of the palette and belong to your sign-in, so they are there on another computer too. Every
         section of the left panel folds away.
       </p>
       <h2>Rooms</h2>
@@ -807,7 +814,9 @@ export default function FloorplansPage() {
         <code>speaker_load_report</code> (every amplifier on the schematic, channel by channel).
         Standard symbols are found with <code>search_plan_symbols</code> (by name or chapter, BHE or
         EN 60617-11); the id goes to <code>add_floorplan_group</code> or{" "}
-        <code>update_floorplan_group</code> as <code>symbolLibraryId</code>.
+        <code>update_floorplan_group</code> as <code>symbolLibraryId</code> — or per symbol to{" "}
+        <code>place_floorplan_symbols</code> and <code>update_floorplan_symbol</code>, so one layer{" "}
+        <em>Elektro</em> holds sockets, switches and luminaires each with its own symbol.
         The server ships a <em>floorplan</em> playbook that walks
         the assistant through the right order. The architect&apos;s drawing itself is imported and
         calibrated in the editor — the assistant is told so when it is missing.

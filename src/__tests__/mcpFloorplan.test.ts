@@ -1021,7 +1021,8 @@ describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => 
     expect(group.symbolLibraryId).toBe(SOCKET);
     expect(group.symbolFill).toBe("#ffffff");
     const list = handlers.list_floorplans({}) as { pages: { groups: GroupResult[] }[] };
-    expect(list.pages[0].groups[0]).toMatchObject({ symbolLibraryId: SOCKET, symbolName: "Schutzkontaktsteckdose", tintSymbol: false });
+    expect(list.pages[0].groups[0]).toMatchObject({ symbolLibraryId: SOCKET, symbolName: "Schutzkontaktsteckdose", symbolFill: "#ffffff" });
+    expect(list.pages[0].groups[0]).not.toHaveProperty("tintSymbol");
   });
 
   it("a norm symbol stays black: tint and a coloured fill are refused with the reason", () => {
@@ -1069,9 +1070,39 @@ describe("plan symbols over the connector (SPEC-plansymbole-elektro.md)", () => 
     expect(changed.symbolName).toBe("Schalter, allgemein");
     const removed = handlers.update_floorplan_group({ pageId, groupId, symbolLibraryId: "" }) as GroupResult;
     expect(removed.symbolLibraryId).toBeUndefined();
-    expect(removed.tintSymbol).toBe(false);
     expect(floorplans()[0].groups[0].symbolLibraryId).toBeUndefined();
     expect(floorplans()[0].groups[0].symbolFill).toBeUndefined();
+  });
+
+  it("one layer „Elektro“: socket and switch each with their own symbol (SPEC-plansymbole-je-symbol.md §1)", () => {
+    const SWITCH = "qet:11-14-schalter/en-60617-11-14-01";
+    const pageId = newPage();
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Elektro", symbolLibraryId: SOCKET }) as GroupResult;
+    type Placed = { results: { result?: { symbolId: string; symbolLibraryId?: string; symbolName?: string }; error?: string }[] };
+    const res = handlers.place_floorplan_symbols({ pageId, symbols: [
+      { groupId, deviceId: "device-1", xM: 1, yM: 1, symbolLibraryId: SOCKET },
+      { groupId, deviceId: "device-2", xM: 2, yM: 1, symbolLibraryId: SWITCH },
+    ] }) as Placed;
+    // The group's own symbol is not stored again; the switch carries its own.
+    expect(res.results.map((r) => r.result?.symbolName)).toEqual([undefined, "Schalter, allgemein"]);
+    expect(floorplans()[0].symbols.map((s) => s.symbolLibraryId)).toEqual([undefined, SWITCH]);
+    const list = handlers.list_floorplans({}) as { pages: { symbols: { symbolLibraryId?: string; symbolName?: string }[] }[] };
+    expect(list.pages[0].symbols.map((s) => s.symbolName)).toEqual([undefined, "Schalter, allgemein"]);
+
+    const [sock, sw] = floorplans()[0].symbols.map((s) => s.id);
+    handlers.update_floorplan_symbol({ pageId, symbolId: sock, symbolLibraryId: SWITCH });
+    handlers.update_floorplan_symbol({ pageId, symbolId: sw, symbolLibraryId: null });
+    expect(floorplans()[0].symbols.map((s) => s.symbolLibraryId)).toEqual([SWITCH, undefined]);
+    expect(() => handlers.update_floorplan_symbol({ pageId, symbolId: sw, symbolLibraryId: "qet:11-14-schalter/x" })).toThrow(/No plan symbol/);
+  });
+
+  it("a group made for a model draws the model's symbol: no own symbol for its symbols", () => {
+    const pageId = newPage();
+    const { groupId } = handlers.add_floorplan_group({ pageId, label: "Kameras", templateId: "tpl-x", symbolLibraryId: "9-1-kameras/fix-dome" }) as GroupResult;
+    const res = handlers.place_floorplan_symbols({ pageId, symbols: [{ groupId, deviceId: "device-1", xM: 1, yM: 1, symbolLibraryId: SOCKET }] }) as { failed: number; results: { error?: string }[] };
+    expect(res.failed).toBe(1);
+    expect(res.results[0].error).toMatch(/draws its device model's symbol/);
+    expect(floorplans()[0].symbols).toHaveLength(0);
   });
 });
 

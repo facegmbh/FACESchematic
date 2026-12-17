@@ -560,9 +560,8 @@ export interface FloorplanGroupSpec {
   /** Plan symbol from a library, by id (search_plan_symbols): a BHE id ("9-1-kameras/fix-dome")
    *  or an EN 60617-11 id ("qet:11-13-steckdosen/en-60617-11-13-04"). Empty string removes it. */
   symbolLibraryId?: string;
-  /** Draw the library symbol in the group's colour instead of black. */
-  tintSymbol?: boolean;
-  /** Fill the library symbol inside its outline, #rrggbb. Empty string removes the fill. */
+  /** "#ffffff" puts the library symbol on a white background, the only fill a norm symbol
+   *  takes (SPEC-plansymbole-je-symbol.md §2). Empty string removes it. */
   symbolFill?: string;
 }
 
@@ -613,6 +612,9 @@ export interface FloorplanSymbolSpec {
    *  projector or display points this way. Omit to take the group's direction. */
   rotationDeg?: number;
   notes?: string;
+  /** The symbol's own plan symbol when its group holds several ("Elektro"); refused in a
+   *  group with a templateId (SPEC-plansymbole-je-symbol.md §1). */
+  symbolLibraryId?: string;
 }
 
 export interface PlaceFloorplanSymbolsParams extends FloorplanPageRef {
@@ -635,6 +637,8 @@ export interface UpdateFloorplanSymbolParams extends FloorplanPageRef {
   /** Which way the symbol faces: clockwise degrees, 0 = to the right of the sheet. */
   rotationDeg?: number;
   notes?: string;
+  /** Its own plan symbol; null or "" draws its group's again. */
+  symbolLibraryId?: string | null;
 }
 
 export interface RemoveFloorplanSymbolParams extends FloorplanPageRef {

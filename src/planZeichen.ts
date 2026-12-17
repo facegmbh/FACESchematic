@@ -71,9 +71,11 @@ export function eigenesZeichen(group: Pick<FloorplanSymbolGroup, "symbolLibraryI
   return zeichenId === group.symbolLibraryId && !group.symbolImageSrc ? undefined : zeichenId;
 }
 
-/** A device's symbol takes its picture from the model, never by hand. */
-export function istGeraetesymbol(symbol: Pick<FloorplanSymbol, "deviceNodeId">, group: Pick<FloorplanSymbolGroup, "templateId"> | undefined): boolean {
-  return Boolean(symbol.deviceNodeId || group?.templateId);
+/** A layer made for one device model draws that model's picture; its symbols never carry
+ *  their own. A symbol linked to a device in a free layer ("Elektro") may — the model says
+ *  nothing about how a socket is drawn. */
+export function istGeraetesymbol(group: Pick<FloorplanSymbolGroup, "templateId"> | undefined): boolean {
+  return Boolean(group?.templateId);
 }
 
 /** The layer a palette symbol lands in when no free layer is active, by its library. */
@@ -139,7 +141,7 @@ export function zeichenPatches(
   for (const sym of page.symbols) {
     if (!ids.includes(sym.id)) continue;
     const group = page.groups.find((g) => g.id === sym.groupId);
-    if (!group || istGeraetesymbol(sym, group)) continue;
+    if (!group || istGeraetesymbol(group)) continue;
     patches[sym.id] = { symbolLibraryId: zeichenId ? eigenesZeichen(group, zeichenId) : undefined };
   }
   return patches;

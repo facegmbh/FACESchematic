@@ -258,8 +258,9 @@ export default function FloorplansPage() {
           und Taster, Leuchten, Fernmelde- und Antennendosen, Zähler, Türöffner). Oben schaltet man
           zwischen <em>Alle</em>, <em>BHE</em> und <em>EN 60617-11</em> um; die Kapitel tragen die Nummer
           der Norm (zum Beispiel <em>11-13 Steckdosen</em>), die Suche findet nach Name. Das Normsymbol
-          ersetzt Form und Zeichen und wird schwarz gezeichnet, so wie ein abgegebener Plan gelesen wird;{" "}
-          <em>farbig</em> zeichnet es in der Gruppenfarbe. Am Gerät gewählt (Geräte-Editor →{" "}
+          ersetzt Form und Zeichen und bleibt als Normzeichen immer schwarz, so wie ein abgegebener Plan
+          gelesen wird; einstellbar ist nur <em>Weißer Hintergrund</em>. Die Ebenenfarbe markiert nur noch
+          die Ebene auf dem Bildschirm. Am Gerät gewählt (Geräte-Editor →{" "}
           <em>Plansymbol…</em>), erhält es jeder Plan, der das Modell verwendet. Neue Gruppen bekommen
           ihr Normsymbol von selbst, wenn der Gerätetyp eindeutig ist — Kameras und Melder das BHE-Symbol,
           Steckdosen, Datendosen, Lichtschalter, Taster, Leuchten, Notleuchten, Zähler und Türöffner das
@@ -277,8 +278,9 @@ export default function FloorplansPage() {
         </li>
         <li>
           <strong>Drehen</strong> — ein Projektor, ein Display oder eine Kamera blickt in eine Richtung. Symbole
-          auf dem Blatt auswählen und das Bild mit <em>Symbol ⟲ ⟳</em> drehen; die Nummer daneben
-          bleibt aufrecht. <em>Übernehmen für Linie / Gruppe</em> kopiert die Drehung auf die übrigen, und das
+          auf dem Blatt auswählen und das Bild mit <em>⟲ ⟳</em> um 90° drehen, jedes Symbol von seinem eigenen
+          Winkel aus; den feinen Schritt geben <kbd>R</kbd> / <kbd>Shift</kbd>+<kbd>R</kbd> und das Winkelfeld.
+          Die Nummer daneben bleibt aufrecht. <em>Übernehmen für Linie / Gruppe</em> kopiert die Drehung auf die übrigen, und das
           Feld <em>Drehen</em> einer Gruppe legt die Richtung fest, in der neue Symbole starten.
         </li>
         <li>
@@ -625,12 +627,17 @@ export default function FloorplansPage() {
       <p>
         Schaltzeichen ziehst du aus der linken Leiste in den Plan: unter <strong>Symbole</strong> die Gruppe
         <strong>Elektro</strong> aufklappen, das Kapitel öffnen (Steckdosen, Schalter, Leuchten …) und das Zeichen
-        auf das Blatt ziehen. Ebene und Legendenzeile entstehen dabei von selbst. Die Suche oben findet Symbole
+        auf das Blatt ziehen. Es landet in der aktiven Ebene, sonst in <em>Elektro</em> (BHE-Symbole in{" "}
+        <em>Sicherheitstechnik</em>); die Ebene entsteht bei Bedarf. Eine Ebene hält beliebig viele Zeichen, die
+        Legende hat dann eine Zeile je Zeichen mit Anzahl, deren Text im Ebenen-Editor steht.{" "}
+        <em>Zeichen…</em> in den Eigenschaften und im Rechtsklick-Menü gibt ausgewählten Symbolen ein anderes
+        Zeichen. Steckdosen, Datendosen (Keystone-Duplex mit zwei Ports), Leuchten und Verteiler werden am
+        Zeichen erkannt — für Stromkreise, FI-Prüfung und Patchfeld. Die Suche oben findet Symbole
         ebenfalls. Der Stern an einem Symbol macht es zum Favoriten: Favoriten stehen oben in der Palette und gehören zu deiner Anmeldung, also auch an einem anderen Rechner. Alle Abschnitte der linken Leiste lassen sich einklappen.
       </p>
       <p>
-        Ebenen mit elektrischem Namen wie „Steckdosen“, „Schalter“ oder „Leuchten“ bekommen beim Anlegen oder
-        Umbenennen das Schaltzeichen nach EN 60617-11.
+        Ebenen mit elektrischem Namen wie „Steckdosen“, „Schalter“ oder „Leuchten“ bekommen beim Anlegen das
+        Schaltzeichen nach EN 60617-11; Umbenennen ändert es nicht.
       </p>
 
       <h2>Der Legendenkasten</h2>
@@ -810,7 +817,9 @@ export default function FloorplansPage() {
         <code>speaker_load_report</code> (jede Endstufe im Schaltplan, Kanal für Kanal) ab.
         Normsymbole sucht <code>search_plan_symbols</code> (nach Name oder Kapitel, BHE oder EN 60617-11);
         die Id geht als <code>symbolLibraryId</code> an <code>add_floorplan_group</code> oder{" "}
-        <code>update_floorplan_group</code>.
+        <code>update_floorplan_group</code> — oder je Symbol an <code>place_floorplan_symbols</code> und{" "}
+        <code>update_floorplan_symbol</code>, damit eine Ebene <em>Elektro</em> Steckdosen, Schalter und
+        Leuchten mit ihrem eigenen Zeichen hält.
         Der Server liefert ein Playbook <em>floorplan</em> mit, das
         den Assistenten durch die richtige Reihenfolge führt. Die Zeichnung des Architekten selbst wird im Editor importiert und
         kalibriert — der Assistent erfährt es, wenn sie fehlt.

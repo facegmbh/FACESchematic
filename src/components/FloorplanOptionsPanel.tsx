@@ -1493,7 +1493,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               </label>
 
               {/* Its own picture inside the layer — not for a device, whose picture is the model's. */}
-              {selectedSymbols.every((s) => !istGeraetesymbol(s, page.groups.find((g) => g.id === s.groupId))) && (
+              {selectedSymbols.every((s) => !istGeraetesymbol(page.groups.find((g) => g.id === s.groupId))) && (
                 <div className="flex items-center gap-2 text-[var(--color-text-muted)]">
                   <span className="shrink-0 w-[5.25rem] leading-tight">{t("Symbol sign")}</span>
                   <button

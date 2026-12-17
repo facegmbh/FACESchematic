@@ -667,7 +667,7 @@ Entscheidungen für diese Phase:
   - Behebt den Fehler, dass alle ausgewählten Symbole den Winkel des ersten bekamen.
   - Akzeptanz: Zwei Symbole bei 0° und 45° stehen nach ⟳ bei 90° und 135°.
   - Prüfen: Unit-Test, E2E. · Dateien: `planZeichen.ts`, `FloorplanOptionsPanel.tsx`, `FloorplanSymbolContextMenu.tsx`, `FloorplanRenderer.tsx`. · Scope: S
-- [ ] Task 141: MCP, Handbuch, Neuigkeiten.
+- [x] Task 141: MCP, Handbuch, Neuigkeiten. (Stand: `symbolLibraryId` je Symbol bei place/update, in `list_floorplans`; `tintSymbol` aus den Tools; `istGeraetesymbol` nur noch Ebene mit Vorlage; Handbuch DE/EN, Playbook.)
   - MCP: `symbolLibraryId` bei `place_floorplan_symbols` und `update_floorplan_symbol`; `list_floorplans` je Symbol; `tintSymbol`/Füllfarbe aus der Ebenen-Spec.
   - Akzeptanz: Claude legt in einer Ebene „Elektro“ Steckdose und Schalter mit eigenem Zeichen an.
   - Prüfen: `mcpBridge`-Test, `cd mcp-server && npm test`. · Dateien: `mcpBridge.ts`, `mcp/protocol.ts`, `mcp-server/src/tools.ts`, `docs`, `releaseNotes.ts`. · Scope: S
