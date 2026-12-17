@@ -144,3 +144,105 @@ export function zeichenPatches(
   }
   return patches;
 }
+
+// ── What a symbol is (SPEC-plansymbole-je-symbol.md §4) ────────────────────────────────
+
+/** What the plan knows a symbol to be: checks, circuits and data cabling ask this, never a
+ *  layer's name. */
+export type SymbolArt = "datendose" | "steckdose" | "leuchte" | "herd" | "schalter" | "schrank";
+
+/** A layer named after data outlets. */
+const DATENDOSE = /daten|netzwerk|fernmelde|keystone|\blan\b|rj\s?-?45|\bcat\b|cat\.?\s?\d|\bdata\b|network/i;
+/** A layer or symbol named after a cabinet or board. */
+export const SCHRANK_NAME = /verteil|schrank|rack|patch|(^|[\s-])[uh]v\s*\d*\b/i;
+
+/** How layer names have always been read, first match wins: "Lichtschalter" is a switch,
+ *  "Netzwerkschrank" a cabinet, "Herdanschlussdose" a cooker. */
+const NACH_NAME: [SymbolArt, RegExp][] = [
+  ["schrank", SCHRANK_NAME],
+  ["datendose", DATENDOSE],
+  ["herd", /herd|kochfeld|backofen/i],
+  ["steckdose", /steckdose|socket|outlet/i],
+  ["schalter", /schalter|taster|dimmer/i],
+  ["leuchte", /leucht|licht|lampe|strahler|spot/i],
+];
+
+/** The same for the names of the library's symbols, which are narrower: "Zweiwegverteiler"
+ *  is an aerial splitter, "Fernmeldeleitung" a line, "Hupe mit Blitzlicht" a siren,
+ *  "Steckdose mit verriegeltem Schalter" a socket, "Schalter mit Kontrolleuchte" a switch. */
+const NACH_ZEICHEN: [SymbolArt, RegExp][] = [
+  ["datendose", /fernmeldesteckdose|keystone|datendose|rj\s?-?45/i],
+  ["schrank", /^verteiler\b|hausanschlu|schrank|\brack\b/i],
+  ["herd", /herd|kochfeld|backofen/i],
+  ["steckdose", /steckdose/i],
+  ["schalter", /schalter|taster|dimmer|schaltuhr/i],
+  ["leuchte", /leucht|lampe|scheinwerfer/i],
+];
+
+const erste = (regeln: [SymbolArt, RegExp][], text: string) => regeln.find(([, re]) => re.test(text))?.[0];
+
+/** What a layer's name says it holds; undefined for "Elektro" and every other container. */
+export const artAusName = (name: string): SymbolArt | undefined => erste(NACH_NAME, name);
+
+/** Is a layer of this name a layer of data outlets? */
+export const istDatendose = (name: string): boolean => DATENDOSE.test(name);
+
+/** Connectors of an outlet as a name says: "Datendose 2-fach", "Keystone 2-fach (Duplex)",
+ *  "Doppeldose" → 2. */
+export function portsAusName(name: string): number {
+  const fach = name.match(/(\d)\s*[-–]?\s*(fach|x|port)/i);
+  if (fach) return Math.max(1, Number(fach[1]));
+  if (/dreifach|triple/i.test(name)) return 3;
+  if (/doppel|zweifach|double|duplex/i.test(name)) return 2;
+  return 1;
+}
+
+/** What a library symbol is, by its name in the catalogue. */
+function artDesZeichens(id: string | undefined): SymbolArt | undefined {
+  if (!id) return undefined;
+  return erste(NACH_ZEICHEN, symbolLibraryName(id));
+}
+
+type ArtEbene = Pick<FloorplanSymbolGroup, "label" | "symbolLibraryId" | "symbolImageSrc">;
+
+/**
+ * What a symbol is. A symbol with its own picture is what that picture is. Otherwise its
+ * layer's name decides, as on every plan so far — "Steckdosen Küche", "Datendose 2-fach" —
+ * and a layer whose name says nothing ("Elektro") is what its picture is.
+ */
+export function symbolArt(symbol: Pick<FloorplanSymbol, "symbolLibraryId"> | undefined, group: ArtEbene | undefined): SymbolArt | undefined {
+  if (!group) return undefined;
+  const eigenes = symbol?.symbolLibraryId && eigenesZeichen(group, symbol.symbolLibraryId);
+  if (eigenes) return artDesZeichens(eigenes);
+  return artAusName(group.label) ?? artDesZeichens(zeichenIdVon(undefined, group));
+}
+
+/** Connectors of a data outlet by its picture — "Keystone 2-fach (Duplex)" → 2 — and, when
+ *  it draws its layer's picture, by the layer's name too ("Datendose 2-fach"). */
+export function dosenPorts(symbol: Pick<FloorplanSymbol, "symbolLibraryId">, group: ArtEbene | undefined): number {
+  if (!group) return 1;
+  const eigenes = symbol.symbolLibraryId && eigenesZeichen(group, symbol.symbolLibraryId);
+  if (eigenes) return portsAusName(symbolLibraryName(eigenes));
+  const id = zeichenIdVon(undefined, group);
+  return Math.max(portsAusName(group.label), id ? portsAusName(symbolLibraryName(id)) : 1);
+}
+
+/**
+ * What a symbol is called in lists — the circuit list, a new circuit's name: its layer's
+ * name, or — in a layer holding several pictures — the text of its picture, as the legend
+ * writes it. `mehrere` says whether its layer holds several (`zeichenDerEbene`).
+ */
+export function symbolBenennung(
+  symbol: Pick<FloorplanSymbol, "symbolLibraryId">,
+  group: Pick<FloorplanSymbolGroup, "label" | "symbolLibraryId" | "symbolImageSrc" | "zeichenTexte">,
+  mehrere: boolean,
+): string {
+  if (!mehrere) return group.label;
+  const id = zeichenIdVon(symbol, group);
+  return id ? zeichenText(group, id) : group.label;
+}
+
+/** Ids of the layers of a page that hold more than one picture. */
+export function ebenenMitMehrerenZeichen(page: { groups: readonly FloorplanSymbolGroup[]; symbols: readonly FloorplanSymbol[] }): Set<string> {
+  return new Set(page.groups.filter((g) => zeichenDerEbene(g, page.symbols).length > 1).map((g) => g.id));
+}

@@ -16,21 +16,9 @@ const grundrisse = (pages: SchematicPage[]) => pages.filter((p): p is FloorplanP
 
 // ── What is a data outlet ─────────────────────────────────────────────────────────────
 
-const DATENDOSE = /daten|netzwerk|fernmelde|keystone|\blan\b|rj\s?-?45|\bcat\b|cat\.?\s?\d|\bdata\b|network/i;
-
-/** Is a group of this name a group of data outlets? */
-export function istDatendose(gruppe: string): boolean {
-  return DATENDOSE.test(gruppe);
-}
-
-/** Connectors of an outlet as its group's name says: "Datendose 2-fach", "Doppeldose" → 2. */
-export function portsAusName(gruppe: string): number {
-  const fach = gruppe.match(/(\d)\s*[-–]?\s*(fach|x|port)/i);
-  if (fach) return Math.max(1, Number(fach[1]));
-  if (/dreifach|triple/i.test(gruppe)) return 3;
-  if (/doppel|zweifach|double|duplex/i.test(gruppe)) return 2;
-  return 1;
-}
+/** By name, for plans without a picture; `symbolArt` and `dosenPorts` (src/planZeichen.ts)
+ *  read the picture first. */
+export { istDatendose, portsAusName } from "./planZeichen";
 
 // ── Panels and what is taken ──────────────────────────────────────────────────────────
 

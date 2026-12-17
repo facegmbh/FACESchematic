@@ -5,6 +5,7 @@
  * copied to the symbol.
  */
 import type { FloorplanPage, FloorplanSymbol, SchematicPage, VerteilerAbgang, VerteilerElement, VerteilerElementArt, VerteilerPage } from "../types";
+import { ebenenMitMehrerenZeichen, symbolArt, symbolBenennung, type SymbolArt } from "../planZeichen";
 import { klemmenAusText } from "./formular";
 import { alleAbgaenge, elementeHinzufuegen, findElement, kennzeichen, naechsteKlemme, vorfahren, type Befund, type NeuesElement } from "./model";
 
@@ -77,8 +78,10 @@ export function stromkreisName(s: Stromkreis): string {
 export interface Verbraucher {
   plan: FloorplanPage;
   symbol: FloorplanSymbol;
-  /** Label of the symbol's group ("Steckdose"). */
-  gruppe: string;
+  /** What it is called: its layer's name ("Steckdose"), or its picture's text in a layer
+   *  holding several (`symbolBenennung`). */
+  name: string;
+  art?: SymbolArt;
 }
 
 /** The symbols on every circuit, over all floor plans; dangling references are left out. */
@@ -86,33 +89,36 @@ export function verbraucherJeAbgang(pages: SchematicPage[]): Map<string, Verbrau
   const gueltig = stromkreisIndex(pages);
   const out = new Map<string, Verbraucher[]>();
   for (const plan of grundrisse(pages)) {
-    const gruppen = new Map(plan.groups.map((g) => [g.id, g.label]));
+    const gruppen = new Map(plan.groups.map((g) => [g.id, g]));
+    let mehrere: Set<string> | undefined;
     for (const symbol of plan.symbols) {
       if (!symbol.stromkreis) continue;
       const key = stromkreisKey(symbol.stromkreis);
       if (!gueltig.has(key)) continue;
       const list = out.get(key) ?? [];
-      list.push({ plan, symbol, gruppe: gruppen.get(symbol.groupId) ?? "" });
+      const g = gruppen.get(symbol.groupId);
+      mehrere ??= ebenenMitMehrerenZeichen(plan);
+      list.push({ plan, symbol, name: g ? symbolBenennung(symbol, g, mehrere.has(g.id)) : "", art: symbolArt(symbol, g) });
       out.set(key, list);
     }
   }
   return out;
 }
 
-/** "6 × Steckdose, 2 × Leuchte · EG": counts per group, then the plans they stand on. */
+/** "6 × Steckdose, 2 × Leuchte · EG": counts per name, then the plans they stand on. */
 export function verbraucherText(list: Verbraucher[]): string {
   if (!list.length) return "";
   const zahl = new Map<string, number>();
-  for (const v of list) zahl.set(v.gruppe || "Symbol", (zahl.get(v.gruppe || "Symbol") ?? 0) + 1);
+  for (const v of list) zahl.set(v.name || "Symbol", (zahl.get(v.name || "Symbol") ?? 0) + 1);
   const plaene = [...new Set(list.map((v) => v.plan.label))];
   return `${[...zahl].map(([g, n]) => `${n} × ${g}`).join(", ")} · ${plaene.join(", ")}`;
 }
 
 /** A name for a cable without one, from what hangs on it: "Steckdose, Leuchte EG". */
 export function verbraucherVorschlag(list: Verbraucher[]): string {
-  const gruppen = [...new Set(list.map((v) => v.gruppe).filter(Boolean))];
+  const namen = [...new Set(list.map((v) => v.name).filter(Boolean))];
   const plaene = [...new Set(list.map((v) => v.plan.label))];
-  return [gruppen.join(", "), plaene.join(", ")].filter(Boolean).join(" ");
+  return [namen.join(", "), plaene.join(", ")].filter(Boolean).join(" ");
 }
 
 /** The texts of one Verteiler's circuits by Abgang id, for its lists and its form. */
@@ -163,10 +169,11 @@ export const STROMKREIS_VORLAGEN: Record<StromkreisVorlage, { titel: string; ele
   herd: { titel: "Herd · B16 3P · 5×2,5", element: { art: "ls", pole: "3P", bezeichnung: "", kennwerte: { charakteristik: "B", nennstromA: 16 } }, adern: 5, querschnittMm2: 2.5 },
 };
 
-/** Which template a group's name suggests; an outlet when it says nothing. */
-export function vorlageFuer(gruppe: string): StromkreisVorlage {
-  if (/herd|kochfeld|backofen/i.test(gruppe)) return "herd";
-  if (/leucht|licht|lampe|strahler|spot/i.test(gruppe)) return "leuchte";
+/** Which template what hangs on it suggests (`symbolArt`): a switch sits on a lighting
+ *  circuit; an outlet when nothing is known. */
+export function vorlageFuer(art: SymbolArt | undefined): StromkreisVorlage {
+  if (art === "herd") return "herd";
+  if (art === "leuchte" || art === "schalter") return "leuchte";
   return "steckdose";
 }
 

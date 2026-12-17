@@ -3,7 +3,8 @@
  * reference resolves to, what hangs on a circuit, what is dangling, and the new circuit
  * made from a selection.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { __setSymbolLibraryForTests } from "../symbolLibrary";
 import type { FloorplanPage, SchematicPage, VerteilerPage } from "../types";
 import { createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, elementEntfernen, findElement, kennzeichen, VerteilerFehler } from "../verteiler/model";
 import {
@@ -86,12 +87,46 @@ describe("Stromkreis am Symbol", () => {
   });
 });
 
+describe("Verbraucher in einer Ebene „Elektro“ (SPEC-plansymbole-je-symbol.md §4)", () => {
+  beforeEach(() => __setSymbolLibraryForTests([{
+    id: "qet:11-13-steckdosen", no: "11-13", label: "Steckdosen", section: "", library: "qet",
+    symbols: [{ id: "qet:11-13-steckdosen/en-60617-11-13-04", name: "Schutzkontaktsteckdose" }],
+  }, {
+    id: "qet:11-15-leuchten", no: "11-15", label: "Leuchten", section: "", library: "qet",
+    symbols: [{ id: "qet:11-15-leuchten/en-60617-11-15-03", name: "Leuchte, allgemein" }],
+  }]));
+  afterEach(() => __setSymbolLibraryForTests([]));
+
+  it("counts by picture and knows a socket by its picture", () => {
+    const { page, ls } = verteiler();
+    const a = abgang(page, ls[0]);
+    const sd = "qet:11-13-steckdosen/en-60617-11-13-04";
+    const eg = {
+      id: "fp1", label: "EG", type: "floorplan",
+      groups: [{ id: "e", label: "Elektro", symbolLibraryId: sd }],
+      symbols: ["s1", "s2", "s3"].map((id) => ({ id, groupId: "e", label: "", positionMm: { x: 0, y: 0 }, stromkreis: { pageId: "v1", abgangId: a } }))
+        .concat([{ id: "l1", groupId: "e", label: "", positionMm: { x: 0, y: 0 }, stromkreis: { pageId: "v1", abgangId: a }, symbolLibraryId: "qet:11-15-leuchten/en-60617-11-15-03" } as never]),
+    } as unknown as FloorplanPage;
+    const list = verbraucherJeAbgang([page, eg]).get(`v1:${a}`)!;
+    expect(verbraucherText(list)).toBe("3 × Schutzkontaktsteckdose, 1 × Leuchte, allgemein · EG");
+    expect(list.map((v) => v.art)).toEqual(["steckdose", "steckdose", "steckdose", "leuchte"]);
+  });
+
+  it("keeps the layer's name while a layer holds one picture", () => {
+    const { page, ls } = verteiler();
+    const a = abgang(page, ls[0]);
+    const eg = plan("fp1", "EG", [{ id: "s1", groupId: "g1", abgangId: a }]);
+    expect(verbraucherText(verbraucherJeAbgang([page, eg]).get(`v1:${a}`)!)).toBe("1 × Steckdose · EG");
+  });
+});
+
 describe("Neuer Stromkreis aus der Auswahl", () => {
-  it("picks the template from the group's name", () => {
-    expect(vorlageFuer("Steckdose 2-fach")).toBe("steckdose");
-    expect(vorlageFuer("Deckenleuchte")).toBe("leuchte");
-    expect(vorlageFuer("Herdanschluss")).toBe("herd");
-    expect(vorlageFuer("LS Gastro")).toBe("steckdose");
+  it("picks the template from what the symbol is", () => {
+    expect(vorlageFuer("steckdose")).toBe("steckdose");
+    expect(vorlageFuer("leuchte")).toBe("leuchte");
+    expect(vorlageFuer("schalter")).toBe("leuchte");
+    expect(vorlageFuer("herd")).toBe("herd");
+    expect(vorlageFuer(undefined)).toBe("steckdose");
   });
 
   it("adds a B16 with 3×2,5 on the next free terminal behind the RCD", () => {

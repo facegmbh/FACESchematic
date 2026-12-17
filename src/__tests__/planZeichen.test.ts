@@ -1,9 +1,9 @@
 /** The picture a plan symbol is drawn with (SPEC-plansymbole-je-symbol.md, Task 136). */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FloorplanSymbolGroup } from "../types";
-import { normiert, WEISSER_GRUND, zeichenDerEbene, zeichenGesperrt, zeichenPatches, zeichenSchluessel, zeichenVon, zielEbene } from "../planZeichen";
+import { dosenPorts, normiert, symbolArt, WEISSER_GRUND, zeichenDerEbene, zeichenGesperrt, zeichenPatches, zeichenSchluessel, zeichenVon, zielEbene } from "../planZeichen";
 import type { FloorplanSymbol } from "../types";
-import { istNormzeichen } from "../symbolLibrary";
+import { __setSymbolLibraryForTests, istNormzeichen } from "../symbolLibrary";
 
 const elektro = { id: "g", label: "Elektro", shape: "circle", color: "#0a0", symbolLibraryId: "qet:11-13-steckdosen/a" } as FloorplanSymbolGroup;
 
@@ -111,5 +111,53 @@ describe("Ebene als Behälter", () => {
     expect(zeichenPatches(page, ["1", "2", "3", "4"], "qet:c")).toEqual({ "1": { symbolLibraryId: "qet:c" }, "2": { symbolLibraryId: "qet:c" } });
     expect(zeichenPatches(page, ["1", "2"], SOCKET)).toEqual({ "1": { symbolLibraryId: undefined }, "2": { symbolLibraryId: undefined } });
     expect(zeichenPatches(page, ["2"], undefined)).toEqual({ "2": { symbolLibraryId: undefined } });
+  });
+});
+
+describe("symbolArt (§4)", () => {
+  const Q = (no: string, label: string, symbols: [string, string][]) => ({
+    id: `qet:${no}`, no, label, section: "", library: "qet" as const, symbols: symbols.map(([id, name]) => ({ id: `qet:${no}/${id}`, name })),
+  });
+  beforeEach(() => __setSymbolLibraryForTests([
+    Q("11-13", "Steckdosen", [["sd", "Schutzkontaktsteckdose"], ["fm", "Fernmeldesteckdose, allgemein"], ["k2", "Fernmeldesteckdose, Keystone 2-fach (Duplex)"], ["vs", "Steckdose mit verriegeltem Schalter"]]),
+    Q("11-14", "Schalter", [["kl", "Schalter mit Kontrolleuchte"]]),
+    Q("11-15", "Leuchten", [["l", "Leuchte, allgemein"]]),
+    Q("11-12", "Einspeisungen", [["v", "Verteiler"]]),
+    Q("11-07", "Verteiler und Richtungskoppler", [["zw", "Zweiwegverteiler"]]),
+    Q("arch", "Architektur", [["hupe", "Hupe Aussenbereich mit Blitzlicht"]]),
+  ]));
+  afterEach(() => __setSymbolLibraryForTests([]));
+  const elektro = { id: "e", label: "Elektro", symbolLibraryId: "qet:11-13/sd" };
+
+  it("in a layer „Elektro“: a Keystone duplex is a data outlet with 2 ports, a socket a socket", () => {
+    const duplex = { symbolLibraryId: "qet:11-13/k2" };
+    expect(symbolArt(duplex, elektro)).toBe("datendose");
+    expect(dosenPorts(duplex, elektro)).toBe(2);
+    expect(symbolArt({}, elektro)).toBe("steckdose");
+    expect(symbolArt({ symbolLibraryId: "qet:11-15/l" }, elektro)).toBe("leuchte");
+    expect(symbolArt({ symbolLibraryId: "qet:11-12/v" }, elektro)).toBe("schrank");
+  });
+
+  it("reads the library's names narrowly", () => {
+    expect(symbolArt({ symbolLibraryId: "qet:11-13/vs" }, elektro)).toBe("steckdose");
+    expect(symbolArt({ symbolLibraryId: "qet:11-14/kl" }, elektro)).toBe("schalter");
+    expect(symbolArt({ symbolLibraryId: "qet:11-07/zw" }, elektro)).toBeUndefined();
+    expect(symbolArt({ symbolLibraryId: "qet:arch/hupe" }, elektro)).toBeUndefined();
+  });
+
+  it("an old plan goes by its layer's name, the picture only when the name says nothing", () => {
+    expect(symbolArt({}, { label: "Datendose 2-fach", symbolLibraryId: "qet:11-13/fm" })).toBe("datendose");
+    expect(dosenPorts({}, { label: "Datendose 2-fach", symbolLibraryId: "qet:11-13/fm" })).toBe(2);
+    expect(symbolArt({}, { label: "Herd", symbolLibraryId: "qet:11-13/sd" })).toBe("herd");
+    expect(symbolArt({}, { label: "Lichtschalter" })).toBe("schalter");
+    expect(symbolArt({}, { label: "Netzwerkschrank" })).toBe("schrank");
+    expect(symbolArt({}, { label: "Lautsprecher" })).toBeUndefined();
+    expect(symbolArt({}, { label: "Elektro", symbolImageSrc: "data:x", symbolLibraryId: "qet:11-13/sd" })).toBeUndefined();
+    expect(symbolArt({}, undefined)).toBeUndefined();
+  });
+
+  it("a symbol's own picture wins over its layer's name", () => {
+    expect(symbolArt({ symbolLibraryId: "qet:11-15/l" }, { label: "Steckdosen", symbolLibraryId: "qet:11-13/sd" })).toBe("leuchte");
+    expect(dosenPorts({ symbolLibraryId: "qet:11-13/fm" }, { label: "Datendose 2-fach", symbolLibraryId: "qet:11-13/k2" })).toBe(1);
   });
 });

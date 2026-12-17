@@ -656,7 +656,7 @@ Entscheidungen für diese Phase:
   - Akzeptanz: Drei verschiedene Zeichen in „Elektro“ ergeben drei Legendenzeilen mit Anzahl. Eine Ebene mit einem Zeichen sieht aus wie heute.
   - Prüfen: `floorplan`-Legendentest, E2E. · Dateien: `FloorplanRenderer.tsx` (handleDrop), `floorplan.ts` (`buildLegendRows`), `inventar.ts`, `FloorplanOptionsPanel.tsx`, `FloorplanSymbolContextMenu.tsx`, `store.ts`. · Scope: M
   - Stand 17.12.: `zielEbene`, `eigenesZeichen`, `zeichenDerEbene`, `zeichenPatches`, `zeichenText` in `planZeichen.ts`. Die aktive freie Ebene nimmt nur Zeichen derselben Bibliothek auf, sonst „Elektro“/„Sicherheitstechnik“ (eine Kamera landet nicht in „Elektro“). Bei mehreren Zeichen tragen die Legendenzeilen keine Ebenen-Beschreibung, Montagehinweis oder Produktbild; Legendentexte je Zeichen im Ebenen-Editor. „Zeichen…“-Picker im Kontextmenü öffnet der Renderer. E2E `floorplan-symbol-palette` neu.
-- [ ] Task 139: Einordnung nach Zeichen.
+- [x] Task 139: Einordnung nach Zeichen. (Stand: `symbolArt`, `dosenPorts`, `symbolBenennung` in `planZeichen.ts`; eigenes Zeichen entscheidet, sonst Ebenenname, sonst Zeichen der Ebene — alte Pläne unverändert.)
   - `symbolArt(symbol, group)`, für alte Pläne mit dem Namen als Rückfall.
   - Eingesetzt in `istDatendose`/`portsAusName`/`FloorplanDatenField`, `verbraucherText`, `vorlageFuer`/`verbraucherVorschlag`/`FloorplanStromkreisField`, `hinweise.ts` und `SCHRANK_NAME`.
   - Akzeptanz: In einer Ebene „Elektro“ erkennt die Prüfung eine Keystone-Duplex-Dose als Datendose mit 2 Ports und eine Steckdose als Steckdose. `verbraucherText` zählt nach Zeichen.
