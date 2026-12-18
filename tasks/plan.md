@@ -540,7 +540,7 @@ unverändert: der Dienst nimmt jeden Befehl aus `TOOLS` an.
 
 - [x] Task 142: `list_verteiler`: `CommandType`, Handler in `src/mcpVerteiler.ts`, Zusammenfassung mit Baum, Kennzeichen, Abgängen, KNX-Linien, Aufbau und Befunden.
   - Prüfen: Unit-Tests. · Dateien: `protocol.ts`, `mcpVerteiler.ts`, `mcpBridge.ts`, `tools.ts`, Test.
-- [ ] Task 143: `create_verteiler`, `update_verteiler` (Kopf, Einspeisung, KNX-Linien, Aufbau ohne `platz`, Listen).
+- [x] Task 143: `create_verteiler`, `update_verteiler` (Kopf, Einspeisung, KNX-Linien, Aufbau ohne `platz`, Listen).
   - Prüfen: Unit-Tests. · Dateien: dieselben.
 - [ ] Task 144: `add_verteiler_elements` mit `children`, Abgängen, freien Klemmen, Kennzeichen als Adresse, Vorlage nur für REG.
   - Prüfen: Unit-Tests (FI + vier LS = -Q1, -F1…-F4). · Dateien: dieselben.

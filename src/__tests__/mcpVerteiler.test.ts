@@ -126,3 +126,72 @@ describe("list_verteiler", () => {
     expect(() => handlers.list_verteiler({ pageId: "verteiler-99" })).toThrow(/list_verteiler/);
   });
 });
+
+describe("create_verteiler / update_verteiler", () => {
+  it("creates a page with its head in one undo step", () => {
+    const before = useSchematicStore.getState().undoSize;
+    const res = handlers.create_verteiler({
+      label: "UV Küche",
+      zeichnungsnummer: "UV-01",
+      paperId: "iso-a3",
+      einspeisung: { netzform: "TN-C-S", vorsicherung: "3×35 A gL in HV", zuleitung: { typ: "NYM-J", adern: 5, querschnittMm2: 10 } },
+    }) as Summary & { zeichnungsnummer: string; paperId: string };
+    expect(useSchematicStore.getState().undoSize).toBe(before + 1);
+    const page = verteiler(res.pageId);
+    expect(page.label).toBe("UV Küche");
+    expect(page.zeichnungsnummer).toBe("UV-01");
+    expect(page.paperId).toBe("iso-a3");
+    expect(page.einspeisung).toEqual({ netzform: "TN-C-S", leiter: "L1L2L3NPE", vorsicherung: "3×35 A gL in HV", zuleitung: { typ: "NYM-J", adern: 5, querschnittMm2: 10 } });
+    expect(page.titel).toContain("Verteilerdokumentation");
+    expect(res.elements).toEqual([]);
+  });
+
+  it("refuses a page without a name and values it does not know", () => {
+    expect(() => handlers.create_verteiler({})).toThrow(/label/);
+    expect(() => handlers.create_verteiler({ label: "X", paperId: "iso-a1" })).toThrow(/paperId/);
+    expect(() => handlers.create_verteiler({ label: "X", einspeisung: { netzform: "IT" } })).toThrow(/netzform/);
+    expect(useSchematicStore.getState().pages).toHaveLength(0);
+  });
+
+  it("changes only the fields given, merges the Einspeisung and keeps hand placements", () => {
+    const pageId = beispiel();
+    const s = useSchematicStore.getState();
+    s.updateVerteilerPage(pageId, { aufbau: { reihen: [{ teLaenge: 12, art: "geraete" }], reserveProzent: 20, platz: { "el-2": { reihe: 0 } } } });
+    const before = useSchematicStore.getState().undoSize;
+    handlers.update_verteiler({
+      pageId,
+      darstellung: "einpolig",
+      einspeisung: { leiter: "L1L2L3PEN" },
+      aufbau: { gehaeuse: "Hager Volta VA48N", reihen: [{ teLaenge: 12 }, { teLaenge: 12, art: "klemmen" }] },
+      listen: { aktoren: false },
+    });
+    expect(useSchematicStore.getState().undoSize).toBe(before + 1);
+    const page = verteiler(pageId);
+    expect(page.darstellung).toBe("einpolig");
+    expect(page.label).toBe("UV Küche");
+    expect(page.einspeisung).toEqual({ netzform: "TN-S", leiter: "L1L2L3PEN" });
+    expect(page.aufbau).toEqual({
+      gehaeuse: "Hager Volta VA48N",
+      reihen: [{ teLaenge: 12, art: "geraete" }, { teLaenge: 12, art: "klemmen" }],
+      reserveProzent: 20,
+      platz: { "el-2": { reihe: 0 } },
+    });
+    expect(page.listen).toEqual({ aktoren: false });
+  });
+
+  it("replaces the KNX lines, keeping ids that are passed", () => {
+    const pageId = beispiel();
+    handlers.update_verteiler({ pageId, knxLinien: [{ adresse: "1.1", geraete: [{ art: "netzteil", kennzeichen: "-T1" }] }] });
+    const [linie] = verteiler(pageId).knxLinien;
+    expect(linie).toEqual({ id: "knx-1", adresse: "1.1", geraete: [{ id: "knx-1-g-1", art: "netzteil", kennzeichen: "-T1" }] });
+    handlers.update_verteiler({ pageId, knxLinien: [{ id: "knx-1", adresse: "1.2" }, { adresse: "1.3" }] });
+    expect(verteiler(pageId).knxLinien.map((l) => [l.id, l.adresse])).toEqual([["knx-1", "1.2"], ["knx-2", "1.3"]]);
+  });
+
+  it("refuses an update without changes or for an unknown page", () => {
+    const pageId = beispiel();
+    expect(() => handlers.update_verteiler({ pageId })).toThrow(/Nothing to change/);
+    expect(() => handlers.update_verteiler({ pageId: "nope", label: "x" })).toThrow(/list_verteiler/);
+    expect(() => handlers.update_verteiler({ pageId, aufbau: { reihen: [] } })).toThrow(/at least one rail/);
+  });
+});

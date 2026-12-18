@@ -1310,7 +1310,11 @@ interface SchematicState {
   // FACE: Verteiler pages (SPEC-verteilerplan.md). The edits live in src/verteiler/model.ts;
   // these wrap them with undo. Element edits that would make the Verteiler wrong throw a
   // VerteilerFehler before anything changes.
-  addVerteilerPage: (label?: string) => string;
+  /** A new Verteiler page; `patch` sets its head in the same undo step (MCP create_verteiler). */
+  addVerteilerPage: (label?: string, patch?: Partial<Omit<VerteilerPage, "id" | "type" | "elemente" | "notizen" | "layout">>) => string;
+  /** Any edit of one Verteiler page as one undo step (MCP commands that change several
+   *  things at once). A VerteilerFehler thrown by `fn` leaves everything as it was. */
+  editVerteiler: (pageId: string, fn: (p: VerteilerPage) => VerteilerPage) => void;
   updateVerteilerPage: (pageId: string, patch: Partial<Omit<VerteilerPage, "id" | "type" | "elemente" | "notizen" | "layout">>) => void;
   removeVerteilerPage: (pageId: string) => void;
   renameVerteilerPage: (pageId: string, label: string) => void;
@@ -8246,11 +8250,11 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   // ── FACE: Verteiler pages (SPEC-verteilerplan.md) ───────────────────
 
-  addVerteilerPage: (label) => {
+  addVerteilerPage: (label, patch) => {
     const state = get();
     pushUndo({ nodes: state.nodes, edges: state.edges });
     const id = nextVerteilerPageId();
-    const page = createVerteilerPage(id, label ?? `Verteiler ${state.pages.filter((p) => p.type === "verteiler").length + 1}`);
+    const page = { ...createVerteilerPage(id, label ?? `Verteiler ${state.pages.filter((p) => p.type === "verteiler").length + 1}`), ...patch };
     set({ pages: [...state.pages, page], activePage: id, undoSize: undoStack.length, redoSize: 0 });
     get().saveToLocalStorage();
     return id;
@@ -8258,6 +8262,10 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
 
   updateVerteilerPage: (pageId, patch) => {
     applyVerteiler(get, set, pageId, (p) => ({ ...p, ...patch }));
+  },
+
+  editVerteiler: (pageId, fn) => {
+    applyVerteiler(get, set, pageId, fn);
   },
 
   removeVerteilerPage: (pageId) => {

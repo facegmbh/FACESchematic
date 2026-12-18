@@ -76,6 +76,101 @@ const CABLE_PROPERTIES = {
   label: { type: "string", description: "Duct / tray: its name." },
 } as const;
 
+/** A cable of a Verteiler (feed cable, outgoing cable). */
+const VERTEILER_LEITUNG = {
+  type: "object",
+  properties: {
+    typ: { type: "string", description: "e.g. NYM-J, NYY-J, H07RN-F, J-Y(St)Y." },
+    adern: { type: "number", description: "Number of cores, e.g. 3 or 5." },
+    querschnittMm2: { type: "number", description: "Cross-section in mm², e.g. 1.5 or 2.5." },
+    laengeM: { type: "number", description: "Length in metres, for the voltage drop hint." },
+    nummer: { type: "string", description: "Cable number, e.g. W12." },
+    verlegeart: { type: "string", enum: ["A1", "A2", "B1", "B2", "C", "E"], description: "Installation method of DIN VDE 0298-4; empty = the board's default." },
+  },
+  additionalProperties: false,
+};
+
+/** The head fields create_verteiler and update_verteiler share. */
+const VERTEILER_KOPF = {
+  titel: { type: "string", description: "Title in the title block. Default \"Verteilerdokumentation - Klemmleistenplan 230V/400V Netz\"." },
+  zeichnungsnummer: { type: "string" },
+  erstelltVon: { type: "string" },
+  genehmigtVon: { type: "string" },
+  darstellung: { type: "string", enum: ["allpolig", "einpolig"], description: "All-pole (every conductor drawn, default) or single-line." },
+  deckblatt: { type: "boolean", description: "Cover sheet in the PDF (default true)." },
+  paperId: { type: "string", enum: ["iso-a4", "iso-a3"], description: "Paper, landscape. Default iso-a4." },
+  einspeisung: {
+    type: "object",
+    properties: {
+      netzform: { type: "string", enum: ["TN-S", "TN-C-S", "TN-C", "TT"] },
+      leiter: { type: "string", enum: ["L1L2L3NPE", "L1L2L3PEN", "L1NPE"], description: "Conductors that arrive. L1NPE = single-phase board." },
+      vorsicherung: { type: "string", description: "Upstream protection as text, e.g. \"3×35 A gL in HV\"." },
+      zuleitung: { ...VERTEILER_LEITUNG, type: ["object", "null"], description: "Feed cable; null removes it." },
+    },
+    additionalProperties: false,
+  },
+  knxLinien: {
+    type: "array",
+    description: "KNX lines of this board, replacing all there are. Bus power supplies that sit behind a breaker are elements (art netzteil) in the tree; list them here too so the line is documented.",
+    items: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Keep an existing line's id (list_verteiler); leave out for a new one." },
+        adresse: { type: "string", description: "Line address, e.g. \"1.1\"." },
+        geraete: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              art: { type: "string", enum: ["netzteil", "ip-router", "linienkoppler", "sonstiges"] },
+              kennzeichen: { type: "string", description: "e.g. -T1." },
+              bezeichnung: { type: "string" },
+              pa: { type: "string", description: "Physical address, e.g. 1.1.0." },
+            },
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["adresse"],
+      additionalProperties: false,
+    },
+  },
+  aufbau: {
+    type: "object",
+    description: "Enclosure and DIN rails for the Aufbauplan. Devices are placed on the rails automatically in plan order; moving single devices stays manual in the editor.",
+    properties: {
+      gehaeuse: { type: ["string", "null"], description: "Enclosure as text, e.g. \"Hager Volta VA48N, 4 Reihen\"." },
+      reihen: {
+        type: "array",
+        minItems: 1,
+        items: {
+          type: "object",
+          properties: {
+            teLaenge: { type: "number", description: "Rail length in TE (18 mm modules), e.g. 12." },
+            art: { type: "string", enum: ["geraete", "klemmen"], description: "Device rail (default) or terminal rail." },
+            name: { type: "string" },
+          },
+          required: ["teLaenge"],
+          additionalProperties: false,
+        },
+      },
+      reserveProzent: { type: "number", description: "Free space asked for, in percent (default 20)." },
+    },
+    additionalProperties: false,
+  },
+  listen: {
+    type: "object",
+    description: "Which lists follow the plan in the PDF; a field left out stays as it is (default all on).",
+    properties: {
+      stromkreise: { type: "boolean" },
+      klemmen: { type: "boolean" },
+      kabel: { type: "boolean" },
+      aktoren: { type: "boolean" },
+    },
+    additionalProperties: false,
+  },
+};
+
 export const TOOLS: ToolDef[] = [
   {
     name: "get_schematic",
@@ -1677,6 +1772,35 @@ export const TOOLS: ToolDef[] = [
       properties: {
         pageId: { type: "string", description: "Only this Verteiler page." },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_verteiler",
+    description:
+      "Create a Verteiler page (A4 landscape, all-pole, cover sheet, TN-S L1L2L3NPE unless given) and return its summary. Then add the elements with add_verteiler_elements: LS, FI, FI/LS, fuses, main switch, surge protection and meter are built-in kinds (art) — they need no library template.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        label: { type: "string", description: "Tab name, e.g. \"UV Küche\" or \"HV Erdgeschoss\"." },
+        ...VERTEILER_KOPF,
+      },
+      required: ["label"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_verteiler",
+    description:
+      "Change the head of a Verteiler page: name, title block, all-pole or single-line, paper, cover sheet, Einspeisung (merged: only the fields given change), KNX lines (replaced as a whole), enclosure and rails for the Aufbauplan (devices placed by hand stay), which lists follow the plan in the PDF. Elements are changed with the *_verteiler_element tools.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Verteiler page id from list_verteiler." },
+        label: { type: "string" },
+        ...VERTEILER_KOPF,
+      },
+      required: ["pageId"],
       additionalProperties: false,
     },
   },
