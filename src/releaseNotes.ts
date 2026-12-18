@@ -30,6 +30,31 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-17",
+    items: [
+      { area: "Grundriss", text: "Symbole aus der Palette landen in der aktiven Ebene oder in „Elektro“ bzw. „Sicherheitstechnik“ – nicht mehr in einer eigenen Ebene je Zeichen. Jedes Symbol behält sein Zeichen; die Legende hat eine Zeile je Zeichen mit Anzahl, den Text änderst du in der Ebene." },
+      { area: "Grundriss", text: "„Zeichen…“ in den Eigenschaften und im Rechtsklick-Menü gibt ausgewählten Symbolen ein anderes Zeichen. Das Umbenennen einer Ebene ändert ihr Zeichen nicht mehr." },
+      { area: "Grundriss", text: "Steckdosen, Datendosen, Leuchten und Verteiler werden am Zeichen erkannt, nicht mehr nur am Ebenennamen: Eine Keystone-Duplex-Dose in „Elektro“ belegt zwei Patchfeld-Ports, die Stromkreisliste zählt „3 × Schutzkontaktsteckdose, 1 × Leuchte“, die FI-Prüfung findet Steckdosen auch dort." },
+      { area: "Grundriss", text: "⟲ und ⟳ in den Symbol-Eigenschaften drehen um 90°; der feine Schritt bleibt auf R / Shift+R. Mehrere ausgewählte Symbole drehen jedes von seinem eigenen Winkel aus – vorher bekamen alle den Winkel des ersten." },
+      { area: "Claude", text: "Claude legt in einer Ebene „Elektro“ Steckdosen, Schalter und Leuchten mit je eigenem Zeichen an, statt einer Ebene je Zeichen. Normzeichen bleiben auch dort schwarz, nur „Weißer Hintergrund“ ist möglich." },
+      { area: "Grundriss", text: "„Zeichen…“ gibt es jetzt auch für Symbole, die mit einem Gerät im Schaltplan verbunden sind, solange ihre Ebene nicht zu einem Gerätemodell gehört." },
+    ],
+  },
+  {
+    id: "2026-12-16",
+    items: [
+      { area: "Grundriss", text: "Normzeichen aus BHE und EN 60617 bleiben schwarz – auf dem Bildschirm, im PDF und in der Legende. Einstellbar ist nur noch „Weißer Hintergrund“; „farbig“, Füllfarbe, Form und Umriss fallen bei diesen Ebenen weg. Die Ebenenfarbe bleibt für Anzeigebalken und Abdeckung." },
+    ],
+  },
+  {
+    id: "2026-12-15d",
+    items: [
+      { area: "Kabelliste", text: "Läuft eine Verbindung über ein Patchfeld, ist Kabel A jetzt immer das Patchkabel am Switch – auch wenn die Linie vom Gerät zum Switch gezogen ist. Von Hand vergebene Kabelnamen bleiben am selben Kabel." },
+      { area: "Grundriss", text: "Eine Datendose bleibt an ihrem Port, wenn du am Patchfeld Ports ausblendest oder umsortierst; die Nummer wandert mit. Hat der Port keine Nummer mehr, steht „PP1.?“ an der Dose." },
+      { area: "Grundriss", text: "Datendosen lassen sich nur noch auf echte Patchfelder legen, nicht auf Wanddosen aus dem Schema. Alte Patchfelder mit getrennten Ein- und Ausgängen bieten ihre Plätze einmal an (24 statt 48)." },
+    ],
+  },
+  {
     id: "2026-12-15c",
     items: [
       { area: "Grundriss", text: "Symbole, Notizen, Legende und Flächen lassen sich wieder flüssig ziehen, auch auf Plänen mit großer PDF-Unterlage. Eine Ziehbewegung ist jetzt ein einziger Rückgängig-Schritt." },

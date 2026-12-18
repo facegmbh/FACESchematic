@@ -36,11 +36,15 @@ export interface SymbolLibraryDef {
   short: string;
   /** Where the source and its licence are stated, if anywhere public. */
   licenseUrl?: string;
+  /** Its drawings are norm symbols (Normzeichen): defined black line art that a plan hands
+   *  over as is — no colour, fill or outline of the planner's, only a white background
+   *  (SPEC-plansymbole-je-symbol.md). */
+  normzeichen: boolean;
 }
 
 /** In the order the picker lists them. */
 export const SYMBOL_LIBRARIES: readonly SymbolLibraryDef[] = [
-  { key: "bhe", base: "/symbols/bhe/", prefix: "", label: "BHE Sicherheitstechnik", short: "BHE" },
+  { key: "bhe", base: "/symbols/bhe/", prefix: "", label: "BHE Sicherheitstechnik", short: "BHE", normzeichen: true },
   {
     key: "qet",
     base: "/symbols/qet/",
@@ -48,6 +52,7 @@ export const SYMBOL_LIBRARIES: readonly SymbolLibraryDef[] = [
     label: "EN 60617-11 Installation",
     short: "EN 60617-11",
     licenseUrl: "/symbols/qet/LICENSE.md",
+    normzeichen: true,
   },
 ];
 
@@ -90,6 +95,12 @@ function rebuild(): void {
 
 export function symbolLibraryCategories(): SymbolLibraryCategory[] {
   return loaded;
+}
+
+/** Is this library id a norm symbol (BHE security or EN 60617 electrical)? Such a symbol is
+ *  drawn as defined — black, at most on a white background. */
+export function istNormzeichen(id: string | undefined): boolean {
+  return Boolean(id) && symbolLibraryOf(id!).normzeichen;
 }
 
 /** The library an id belongs to — by prefix, BHE when there is none. */

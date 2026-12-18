@@ -8817,13 +8817,8 @@ export const useSchematicStore = create<SchematicState>((set, get) => ({
         ...p,
         groups: p.groups.map((g) => {
           if (g.id !== groupId) return g;
-          const next = { ...g, ...patch };
-          // Renamed to something electrical and still a bare shape: it takes the standard symbol.
-          if (patch.label !== undefined && !("symbolLibraryId" in patch) && !next.symbolLibraryId && !next.symbolImageSrc) {
-            const symbol = elektroSymbolFuerName(next.label);
-            if (symbol) next.symbolLibraryId = symbol;
-          }
-          return next;
+          // Renaming sets no symbol: the layer is a container (SPEC-plansymbole-je-symbol.md §3).
+          return { ...g, ...patch };
         }),
       })),
       undoSize: undoStack.length, redoSize: 0,

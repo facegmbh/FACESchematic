@@ -147,3 +147,21 @@ describe("computePatchPanelSchedule with hops", () => {
     expect(row.rearCableId).toBe("");
   });
 });
+
+describe("Kabelliste vom Switch aus (SPEC-elektro-schema-verbindung 1c)", () => {
+  const sw = {
+    id: "sw", type: "device", position: { x: 0, y: 0 },
+    data: { label: "Switch-OG", deviceType: "network-switch", ports: [{ id: "in1", label: "P3", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" }] },
+  } as unknown as SchematicNode;
+  const cam = deviceNode("cam", "Kamera 2", [{ id: "out1", label: "LAN", signalType: "ethernet", direction: "bidirectional", connectorType: "rj45" }]);
+  const ns = [sw, cam, panelNode("pp-1", "PP1", 12)];
+
+  it("lists a line drawn toward the switch from the switch: A first, switch → panel → camera", () => {
+    const e = edge("e1", "cam", "sw", { cableId: "E001", patchHops: [{ panelNodeId: "pp-1", portId: "pp-port-7" }] });
+    const rows = computeCableSchedule(ns, [e], "type-prefix");
+    expect(rows.map((r) => [r.cableId, r.sourceDevice, r.targetDevice, r.segIndex])).toEqual([
+      ["E001-A", "Switch-OG", "PP1", 1],
+      ["E001-B", "PP1", "Kamera 2", 0],
+    ]);
+  });
+});

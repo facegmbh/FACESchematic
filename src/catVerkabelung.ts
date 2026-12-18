@@ -5,7 +5,7 @@
  * the plan only. Store-free; lengths come from the cables drawn to the outlets.
  */
 import { raumAn, raumTitel } from "./raeume";
-import type { DatenPort, FloorplanPage, FloorplanSymbol, SchematicPage } from "./types";
+import type { DatenPort, DeviceData, FloorplanPage, FloorplanSymbol, SchematicPage } from "./types";
 
 /** Cable type of a run until the project says otherwise. */
 export const CAT_KABELTYP = "Cat.7 S/FTP";
@@ -16,31 +16,40 @@ const grundrisse = (pages: SchematicPage[]) => pages.filter((p): p is FloorplanP
 
 // ── What is a data outlet ─────────────────────────────────────────────────────────────
 
-const DATENDOSE = /daten|netzwerk|fernmelde|keystone|\blan\b|rj\s?-?45|\bcat\b|cat\.?\s?\d|\bdata\b|network/i;
-
-/** Is a group of this name a group of data outlets? */
-export function istDatendose(gruppe: string): boolean {
-  return DATENDOSE.test(gruppe);
-}
-
-/** Connectors of an outlet as its group's name says: "Datendose 2-fach", "Doppeldose" → 2. */
-export function portsAusName(gruppe: string): number {
-  const fach = gruppe.match(/(\d)\s*[-–]?\s*(fach|x|port)/i);
-  if (fach) return Math.max(1, Number(fach[1]));
-  if (/dreifach|triple/i.test(gruppe)) return 3;
-  if (/doppel|zweifach|double|duplex/i.test(gruppe)) return 2;
-  return 1;
-}
+/** By name, for plans without a picture; `symbolArt` and `dosenPorts` (src/planZeichen.ts)
+ *  read the picture first. */
+export { istDatendose, portsAusName } from "./planZeichen";
 
 // ── Panels and what is taken ──────────────────────────────────────────────────────────
+
+/**
+ * The ports of a panel that carry its running numbers, number 1 first, in stored order: its
+ * visible passthrough ports; a legacy panel without any, its rear (input) ports — the front
+ * ports are the same places, counting them too gave a 24-port panel 48 numbers; else every
+ * visible port. The panel list counts the same rows (src/catPanels.ts).
+ */
+export function panelReihe(data: Pick<DeviceData, "ports" | "hiddenPorts">): string[] {
+  const hidden = new Set(data.hiddenPorts ?? []);
+  const sichtbar = data.ports.filter((p) => !hidden.has(p.id));
+  const durch = sichtbar.filter((p) => p.direction === "passthrough");
+  const hinten = sichtbar.filter((p) => p.direction === "input");
+  return (durch.length ? durch : hinten.length ? hinten : sichtbar).map((p) => p.id);
+}
 
 export interface Panel {
   id: string;
   label: string;
-  /** How many numbers the panel has (its ports, front to rear counted once). */
-  plaetze: number;
-  /** Numbers already wired by hand in the schematic — never given to an outlet. */
-  imSchema: Set<number>;
+  /** The ports carrying its numbers, number 1 first (`panelReihe`). */
+  ports: string[];
+  /** Ports already wired by hand in the schematic — never given to an outlet. */
+  imSchema: Set<string>;
+}
+
+/** The running number of a port on its panel, 1-based; undefined when the port carries none
+ *  (hidden, removed, or an entry from before v55 that found no port). */
+export function nrAm(panel: Pick<Panel, "ports">, portId: string): number | undefined {
+  const i = portId ? panel.ports.indexOf(portId) : -1;
+  return i < 0 ? undefined : i + 1;
 }
 
 export interface Dose {
@@ -62,12 +71,12 @@ export function dosen(pages: SchematicPage[]): Dose[] {
   return out;
 }
 
-/** Numbers taken per panel by the outlets of the project, without those of `ohne`. */
-export function besetzt(pages: SchematicPage[], ohne: ReadonlySet<string> = new Set()): Map<string, Set<number>> {
-  const out = new Map<string, Set<number>>();
+/** Ports taken per panel by the outlets of the project, without those of `ohne`. */
+export function besetzt(pages: SchematicPage[], ohne: ReadonlySet<string> = new Set()): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
   for (const d of dosen(pages)) {
     if (ohne.has(d.symbol.id)) continue;
-    for (const p of d.ports) out.set(p.panelNodeId, (out.get(p.panelNodeId) ?? new Set()).add(p.nr));
+    for (const p of d.ports) if (p.portId) out.set(p.panelNodeId, (out.get(p.panelNodeId) ?? new Set()).add(p.portId));
   }
   return out;
 }
@@ -110,23 +119,21 @@ export interface Belegung {
 }
 
 /**
- * Lay outlets on panels in order: each takes the next free numbers of the current panel,
- * from `abNr` on the first one. An outlet is never split over two panels — when the rest of
- * a panel is too small it goes to the next. Numbers taken by other outlets or wired in the
- * schematic are skipped.
+ * Lay outlets on panels in order: each takes the next free ports of the current panel,
+ * from number `abNr` on the first one. An outlet is never split over two panels — when the
+ * rest of a panel is too small it goes to the next. Ports taken by other outlets or wired
+ * in the schematic are skipped.
  */
 export function belegen(
   wunsch: { symbolId: string; ports: number }[],
   panels: Panel[],
-  vergeben: Map<string, Set<number>> = new Map(),
+  vergeben: Map<string, Set<string>> = new Map(),
   abNr = 1,
 ): Belegung {
   const out: Belegung = { ports: new Map(), ohnePlatz: [] };
   const frei = panels.map((p, i) => {
-    const zu = vergeben.get(p.id) ?? new Set<number>();
-    const list: number[] = [];
-    for (let nr = i === 0 ? Math.max(1, abNr) : 1; nr <= p.plaetze; nr++) if (!zu.has(nr) && !p.imSchema.has(nr)) list.push(nr);
-    return list;
+    const zu = vergeben.get(p.id) ?? new Set<string>();
+    return p.ports.slice(i === 0 ? Math.max(1, abNr) - 1 : 0).filter((id) => !zu.has(id) && !p.imSchema.has(id));
   });
   let pi = 0;
   for (const w of wunsch) {
@@ -135,7 +142,7 @@ export function belegen(
       out.ohnePlatz.push(w.symbolId);
       continue;
     }
-    out.ports.set(w.symbolId, frei[pi].splice(0, w.ports).map((nr) => ({ panelNodeId: panels[pi].id, nr })));
+    out.ports.set(w.symbolId, frei[pi].splice(0, w.ports).map((portId) => ({ panelNodeId: panels[pi].id, portId })));
   }
   return out;
 }
@@ -144,21 +151,29 @@ export function belegen(
 
 const zwei = (n: number) => String(n).padStart(2, "0");
 
-/** "PP1.07": the panel and its running number. */
-export function dosenNummer(panelLabel: string, nr: number): string {
-  return `${panelLabel}.${zwei(nr)}`;
+/** "PP1.07": the panel and its running number; "PP1.?" for a port that carries none. */
+export function dosenNummer(panelLabel: string, nr: number | undefined): string {
+  return `${panelLabel}.${nr === undefined ? "?" : zwei(nr)}`;
 }
 
-/** What stands at the outlet: "PP1.07", "PP1.07–08" for a run, "?" for a panel that is gone. */
-export function dosenSchild(ports: DatenPort[], panelLabel: (id: string) => string | undefined): string {
+/** What stands at the outlet: "PP1.07", "PP1.07–08" for a run, "?" for a panel that is gone,
+ *  "PP1.?" for a port that carries no number. */
+export function dosenSchild(ports: DatenPort[], panelVon: (id: string) => Pick<Panel, "label" | "ports"> | undefined): string {
   const teile: string[] = [];
-  const sortiertePorts = [...ports].sort((a, b) => (a.panelNodeId === b.panelNodeId ? a.nr - b.nr : 0));
+  const mitNr = ports.map((p) => {
+    const panel = panelVon(p.panelNodeId);
+    return { p, panel, nr: panel ? nrAm(panel, p.portId) : undefined };
+  });
+  const sortiertePorts = mitNr.sort((a, b) => (a.p.panelNodeId === b.p.panelNodeId ? (a.nr ?? Infinity) - (b.nr ?? Infinity) : 0));
   for (let i = 0; i < sortiertePorts.length; ) {
-    const p = sortiertePorts[i];
+    const { p, panel, nr } = sortiertePorts[i];
     let j = i;
-    while (j + 1 < sortiertePorts.length && sortiertePorts[j + 1].panelNodeId === p.panelNodeId && sortiertePorts[j + 1].nr === sortiertePorts[j].nr + 1) j++;
-    const label = panelLabel(p.panelNodeId);
-    teile.push(label === undefined ? "?" : j > i ? `${dosenNummer(label, p.nr)}–${zwei(sortiertePorts[j].nr)}` : dosenNummer(label, p.nr));
+    const folgt = (k: number) => {
+      const a = sortiertePorts[k], b = sortiertePorts[k + 1];
+      return b.p.panelNodeId === p.panelNodeId && a.nr !== undefined && b.nr === a.nr + 1;
+    };
+    while (j + 1 < sortiertePorts.length && folgt(j)) j++;
+    teile.push(!panel ? "?" : j > i ? `${dosenNummer(panel.label, nr)}–${zwei(sortiertePorts[j].nr!)}` : dosenNummer(panel.label, nr));
     i = j + 1;
   }
   return teile.join(", ");
@@ -172,8 +187,9 @@ export interface DatenBefund {
   text: string;
 }
 
-/** What does not add up: a panel that is gone, a number beyond the panel, a number given
- *  twice or wired in the schematic, a run longer than the permanent link allows. */
+/** What does not add up: a panel that is gone, a port that carries no number (hidden,
+ *  removed, or an old number beyond the panel), a port given twice or wired in the
+ *  schematic, a run longer than the permanent link allows. */
 export function datenPruefung(pages: SchematicPage[], panels: Panel[], laengenM: Map<string, number> = new Map()): DatenBefund[] {
   const out: DatenBefund[] = [];
   const byId = new Map(panels.map((p) => [p.id, p]));
@@ -183,13 +199,19 @@ export function datenPruefung(pages: SchematicPage[], panels: Panel[], laengenM:
     for (const p of d.ports) {
       const panel = byId.get(p.panelNodeId);
       if (!panel) {
-        melde("Das Patchpanel gibt es nicht mehr.");
+        melde("Kein Patchpanel: gelöscht oder ein anderes Gerät.");
         continue;
       }
-      const nummer = dosenNummer(panel.label, p.nr);
-      if (p.nr > panel.plaetze) melde(`${nummer} liegt über den ${panel.plaetze} Ports des Panels.`);
-      if (panel.imSchema.has(p.nr)) melde(`${nummer} ist im Schema schon verbunden.`);
-      const key = `${p.panelNodeId}:${p.nr}`;
+      const nr = nrAm(panel, p.portId);
+      if (nr === undefined) {
+        melde(p.portId
+          ? `${panel.label}: Der Port der Dose ist ausgeblendet oder nicht mehr am Panel.`
+          : `${dosenNummer(panel.label, p.altNr)} liegt über den ${panel.ports.length} Ports des Panels.`);
+        continue;
+      }
+      const nummer = dosenNummer(panel.label, nr);
+      if (panel.imSchema.has(p.portId)) melde(`${nummer} ist im Schema schon verbunden.`);
+      const key = `${p.panelNodeId}:${p.portId}`;
       if (gesehen.has(key)) melde(`${nummer} ist doppelt vergeben.`);
       else gesehen.set(key, d.symbol.id);
     }
@@ -207,6 +229,7 @@ export interface DatenStrecke {
   panelId: string;
   panel: string;
   nr: number;
+  portId: string;
   plan: string;
   planId: string;
   symbolId: string;
@@ -225,9 +248,10 @@ export function datenStrecken(pages: SchematicPage[], panels: Panel[], laengenM:
   for (const d of dosen(pages)) {
     for (const p of d.ports) {
       const panel = byId.get(p.panelNodeId);
-      if (!panel) continue;
+      const nr = panel && nrAm(panel, p.portId);
+      if (!panel || nr === undefined) continue;
       out.push({
-        nummer: dosenNummer(panel.label, p.nr), panelId: panel.id, panel: panel.label, nr: p.nr,
+        nummer: dosenNummer(panel.label, nr), panelId: panel.id, panel: panel.label, nr, portId: p.portId,
         plan: d.plan.label, planId: d.plan.id, symbolId: d.symbol.id, dose: d.symbol.label || d.gruppe, laengeM: laengenM.get(d.symbol.id),
         ...(raumAn(d.plan, d.symbol.positionMm) ? { raum: raumTitel(raumAn(d.plan, d.symbol.positionMm)!) } : {}),
       });

@@ -87,8 +87,6 @@ export interface HinweisKontext {
   last?: Map<string, AbgangLast>;
 }
 
-const STECKDOSE = /steckdose|socket|outlet/i;
-
 /** The context of one board from the project's pages and the devices of the schematic. */
 export function hinweisKontext(
   page: VerteilerPage,
@@ -109,7 +107,7 @@ export function hinweisKontext(
     if (list.length > 0) {
       const watt = list.map((v) => (v.symbol.deviceNodeId ? leistung.get(v.symbol.deviceNodeId) : undefined));
       last.set(abgang.id, {
-        steckdosen: list.some((v) => STECKDOSE.test(v.gruppe)),
+        steckdosen: list.some((v) => v.art === "steckdose"),
         nurGeraete: watt.every((w) => w !== undefined),
         leistungW: watt.reduce<number>((a, w) => a + (w ?? 0), 0),
       });

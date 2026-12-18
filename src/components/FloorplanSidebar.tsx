@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { zeichenVon } from "../planZeichen";
 import { useSchematicStore } from "../store";
 import { fetchTemplates, getBundledTemplates } from "../templateApi";
 import type { DeviceTemplate } from "../types";
@@ -257,7 +258,7 @@ export default function FloorplanSidebar({ page, selection, onSelectionChange, c
             const isSelected = selectedIds.includes(sym.id);
             const hasArea = withCoverage.has(sym.id);
             const isFocused = focus.includes(sym.id);
-            const icon = group && <FloorplanSymbolSvg group={group} sizePx={12} paddingPx={1} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} rotationDeg={sym.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
+            const icon = group && <FloorplanSymbolSvg group={zeichenVon(sym, group)} sizePx={12} paddingPx={1} className={group.hidden ? "shrink-0 opacity-40" : "shrink-0"} rotationDeg={sym.rotationDeg} symbolSizeMm={page.symbolSizeMm} />;
             return (
               <div
                 key={sym.id}

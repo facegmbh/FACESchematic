@@ -23,4 +23,10 @@ describe("inventory of a plan", () => {
     const kategorien = inventarKategorien([symbol("S1", "g1")], [gruppe("g1", "Schutzkontaktsteckdose", "qet/steckdosen/schuko")], []);
     expect(kategorien.map((k) => k.label)).toEqual(["Schutzkontaktsteckdose"]);
   });
+
+  it("files a symbol with its own picture under that picture's chapter, not its layer's", () => {
+    const sym = { ...symbol("S1", "g1"), symbolLibraryId: "qet/steckdosen/doppelt" } as FloorplanSymbol;
+    const kategorien = inventarKategorien([sym, symbol("L1", "g1")], [gruppe("g1", "Elektro")], bibliothek);
+    expect(kategorien.map((k) => [k.label, k.symbols.map((s) => s.id)])).toEqual([["Steckdosen", ["S1"]], ["Elektro", ["L1"]]]);
+  });
 });

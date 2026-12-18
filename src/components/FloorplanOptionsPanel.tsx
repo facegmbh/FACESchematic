@@ -1,4 +1,5 @@
 import { Klappdreieck } from "./KategorieKopf";
+import { DREH_SCHRITT, drehe, istGeraetesymbol, WEISSER_GRUND, zeichenGesperrt, zeichenIdVon, zeichenPatches, zeichenText, zeichenVon, zeichenDerEbene } from "../planZeichen";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { micCoverageSpecFor } from "../micCoverageData";
 import { useSchematicStore, loadSpecLookup } from "../store";
@@ -228,6 +229,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
 
   /** Group whose BHE symbol is being picked, or null while the dialog is closed. */
   const [libraryPickerGroupId, setLibraryPickerGroupId] = useState<string | null>(null);
+  /** The symbols "Zeichen…" is choosing a picture for. */
+  const [zeichenFuer, setZeichenFuer] = useState<string[] | null>(null);
+  const patchFloorplanSymbols = useSchematicStore((s) => s.patchFloorplanSymbols);
 
   const handleSymbolImagePicked = async (file: File | undefined) => {
     const groupId = symbolImageTargetRef.current;
@@ -1015,14 +1019,40 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     title={t("Mounting note under this row in the legend")}
                     onChange={(e) => updateFloorplanGroup(page.id, group.id, { installNote: e.target.value || undefined })}
                   />
+                  {/* Several pictures in the layer: one legend row each, its text editable here. */}
+                  {(() => {
+                    const zeichen = zeichenDerEbene(group, page.symbols)
+                      .map(({ key, count }) => ({ id: key || (group.symbolImageSrc ? undefined : group.symbolLibraryId), count }))
+                      .filter((z): z is { id: string; count: number } => Boolean(z.id));
+                    if (zeichenDerEbene(group, page.symbols).length < 2) return null;
+                    return zeichen.map(({ id, count }) => (
+                      <div key={id} className="flex items-center gap-1.5" data-zeichen-text={id}>
+                        <FloorplanSymbolSvg group={zeichenVon({ symbolLibraryId: id }, group)} sizePx={18} paddingPx={1} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />
+                        <input
+                          className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1.5 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
+                          value={group.zeichenTexte?.[id] ?? ""}
+                          placeholder={zeichenText({}, id)}
+                          title={t("Legend text for this symbol")}
+                          onChange={(e) => {
+                            const texte = { ...group.zeichenTexte };
+                            if (e.target.value) texte[id] = e.target.value; else delete texte[id];
+                            updateFloorplanGroup(page.id, group.id, { zeichenTexte: Object.keys(texte).length > 0 ? texte : undefined });
+                          }}
+                        />
+                        <span className="shrink-0 text-[var(--color-text-muted)]" style={{ fontSize: 10 }}>{count}</span>
+                      </div>
+                    ));
+                  })()}
                   <div className="flex items-center gap-1.5">
                     <input
                       type="color"
                       value={group.color}
                       onChange={(e) => updateFloorplanGroup(page.id, group.id, { color: e.target.value })}
                       className="w-7 h-6 shrink-0 border border-[var(--color-border)] rounded cursor-pointer"
-                      title={t("Symbol color")}
+                      title={zeichenGesperrt(group) ? t("Layer colour — display bar and coverage, never the symbol") : t("Symbol color")}
+                      data-testid="group-color"
                     />
+                    {!zeichenGesperrt(group) && (<>
                     <select
                       className="flex-1 min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400"
                       value={group.shape}
@@ -1040,8 +1070,10 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       onChange={(e) => updateFloorplanGroup(page.id, group.id, { glyph: e.target.value.trim() || undefined })}
                       title={group.symbolImageSrc ? t("An uploaded symbol carries no glyph — the picture is the symbol") : t("Up to two characters drawn inside the symbol")}
                     />
+                    </>)}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
+                  {!zeichenGesperrt(group) && (
+                  <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]" data-testid="group-outline">
                     <span className="shrink-0" style={{ fontSize: 10 }}>{t("Outline")}</span>
                     <input
                       type="color"
@@ -1072,6 +1104,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                       </button>
                     )}
                   </div>
+                  )}
                   <div className="flex items-center gap-1.5 text-[var(--color-text-muted)]">
                     <label className="flex items-center gap-1.5 min-w-0" title={t("Draws each symbol as the device's own outline at the plan's scale instead of a pictogram. A device without dimensions keeps the pictogram — enter them in the device editor.")}>
                       <input type="checkbox" checked={Boolean(group.trueSize)} data-testid="group-true-size"
@@ -1119,40 +1152,16 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                     </button>
                     {group.symbolLibraryId && (
                       <>
-                        <label
-                          className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
-                          title={t("Draw the library symbol in this group's colour instead of black. A plan handed over is read in black — this is for the screen and for telling trades apart.")}
-                        >
+                        {/* A norm symbol stays black; white inside is all it may get. */}
+                        <label className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={Boolean(group.tintSymbol)}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { tintSymbol: e.target.checked || undefined })}
-                          />
-                          <span style={{ fontSize: 10 }}>{t("in colour")}</span>
-                        </label>
-                        {/* Filled inside its outline — the colour is picked next to it. */}
-                        <label
-                          className="flex items-center gap-1 text-[var(--color-text-muted)] cursor-pointer"
-                          title={t("Fill the symbol inside its outline. The library symbols are line drawings, so the inside is found from the drawing; a symbol without a closed outline stays empty.")}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={Boolean(group.symbolFill)}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.checked ? group.color : undefined })}
+                            checked={group.symbolFill?.toLowerCase() === WEISSER_GRUND}
+                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.checked ? WEISSER_GRUND : undefined, tintSymbol: undefined })}
                             data-symbol-fill-toggle={group.id}
                           />
-                          <span style={{ fontSize: 10 }}>{t("filled")}</span>
+                          <span style={{ fontSize: 10 }}>{t("White background")}</span>
                         </label>
-                        {group.symbolFill && (
-                          <input
-                            type="color"
-                            className="w-6 h-5 p-0 border border-[var(--color-border)] rounded cursor-pointer"
-                            value={group.symbolFill}
-                            onChange={(e) => updateFloorplanGroup(page.id, group.id, { symbolFill: e.target.value })}
-                            title={t("Fill colour")}
-                            data-symbol-fill-color={group.id}
-                          />
-                        )}
                         <button
                           className="px-1 py-0.5 text-[var(--color-text-muted)] hover:text-red-600"
                           onClick={() => updateFloorplanGroup(page.id, group.id, { symbolLibraryId: undefined, tintSymbol: undefined, symbolFill: undefined })}
@@ -1446,7 +1455,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
             <div className="px-2 pb-3 flex flex-col gap-1.5">
               {/* What it is */}
               <div className="flex items-center gap-2">
-                {group && <FloorplanSymbolSvg group={group} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
+                {group && <FloorplanSymbolSvg group={zeichenVon(first, group)} sizePx={24} paddingPx={2} rotationDeg={first.rotationDeg} symbolSizeMm={page.symbolSizeMm} className="shrink-0" />}
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--color-text)] truncate">{many ? `${first.label} \u2026` : first.label}</div>
                   <div className="text-[var(--color-text-muted)] truncate" style={{ fontSize: 10 }}>
@@ -1483,6 +1492,20 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                 </select>
               </label>
 
+              {/* Its own picture inside the layer — not for a device, whose picture is the model's. */}
+              {selectedSymbols.every((s) => !istGeraetesymbol(page.groups.find((g) => g.id === s.groupId))) && (
+                <div className="flex items-center gap-2 text-[var(--color-text-muted)]">
+                  <span className="shrink-0 w-[5.25rem] leading-tight">{t("Symbol sign")}</span>
+                  <button
+                    className="flex-1 min-w-0 truncate text-left px-1.5 py-0.5 rounded border border-[var(--color-border)] text-[var(--color-text)] hover:border-emerald-400 hover:text-emerald-700"
+                    data-testid="floorplan-symbol-zeichen"
+                    onClick={() => setZeichenFuer(ids)}
+                  >
+                    {(group && symbolLibraryName(zeichenIdVon(first, group))) || t("Plan symbol…")}
+                  </button>
+                </div>
+              )}
+
               <FloorplanStromkreisField page={page} symbols={selectedSymbols} />
               <FloorplanDatenField page={page} symbols={selectedSymbols} />
               <MontagehoeheField page={page} symbols={selectedSymbols} />
@@ -1502,7 +1525,7 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
               {/* Which way it faces */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("Turn the symbol; the number beside it stays upright.")}>
                 <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn")}</span>
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn - rotateStep })} title={t("Turn {deg}° counter-clockwise (Shift+R)", { deg: rotateStep })}>⟲</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchFloorplanSymbols(page.id, drehe(selectedSymbols, -DREH_SCHRITT))} title={t("Turn {deg}° counter-clockwise", { deg: DREH_SCHRITT })} data-testid="symbol-turn-ccw">⟲</button>
                 <input
                   type="number"
                   step={rotateStep}
@@ -1511,9 +1534,9 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
                   onChange={(e) => patchAll({ rotationDeg: Number(e.target.value) || 0 })}
                   title={t("Symbol rotation in degrees clockwise")}
                 />
-                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchAll({ rotationDeg: turn + rotateStep })} title={t("Turn {deg}° clockwise (R)", { deg: rotateStep })}>⟳</button>
+                <button className="px-1.5 py-0.5 rounded border border-[var(--color-border)] hover:border-emerald-400 hover:text-emerald-700" onClick={() => patchFloorplanSymbols(page.id, drehe(selectedSymbols, DREH_SCHRITT))} title={t("Turn {deg}° clockwise", { deg: DREH_SCHRITT })} data-testid="symbol-turn-cw">⟳</button>
               </label>
-              {/* The step R, Shift+R and the buttons above turn by — per plan. */}
+              {/* The step R, Shift+R and the field above turn by — per plan. */}
               <label className="flex items-center gap-2 text-[var(--color-text-muted)]" title={t("R turns clockwise by this step, Shift+R counter-clockwise, Alt+R by 1°. Arrow keys move the selection by 1 mm, with Shift by 10 mm.")}>
                 <span className="shrink-0 w-[5.25rem] leading-tight">{t("Turn step")}</span>
                 <input
@@ -2547,6 +2570,17 @@ export default function FloorplanOptionsPanel({ page, activeLine, onActiveLineCh
         onChange={(e) => { void handleSymbolImagePicked(e.target.files?.[0]); e.target.value = ""; }}
       />
 
+      {zeichenFuer && (
+        <SymbolLibraryPicker
+          selectedId={(() => {
+            const sym = page.symbols.find((x) => x.id === zeichenFuer[0]);
+            const g = sym && page.groups.find((x) => x.id === sym.groupId);
+            return sym && g ? zeichenIdVon(sym, g) : undefined;
+          })()}
+          onPick={(id) => patchFloorplanSymbols(page.id, zeichenPatches(page, zeichenFuer, id))}
+          onClose={() => setZeichenFuer(null)}
+        />
+      )}
       {libraryPickerGroupId && (
         <SymbolLibraryPicker
           selectedId={page.groups.find((g) => g.id === libraryPickerGroupId)?.symbolLibraryId}

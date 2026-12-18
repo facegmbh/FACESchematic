@@ -1549,6 +1549,9 @@ export interface FloorplanSymbolGroup {
    *  shape, the same way an uploaded picture is, but only the id travels in the project —
    *  the drawing is fetched from the build. An uploaded picture wins over it. */
   symbolLibraryId?: string;
+  /** The legend text per library symbol drawn in this layer, by symbol id. Without an entry
+   *  the library's name stands there (SPEC-plansymbole-je-symbol.md §3). */
+  zeichenTexte?: Record<string, string>;
   /** Draw that library symbol in this group's colour instead of black. Off by default: a
    *  BHE symbol is defined as a black drawing, and that is how a plan handed over is read.
    *  Colour is for the screen and for telling trades apart. */
@@ -1588,10 +1591,16 @@ export interface FloorplanSymbolGroup {
 /** A symbol placed on the plan. Positions are paper mm — real-world distances follow
  *  from the page's scale — and `deviceNodeId` shares the device by reference with the
  *  schematic, exactly like a rack placement. */
-/** One connector of a data outlet: the patch panel and the running number on it (1-based). */
+/** One connector of a data outlet: the patch panel and the port on it. The running number
+ *  ("PP1.07") is not stored — it follows from where the port stands on the panel
+ *  (src/patchDosen.ts `panelReihe`), so the outlet stays on its port when ports are hidden
+ *  or reordered (SPEC-elektro-schema-verbindung.md 1a). */
 export interface DatenPort {
   panelNodeId: string;
-  nr: number;
+  /** "" only for an entry from before v55 whose number found no port. */
+  portId: string;
+  /** The number of such an entry, so the check can name it. */
+  altNr?: number;
 }
 
 export interface FloorplanSymbol {
@@ -1625,6 +1634,11 @@ export interface FloorplanSymbol {
    *  projector, a display or a camera the way it actually faces on the plan. The number
    *  next to it stays upright — only the picture turns. */
   rotationDeg?: number;
+  /** The symbol's own library symbol (BHE or EN 60617 id). Wins over its layer's picture,
+   *  so one layer — "Elektro" — holds sockets, switches and luminaires side by side
+   *  (SPEC-plansymbole-je-symbol.md). Undefined: the layer's picture, as before. Read it
+   *  through `zeichenVon` (src/planZeichen.ts), never directly. */
+  symbolLibraryId?: string;
   /** Per-symbol note, surfaced in the floorplan schedule. */
   notes?: string;
   /** How this loudspeaker is mounted, for the level map. Undefined fields fall back to the

@@ -7,6 +7,7 @@
  * Nothing here touches the store: the callers hand in the pages and what the schematic
  * knows about its connections (floorplanCableContext.ts builds that).
  */
+import { SCHRANK_NAME, symbolArt } from "./planZeichen";
 import { raumHoeheAn } from "./raeume";
 import { bodenM } from "./steigepunkte";
 import { computeCableSchedule } from "./cableSchedule";
@@ -192,12 +193,14 @@ export function laufHoeheM(cable: FloorplanCable, page: FloorplanPage, ctx: Kabe
   }
 }
 
-const SCHRANK_NAME = /verteil|schrank|rack|patch|(^|[\s-])[uh]v\s*\d*\b/i;
+/** A cabinet or board by its picture, its layer's name or its own label ("UV 2"). */
+function schrankNachZeichen(s: FloorplanSymbol, page: FloorplanPage): boolean {
+  return symbolArt(s, page.groups.find((g) => g.id === s.groupId)) === "schrank" || SCHRANK_NAME.test(s.label);
+}
 
 function istSchrank(s: FloorplanSymbol, page: FloorplanPage, ctx: KabelKontext): boolean {
   if (ctx.istSchrank) return ctx.istSchrank(s, page);
-  const gruppe = page.groups.find((g) => g.id === s.groupId)?.label ?? "";
-  return SCHRANK_NAME.test(gruppe) || SCHRANK_NAME.test(s.label);
+  return schrankNachZeichen(s, page);
 }
 
 interface EndeMass { hoeheM: number; fehlt: boolean; schrank: boolean }
@@ -803,8 +806,7 @@ export function kabelKontextAus(q: KabelQuelle): KabelKontext {
     einstellungen: q.kabelEinstellungen,
     verbindungen,
     istSchrank: (s, page) => {
-      const gruppe = page.groups.find((g) => g.id === s.groupId)?.label ?? "";
-      if (SCHRANK_NAME.test(gruppe) || SCHRANK_NAME.test(s.label)) return true;
+      if (schrankNachZeichen(s, page)) return true;
       const node = s.deviceNodeId ? nodeById.get(s.deviceNodeId) : undefined;
       return node?.type === "device" && SCHRANK_TYP.test((node.data as DeviceData).deviceType ?? "");
     },

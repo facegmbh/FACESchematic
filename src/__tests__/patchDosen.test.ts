@@ -22,9 +22,9 @@ const plan = {
   id: "fp1", label: "EG", type: "floorplan", scaleDenominator: 100, symbolSizeMm: 6,
   groups: [{ id: "g1", label: "Datendose 2-fach" }],
   symbols: [
-    { id: "d1", groupId: "g1", label: "D1", positionMm: { x: 10, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 1 }, { panelNodeId: "pp1", nr: 2 }] } },
-    { id: "d2", groupId: "g1", label: "", positionMm: { x: 20, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", nr: 4 }] } },
-    { id: "d3", groupId: "g1", label: "D3", positionMm: { x: 30, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "weg", nr: 1 }] } },
+    { id: "d1", groupId: "g1", label: "D1", positionMm: { x: 10, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p1" }, { panelNodeId: "pp1", portId: "p2" }] } },
+    { id: "d2", groupId: "g1", label: "", positionMm: { x: 20, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "pp1", portId: "p4" }] } },
+    { id: "d3", groupId: "g1", label: "D3", positionMm: { x: 30, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: "weg", portId: "p1" }] } },
   ],
   cables: [],
 } as unknown as FloorplanPage;
@@ -37,14 +37,14 @@ describe("dosenAnPorts", () => {
     expect(m.get("p4")).toMatchObject({ nummer: "PP1.04", dose: "Datendose 2-fach" });
   });
 
-  it("counts like the panel list: hidden ports have no number", () => {
+  it("keeps an outlet on its port when a port before it is hidden; the number follows the port", () => {
     const nodes = [panelNode("pp1", "PP1", 8, ["p2"])];
     const m = dosenAnPorts(nodes, [plan]).get("pp1")!;
-    // Number 2 is the third port, since port 2 is hidden.
-    expect(m.get("p3")?.nummer).toBe("PP1.02");
+    // Port 2 is hidden: the outlet on it has no number, the one on port 4 stays there as number 3.
+    expect([...m.keys()]).toEqual(["p1", "p4"]);
+    expect(m.get("p4")?.nummer).toBe("PP1.03");
     const strecken = datenStrecken([plan], panelsAus(computePatchPanelSchedule(nodes, [])));
-    expect(strecken.map((s) => s.nummer)).toEqual(["PP1.01", "PP1.02", "PP1.04"]);
-    expect(m.get("p5")?.nummer).toBe("PP1.04");
+    expect(strecken.map((s) => [s.nummer, s.portId])).toEqual([["PP1.01", "p1"], ["PP1.03", "p4"]]);
   });
 
   it("ignores panels that are gone and numbers beyond the panel", () => {
@@ -87,7 +87,7 @@ describe("Patchfeld-Ansicht mit Dosen", () => {
     expect(d?.rear?.farPortLabel).toContain("PP1.01");
     // The panel list: the outlet holds the rear, the port is not "wired in the schematic".
     const rows = computePatchPanelSchedule(ns, edges);
-    expect(panelsAus(rows)[0].imSchema.has(1)).toBe(false);
+    expect(panelsAus(rows)[0].imSchema.has("p1")).toBe(false);
   });
 
   it("leaves spare ports spare", () => {

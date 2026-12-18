@@ -42,7 +42,7 @@ describe("Schaltzeichen aus dem Namen der Ebene", () => {
     expect(elektroSymbolFuerName("Steckdose", [])).toBeUndefined();
   });
 
-  it("gives a new or renamed layer its symbol and keeps one chosen by hand", () => {
+  it("gives a new layer its symbol, not a renamed one, and keeps one chosen by hand", () => {
     __setSymbolLibraryForTests(BIBLIOTHEK);
     const st = () => useSchematicStore.getState();
     const plan = st().addFloorplanPage("EG");
@@ -51,8 +51,9 @@ describe("Schaltzeichen aus dem Namen der Ebene", () => {
     expect(gruppe(a).symbolLibraryId).toBe("qet:11-13/schuko");
     const b = st().addFloorplanGroup(plan, { label: "Gruppe" });
     expect(gruppe(b).symbolLibraryId).toBeUndefined();
+    // Renaming sets no symbol any more: the layer is a container (SPEC-plansymbole-je-symbol.md §3).
     st().updateFloorplanGroup(plan, b, { label: "Leuchten" });
-    expect(gruppe(b).symbolLibraryId).toBe("qet:11-15/leuchte");
+    expect(gruppe(b).symbolLibraryId).toBeUndefined();
     const c = st().addFloorplanGroup(plan, { label: "Schalter", symbolLibraryId: "qet:11-14/taster" });
     expect(gruppe(c).symbolLibraryId).toBe("qet:11-14/taster");
     st().updateFloorplanGroup(plan, c, { label: "Steckdose" });

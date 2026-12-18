@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSchematicStore } from "../store";
 import { useT } from "../i18n";
 import type { FloorplanPage, FloorplanSymbol, VerteilerPage } from "../types";
+import { ebenenMitMehrerenZeichen, symbolArt, symbolBenennung } from "../planZeichen";
 import { VerteilerFehler } from "../verteiler/model";
 import {
   STROMKREIS_VORLAGEN, stromkreisKey, stromkreisName, stromkreisPlaetze, stromkreiseVon, vorlageFuer, type StromkreisVorlage,
@@ -36,11 +37,12 @@ export default function FloorplanStromkreisField({ page, symbols }: { page: Floo
   const tot = eins !== null && eins !== "" && !gueltig.has(eins);
   const value = eins === null ? "mixed" : tot ? "dead" : eins;
 
-  const gruppe = page.groups.find((g) => g.id === symbols[0].groupId)?.label ?? "";
+  const ebene = page.groups.find((g) => g.id === symbols[0].groupId);
+  const gruppe = ebene ? symbolBenennung(symbols[0], ebene, ebenenMitMehrerenZeichen(page).has(ebene.id)) : "";
   const v = verteiler.find((x) => x.id === verteilerId) ?? verteiler[0];
   const plaetze = stromkreisPlaetze(v);
   const hinter = plaetze.some((p) => p.id === platz) ? platz : (plaetze.at(-1)?.id ?? "einspeisung");
-  const art = vorlage || vorlageFuer(gruppe);
+  const art = vorlage || vorlageFuer(symbolArt(symbols[0], ebene));
 
   const anlegen = () => {
     try {

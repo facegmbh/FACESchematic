@@ -118,7 +118,7 @@ describe("Keystone-Modulträger im Projekt", () => {
     const plan = {
       id: "fp-x", label: "EG", type: "floorplan", scaleDenominator: 100, symbolSizeMm: 6,
       groups: [{ id: "g", label: "Datendose" }],
-      symbols: [{ id: "d1", groupId: "g", label: "D1", positionMm: { x: 0, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: id, nr: 2 }] } }],
+      symbols: [{ id: "d1", groupId: "g", label: "D1", positionMm: { x: 0, y: 0 }, montagehoeheM: 0.3, daten: { ports: [{ panelNodeId: id, portId: d.ports[1].id }] } }],
       cables: [],
     } as unknown as FloorplanPage;
     useSchematicStore.setState({ pages: [...useSchematicStore.getState().pages, plan] });

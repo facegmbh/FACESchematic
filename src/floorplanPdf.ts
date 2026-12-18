@@ -6,6 +6,7 @@
  * mm the editor stores, and the underlay lands at exactly the size calibration solved for.
  */
 
+import { normiert, zeichenSchluessel, zeichenVon, type ZeichenStil } from "./planZeichen";
 import { STEIGEPUNKT_RADIUS_MM,
   beschriftungsPlatz, kabelBeschriftung, kabelKontextAus, kabelLegendeZeilen, kabelPunkte, kabelSichtbar, kabelZeilen, trasseBeschriftung,
   KABEL_STRICH, KABEL_STRICH_MM, LEGEND_KABEL_ROW_MM, TRASSE_FARBE, type KabelKontext, type KabelLegendeZeile,
@@ -40,6 +41,7 @@ import {
   dimensionLayout,
   coverageLabelOf,
   buildLegendRows,
+  legendRowKey,
   realMmToPaperMm,
   drawingAreaMm,
   coverageColor,
@@ -119,7 +121,7 @@ import {
 import { VIEWING_HEATMAP_OPACITY, VIEWING_HINT_COLOR, VIEWING_OK_COLOR, viewingHeatmap, viewingOnSheet, viewingRasterPng } from "./projectionViewing";
 import { displayBarMm, displayOnSymbol } from "./projection";
 import { OHNE_STROMKREIS_FARBE, STROMKREIS_SCHILD_FAKTOR, stromkreisFarben, stromkreisIndex, stromkreisKey } from "./verteiler/verbraucher";
-import { dosenSchild } from "./catVerkabelung";
+import { dosenSchild, panelReihe } from "./catVerkabelung";
 import { alleSteigepunkte } from "./steigepunkte";
 import { PROJECTION_IN_PICTURE_COLOR, PROJECTION_OK_COLOR, PROJECTION_WARN_COLOR, inPictureLabel, projectionCaption, projectionCaptionAnchorMm, sectionBoxMm, visibleProjections, type SectionRole } from "./projection";
 
@@ -325,14 +327,14 @@ function drawSymbol(
 /** Which picture a symbol prints with, and whether it is already turned: the turned raster
  *  when there is one, else the flat picture drawn square to the sheet. */
 function pictureForSymbol(
-  group: FloorplanSymbolGroup,
+  key: string | undefined,
   rotationDeg: number,
   base: string | undefined,
   turned: Map<string, string>,
 ): { src: string; turned: boolean } | undefined {
   if (!base) return undefined;
   const rot = (((rotationDeg % 360) + 360) % 360);
-  const spun = rot ? turned.get(`${group.id}|${rot}`) : undefined;
+  const spun = rot ? turned.get(`${key}|${rot}`) : undefined;
   return spun ? { src: spun, turned: true } : { src: base, turned: false };
 }
 
@@ -367,7 +369,7 @@ function drawLegend(doc: jsPDF, page: FloorplanPage, rows: LegendRow[], notes: s
     const layout = legendRowLayout(row, page.legend, page.symbolSizeMm);
     const rowH = layout.heightMm;
     const centerY = y + rowH / 2;
-    const rowSymbol = librarySymbols.get(row.groupId);
+    const rowSymbol = librarySymbols.get(legendRowKey(row));
     if (row.symbolView) {
       // The maker's drawing, as on the plan, fitted into the symbol square.
       const [vr, vg, vb] = hexToRgb(symbolViewStroke(row.color));
@@ -1270,33 +1272,52 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
     doc.setLineWidth(0.12);
     doc.rect(PAGE_MARGIN_MM, PAGE_MARGIN_MM, pageW - 2 * PAGE_MARGIN_MM, pageH - 2 * PAGE_MARGIN_MM);
 
-    // Symbols. Turned pictures are rasterized once per group + angle, not per symbol —
+    // Symbols. Turned pictures are rasterized once per picture + angle, not per symbol —
     // a plan with fifty rotated speakers would otherwise redraw the same canvas fifty times.
     const groupById = new Map(page.groups.map((g) => [g.id, g]));
-    // A BHE symbol is an SVG on screen and has to become pixels for jsPDF — once per group,
-    // whatever it costs, because the same symbol repeats all over the sheet.
-    const librarySymbols = new Map<string, string>();
-    for (const group of page.groups) {
-      if (group.symbolImageSrc || !group.symbolLibraryId || !isGroupVisible(group)) continue;
+    // A library symbol is an SVG on screen and has to become pixels for jsPDF — once per
+    // picture (zeichenSchluessel), whatever it costs, because the same symbol repeats all
+    // over the sheet. A symbol may carry its own picture, so the layer's is one of several.
+    const zeichenBilder = new Map<string, string>();
+    const rastern = async (roh: ZeichenStil, groupId: string) => {
+      const stil = normiert(roh);
+      const key = zeichenSchluessel(stil, groupId);
+      if (!key || stil.symbolImageSrc || !stil.symbolLibraryId || zeichenBilder.has(key)) return;
       try {
-        const plain = symbolLibraryUrl(group.symbolLibraryId);
+        const plain = symbolLibraryUrl(stil.symbolLibraryId);
         // Recoloured first, then rasterized — the print gets what the screen shows.
-        const src = group.tintSymbol ? await tintSymbol(plain, group.color) : plain;
-        librarySymbols.set(group.id, await rasterizeLibrarySymbol(src, 512, group.symbolFill));
+        const src = stil.tintSymbol ? await tintSymbol(plain, stil.color) : plain;
+        zeichenBilder.set(key, await rasterizeLibrarySymbol(src, 512, stil.symbolFill));
       } catch {
-        // Library not installed on this build: the group falls back to its drawn shape.
+        // Library not installed on this build: the symbol falls back to its drawn shape.
       }
+    };
+    for (const group of page.groups) if (isGroupVisible(group)) await rastern(group, group.id);
+    for (const symbol of page.symbols) {
+      const group = groupById.get(symbol.groupId);
+      if (group && isGroupVisible(group)) await rastern(zeichenVon(symbol, group), group.id);
     }
-    const symbolPicture = (group: FloorplanSymbolGroup): string | undefined =>
-      group.symbolImageSrc || librarySymbols.get(group.id);
+    const symbolPicture = (stil: ZeichenStil, groupId: string): string | undefined => {
+      if (stil.symbolImageSrc) return stil.symbolImageSrc;
+      const key = zeichenSchluessel(stil, groupId);
+      return key ? zeichenBilder.get(key) : undefined;
+    };
+    // The legend draws each row's picture — a layer's own, or one of the symbols in it —
+    // by row key. Every picture a symbol carries was rasterized above.
+    const librarySymbols = new Map<string, string>();
+    for (const row of buildLegendRows(page)) {
+      const pic = row.symbolImageSrc ? undefined : symbolPicture(row, row.groupId);
+      if (pic) librarySymbols.set(legendRowKey(row), pic);
+    }
     const turnedSymbolImages = new Map<string, string>();
     for (const symbol of page.symbols) {
       const group = groupById.get(symbol.groupId);
       if (!group || !isGroupVisible(group)) continue;
       const rot = ((((symbol.rotationDeg ?? 0) % 360) + 360) % 360);
-      const base = symbolPicture(group);
+      const stil = zeichenVon(symbol, group);
+      const base = symbolPicture(stil, group.id);
       if (!base || !rot) continue;
-      const key = `${group.id}|${rot}`;
+      const key = `${zeichenSchluessel(stil, group.id)}|${rot}`;
       if (turnedSymbolImages.has(key)) continue;
       try {
         turnedSymbolImages.set(key, await rotatedImageDataUrl(base, rot));
@@ -1304,8 +1325,8 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         // A picture that will not rotate is drawn unturned rather than dropped.
       }
     }
-    const panelLabel = new Map<string, string>();
-    for (const n of opts.nodes) if (n.type === "device") panelLabel.set(n.id, (n.data as DeviceData).label);
+    const panelVon = new Map<string, { label: string; ports: string[] }>();
+    for (const n of opts.nodes) if (n.type === "device") panelVon.set(n.id, { label: (n.data as DeviceData).label, ports: panelReihe(n.data as DeviceData) });
     const circuits = opts.pages.some((p) => p.type === "verteiler")
       ? { index: stromkreisIndex(opts.pages), farben: stromkreisFarben(opts.pages) }
       : null;
@@ -1349,14 +1370,15 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
           doc.lines(ring.slice(1).map((p, k) => [p.x - ring[k].x, p.y - ring[k].y] as [number, number]), ring[0].x, ring[0].y, [1, 1], "FD", true);
         }
       } else {
+        const stil = zeichenVon(symbol, group);
         drawSymbol(
           doc,
-          group,
+          stil,
           symbol.positionMm.x,
           symbol.positionMm.y,
           page.symbolSizeMm,
           rot,
-          pictureForSymbol(group, rot, symbolPicture(group), turnedSymbolImages),
+          pictureForSymbol(zeichenSchluessel(stil, group.id), rot, symbolPicture(stil, group.id), turnedSymbolImages),
         );
       }
 
@@ -1382,7 +1404,7 @@ export async function exportFloorplanPdf(opts: FloorplanPdfOptions): Promise<voi
         doc.setFont("Inter", "normal");
         doc.setFontSize(size * MM_TO_PT);
         doc.setTextColor(17, 17, 17);
-        doc.text(dosenSchild(symbol.daten.ports, (id) => panelLabel.get(id)), symbol.positionMm.x, symbol.positionMm.y + page.symbolSizeMm / 2 + 0.4 + tiefer, { baseline: "top", align: "center" });
+        doc.text(dosenSchild(symbol.daten.ports, (id) => panelVon.get(id)), symbol.positionMm.x, symbol.positionMm.y + page.symbolSizeMm / 2 + 0.4 + tiefer, { baseline: "top", align: "center" });
       }
       if (circuits) {
         const key = symbol.stromkreis ? stromkreisKey(symbol.stromkreis) : "";

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useSchematicStore } from "../store";
 import { useT } from "../i18n";
 import type { FloorplanPage, FloorplanSymbol } from "../types";
-import { belegen, besetzt, CAT_MAX_M, dosenSchild, istDatendose, portsAusName, sortiert, type Reihenfolge } from "../catVerkabelung";
+import { belegen, besetzt, CAT_MAX_M, dosenSchild, sortiert, type Reihenfolge } from "../catVerkabelung";
+import { dosenPorts, symbolArt } from "../planZeichen";
 import { useDatenLaengen, usePanels } from "../catContext";
 
 const FIELD = "min-w-0 border border-[var(--color-border)] rounded px-1 py-0.5 bg-[var(--color-bg)] text-[var(--color-text)] outline-none focus:border-emerald-400";
@@ -19,16 +20,16 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
   const addToast = useSchematicStore((s) => s.addToast);
   const panels = usePanels();
   const laengen = useDatenLaengen();
-  const gruppen = useMemo(() => new Map(page.groups.map((g) => [g.id, g.label])), [page.groups]);
-  const dosen = symbols.filter((s) => s.daten || istDatendose(gruppen.get(s.groupId) ?? ""));
+  const gruppen = useMemo(() => new Map(page.groups.map((g) => [g.id, g])), [page.groups]);
+  const dosen = symbols.filter((s) => s.daten || symbolArt(s, gruppen.get(s.groupId)) === "datendose");
   const [panelId, setPanelId] = useState("");
   const [ports, setPorts] = useState("");
   const [reihenfolge, setReihenfolge] = useState<Reihenfolge>("plan");
 
   if (panels.length === 0 || dosen.length === 0) return null;
   const start = Math.max(0, panels.findIndex((p) => p.id === panelId));
-  const jeDose = (s: FloorplanSymbol) => Number(ports) || s.daten?.ports.length || portsAusName(gruppen.get(s.groupId) ?? "");
-  const label = (id: string) => panels.find((p) => p.id === id)?.label;
+  const jeDose = (s: FloorplanSymbol) => Number(ports) || s.daten?.ports.length || dosenPorts(s, gruppen.get(s.groupId));
+  const panelVon = (id: string) => panels.find((p) => p.id === id);
   const belegt = dosen.filter((s) => s.daten?.ports.length);
   const lang = dosen.map((s) => ({ s, l: laengen.get(s.id) })).filter((x) => x.l && x.l.m > CAT_MAX_M);
 
@@ -82,8 +83,8 @@ export default function FloorplanDatenField({ page, symbols }: { page: Floorplan
         )}
       </div>
       {belegt.length > 0 && (
-        <div className="ml-[5.75rem] truncate text-[var(--color-text)]" data-testid="floorplan-daten-nummern" title={belegt.map((s) => dosenSchild(s.daten!.ports, label)).join(", ")}>
-          {belegt.length === 1 ? dosenSchild(belegt[0].daten!.ports, label) : t("{n} outlets assigned", { n: belegt.length })}
+        <div className="ml-[5.75rem] truncate text-[var(--color-text)]" data-testid="floorplan-daten-nummern" title={belegt.map((s) => dosenSchild(s.daten!.ports, panelVon)).join(", ")}>
+          {belegt.length === 1 ? dosenSchild(belegt[0].daten!.ports, panelVon) : t("{n} outlets assigned", { n: belegt.length })}
           {belegt.length === 1 && laengen.get(belegt[0].id) && (
             <span
               className={laengen.get(belegt[0].id)!.m > CAT_MAX_M ? "text-red-700" : "text-[var(--color-text-muted)]"}

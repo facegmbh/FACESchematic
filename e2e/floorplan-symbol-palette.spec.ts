@@ -29,19 +29,43 @@ test("floorplan: an electrical symbol is dragged out of the palette onto the pla
   const name = (await symbol.textContent())!.replace(/[★☆]/g, "").trim();
   const id = await symbol.getAttribute("data-symbol-id");
 
-  // Dragged onto the sheet twice: one layer named after the symbol, two symbols on it.
+  // Dragged onto the sheet twice: they land in the layer "Elektro", which draws that symbol.
   const blatt = page.locator("div.bg-white.shadow-xl.absolute").first();
   await symbol.dragTo(blatt, { targetPosition: { x: 200, y: 150 } });
   await symbol.dragTo(blatt, { targetPosition: { x: 260, y: 150 } });
   await expect(page.locator("[data-floorplan-symbol]")).toHaveCount(2);
+  // Two more symbols of the chapter join the same layer with their own picture
+  // (SPEC-plansymbole-je-symbol.md §3): one layer, three legend rows with their counts.
+  const zweite = page.getByTestId("floorplan-palette-symbol").nth(1);
+  const dritte = page.getByTestId("floorplan-palette-symbol").nth(2);
+  const id2 = await zweite.getAttribute("data-symbol-id");
+  const id3 = await dritte.getAttribute("data-symbol-id");
+  await zweite.dragTo(blatt, { targetPosition: { x: 320, y: 150 } });
+  await dritte.dragTo(blatt, { targetPosition: { x: 380, y: 150 } });
+  await expect(page.locator("[data-floorplan-symbol]")).toHaveCount(4);
   const plan = await page.evaluate(async () => {
     const { useSchematicStore } = await import("/src/store.ts" as string);
     const st = useSchematicStore.getState();
-    const p = st.pages.find((x) => x.id === st.activePage) as unknown as { groups: { label: string; symbolLibraryId?: string }[]; symbols: unknown[] };
-    return { groups: p.groups.map((g) => [g.label, g.symbolLibraryId]), symbols: p.symbols.length };
+    const p = st.pages.find((x) => x.id === st.activePage) as unknown as { groups: { label: string; symbolLibraryId?: string }[]; symbols: { symbolLibraryId?: string }[] };
+    return { groups: p.groups.map((g) => [g.label, g.symbolLibraryId]), eigene: p.symbols.map((s) => s.symbolLibraryId ?? null) };
   });
-  expect(plan).toEqual({ groups: [[name, id]], symbols: 2 });
+  expect(plan).toEqual({ groups: [["Elektro", id]], eigene: [null, null, id2, id3] });
+  await expect(page.locator("[data-legend-row]")).toHaveCount(3);
   await page.screenshot({ path: "test-results/palette.png" });
+
+  // "Zeichen…" from the right-click menu gives the first symbol another picture.
+  await page.locator("[data-floorplan-symbol]").first().click({ button: "right" });
+  await page.getByText("Symbol sign…", { exact: true }).click();
+  const picker = page.getByTestId("symbol-library-picker");
+  await expect(picker).toBeVisible();
+  await picker.locator(`img[src="/symbols/qet/${id3!.slice(4)}.svg"]`).first().click();
+  await expect(picker).toHaveCount(0);
+  const erstes = await page.evaluate(async () => {
+    const { useSchematicStore } = await import("/src/store.ts" as string);
+    const st = useSchematicStore.getState();
+    return (st.pages.find((x) => x.id === st.activePage) as unknown as { symbols: { symbolLibraryId?: string }[] }).symbols[0].symbolLibraryId;
+  });
+  expect(erstes).toBe(id3);
 
   // The search finds symbols too.
   await page.getByPlaceholder(/Search plan, symbols and devices|Plan, Symbole und Geräte/).fill("schalter");
@@ -52,10 +76,10 @@ test("floorplan: an electrical symbol is dragged out of the palette onto the pla
   const kategorie = page.getByTestId("floorplan-inventar-kategorie");
   await expect(kategorie).toHaveCount(1);
   await expect(kategorie.getByTestId("floorplan-inventar-kopf")).toContainText(/Steckdosen/i);
-  await expect(kategorie.getByText(name, { exact: false }).first()).toBeVisible();
+  await expect(kategorie.getByText("Elektro", { exact: false }).first()).toBeVisible();
   await kategorie.getByTestId("floorplan-inventar-kopf").click();
   await expect(kategorie.getByTestId("floorplan-inventar-kopf")).toHaveAttribute("aria-expanded", "false");
-  await expect(kategorie.getByText(name, { exact: false })).toHaveCount(0);
+  await expect(kategorie.getByText("Elektro", { exact: false })).toHaveCount(0);
   await kategorie.getByTestId("floorplan-inventar-kopf").click();
 
   // The whole inventory folds away too.

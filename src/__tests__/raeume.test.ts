@@ -192,8 +192,8 @@ describe("what the room is used for", () => {
     // By room number: the office (0.01) first, top to bottom, then the hall (0.02).
     expect(sortiert(page.symbols, "raum", page).map((s) => s.id)).toEqual(["c", "b", "a", "d"]);
     expect(sortiert(page.symbols, "raum", { rooms: [] }).map((s) => s.id)).toEqual(["a", "b", "c", "d"].sort((x, y) => page.symbols.find((s) => s.id === x)!.positionMm.y - page.symbols.find((s) => s.id === y)!.positionMm.y));
-    const mitDose = plan({ symbols: [sym("b", 150, 50, { daten: { ports: [{ panelNodeId: "pp", nr: 1 }] } })] });
-    expect(datenStrecken([mitDose], [{ id: "pp", label: "PP1", ports: 24 } as never])[0]).toMatchObject({ nummer: "PP1.01", raum: "0.01 Büro" });
+    const mitDose = plan({ symbols: [sym("b", 150, 50, { daten: { ports: [{ panelNodeId: "pp", portId: "p1" }] } })] });
+    expect(datenStrecken([mitDose], [{ id: "pp", label: "PP1", ports: ["p1"], imSchema: new Set<string>() }])[0]).toMatchObject({ nummer: "PP1.01", raum: "0.01 Büro" });
   });
 });
 
