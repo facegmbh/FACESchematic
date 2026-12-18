@@ -125,7 +125,8 @@ export type CommandType =
   // FACE: Verteiler pages (SPEC-verteiler-mcp.md)
   | "list_verteiler"
   | "create_verteiler"
-  | "update_verteiler";
+  | "update_verteiler"
+  | "add_verteiler_elements";
 
 /** Max items accepted by a single batch tool call (input arrives over the bridge,
  *  so it is capped). The mcp-server tool schemas mirror this as `maxItems`. */

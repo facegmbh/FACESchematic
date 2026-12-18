@@ -195,3 +195,118 @@ describe("create_verteiler / update_verteiler", () => {
     expect(() => handlers.update_verteiler({ pageId, aufbau: { reihen: [] } })).toThrow(/at least one rail/);
   });
 });
+
+type AddResult = {
+  added: number; failed: number;
+  results: ({ index: number; ok: true; elementId: string; kennzeichen: string; children?: AddResult["results"] } | { index: number; ok: false; error: string })[];
+};
+
+describe("add_verteiler_elements", () => {
+  function leer(): string {
+    return (handlers.create_verteiler({ label: "UV" }) as Summary).pageId;
+  }
+
+  it("builds an FI with four LS and their cables in one call and one undo step, as the editor would", () => {
+    const pageId = leer();
+    const before = useSchematicStore.getState().undoSize;
+    const res = handlers.add_verteiler_elements({
+      pageId,
+      elements: [{
+        art: "fi", kennwerte: { nennstromA: 40, differenzstromMa: 30, fiTyp: "A" },
+        children: ["Küche", "Bad", "Flur", "Wohnen"].map((ziel) => ({
+          art: "ls", kennwerte: { charakteristik: "B", nennstromA: 16 }, bezeichnung: ziel, abgaenge: [{ ziel }],
+        })),
+      }],
+    }) as AddResult;
+    expect(useSchematicStore.getState().undoSize).toBe(before + 1);
+    expect(res).toMatchObject({ added: 5, failed: 0 });
+    const fi = res.results[0] as Extract<AddResult["results"][number], { ok: true }>;
+    expect(fi.kennzeichen).toBe("-Q1");
+    expect(fi.children!.map((c) => (c.ok ? c.kennzeichen : c.error))).toEqual(["-F1.1", "-F1.2", "-F1.3", "-F1.4"]);
+    const page = verteiler(pageId);
+    expect(page.elemente.find((e) => e.art === "fi")!.pole).toBe("3P+N");
+    const ls = page.elemente.filter((e) => e.art === "ls");
+    expect(ls.map((e) => e.pole)).toEqual(["1P", "1P", "1P", "1P"]);
+    expect(ls.map((e) => e.abgaenge[0].klemmen.map((k) => k.nr || k.leiter).join(","))).toEqual(["1,N,PE", "2,N,PE", "3,N,PE", "4,N,PE"]);
+    expect(ls[0].abgaenge[0]).toMatchObject({ ziel: "Küche", klemmleiste: "-X1", leitung: { typ: "NYM-J", adern: 3, querschnittMm2: 1.5 } });
+  });
+
+  it("takes strip, terminals and cable as given, three-phase too", () => {
+    const pageId = leer();
+    handlers.add_verteiler_elements({
+      pageId,
+      elements: [
+        { art: "ls", pole: "3P", kennwerte: { charakteristik: "B", nennstromA: 16 }, abgaenge: [{ ziel: "Herd", klemmleiste: "X2" }] },
+        { art: "ls", abgaenge: [{ ziel: "Licht", klemmleiste: "-X2", klemmen: "7, N", leitung: { typ: "NYM-J", adern: 3, querschnittMm2: 1.5, laengeM: 18 }, stufe: "A" }] },
+      ],
+    });
+    const [herd, licht] = verteiler(pageId).elemente;
+    expect(herd.abgaenge[0].klemmleiste).toBe("-X2");
+    expect(herd.abgaenge[0].klemmen.map((k) => `${k.nr}${k.leiter}`)).toEqual(["1L1", "2L2", "3L3", "N", "PE"]);
+    expect(herd.abgaenge[0].leitung).toMatchObject({ adern: 5 });
+    expect(licht.abgaenge[0].klemmen.map((k) => `${k.nr}${k.leiter}`)).toEqual(["7L1", "N"]);
+    expect(licht.abgaenge[0]).toMatchObject({ stufe: "A", leitung: { laengeM: 18 } });
+  });
+
+  it("addresses the feeder by Kennzeichen and inserts at an index", () => {
+    const pageId = leer();
+    handlers.add_verteiler_elements({ pageId, elements: [{ art: "fi", children: [{ art: "ls", bezeichnung: "a" }, { art: "ls", bezeichnung: "c" }] }] });
+    const res = handlers.add_verteiler_elements({ pageId, parent: "Q1", index: 1, elements: [{ art: "ls", bezeichnung: "b" }] }) as AddResult;
+    expect(res.results[0]).toMatchObject({ ok: true, kennzeichen: "-F1.2" });
+    const fi = verteiler(pageId).elemente.find((e) => e.art === "fi")!;
+    expect(verteiler(pageId).elemente.filter((e) => e.parentId === fi.id).map((e) => e.bezeichnung)).toEqual(["a", "b", "c"]);
+    expect(() => handlers.add_verteiler_elements({ pageId, parent: "-Q7", elements: [{ art: "ls" }] })).toThrow(/list_verteiler/);
+  });
+
+  it("refuses a template on an LS with a clear word, but keeps the other entries", () => {
+    const pageId = leer();
+    const res = handlers.add_verteiler_elements({
+      pageId,
+      elements: [{ art: "ls", templateId: "abb-s201-b16" }, { art: "ls", bezeichnung: "ok" }],
+    }) as AddResult;
+    expect(res).toMatchObject({ added: 1, failed: 1 });
+    const err = res.results[0] as { error: string };
+    expect(err.error).toMatch(/built-in kind/);
+    expect(err.error).toMatch(/elements\[0\]/);
+    expect(verteiler(pageId).elemente.map((e) => e.bezeichnung)).toEqual(["ok"]);
+  });
+
+  it("takes width, maker and channels from a DIN-rail template", () => {
+    useSchematicStore.setState({
+      customTemplates: [{
+        id: "mdt-akk-0416", deviceType: "other", label: "MDT AKK-0416.03", manufacturer: "MDT", modelNumber: "AKK-0416.03", ports: [],
+        verteiler: { teBreite: 4, klemmen: [], kanaele: ["A", "B", "C", "D"].map((nr) => ({ nr, art: "schliesser" as const })) },
+      }],
+    } as never);
+    const pageId = leer();
+    const res = handlers.add_verteiler_elements({
+      pageId,
+      elements: [{ art: "aktor", system: "knx", templateId: "mdt-akk-0416", kanaele: [{ nr: "B", bezeichnung: "Licht Flur", abgaenge: [{ ziel: "Flur" }] }] }],
+    }) as AddResult;
+    expect(res.failed).toBe(0);
+    const aktor = verteiler(pageId).elemente[0];
+    expect(aktor).toMatchObject({ templateId: "mdt-akk-0416", hersteller: "MDT", artikel: "AKK-0416.03", teBreite: 4 });
+    expect(aktor.kanaele!.map((k) => k.nr)).toEqual(["A", "B", "C", "D"]);
+    expect(aktor.kanaele![1]).toMatchObject({ bezeichnung: "Licht Flur", abgaenge: [expect.objectContaining({ ziel: "Flur" })] });
+    const bad = handlers.add_verteiler_elements({ pageId, elements: [{ art: "aktor", templateId: "mdt-akk-0416", kanaele: [{ nr: "E" }] }] }) as AddResult;
+    expect((bad.results[0] as { error: string }).error).toMatch(/A, B, C, D/);
+    useSchematicStore.setState({ customTemplates: [] } as never);
+  });
+
+  it("reports what the model refuses (more poles than the feeder has) and skips that entry's children", () => {
+    const pageId = leer();
+    handlers.update_verteiler({ pageId, einspeisung: { leiter: "L1NPE" } });
+    const res = handlers.add_verteiler_elements({ pageId, elements: [{ art: "ls", pole: "3P", children: [{ art: "aktor" }] }] }) as AddResult;
+    expect(res).toMatchObject({ added: 0, failed: 1 });
+    expect((res.results[0] as { error: string }).error).toMatch(/Phase/);
+    expect(verteiler(pageId).elemente).toEqual([]);
+  });
+
+  it("refuses an empty or oversized call and nonsense values", () => {
+    const pageId = leer();
+    expect(() => handlers.add_verteiler_elements({ pageId, elements: [] })).toThrow(/non-empty/);
+    expect(() => handlers.add_verteiler_elements({ pageId, elements: Array.from({ length: 101 }, () => ({ art: "ls" })) })).toThrow(/At most 100/);
+    const res = handlers.add_verteiler_elements({ pageId, elements: [{ art: "rcd" }, { art: "ls", kennwerte: { charakteristik: "X" } }, { art: "ls", pole: "3P", phase: "L2" }] }) as AddResult;
+    expect(res.failed).toBe(3);
+  });
+});

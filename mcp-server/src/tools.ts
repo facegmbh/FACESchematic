@@ -171,6 +171,68 @@ const VERTEILER_KOPF = {
   },
 };
 
+/** One cable of a Verteiler element or actuator channel. */
+const VERTEILER_ABGANG = {
+  type: "object",
+  properties: {
+    ziel: { type: "string", description: "Where the cable goes, written along it, e.g. \"Küche Steckdosen\"." },
+    klemmleiste: { type: "string", description: "Terminal strip, e.g. \"-X1\". Default the strip used last on the board, else -X1." },
+    klemmen: { type: "string", description: "Terminals as printed, e.g. \"12\" or \"4, 5, 6\" (phases), N and PE added unless only some are named (\"12, N\"). Default the next free ones." },
+    leitung: VERTEILER_LEITUNG,
+    stufe: { type: "string", enum: ["A", "P", "?"], description: "A = read off, P = plausibly derived, ? = open." },
+    betriebsstromA: { type: "number", description: "Load current for the voltage drop hint, if known." },
+  },
+  additionalProperties: false,
+};
+
+/** One element as add_verteiler_elements takes it; children nest. */
+const VERTEILER_ELEMENT: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    art: { type: "string", enum: ["sicherung", "ls", "fi", "fils", "sls", "hauptschalter", "spd", "zaehler", "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"] },
+    pole: { type: "string", enum: ["1P", "1P+N", "2P", "3P", "3P+N", "4P"], description: "Default as the editor's buttons: ls 1P, fi 3P+N, fils 1P+N, sicherung/sls/hauptschalter 3P, spd/zaehler 3P+N, devices 1P." },
+    phase: { type: "string", enum: ["L1", "L2", "L3"], description: "Only for a single-phase element; default spread L1, L2, L3 in turn." },
+    kennwerte: {
+      type: "object",
+      properties: {
+        charakteristik: { type: "string", enum: ["B", "C", "D", "K", "Z", "E", "gL", "gG"] },
+        nennstromA: { type: "number" },
+        differenzstromMa: { type: "number", description: "RCD/RCBO, e.g. 30." },
+        fiTyp: { type: "string", enum: ["A", "F", "B", "B+", "AC"] },
+        text: { type: "string", description: "Anything else printed on the device." },
+      },
+      additionalProperties: false,
+    },
+    bezeichnung: { type: "string", description: "Name in the plan, e.g. \"Steckdosen Küche\" or \"KNX Spannungsversorgung\"." },
+    system: { type: "string", enum: ["knx", "shelly", "sonstiges"], description: "For an aktor." },
+    kennzeichen: { type: "string", description: "Only when the board is labelled differently from the derived numbering; a hand-set Kennzeichen is never renumbered." },
+    templateId: { type: "string", description: "Library template with a terminal layout — DIN-rail devices only (aktor, netzteil, zeitschalter, stromstoss, schuetz, sonstiges)." },
+    hersteller: { type: "string" },
+    artikel: { type: "string" },
+    teBreite: { type: "number", description: "Width in TE, only off the datasheet; default from the template or the TE table." },
+    stufe: { type: "string", enum: ["A", "P", "?"] },
+    abgaenge: { type: "array", items: VERTEILER_ABGANG, description: "Cables of this element." },
+    kanaele: {
+      type: "array",
+      description: "Channels of an aktor with their cables. With a template only its channels exist (default all of them).",
+      items: {
+        type: "object",
+        properties: {
+          nr: { type: "string", description: "As printed, e.g. \"A\" or \"1\"." },
+          bezeichnung: { type: "string" },
+          ga: { type: "string", description: "KNX group address, documentation only." },
+          abgaenge: { type: "array", items: VERTEILER_ABGANG },
+        },
+        required: ["nr"],
+        additionalProperties: false,
+      },
+    },
+    children: { type: "array", description: "Elements fed by this one (same shape).", items: { type: "object" } },
+  },
+  required: ["art"],
+  additionalProperties: false,
+};
+
 export const TOOLS: ToolDef[] = [
   {
     name: "get_schematic",
@@ -1801,6 +1863,22 @@ export const TOOLS: ToolDef[] = [
         ...VERTEILER_KOPF,
       },
       required: ["pageId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_verteiler_elements",
+    description:
+      "Add elements to a Verteiler behind one feeder (default the Einspeisung), several at once, each checked on its own (per-item results; a wrong entry leaves the rest standing). Nest with children: an FI with its LS, an LS with the actuator it feeds, in one call. art is the kind: sicherung (fuse/Vorsicherung), ls (MCB), fi (RCD), fils (RCBO), sls (selective main breaker), hauptschalter, spd (surge protection), zaehler (meter), schuetz (contactor), aktor (KNX/Shelly actuator with channels), schalter, stromstoss (impulse relay), zeitschalter (timer), netzteil (power supply, e.g. KNX), sonstiges. LS, FI, FI/LS, fuses, SLS, main switch, SPD and meter are built in — they never take a templateId. Only DIN-rail devices (aktor, netzteil, zeitschalter, stromstoss, schuetz, sonstiges) may name a library template with a terminal layout (search_templates); its width, maker, model and channels then come from the template. Kennzeichen (-Q1, -F1.1 …) are derived in plan order — leave kennzeichen out unless the board is labelled otherwise. A cable (abgang) without klemmen takes the next free terminals of its strip (default the strip used last, else -X1) and, without leitung, NYM-J 3×1.5 (5×1.5 behind three poles) like the editor. Never guess ratings or widths: what is not known stays empty, or set stufe \"?\" (A = read off, P = plausibly derived).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Verteiler page id from list_verteiler." },
+        parent: { type: "string", description: "Feeder: an elementId or Kennzeichen (\"-Q1\") from list_verteiler, or \"einspeisung\" (default)." },
+        index: { type: "number", description: "Position among the feeder's children, 0-based; default at the end." },
+        elements: { type: "array", minItems: 1, maxItems: 100, items: VERTEILER_ELEMENT, description: "At most 100 elements per call, children included." },
+      },
+      required: ["pageId", "elements"],
       additionalProperties: false,
     },
   },

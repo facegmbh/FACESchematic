@@ -6,10 +6,18 @@
  * Kept apart from src/mcpBridge.ts, which spreads these handlers into its own table.
  */
 import { useSchematicStore } from "./store";
-import type { KnxLinie, VerteilerAbgang, VerteilerAufbau, VerteilerEinspeisung, VerteilerElement, VerteilerLeitung, VerteilerPage, VerteilerReihe } from "./types";
+import type {
+  DeviceTemplate, KnxLinie, VerteilerAbgang, VerteilerAktorKanal, VerteilerAufbau, VerteilerEinspeisung, VerteilerElement,
+  VerteilerElementArt, VerteilerKlemme, VerteilerLeitung, VerteilerPage, VerteilerPole, VerteilerReihe,
+} from "./types";
 import { VERLEGEARTEN } from "./types";
-import { createVerteilerPage, EINSPEISUNG, kennzeichen, nextId, phasen, phasenZahl, pruefen, VerteilerFehler, type Befund, type Phase } from "./verteiler/model";
-import { klemmenText } from "./verteiler/formular";
+import {
+  createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, findElement, kennzeichen, naechsteKlemme, nextId, phasen, phasenZahl,
+  pruefen, REG_ARTEN, VerteilerFehler, type Befund, type NeuesElement, type Phase,
+} from "./verteiler/model";
+import { klemmenAusText, klemmenText, neuerAbgang, VORLAGEN } from "./verteiler/formular";
+import { getKnownLibraryTemplates } from "./templateApi";
+import { MAX_BATCH_ITEMS } from "./mcp/protocol";
 import { leitungText } from "./verteiler/listen";
 import { hinweise, hinweisKontext } from "./verteiler/hinweise";
 import { verknuepfungsBefunde } from "./verteiler/verbraucher";
@@ -318,6 +326,253 @@ function edit(pageId: string, fn: (p: VerteilerPage) => VerteilerPage): Verteile
   return requireVerteiler(pageId);
 }
 
+// ── Elements ──────────────────────────────────────────────────────────────────────────
+
+export const ARTEN = [
+  "sicherung", "ls", "fi", "fils", "sls", "hauptschalter", "spd", "zaehler",
+  "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges",
+] as const satisfies readonly VerteilerElementArt[];
+export const POLE = ["1P", "1P+N", "2P", "3P", "3P+N", "4P"] as const satisfies readonly VerteilerPole[];
+const CHARAKTERISTIK = ["B", "C", "D", "K", "Z", "E", "gL", "gG"] as const;
+const FI_TYP = ["A", "F", "B", "B+", "AC"] as const;
+const STUFEN = ["A", "P", "?"] as const;
+const SYSTEME = ["knx", "shelly", "sonstiges"] as const;
+const PHASEN_WAHL = ["L1", "L2", "L3"] as const;
+
+const ART_NAME: Record<VerteilerElementArt, string> = {
+  sicherung: "Sicherung", ls: "LS", fi: "FI", fils: "FI/LS", sls: "SLS", hauptschalter: "Hauptschalter", spd: "ÜSS",
+  zaehler: "Zähler", schuetz: "Schütz", aktor: "Aktor", schalter: "Schalter", stromstoss: "Stromstoßschalter",
+  zeitschalter: "Zeitschaltuhr", netzteil: "Netzteil", sonstiges: "Sonstiges",
+};
+
+/** Poles when none are given: those of the editor's "+" buttons for that kind. */
+function standardPole(art: VerteilerElementArt): VerteilerPole {
+  const v = Object.values(VORLAGEN).find((x) => x.art === art);
+  return (v?.pole as VerteilerPole | undefined) ?? "1P";
+}
+
+function vorlageFinden(id: string): DeviceTemplate | undefined {
+  return [...useSchematicStore.getState().customTemplates, ...getKnownLibraryTemplates()].find((t) => t.id === id);
+}
+
+/** An element ref: its id, its Kennzeichen as list_verteiler shows it ("-F3", "F3"), or "einspeisung". */
+export function elementAufloesen(page: VerteilerPage, ref: unknown, name = "elementId", erlaubtEinspeisung = false): string {
+  if (typeof ref !== "string" || !ref.trim()) fail(`${name} is required: an elementId or Kennzeichen from list_verteiler.`);
+  const r = ref.trim();
+  if (r === EINSPEISUNG) {
+    if (erlaubtEinspeisung) return EINSPEISUNG;
+    fail(`${name} cannot be the Einspeisung.`);
+  }
+  if (findElement(page, r)) return r;
+  const kz = r.startsWith("-") ? r : `-${r}`;
+  const treffer = [...kennzeichen(page)].filter(([, k]) => k.toLowerCase() === kz.toLowerCase()).map(([id]) => id);
+  if (treffer.length === 1) return treffer[0];
+  if (treffer.length > 1) fail(`Kennzeichen ${kz} is given twice on this board — use the elementId.`);
+  return fail(`No element "${r}" on Verteiler "${page.id}". Call list_verteiler for the ids and Kennzeichen.`);
+}
+
+/** "1, N, PE" / "4 5 6" → terminals. Without N or PE named, both are added (as in the editor). */
+function klemmenAus(text: string, drei: boolean): VerteilerKlemme[] {
+  const teile = text.split(/[,;\s]+/).map((t) => t.trim()).filter(Boolean);
+  const n = teile.some((t) => t.toUpperCase() === "N");
+  const pe = teile.some((t) => t.toUpperCase() === "PE");
+  const nummern = teile.filter((t) => !["N", "PE"].includes(t.toUpperCase()));
+  if (nummern.length === 0) fail(`klemmen "${text}" names no terminal number.`);
+  return klemmenAusText(nummern.join(", "), drei, n || pe ? { n, pe } : {});
+}
+
+/** A cable behind element `e` of `page`: the editor's new cable, with what Claude gave. */
+function abgangAus(raw: unknown, name: string, page: VerteilerPage, e: VerteilerElement): Omit<VerteilerAbgang, "id"> {
+  const o = obj(raw, name);
+  if (!o) fail(`${name} must be an object with at least ziel.`);
+  const ziel = str(o.ziel, `${name}.ziel`) ?? "";
+  const { id: _leer, ...basis } = neuerAbgang(page, e, ziel);
+  void _leer;
+  const drei = phasenZahl(e.pole) === 3;
+  const leiste = str(o.klemmleiste, `${name}.klemmleiste`);
+  const text = str(o.klemmen, `${name}.klemmen`);
+  const a: Omit<VerteilerAbgang, "id"> = { ...basis, ziel };
+  if (leiste) {
+    a.klemmleiste = leiste.startsWith("-") ? leiste : `-${leiste}`;
+    const start = Number(naechsteKlemme(page, a.klemmleiste));
+    a.klemmen = klemmenAusText((drei ? [start, start + 1, start + 2] : [start]).join(", "), drei);
+  }
+  if (text) a.klemmen = klemmenAus(text, drei);
+  const leitung = leitungAus(o.leitung, `${name}.leitung`);
+  if (leitung) a.leitung = leitung;
+  const stufe = oneOf(o.stufe, `${name}.stufe`, STUFEN);
+  if (stufe) a.stufe = stufe;
+  const strom = num(o.betriebsstromA, `${name}.betriebsstromA`, 0, 6300);
+  if (strom !== undefined) a.betriebsstromA = strom;
+  return a;
+}
+
+/** Give `a` an id and hang it on element `elementId` (or its channel `kanal`). */
+function abgangAnhaengen(page: VerteilerPage, elementId: string, a: Omit<VerteilerAbgang, "id">, kanal?: string): { page: VerteilerPage; id: string } {
+  const id = nextId(page, "ab");
+  const neu = { ...a, id };
+  const elemente = page.elemente.map((e) => {
+    if (e.id !== elementId) return e;
+    if (kanal === undefined) return { ...e, abgaenge: [...e.abgaenge, neu] };
+    return { ...e, kanaele: (e.kanaele ?? []).map((k) => (k.nr === kanal ? { ...k, abgaenge: [...k.abgaenge, neu] } : k)) };
+  });
+  return { page: { ...page, elemente }, id };
+}
+
+interface ElementEingabe {
+  neu: NeuesElement;
+  abgaenge: unknown[];
+  kanaele: { nr: string; abgaenge: unknown[] }[];
+  children: unknown[];
+}
+
+function kennwerteAus(v: unknown, name: string): VerteilerElement["kennwerte"] | undefined {
+  const o = obj(v, name);
+  if (!o) return undefined;
+  return given({
+    charakteristik: oneOf(o.charakteristik, `${name}.charakteristik`, CHARAKTERISTIK),
+    nennstromA: num(o.nennstromA, `${name}.nennstromA`, 0.1, 6300),
+    differenzstromMa: num(o.differenzstromMa, `${name}.differenzstromMa`, 1, 3000),
+    fiTyp: oneOf(o.fiTyp, `${name}.fiTyp`, FI_TYP),
+    text: str(o.text, `${name}.text`),
+  });
+}
+
+/** The template fields of an element; refused for kinds that are built in. */
+function vorlageFelder(templateId: string, art: VerteilerElementArt, name: string): Partial<VerteilerElement> & { kanalNrs?: string[] } {
+  if (!REG_ARTEN.has(art)) {
+    fail(`${name}: ${ART_NAME[art]} (art ${art}) is a built-in kind of the Verteilerplan and needs no template — leave templateId out and give pole and kennwerte. Templates are only for DIN-rail devices with their own terminals (art ${[...REG_ARTEN].join(", ")}).`);
+  }
+  const t = vorlageFinden(templateId);
+  if (!t) fail(`${name}: no template "${templateId}". Use search_templates.`);
+  const spec = t.verteiler;
+  if (!spec) fail(`${name}: template "${templateId}" has no terminal layout (verteiler block) — add it with update_device_template, or leave templateId out.`);
+  return {
+    templateId,
+    hersteller: t.manufacturer,
+    artikel: t.modelNumber,
+    teBreite: spec.teBreite,
+    kanalNrs: art === "aktor" && spec.kanaele?.length ? spec.kanaele.map((k) => k.nr) : undefined,
+  };
+}
+
+export function elementEingabe(raw: unknown, name: string): ElementEingabe {
+  const o = obj(raw, name);
+  if (!o) fail(`${name} must be an object with at least art.`);
+  const art = oneOf(o.art, `${name}.art`, ARTEN);
+  if (!art) fail(`${name}.art is required: ${ARTEN.join(", ")}.`);
+  const pole = oneOf(o.pole, `${name}.pole`, POLE) ?? standardPole(art);
+  const templateId = str(o.templateId, `${name}.templateId`);
+  const tpl = templateId ? vorlageFelder(templateId, art, name) : undefined;
+  const kanaeleRoh = arr(o.kanaele, `${name}.kanaele`);
+  if (kanaeleRoh && art !== "aktor") fail(`${name}.kanaele: only an Aktor (art aktor) has channels.`);
+  const kanaele = (kanaeleRoh ?? []).map((k, i) => {
+    const ko = obj(k, `${name}.kanaele[${i}]`)!;
+    const nr = str(ko.nr, `${name}.kanaele[${i}].nr`);
+    if (!nr) fail(`${name}.kanaele[${i}].nr is required, e.g. "A" or "1".`);
+    return { nr, bezeichnung: str(ko.bezeichnung, "bezeichnung"), ga: str(ko.ga, "ga"), abgaenge: arr(ko.abgaenge, `${name}.kanaele[${i}].abgaenge`) ?? [] };
+  });
+  if (tpl?.kanalNrs) {
+    const fremd = kanaele.find((k) => !tpl.kanalNrs!.includes(k.nr));
+    if (fremd) fail(`${name}: channel "${fremd.nr}" does not exist on ${tpl.hersteller ?? ""} ${tpl.artikel ?? templateId} — its channels are ${tpl.kanalNrs.join(", ")}.`);
+  }
+  const kanalNrs = tpl?.kanalNrs ?? (kanaele.length ? kanaele.map((k) => k.nr) : undefined);
+  const kanalListe: VerteilerAktorKanal[] | undefined = kanalNrs?.map((nr) => {
+    const k = kanaele.find((x) => x.nr === nr);
+    return { nr, abgaenge: [], ...given({ bezeichnung: k?.bezeichnung, ga: k?.ga }) };
+  });
+  const { kanalNrs: _k, ...tplFelder } = tpl ?? {};
+  void _k;
+  const neu: NeuesElement = {
+    art,
+    pole,
+    kennwerte: kennwerteAus(o.kennwerte, `${name}.kennwerte`) ?? {},
+    ...given({
+      phase: phasenZahl(pole) === 1 ? oneOf(o.phase, `${name}.phase`, PHASEN_WAHL) : undefined,
+      system: oneOf(o.system, `${name}.system`, SYSTEME),
+      kennzeichen: str(o.kennzeichen, `${name}.kennzeichen`) || undefined,
+      bezeichnung: str(o.bezeichnung, `${name}.bezeichnung`),
+      hersteller: str(o.hersteller, `${name}.hersteller`),
+      artikel: str(o.artikel, `${name}.artikel`),
+      teBreite: num(o.teBreite, `${name}.teBreite`, 0.5, 48),
+      stufe: oneOf(o.stufe, `${name}.stufe`, STUFEN),
+      externalId: str(o.externalId, `${name}.externalId`),
+    }),
+    ...given(tplFelder),
+    ...(kanalListe ? { kanaele: kanalListe } : {}),
+  };
+  if (o.phase !== undefined && phasenZahl(pole) !== 1) fail(`${name}.phase is only for a single-phase element (pole 1P or 1P+N).`);
+  return { neu, abgaenge: arr(o.abgaenge, `${name}.abgaenge`) ?? [], kanaele: kanaele.map((k) => ({ nr: k.nr, abgaenge: k.abgaenge })), children: arr(o.children, `${name}.children`) ?? [] };
+}
+
+/** Its cables, in order, each on the next free terminals. */
+function abgaengeAnlegen(page: VerteilerPage, elementId: string, ein: ElementEingabe, name: string): VerteilerPage {
+  let p = page;
+  ein.abgaenge.forEach((raw, i) => {
+    const e = findElement(p, elementId)!;
+    p = abgangAnhaengen(p, elementId, abgangAus(raw, `${name}.abgaenge[${i}]`, p, e)).page;
+  });
+  ein.kanaele.forEach((k, ki) => {
+    k.abgaenge.forEach((raw, i) => {
+      const e = findElement(p, elementId)!;
+      p = abgangAnhaengen(p, elementId, abgangAus(raw, `${name}.kanaele[${ki}].abgaenge[${i}]`, p, e), k.nr).page;
+    });
+  });
+  return p;
+}
+
+export type EinfuegeErgebnis =
+  | { index: number; ok: true; elementId: string; kennzeichen?: string; children?: EinfuegeErgebnis[] }
+  | { index: number; ok: false; error: string };
+
+function zaehlen(list: unknown[]): number {
+  return list.reduce<number>((n, raw) => {
+    const c = raw && typeof raw === "object" ? (raw as Params).children : undefined;
+    return n + 1 + (Array.isArray(c) ? zaehlen(c) : 0);
+  }, 0);
+}
+
+/** Insert `list` behind `parentId`, each entry on its own: one that is wrong leaves the page as it was. */
+function einfuegen(page: VerteilerPage, parentId: string, list: unknown[], index: number | undefined, pfad: string): { page: VerteilerPage; results: EinfuegeErgebnis[] } {
+  let p = page;
+  let gesetzt = 0;
+  const results = list.map((raw, i): EinfuegeErgebnis => {
+    const name = `${pfad}[${i}]`;
+    const vorher = p;
+    try {
+      const ein = elementEingabe(raw, name);
+      const r = elementeHinzufuegen(p, parentId, [ein.neu], index === undefined ? undefined : index + gesetzt);
+      const id = r.ids[0];
+      p = abgaengeAnlegen(r.page, id, ein, name);
+      gesetzt++;
+      if (ein.children.length === 0) return { index: i, ok: true, elementId: id };
+      const kinder = einfuegen(p, id, ein.children, undefined, `${name}.children`);
+      p = kinder.page;
+      return { index: i, ok: true, elementId: id, children: kinder.results };
+    } catch (e) {
+      p = vorher;
+      if (e instanceof VerteilerFehler || e instanceof VerteilerCommandError) return { index: i, ok: false, error: `${name}: ${e.message.replace(`${name}: `, "")}` };
+      throw e;
+    }
+  });
+  return { page: p, results };
+}
+
+function mitKennzeichen(results: EinfuegeErgebnis[], kz: Map<string, string>): EinfuegeErgebnis[] {
+  return results.map((r) => (r.ok ? { ...r, kennzeichen: kz.get(r.elementId), ...(r.children ? { children: mitKennzeichen(r.children, kz) } : {}) } : r));
+}
+
+function fehlerZahl(results: EinfuegeErgebnis[]): { ok: number; failed: number } {
+  return results.reduce(
+    (n, r) => {
+      if (!r.ok) return { ...n, failed: n.failed + 1 };
+      const c = r.children ? fehlerZahl(r.children) : { ok: 0, failed: 0 };
+      return { ok: n.ok + 1 + c.ok, failed: n.failed + c.failed };
+    },
+    { ok: 0, failed: 0 },
+  );
+}
+
 // ── Handlers ──────────────────────────────────────────────────────────────────────────
 
 export const verteilerHandlers = {
@@ -339,5 +594,30 @@ export const verteilerHandlers = {
     const patch = kopfAus(params, page);
     if (Object.keys(patch).length === 0) fail("Nothing to change: pass at least one field besides pageId.");
     return verteilerSummary(edit(page.id, (p) => ({ ...p, ...patch })));
+  },
+
+  add_verteiler_elements: (params: Params) => {
+    const page = requireVerteiler(params.pageId);
+    const list = arr(params.elements, "elements");
+    if (!list || list.length === 0) fail("elements must be a non-empty array.");
+    const anzahl = zaehlen(list);
+    if (anzahl > MAX_BATCH_ITEMS) fail(`At most ${MAX_BATCH_ITEMS} elements per call (children included), got ${anzahl}. Split the board into several calls.`);
+    const parentId = params.parent === undefined ? EINSPEISUNG : elementAufloesen(page, params.parent, "parent", true);
+    const index = num(params.index, "index", 0, 10000);
+    let results: EinfuegeErgebnis[] = [];
+    const neu = edit(page.id, (p) => {
+      const r = einfuegen(p, parentId, list, index, "elements");
+      results = r.results;
+      return r.page;
+    });
+    const zahl = fehlerZahl(results);
+    return {
+      pageId: neu.id,
+      added: zahl.ok,
+      failed: zahl.failed,
+      results: mitKennzeichen(results, kennzeichen(neu)),
+      elementCount: neu.elemente.length,
+      befunde: pruefen(neu).map(befundSummary),
+    };
   },
 };
