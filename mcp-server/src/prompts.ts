@@ -30,7 +30,9 @@ FACE — drawings on Odoo projects: call get_editor_status first to see what is 
 
 FACE — own devices: when search_templates finds no fitting Device, create one with create_device_template (preferably derived from a similar template via baseTemplateId); read it with get_device_template before changing it with update_device_template. Signed in, templates are stored centrally in Odoo and every colleague sees them. Name the ports and datasheet values before you write, never guess them. The "device-template" playbook has the steps.
 
-Five prompts hold step-by-step playbooks: "build-schematic" (lay out and wire a system), "rack-elevation" (build and populate a rack), "modular-chassis" (fit cards into a chassis), "floorplan" (annotate an architect's plan with device symbols, legend and drawing block), and "device-template" (create or change an own Device template).`;
+FACE — Verteiler: distribution boards have their own pages (list_verteiler, create_verteiler, update_verteiler, add_verteiler_elements, update_verteiler_element, remove_verteiler_element, clear_verteiler). LS, FI, FI/LS, fuses, main switch, SPD and meter are built-in kinds with pole and ratings — they need no library template; only DIN-rail devices with their own terminals (KNX actuators, power supplies) may take one. Never guess ratings or widths. The "verteiler" playbook has the steps.
+
+Six prompts hold step-by-step playbooks: "build-schematic" (lay out and wire a system), "rack-elevation" (build and populate a rack), "modular-chassis" (fit cards into a chassis), "floorplan" (annotate an architect's plan with device symbols, legend and drawing block), "device-template" (create or change an own Device template), and "verteiler" (document an electrical distribution board).`;
 
 /** Definitions returned by the prompts/list handler. */
 export const PROMPTS: Prompt[] = [
@@ -67,6 +69,13 @@ export const PROMPTS: Prompt[] = [
     description: "Playbook for turning an architect's plan into an installation drawing (list_floorplans → search_plan_symbols → add_floorplan_group → place_floorplan_symbols → sync_floorplan_lines → set_floorplan_legend → set_floorplan_drawing_block → add_floorplan_notes).",
     arguments: [
       { name: "plan", description: "What to draw and for whom (e.g. 'loudspeaker layout ground floor, 12 ceiling speakers and 2 subs, German legend, revision A today').", required: false },
+    ],
+  },
+  {
+    name: "verteiler",
+    description: "Playbook for documenting an electrical distribution board (list_verteiler → create_verteiler / update_verteiler → add_verteiler_elements with children → update_verteiler_element → list_verteiler and its findings).",
+    arguments: [
+      { name: "board", description: "Which board and what is in it (e.g. 'UV Küche: FI 40/30 A with 6 × LS B16, KNX power supply behind its own LS' or 'from the photos in the chat').", required: false },
     ],
   },
 ];
@@ -135,6 +144,19 @@ const DEVICE_TEMPLATE = `You are creating or changing an own Device template (an
 8. You cannot archive or delete a template — the user does that in the editor's device library or in Odoo. Not signed in, the template is saved in this browser only; say so.
 9. To use the new template, add it with add_devices and its templateId as with any other Device. A placed Device gets its own port ids, not the template's: read them with get_device before you connect it.`;
 
+const VERTEILER = `You are documenting an electrical distribution board (Verteiler: Hauptverteilung, Unterverteilung, KNX-Verteiler) in EasySchematic through the live MCP bridge. One Verteiler page draws the Verteilerplan (terminal strips, all-pole or single-line), the Aufbauplan (enclosure and DIN rails) and the lists (circuits, terminals, cables, actuators) from one data set: elements in a tree from the Einspeisung, each with its outgoing cables (Abgänge). Talk to the user in the electrician's terms: LS, FI, FI/LS, Vorsicherung, Hauptschalter, ÜSS, Zähler, Abgang, Klemmleiste, Kennzeichen. Work in this order:
+
+1. list_verteiler: see what exists and build on an existing page; create_verteiler only for a new board. Before clear_verteiler on a board with content, tell the user: it removes all elements, KNX lines and notes (one undo brings them back).
+2. Head with create_verteiler or update_verteiler: einspeisung (netzform, leiter — L1NPE for a single-phase board, vorsicherung, zuleitung), the title block, paper A4 or A3.
+3. Elements with add_verteiler_elements, top down, nested with children: Hauptschalter, SLS or Vorsicherung, then ÜSS and Zähler, then each FI with its LS, then LS outside an FI, then devices in series behind their LS (contactor, actuator, impulse relay, timer, power supply). One call can hold a whole FI group; pass parent with a Kennzeichen ("-Q2") to continue behind an element that exists.
+4. LS, FI, FI/LS, fuses, SLS, Hauptschalter, ÜSS and Zähler are built-in kinds (art) with pole and kennwerte (charakteristik, nennstromA, differenzstromMa, fiTyp). They never need a library template — do not search for one. Only DIN-rail devices with their own terminals (KNX actuators, power supplies, Shelly Pro, timers) take a templateId; find it with search_templates (it must have a terminal layout). If there is none, add the element without it (hersteller, artikel as text) and offer to create the template with the "device-template" playbook.
+5. Cables: give each Abgang its ziel (room or consumer), and klemmleiste, klemmen and leitung when known; without klemmen it takes the next free terminals, as in the editor. An actuator's channels carry their own cables (kanaele).
+6. Never guess ratings, widths or cross-sections. From a photo, take what is printed; a value that is only plausible gets stufe "P", an open one stufe "?" and stays empty. Ask the user rather than invent a value.
+7. Kennzeichen (-Q1, -F1.1 …) are derived in panel order; set kennzeichen only where the board is labelled otherwise. Address elements by elementId or Kennzeichen from list_verteiler; change them with update_verteiler_element (an Abgang named by abgangId keeps its id and its floor-plan links) and remove them with remove_verteiler_element.
+8. KNX lines (update_verteiler, knxLinien) document a line: address, power supply, IP router. The bus power supply itself is an element (art netzteil) behind its LS; it needs no Abgang when it stays inside the board.
+9. Aufbau: update_verteiler with aufbau sets the enclosure and the rails (TE per rail, device or terminal rail, reserve in percent). Devices fill the rails in plan order; moving single devices stays manual in the editor.
+10. Finish with list_verteiler: summarise the tree and name every finding, art fehler first, then hinweis. Remind the user to check the plan in the editor and export the PDF there.`;
+
 const PLAYBOOKS: Record<string, { body: string; argName: string; noArgFallback: string }> = {
   "build-schematic": {
     body: BUILD_SCHEMATIC,
@@ -155,6 +177,11 @@ const PLAYBOOKS: Record<string, { body: string; argName: string; noArgFallback: 
     body: DEVICE_TEMPLATE,
     argName: "device",
     noArgFallback: "No device was named — ask the user which device to describe or which own template to change, and for its datasheet.",
+  },
+  verteiler: {
+    body: VERTEILER,
+    argName: "board",
+    noArgFallback: "No board was described — call list_verteiler and ask the user which board to document and what is in it (a list, photos or the labelling).",
   },
   floorplan: {
     body: FLOORPLAN,

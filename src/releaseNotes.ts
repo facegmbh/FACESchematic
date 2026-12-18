@@ -24,6 +24,12 @@ export interface ReleaseNote {
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-18",
+    items: [
+      { area: "Claude", text: "Claude kann jetzt Verteiler lesen und bauen, auch über Odoo: Seite anlegen, Einspeisung, FI-Gruppen mit ihren LS, Abgänge mit Klemmen, Aktoren mit Kanälen, KNX-Linien und Gehäuse. Ändern, Entfernen und Leeren gehen ebenso, jeder Auftrag ist ein Rückgängig-Schritt." },
+    ],
+  },
+  {
     id: "2026-12-15c",
     items: [
       { area: "Grundriss", text: "Symbole, Notizen, Legende und Flächen lassen sich wieder flüssig ziehen, auch auf Plänen mit großer PDF-Unterlage. Eine Ziehbewegung ist jetzt ein einziger Rückgängig-Schritt." },

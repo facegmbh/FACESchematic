@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { McpError, ErrorCode } from "@modelcontextprotocol/sdk/types.js";
 import { PROMPTS, getPrompt, SERVER_INSTRUCTIONS } from "./prompts.js";
 
-test("PROMPTS: exposes the five named playbooks", () => {
+test("PROMPTS: exposes the six named playbooks", () => {
   assert.deepEqual(
     PROMPTS.map((p) => p.name).sort(),
-    ["build-schematic", "device-template", "floorplan", "modular-chassis", "rack-elevation"],
+    ["build-schematic", "device-template", "floorplan", "modular-chassis", "rack-elevation", "verteiler"],
   );
   // Every prompt the list advertises must be resolvable by getPrompt.
   for (const p of PROMPTS) {
@@ -34,8 +34,8 @@ test("getPrompt: an unknown name throws an MCP InvalidParams error", () => {
   );
 });
 
-test("SERVER_INSTRUCTIONS: names the five playbooks", () => {
-  for (const name of ["build-schematic", "rack-elevation", "modular-chassis", "floorplan", "device-template"]) {
+test("SERVER_INSTRUCTIONS: names the six playbooks", () => {
+  for (const name of ["build-schematic", "rack-elevation", "modular-chassis", "floorplan", "device-template", "verteiler"]) {
     assert.ok(SERVER_INSTRUCTIONS.includes(name));
   }
 });
@@ -144,4 +144,33 @@ test("device-template: every tool and parameter it names exists in the tool list
   assert.match(text, /own port ids[^.]*get_device/);
   const create = tools.get("create_device_template") as unknown as { description: string };
   assert.match(create.description, /own port ids[^.]*get_device/);
+});
+
+test("verteiler: LS and FI need no template, values are never guessed", () => {
+  const text = (getPrompt("verteiler").messages[0].content as { text: string }).text;
+  assert.match(text, /never need a library template/);
+  assert.match(text, /Never guess/);
+  assert.match(text, /stufe "\?"/);
+  assert.match(text, /tell the user/);
+  assert.match(text, /ask the user which board/);
+  assert.match(SERVER_INSTRUCTIONS, /need no library template/);
+});
+
+test("verteiler: every tool and parameter it names exists in the tool list", async () => {
+  const { TOOLS } = await import("./tools.js");
+  const text = (getPrompt("verteiler").messages[0].content as { text: string }).text;
+  const tools = new Map(TOOLS.map((t: { name: string; inputSchema: { properties?: Record<string, unknown> } }) => [t.name, t]));
+  const names = ["list_verteiler", "create_verteiler", "update_verteiler", "add_verteiler_elements", "update_verteiler_element", "remove_verteiler_element", "clear_verteiler", "search_templates"];
+  for (const name of names) {
+    assert.ok(tools.has(name), `${name} is a tool`);
+    assert.ok(text.includes(name), `the playbook names ${name}`);
+  }
+  const params = new Set<string>();
+  for (const name of names.slice(0, 7)) for (const key of Object.keys(tools.get(name)!.inputSchema.properties ?? {})) params.add(key);
+  const element = (tools.get("add_verteiler_elements")!.inputSchema.properties!.elements as { items: { properties: Record<string, unknown> } }).items.properties;
+  for (const key of Object.keys(element)) params.add(key);
+  for (const word of ["einspeisung", "children", "parent", "kennwerte", "templateId", "kanaele", "kennzeichen", "knxLinien", "aufbau", "stufe"]) {
+    assert.ok(text.includes(word), `the playbook names ${word}`);
+    assert.ok(params.has(word), `${word} is a parameter`);
+  }
 });
