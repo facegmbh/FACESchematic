@@ -544,7 +544,7 @@ unverändert: der Dienst nimmt jeden Befehl aus `TOOLS` an.
   - Prüfen: Unit-Tests. · Dateien: dieselben.
 - [x] Task 144: `add_verteiler_elements` mit `children`, Abgängen, freien Klemmen, Kennzeichen als Adresse, Vorlage nur für REG.
   - Prüfen: Unit-Tests (FI + vier LS = -Q1, -F1…-F4). · Dateien: dieselben.
-- [ ] Task 145: `update_verteiler_element`, `remove_verteiler_element`, `clear_verteiler` (mit Notizen, Kopf und Gehäuse bleiben).
+- [x] Task 145: `update_verteiler_element`, `remove_verteiler_element`, `clear_verteiler` (mit Notizen, Kopf und Gehäuse bleiben).
   - Prüfen: Unit-Tests, ein Aufruf = ein Undo-Schritt. · Dateien: dieselben.
 - [ ] Task 146: Playbook `verteiler`, `SERVER_INSTRUCTIONS`, Release-Note.
   - Prüfen: MCP-Tests. · Dateien: `prompts.ts`, `prompts.test.ts`, `releaseNotes.ts`.

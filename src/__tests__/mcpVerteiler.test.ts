@@ -27,6 +27,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   useSchematicStore.setState({ nodes: [], edges: [], pages: [] });
+  // The undo stack is capped; the tests count steps on it.
+  useSchematicStore.getState().clearUndoHistory();
 });
 
 function verteiler(id: string): VerteilerPage {
@@ -308,5 +310,111 @@ describe("add_verteiler_elements", () => {
     expect(() => handlers.add_verteiler_elements({ pageId, elements: Array.from({ length: 101 }, () => ({ art: "ls" })) })).toThrow(/At most 100/);
     const res = handlers.add_verteiler_elements({ pageId, elements: [{ art: "rcd" }, { art: "ls", kennwerte: { charakteristik: "X" } }, { art: "ls", pole: "3P", phase: "L2" }] }) as AddResult;
     expect(res.failed).toBe(3);
+  });
+});
+
+describe("update_verteiler_element / remove_verteiler_element / clear_verteiler", () => {
+  function aufgebaut(): string {
+    const pageId = (handlers.create_verteiler({ label: "UV", aufbau: { gehaeuse: "Hager", reihen: [{ teLaenge: 12 }] } }) as Summary).pageId;
+    handlers.add_verteiler_elements({
+      pageId,
+      elements: [{
+        art: "fi", kennwerte: { nennstromA: 40, differenzstromMa: 30 },
+        children: [
+          { art: "ls", kennwerte: { charakteristik: "B", nennstromA: 16 }, bezeichnung: "Küche", abgaenge: [{ ziel: "Küche 1" }, { ziel: "Küche 2" }] },
+          { art: "ls", kennwerte: { charakteristik: "B", nennstromA: 10 }, bezeichnung: "Licht", abgaenge: [{ ziel: "Licht" }] },
+        ],
+      }, { art: "fi", kennwerte: { nennstromA: 40, differenzstromMa: 30 } }],
+    });
+    return pageId;
+  }
+  const byName = (pageId: string, name: string) => verteiler(pageId).elemente.find((e) => e.bezeichnung === name)!;
+
+  it("changes only the fields given, in one undo step, addressed by Kennzeichen", () => {
+    const pageId = aufgebaut();
+    const before = useSchematicStore.getState().undoSize;
+    const res = handlers.update_verteiler_element({ pageId, elementId: "-F1.2", kennwerte: { charakteristik: "C", nennstromA: 13 }, phase: "L3", stufe: "A" }) as { element: ElementSummary };
+    expect(useSchematicStore.getState().undoSize).toBe(before + 1);
+    expect(res.element).toMatchObject({ kennzeichen: "-F1.2", schutz: "C13 A", phase: "L3", bezeichnung: "Licht" });
+    expect(byName(pageId, "Licht")).toMatchObject({ phase: "L3", stufe: "A", pole: "1P" });
+  });
+
+  it("replaces cables keeping the ids of those named, freeing the terminals of the others", () => {
+    const pageId = aufgebaut();
+    const kueche = byName(pageId, "Küche");
+    const [a1, a2] = kueche.abgaenge;
+    handlers.update_verteiler_element({ pageId, elementId: kueche.id, abgaenge: [{ abgangId: a2.id, ziel: "Küche Insel", leitung: { typ: "NYM-J", adern: 3, querschnittMm2: 2.5 } }, { ziel: "Spülmaschine" }] });
+    const neu = byName(pageId, "Küche").abgaenge;
+    expect(neu.map((a) => a.ziel)).toEqual(["Küche Insel", "Spülmaschine"]);
+    expect(neu[0].id).toBe(a2.id);
+    expect(neu[0].klemmen[0].nr).toBe(a2.klemmen[0].nr);
+    expect(neu[0].leitung).toEqual({ typ: "NYM-J", adern: 3, querschnittMm2: 2.5 });
+    expect(neu.some((a) => a.id === a1.id)).toBe(false);
+    expect(neu[1].klemmen[0].nr).toBe("4");
+    expect(() => handlers.update_verteiler_element({ pageId, elementId: kueche.id, abgaenge: [{ abgangId: "ab-999" }] })).toThrow(/not a cable/);
+  });
+
+  it("moves an element with what it feeds and refuses a move into itself", () => {
+    const pageId = aufgebaut();
+    handlers.update_verteiler_element({ pageId, elementId: "-F1.1", parent: "-Q2" });
+    const q2 = verteiler(pageId).elemente.filter((e) => e.art === "fi")[1];
+    expect(byName(pageId, "Küche").parentId).toBe(q2.id);
+    const kz = (handlers.list_verteiler({ pageId }) as { pages: Summary[] }).pages[0].elements[1].children.map((c) => c.kennzeichen);
+    expect(kz).toEqual(["-F2.1"]);
+    expect(() => handlers.update_verteiler_element({ pageId, elementId: "-Q2", parent: "-F2.1" })).toThrow(/itself or something it feeds/);
+  });
+
+  it("refuses a template on an LS and an empty change", () => {
+    const pageId = aufgebaut();
+    expect(() => handlers.update_verteiler_element({ pageId, elementId: "-F1.1", templateId: "x" })).toThrow(/built-in kind/);
+    expect(() => handlers.update_verteiler_element({ pageId, elementId: "-F1.1" })).toThrow(/Nothing to change/);
+  });
+
+  it("clears a fixed Kennzeichen with null", () => {
+    const pageId = aufgebaut();
+    handlers.update_verteiler_element({ pageId, elementId: "-F1.1", kennzeichen: "-F9" });
+    expect(byName(pageId, "Küche").kennzeichen).toBe("-F9");
+    handlers.update_verteiler_element({ pageId, elementId: "-F9", kennzeichen: null });
+    expect(byName(pageId, "Küche").kennzeichen).toBeUndefined();
+  });
+
+  it("changes the channels of an actuator and moves a cable from the element onto a channel", () => {
+    const pageId = aufgebaut();
+    handlers.add_verteiler_elements({ pageId, parent: "-F1.2", elements: [{ art: "aktor", system: "knx", bezeichnung: "Aktor", kanaele: [{ nr: "A" }, { nr: "B" }], abgaenge: [{ ziel: "Flur" }] }] });
+    const aktor = byName(pageId, "Aktor");
+    const flur = aktor.abgaenge[0];
+    handlers.update_verteiler_element({ pageId, elementId: aktor.id, kanaele: [{ nr: "B", ga: "1/1/2", abgaenge: [{ abgangId: flur.id }, { ziel: "Bad" }] }, { nr: "C" }] });
+    const neu = byName(pageId, "Aktor");
+    expect(neu.abgaenge).toEqual([]);
+    expect(neu.kanaele!.map((k) => k.nr)).toEqual(["A", "B", "C"]);
+    expect(neu.kanaele![1]).toMatchObject({ ga: "1/1/2" });
+    expect(neu.kanaele![1].abgaenge.map((a) => [a.id === flur.id, a.ziel])).toEqual([[true, "Flur"], [false, "Bad"]]);
+    expect(() => handlers.update_verteiler_element({ pageId, elementId: "-F1.1", kanaele: [{ nr: "A" }] })).toThrow(/only an Aktor/);
+  });
+
+  it("removes an element with everything behind it", () => {
+    const pageId = aufgebaut();
+    const res = handlers.remove_verteiler_element({ pageId, elementId: "-Q1" }) as { removed: { kennzeichen: string }[]; removedAbgaenge: number; elementCount: number };
+    expect(res.removed.map((r) => r.kennzeichen).sort()).toEqual(["-F1.1", "-F1.2", "-Q1"]);
+    expect(res.removedAbgaenge).toBe(3);
+    expect(res.elementCount).toBe(1);
+  });
+
+  it("clears elements, KNX lines and notes; page head, Einspeisung and enclosure stay", () => {
+    const pageId = aufgebaut();
+    const s = useSchematicStore.getState();
+    handlers.update_verteiler({ pageId, zeichnungsnummer: "UV-7", einspeisung: { netzform: "TT" }, knxLinien: [{ adresse: "1.1" }] });
+    s.addVerteilerNotiz(pageId, { blatt: 1, xMm: 10, yMm: 10, text: "Hinweis" });
+    s.setVerteilerLayout(pageId, { umbruchVor: [byName(pageId, "Licht").id] });
+    const before = useSchematicStore.getState().undoSize;
+    const res = handlers.clear_verteiler({ pageId }) as { removed: { elements: number; knxLinien: number; notizen: number } };
+    expect(useSchematicStore.getState().undoSize).toBe(before + 1);
+    expect(res.removed).toEqual({ elements: 4, knxLinien: 1, notizen: 1 });
+    const page = verteiler(pageId);
+    expect(page).toMatchObject({ elemente: [], knxLinien: [], notizen: [], layout: {}, zeichnungsnummer: "UV-7", label: "UV" });
+    expect(page.einspeisung.netzform).toBe("TT");
+    expect(page.aufbau).toMatchObject({ gehaeuse: "Hager", platz: {} });
+    useSchematicStore.getState().undo();
+    expect(verteiler(pageId).elemente).toHaveLength(4);
   });
 });

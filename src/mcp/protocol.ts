@@ -126,7 +126,10 @@ export type CommandType =
   | "list_verteiler"
   | "create_verteiler"
   | "update_verteiler"
-  | "add_verteiler_elements";
+  | "add_verteiler_elements"
+  | "update_verteiler_element"
+  | "remove_verteiler_element"
+  | "clear_verteiler";
 
 /** Max items accepted by a single batch tool call (input arrives over the bridge,
  *  so it is capped). The mcp-server tool schemas mirror this as `maxItems`. */

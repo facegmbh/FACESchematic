@@ -12,8 +12,9 @@ import type {
 } from "./types";
 import { VERLEGEARTEN } from "./types";
 import {
-  createVerteilerPage, EINSPEISUNG, elementeHinzufuegen, findElement, kennzeichen, naechsteKlemme, nextId, phasen, phasenZahl,
-  pruefen, REG_ARTEN, VerteilerFehler, type Befund, type NeuesElement, type Phase,
+  artWechsel, createVerteilerPage, EINSPEISUNG, elementAendern, elementeHinzufuegen, elementEntfernen, elementVerschieben, findElement,
+  kanaeleUebernehmen, kennzeichen, naechsteKlemme, nextId, phasen, phasenZahl, pruefen, REG_ARTEN, unterbaum, VerteilerFehler,
+  type Befund, type NeuesElement, type Phase,
 } from "./verteiler/model";
 import { klemmenAusText, klemmenText, neuerAbgang, VORLAGEN } from "./verteiler/formular";
 import { getKnownLibraryTemplates } from "./templateApi";
@@ -521,6 +522,92 @@ function abgaengeAnlegen(page: VerteilerPage, elementId: string, ein: ElementEin
   return p;
 }
 
+/** A cable as update_verteiler_element takes it: with abgangId the existing cable changes
+ *  (and keeps its id, so floor-plan symbols stay linked), without it a new one is made. */
+function abgangAendern(raw: unknown, name: string, page: VerteilerPage, e: VerteilerElement, alt: VerteilerAbgang): VerteilerAbgang {
+  const o = obj(raw, name)!;
+  const a: VerteilerAbgang = { ...alt };
+  const ziel = str(o.ziel, `${name}.ziel`);
+  if (ziel !== undefined) a.ziel = ziel;
+  const drei = phasenZahl(e.pole) === 3;
+  const leiste = str(o.klemmleiste, `${name}.klemmleiste`);
+  const text = str(o.klemmen, `${name}.klemmen`);
+  if (leiste) {
+    const norm = leiste.startsWith("-") ? leiste : `-${leiste}`;
+    if (norm !== alt.klemmleiste) {
+      a.klemmleiste = norm;
+      const start = Number(naechsteKlemme(page, norm));
+      a.klemmen = klemmenAusText((drei ? [start, start + 1, start + 2] : [start]).join(", "), drei);
+    }
+  }
+  if (text) a.klemmen = klemmenAus(text, drei);
+  if (o.leitung === null) delete a.leitung;
+  else {
+    const leitung = leitungAus(o.leitung, `${name}.leitung`);
+    if (leitung) a.leitung = leitung;
+  }
+  const stufe = oneOf(o.stufe, `${name}.stufe`, STUFEN);
+  if (stufe) a.stufe = stufe;
+  const strom = num(o.betriebsstromA, `${name}.betriebsstromA`, 0, 6300);
+  if (strom !== undefined) a.betriebsstromA = strom;
+  return a;
+}
+
+function alleAbgaengeVon(e: VerteilerElement): VerteilerAbgang[] {
+  return [...e.abgaenge, ...(e.kanaele ?? []).flatMap((k) => k.abgaenge)];
+}
+
+/** Replace the cables of the element (`kanal` undefined) or of one channel, in the order given. */
+function abgaengeErsetzen(page: VerteilerPage, elementId: string, list: unknown[], name: string, kanal?: string): VerteilerPage {
+  const bekannt = new Map(alleAbgaengeVon(findElement(page, elementId)!).map((a) => [a.id, a]));
+  const ids = list.map((raw, i) => {
+    const id = str(obj(raw, `${name}[${i}]`)?.abgangId, `${name}[${i}].abgangId`);
+    if (id && !bekannt.has(id)) fail(`${name}[${i}].abgangId "${id}" is not a cable of this element. Call list_verteiler.`);
+    return id;
+  });
+  const doppelt = ids.find((id, i) => id && ids.indexOf(id) !== i);
+  if (doppelt) fail(`${name}: abgangId "${doppelt}" is named twice.`);
+  const ziel = (e: VerteilerElement) => (kanal === undefined ? e.abgaenge : (e.kanaele ?? []).find((k) => k.nr === kanal)?.abgaenge ?? []);
+  const setzeZiel = (pg: VerteilerPage, abg: VerteilerAbgang[]): VerteilerPage => ({
+    ...pg,
+    elemente: pg.elemente.map((e) => {
+      if (e.id !== elementId) return e;
+      if (kanal === undefined) return { ...e, abgaenge: abg };
+      return { ...e, kanaele: (e.kanaele ?? []).map((k) => (k.nr === kanal ? { ...k, abgaenge: abg } : k)) };
+    }),
+  });
+  // The old cables go, so their terminals are free; a cable named elsewhere on the element moves here.
+  let p = setzeZiel(page, []);
+  for (const id of ids) if (id) p = haengen(p, elementId, bekannt.get(id)!, kanal);
+  // 1. changed cables, 2. new ones on the next free terminals, 3. the order given.
+  list.forEach((raw, i) => {
+    const id = ids[i];
+    if (id) p = haengen(p, elementId, abgangAendern(raw, `${name}[${i}]`, p, findElement(p, elementId)!, bekannt.get(id)!), kanal);
+  });
+  const reihenfolge = [...ids];
+  list.forEach((raw, i) => {
+    if (ids[i]) return;
+    const r = abgangAnhaengen(p, elementId, abgangAus(raw, `${name}[${i}]`, p, findElement(p, elementId)!), kanal);
+    p = r.page;
+    reihenfolge[i] = r.id;
+  });
+  const jetzt = new Map(ziel(findElement(p, elementId)!).map((a) => [a.id, a]));
+  return setzeZiel(p, reihenfolge.map((id) => jetzt.get(id!)!));
+}
+
+function haengen(page: VerteilerPage, elementId: string, a: VerteilerAbgang, kanal?: string): VerteilerPage {
+  return {
+    ...page,
+    elemente: page.elemente.map((e) => {
+      if (e.id !== elementId) return e;
+      // A cable that moved from a channel to the element (or back) leaves its old place.
+      const ohne = { ...e, abgaenge: e.abgaenge.filter((x) => x.id !== a.id), kanaele: e.kanaele?.map((k) => ({ ...k, abgaenge: k.abgaenge.filter((x) => x.id !== a.id) })) };
+      if (kanal === undefined) return { ...ohne, abgaenge: [...ohne.abgaenge, a] };
+      return { ...ohne, kanaele: (ohne.kanaele ?? []).map((k) => (k.nr === kanal ? { ...k, abgaenge: [...k.abgaenge, a] } : k)) };
+    }),
+  };
+}
+
 export type EinfuegeErgebnis =
   | { index: number; ok: true; elementId: string; kennzeichen?: string; children?: EinfuegeErgebnis[] }
   | { index: number; ok: false; error: string };
@@ -619,5 +706,121 @@ export const verteilerHandlers = {
       elementCount: neu.elemente.length,
       befunde: pruefen(neu).map(befundSummary),
     };
+  },
+
+  update_verteiler_element: (params: Params) => {
+    const page = requireVerteiler(params.pageId);
+    const id = elementAufloesen(page, params.elementId);
+    const neu = edit(page.id, (p0) => {
+      let p = p0;
+      const e = findElement(p, id)!;
+      const art = oneOf(params.art, "art", ARTEN) ?? e.art;
+      const pole = oneOf(params.pole, "pole", POLE) ?? e.pole;
+      const patch: Partial<VerteilerElement> = art !== e.art ? artWechsel(e, art) : {};
+      if (params.pole !== undefined) patch.pole = pole;
+      if (params.phase === null) patch.phase = undefined;
+      else if (params.phase !== undefined) {
+        if (phasenZahl(pole) !== 1) fail("phase is only for a single-phase element (pole 1P or 1P+N).");
+        patch.phase = oneOf(params.phase, "phase", PHASEN_WAHL);
+      } else if (phasenZahl(pole) !== 1 && e.phase) patch.phase = undefined;
+      const kw = kennwerteAus(params.kennwerte, "kennwerte");
+      if (kw) patch.kennwerte = kw;
+      for (const f of ["bezeichnung", "hersteller", "artikel"] as const) {
+        if (params[f] !== undefined) patch[f] = str(params[f], f) || undefined;
+      }
+      if (params.kennzeichen !== undefined) patch.kennzeichen = str(params.kennzeichen, "kennzeichen") || undefined;
+      if (params.system !== undefined) patch.system = params.system === null ? undefined : oneOf(params.system, "system", SYSTEME);
+      if (params.stufe !== undefined) patch.stufe = params.stufe === null ? undefined : oneOf(params.stufe, "stufe", STUFEN);
+      if (params.teBreite !== undefined) patch.teBreite = params.teBreite === null ? undefined : num(params.teBreite, "teBreite", 0.5, 48);
+      if (params.templateId === null) patch.templateId = undefined;
+      else if (params.templateId !== undefined) {
+        const templateId = str(params.templateId, "templateId");
+        if (!templateId) fail("templateId must name a template, or be null to draw the element as a symbol again.");
+        const { kanalNrs, ...felder } = vorlageFelder(templateId, art, "templateId");
+        Object.assign(patch, felder);
+        if (kanalNrs) {
+          const { kanaele, uebrig } = kanaeleUebernehmen(patch.kanaele ?? e.kanaele ?? [], kanalNrs);
+          patch.kanaele = kanaele;
+          if (uebrig.length) patch.abgaenge = [...(patch.abgaenge ?? e.abgaenge), ...uebrig];
+        }
+      }
+      if (Object.keys(patch).length) p = elementAendern(p, id, patch);
+
+      const abg = arr(params.abgaenge, "abgaenge");
+      if (abg) p = abgaengeErsetzen(p, id, abg, "abgaenge");
+      const kanaele = arr(params.kanaele, "kanaele");
+      if (kanaele) {
+        const jetzt = findElement(p, id)!;
+        if (jetzt.art !== "aktor") fail("kanaele: only an Aktor (art aktor) has channels.");
+        kanaele.forEach((raw, i) => {
+          const ko = obj(raw, `kanaele[${i}]`)!;
+          const nr = str(ko.nr, `kanaele[${i}].nr`);
+          if (!nr) fail(`kanaele[${i}].nr is required.`);
+          const el = findElement(p, id)!;
+          let liste = el.kanaele ?? [];
+          if (!liste.some((k) => k.nr === nr)) {
+            if (el.templateId) fail(`kanaele[${i}]: channel "${nr}" does not exist on this device — its channels are ${liste.map((k) => k.nr).join(", ")}.`);
+            liste = [...liste, { nr, abgaenge: [] }];
+          }
+          liste = liste.map((k) => (k.nr === nr ? {
+            ...k,
+            ...(ko.bezeichnung !== undefined ? { bezeichnung: str(ko.bezeichnung, "bezeichnung") || undefined } : {}),
+            ...(ko.ga !== undefined ? { ga: str(ko.ga, "ga") || undefined } : {}),
+          } : k));
+          p = { ...p, elemente: p.elemente.map((x) => (x.id === id ? { ...x, kanaele: liste } : x)) };
+          const kabel = arr(ko.abgaenge, `kanaele[${i}].abgaenge`);
+          if (kabel) p = abgaengeErsetzen(p, id, kabel, `kanaele[${i}].abgaenge`, nr);
+        });
+      }
+
+      if (params.parent !== undefined || params.index !== undefined) {
+        const parentId = params.parent === undefined ? findElement(p, id)!.parentId : elementAufloesen(p, params.parent, "parent", true);
+        if (parentId !== EINSPEISUNG && unterbaum(p, id).has(parentId)) fail("parent cannot be the element itself or something it feeds.");
+        p = elementVerschieben(p, id, parentId, num(params.index, "index", 0, 10000));
+      }
+      if (p === p0) fail("Nothing to change: pass at least one field besides pageId and elementId.");
+      return p;
+    });
+    const ctx: Ctx = { page: neu, kz: kennzeichen(neu), ph: phasen(neu) };
+    return {
+      pageId: neu.id,
+      element: elementSummary(findElement(neu, id)!, ctx),
+      befunde: pruefen(neu).map(befundSummary),
+    };
+  },
+
+  remove_verteiler_element: (params: Params) => {
+    const page = requireVerteiler(params.pageId);
+    const id = elementAufloesen(page, params.elementId);
+    const weg = unterbaum(page, id);
+    const kz = kennzeichen(page);
+    const abgaenge = page.elemente.filter((e) => weg.has(e.id)).reduce((n, e) => n + alleAbgaengeVon(e).length, 0);
+    const neu = edit(page.id, (p) => elementEntfernen(p, id));
+    return {
+      pageId: neu.id,
+      removed: [...weg].map((x) => ({ elementId: x, kennzeichen: kz.get(x) })),
+      removedAbgaenge: abgaenge,
+      elementCount: neu.elemente.length,
+    };
+  },
+
+  clear_verteiler: (params: Params) => {
+    const page = requireVerteiler(params.pageId);
+    const vorher = {
+      elements: page.elemente.length,
+      knxLinien: page.knxLinien.length,
+      notizen: page.notizen.length,
+    };
+    if (vorher.elements + vorher.knxLinien + vorher.notizen === 0) return { pageId: page.id, removed: vorher, note: "The Verteiler was already empty." };
+    const neu = edit(page.id, (p) => ({
+      ...p,
+      elemente: [],
+      knxLinien: [],
+      notizen: [],
+      layout: {},
+      hinweiseAus: undefined,
+      aufbau: p.aufbau ? { ...p.aufbau, platz: {} } : undefined,
+    }));
+    return { pageId: neu.id, removed: vorher, verteiler: verteilerSummary(neu) };
   },
 };

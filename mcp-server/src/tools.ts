@@ -185,50 +185,63 @@ const VERTEILER_ABGANG = {
   additionalProperties: false,
 };
 
-/** One element as add_verteiler_elements takes it; children nest. */
-const VERTEILER_ELEMENT: Record<string, unknown> = {
-  type: "object",
+/** A cable on update_verteiler_element: with abgangId an existing one. */
+const VERTEILER_ABGANG_MIT_ID = {
+  ...VERTEILER_ABGANG,
   properties: {
-    art: { type: "string", enum: ["sicherung", "ls", "fi", "fils", "sls", "hauptschalter", "spd", "zaehler", "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"] },
-    pole: { type: "string", enum: ["1P", "1P+N", "2P", "3P", "3P+N", "4P"], description: "Default as the editor's buttons: ls 1P, fi 3P+N, fils 1P+N, sicherung/sls/hauptschalter 3P, spd/zaehler 3P+N, devices 1P." },
-    phase: { type: "string", enum: ["L1", "L2", "L3"], description: "Only for a single-phase element; default spread L1, L2, L3 in turn." },
-    kennwerte: {
+    abgangId: { type: "string", description: "Keep and change this cable (list_verteiler); leave out for a new one." },
+    ...VERTEILER_ABGANG.properties,
+    leitung: { ...VERTEILER_LEITUNG, type: ["object", "null"], description: "Replaces the cable data as a whole; null removes it." },
+  },
+};
+
+/** The fields of one element as add_verteiler_elements takes it. */
+const VERTEILER_ELEMENT_PROPS = {
+  art: { type: "string", enum: ["sicherung", "ls", "fi", "fils", "sls", "hauptschalter", "spd", "zaehler", "schuetz", "aktor", "schalter", "stromstoss", "zeitschalter", "netzteil", "sonstiges"] },
+  pole: { type: "string", enum: ["1P", "1P+N", "2P", "3P", "3P+N", "4P"], description: "Default as the editor's buttons: ls 1P, fi 3P+N, fils 1P+N, sicherung/sls/hauptschalter 3P, spd/zaehler 3P+N, devices 1P." },
+  phase: { type: "string", enum: ["L1", "L2", "L3"], description: "Only for a single-phase element; default spread L1, L2, L3 in turn." },
+  kennwerte: {
+    type: "object",
+    properties: {
+      charakteristik: { type: "string", enum: ["B", "C", "D", "K", "Z", "E", "gL", "gG"] },
+      nennstromA: { type: "number" },
+      differenzstromMa: { type: "number", description: "RCD/RCBO, e.g. 30." },
+      fiTyp: { type: "string", enum: ["A", "F", "B", "B+", "AC"] },
+      text: { type: "string", description: "Anything else printed on the device." },
+    },
+    additionalProperties: false,
+  },
+  bezeichnung: { type: "string", description: "Name in the plan, e.g. \"Steckdosen Küche\" or \"KNX Spannungsversorgung\"." },
+  system: { type: "string", enum: ["knx", "shelly", "sonstiges"], description: "For an aktor." },
+  kennzeichen: { type: "string", description: "Only when the board is labelled differently from the derived numbering; a hand-set Kennzeichen is never renumbered." },
+  templateId: { type: "string", description: "Library template with a terminal layout — DIN-rail devices only (aktor, netzteil, zeitschalter, stromstoss, schuetz, sonstiges)." },
+  hersteller: { type: "string" },
+  artikel: { type: "string" },
+  teBreite: { type: "number", description: "Width in TE, only off the datasheet; default from the template or the TE table." },
+  stufe: { type: "string", enum: ["A", "P", "?"] },
+  abgaenge: { type: "array", items: VERTEILER_ABGANG, description: "Cables of this element." },
+  kanaele: {
+    type: "array",
+    description: "Channels of an aktor with their cables. With a template only its channels exist (default all of them).",
+    items: {
       type: "object",
       properties: {
-        charakteristik: { type: "string", enum: ["B", "C", "D", "K", "Z", "E", "gL", "gG"] },
-        nennstromA: { type: "number" },
-        differenzstromMa: { type: "number", description: "RCD/RCBO, e.g. 30." },
-        fiTyp: { type: "string", enum: ["A", "F", "B", "B+", "AC"] },
-        text: { type: "string", description: "Anything else printed on the device." },
+        nr: { type: "string", description: "As printed, e.g. \"A\" or \"1\"." },
+        bezeichnung: { type: "string" },
+        ga: { type: "string", description: "KNX group address, documentation only." },
+        abgaenge: { type: "array", items: VERTEILER_ABGANG },
       },
+      required: ["nr"],
       additionalProperties: false,
     },
-    bezeichnung: { type: "string", description: "Name in the plan, e.g. \"Steckdosen Küche\" or \"KNX Spannungsversorgung\"." },
-    system: { type: "string", enum: ["knx", "shelly", "sonstiges"], description: "For an aktor." },
-    kennzeichen: { type: "string", description: "Only when the board is labelled differently from the derived numbering; a hand-set Kennzeichen is never renumbered." },
-    templateId: { type: "string", description: "Library template with a terminal layout — DIN-rail devices only (aktor, netzteil, zeitschalter, stromstoss, schuetz, sonstiges)." },
-    hersteller: { type: "string" },
-    artikel: { type: "string" },
-    teBreite: { type: "number", description: "Width in TE, only off the datasheet; default from the template or the TE table." },
-    stufe: { type: "string", enum: ["A", "P", "?"] },
-    abgaenge: { type: "array", items: VERTEILER_ABGANG, description: "Cables of this element." },
-    kanaele: {
-      type: "array",
-      description: "Channels of an aktor with their cables. With a template only its channels exist (default all of them).",
-      items: {
-        type: "object",
-        properties: {
-          nr: { type: "string", description: "As printed, e.g. \"A\" or \"1\"." },
-          bezeichnung: { type: "string" },
-          ga: { type: "string", description: "KNX group address, documentation only." },
-          abgaenge: { type: "array", items: VERTEILER_ABGANG },
-        },
-        required: ["nr"],
-        additionalProperties: false,
-      },
-    },
-    children: { type: "array", description: "Elements fed by this one (same shape).", items: { type: "object" } },
   },
+  children: { type: "array", description: "Elements fed by this one (same shape).", items: { type: "object" } },
+};
+
+/** One element as add_verteiler_elements takes it; children nest. */
+const VERTEILER_ELEMENT = {
+  type: "object",
+  properties: VERTEILER_ELEMENT_PROPS,
   required: ["art"],
   additionalProperties: false,
 };
@@ -1879,6 +1892,74 @@ export const TOOLS: ToolDef[] = [
         elements: { type: "array", minItems: 1, maxItems: 100, items: VERTEILER_ELEMENT, description: "At most 100 elements per call, children included." },
       },
       required: ["pageId", "elements"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "update_verteiler_element",
+    description:
+      "Change one element of a Verteiler, or move it with everything behind it (parent, index). Only the fields given change; null clears phase, kennzeichen (back to derived), templateId (drawn as a symbol again), teBreite, system, stufe. kennwerte replaces the element's ratings as a whole. abgaenge replaces the element's cables in the order given: an entry with abgangId keeps and changes that cable (floor-plan symbols stay linked), one without is a new cable on the next free terminals; cables not named are removed. kanaele changes the named channels of an aktor (bezeichnung, ga, and their cables the same way as abgaenge); other channels stay. The same rule as on adding: LS, FI and the other built-in kinds take no templateId.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Verteiler page id from list_verteiler." },
+        elementId: { type: "string", description: "elementId or Kennzeichen (\"-F1.3\") from list_verteiler." },
+        parent: { type: "string", description: "Move behind this feeder: elementId, Kennzeichen or \"einspeisung\"." },
+        index: { type: "number", description: "Position among the feeder's children, 0-based." },
+        art: VERTEILER_ELEMENT_PROPS.art,
+        pole: VERTEILER_ELEMENT_PROPS.pole,
+        phase: { type: ["string", "null"], enum: ["L1", "L2", "L3", null] },
+        kennwerte: VERTEILER_ELEMENT_PROPS.kennwerte,
+        bezeichnung: { type: "string" },
+        system: { type: ["string", "null"], enum: ["knx", "shelly", "sonstiges", null] },
+        kennzeichen: { type: ["string", "null"] },
+        templateId: { type: ["string", "null"] },
+        hersteller: { type: "string" },
+        artikel: { type: "string" },
+        teBreite: { type: ["number", "null"] },
+        stufe: { type: ["string", "null"], enum: ["A", "P", "?", null] },
+        abgaenge: { type: "array", items: VERTEILER_ABGANG_MIT_ID },
+        kanaele: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              nr: { type: "string" },
+              bezeichnung: { type: "string" },
+              ga: { type: "string" },
+              abgaenge: { type: "array", items: VERTEILER_ABGANG_MIT_ID },
+            },
+            required: ["nr"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["pageId", "elementId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_verteiler_element",
+    description: "Remove one element of a Verteiler and everything it feeds, with their cables. Floor-plan symbols linked to those cables lose the link (list_verteiler and the floor plan's check name them).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Verteiler page id from list_verteiler." },
+        elementId: { type: "string", description: "elementId or Kennzeichen from list_verteiler." },
+      },
+      required: ["pageId", "elementId"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "clear_verteiler",
+    description: "Empty a Verteiler to build it anew: removes all elements with their cables, the KNX lines, the notes on the sheets and the hand adjustments of the drawing. The page, its title block and revisions, the Einspeisung and the enclosure with its rails stay. One undo step; tell the user before you clear a board that has content.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Verteiler page id from list_verteiler." },
+      },
+      required: ["pageId"],
       additionalProperties: false,
     },
   },
