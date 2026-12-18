@@ -121,7 +121,9 @@ export type CommandType =
   | "get_device_template"
   | "create_device_template"
   | "update_device_template"
-  | "update_devices_from_template";
+  | "update_devices_from_template"
+  // FACE: Verteiler pages (SPEC-verteiler-mcp.md)
+  | "list_verteiler";
 
 /** Max items accepted by a single batch tool call (input arrives over the bridge,
  *  so it is capped). The mcp-server tool schemas mirror this as `maxItems`. */

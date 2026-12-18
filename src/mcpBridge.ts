@@ -23,6 +23,7 @@ import { alleSteigepunkte, geschossAusName, steigepunktBereich } from "./steigep
 import { raumAn, raumFlaecheM2 } from "./raeume";
 import { raeumeErkennenImPlan } from "./raumErkennenAktion";
 import { alleAbgaenge } from "./verteiler/model";
+import { verteilerHandlers } from "./mcpVerteiler";
 import type { FloorplanCable, FloorplanRoom, FloorplanTrasse, KabelVerlegung, VerteilerPage } from "./types";
 import { useEffect } from "react";
 import type { Connection } from "@xyflow/react";
@@ -3475,6 +3476,9 @@ export const handlers: Record<CommandType, (params: Record<string, unknown>) => 
     await createOdooDrawing(projectId, name);
     return editorStatus();
   },
+
+  // --- FACE: Verteiler pages (SPEC-verteiler-mcp.md) — handlers in src/mcpVerteiler.ts ---
+  ...verteilerHandlers,
 };
 
 // --- FACE: helpers for the Odoo commands ---------------------------------------------

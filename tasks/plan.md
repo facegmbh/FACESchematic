@@ -532,6 +532,25 @@ Stromkreise vorschlagen, je Raum eine PDF-Seite), Raumerkennung.
 
 ### Danach: zeichnung-mitlesen (Spec folgt nach Checkpoint O)
 
+### Phase 16: verteiler-mcp (`SPEC-verteiler-mcp.md`, freigegeben 18.12.)
+
+Claude liest und baut Verteilerpläne über MCP, lokal und über den Odoo-Connector. Jeder Befehl
+bekommt seine Tool-Definition in `mcp-server/src/tools.ts` im selben Task. Odoo bleibt
+unverändert: der Dienst nimmt jeden Befehl aus `TOOLS` an.
+
+- [x] Task 142: `list_verteiler`: `CommandType`, Handler in `src/mcpVerteiler.ts`, Zusammenfassung mit Baum, Kennzeichen, Abgängen, KNX-Linien, Aufbau und Befunden.
+  - Prüfen: Unit-Tests. · Dateien: `protocol.ts`, `mcpVerteiler.ts`, `mcpBridge.ts`, `tools.ts`, Test.
+- [ ] Task 143: `create_verteiler`, `update_verteiler` (Kopf, Einspeisung, KNX-Linien, Aufbau ohne `platz`, Listen).
+  - Prüfen: Unit-Tests. · Dateien: dieselben.
+- [ ] Task 144: `add_verteiler_elements` mit `children`, Abgängen, freien Klemmen, Kennzeichen als Adresse, Vorlage nur für REG.
+  - Prüfen: Unit-Tests (FI + vier LS = -Q1, -F1…-F4). · Dateien: dieselben.
+- [ ] Task 145: `update_verteiler_element`, `remove_verteiler_element`, `clear_verteiler` (mit Notizen, Kopf und Gehäuse bleiben).
+  - Prüfen: Unit-Tests, ein Aufruf = ein Undo-Schritt. · Dateien: dieselben.
+- [ ] Task 146: Playbook `verteiler`, `SERVER_INSTRUCTIONS`, Release-Note.
+  - Prüfen: MCP-Tests. · Dateien: `prompts.ts`, `prompts.test.ts`, `releaseNotes.ts`.
+
+### Checkpoint V (Durchlauf über den lokalen MCP-Server, Freigabe, Push)
+
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |

@@ -1667,4 +1667,17 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  // ── Verteiler (distribution boards, SPEC-verteiler-mcp.md) ────────────
+  {
+    name: "list_verteiler",
+    description:
+      "List the Verteiler pages — the documentation of an electrical distribution board (Verteilerplan with terminal strips, Aufbauplan, lists). For each page: title block, Einspeisung (netzform, leiter, feed cable, upstream fuse), the elements as a tree from the Einspeisung (elementId, derived Kennzeichen such as -Q1 / -F1.3 and whether it is fixed by hand, art, pole, phase, protection as text plus the raw kennwerte, bezeichnung, library template for DIN-rail devices, KNX channels) with their outgoing cables (abgangId, ziel, terminal strip, terminals, cable, length), the KNX lines, the enclosure and rails (standard: true = nothing set up, the plan proposes 4 rails of 12 TE) and the findings of the check (art fehler = wrong, hinweis = planning hint). Pass pageId for one page. Call this first to get the pageId / elementId / abgangId values the other Verteiler tools need.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pageId: { type: "string", description: "Only this Verteiler page." },
+      },
+      additionalProperties: false,
+    },
+  },
 ];

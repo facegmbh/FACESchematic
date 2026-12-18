@@ -138,6 +138,7 @@ describe("which of Claude's commands change the drawing", () => {
         "list_floorplans",
         "list_racks",
         "list_slot_cards",
+        "list_verteiler",
         "new_odoo_drawing",
         "open_odoo_drawing",
         "render_schematic",
